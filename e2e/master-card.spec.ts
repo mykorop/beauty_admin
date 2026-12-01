@@ -257,6 +257,26 @@ test.describe('independent master profile editing', () => {
     ]);
   });
 
+  test('words a specialization stored by its English title, and offers it in the form as stored', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/masters/m1': apiOk(master({ specialization: 'Nail Specialist' })),
+    });
+    await signIn(page, ADMIN, '/independent-masters/m1/profile');
+
+    await expect(page.getByTestId('field-specialization')).toHaveText('Майстер нігтьового сервісу');
+
+    await page.getByTestId('profile-edit').click();
+    await input(page, 'specialization').click();
+    // The list's own value once, and the stored one beside it as it was stored — not a second
+    // option of the same wording.
+    await expect(page.getByRole('option', { name: 'Майстер нігтьового сервісу', exact: true })).toHaveCount(1);
+    await expect(page.getByRole('option', { name: 'Nail Specialist', exact: true })).toHaveCount(1);
+  });
+
   test('keeps the account email read-only and refuses an invalid value before sending', async ({
     page,
     mockBackend,

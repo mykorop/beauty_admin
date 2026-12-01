@@ -163,14 +163,16 @@ export class SalonMasterForm {
     bookingForwardDays: new FormControl<number | null>(null, numberValidators(1, 365, /^\d+$/)),
   });
 
-  /** The platform's list; a stored value outside it stays selectable so the form opens valid. */
+  /**
+   * The platform's list; a stored value outside it stays selectable so the form opens valid, and
+   * reads as it was stored — worded, an English title would pose as the list's value beside it.
+   */
   protected readonly specializationOptions = computed(() => {
     const stored = this.profile().specialization;
-    const values: readonly string[] =
-      stored && !MASTER_SPECIALIZATIONS.some((value) => value === stored)
-        ? [...MASTER_SPECIALIZATIONS, stored]
-        : MASTER_SPECIALIZATIONS;
-    return values.map((value) => ({ value, label: specializationLabel(this.i18n, value) }));
+    const options = MASTER_SPECIALIZATIONS.map((value) => ({ value, label: specializationLabel(this.i18n, value) }));
+    return stored && !MASTER_SPECIALIZATIONS.some((value) => value === stored)
+      ? [...options, { value: stored, label: stored }]
+      : options;
   });
 
   /** The saved link is the card's — header and every tab included — before the form closes. */
