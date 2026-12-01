@@ -75,6 +75,12 @@ export type AuditEntry = {
   adminEmail: string | null;
   targetType: AuditTargetType;
   targetId: string;
+  /**
+   * The target as its profile reads now — a Салон's or a Майстер's name, a Клієнт's — named by the
+   * backend on read. `null` for a profile that is gone and for the platform's settings; absent from
+   * a backend older than this field.
+   */
+  targetName?: string | null;
   salonId: string | null;
   /** A stable string such as `salon.profile.update`; worded by `audit.action.<action>`. */
   action: string;

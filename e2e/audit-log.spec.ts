@@ -206,6 +206,73 @@ test.describe('audit log screen', () => {
     await expect(page.getByTestId('audit-details')).toHaveCount(0);
   });
 
+  test('names each target as its profile reads now, and by its id where nothing names it', async ({
+    page,
+    mockBackend,
+  }) => {
+    const notFound = { status: 404, body: { success: false, error: { code: 'NOT_FOUND', message: 'x' } } };
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      [AUDIT]: apiOk({
+        items: [
+          auditEntry({ targetName: 'Studio Botanica' }),
+          auditEntry({
+            auditId: 'a2',
+            targetType: 'client',
+            targetId: 'c1',
+            targetName: 'Ana Rusu',
+            salonId: null,
+            action: 'client.block',
+          }),
+          auditEntry({
+            auditId: 'a3',
+            targetType: 'master',
+            targetId: 'm1',
+            targetName: 'Nina Lupu',
+            salonId: null,
+            action: 'master.block',
+          }),
+          // A profile that is gone: the backend has no name for it.
+          auditEntry({ auditId: 'a4', targetId: 's-gone', salonId: 's-gone', targetName: null }),
+          // A backend older than the field.
+          auditEntry({ auditId: 'a5', targetId: 's-old', salonId: 's-old' }),
+          auditEntry({
+            auditId: 'a6',
+            targetType: 'platform',
+            targetId: 'settings',
+            targetName: null,
+            salonId: null,
+            action: 'platform.ukrainian_phones.update',
+          }),
+        ],
+        nextCursor: null,
+      }),
+      'GET /admin/clients/c1': notFound,
+    });
+    await signIn(page, ADMIN, '/audit-log');
+
+    const targets = page.getByTestId('audit-target');
+    await expect(targets).toHaveCount(6);
+    await expect(targets.nth(0)).toHaveText('Studio Botanica');
+    await expect(targets.nth(0)).toHaveAttribute('href', '/salons/s1');
+    await expect(targets.nth(1)).toHaveText('Ana Rusu');
+    await expect(targets.nth(1)).toHaveAttribute('href', '/clients/c1');
+    await expect(targets.nth(2)).toHaveText('Nina Lupu');
+    // A Незалежний майстер's card, which sends a Майстер салону on to his card inside the Салон.
+    await expect(targets.nth(2)).toHaveAttribute('href', '/independent-masters/m1');
+    await expect(targets.nth(3)).toHaveText('s-gone');
+    await expect(targets.nth(4)).toHaveText('s-old');
+    await expect(targets.nth(5)).toHaveText('Налаштування');
+    // What kind of target it is stays under its name.
+    const kinds = page.getByTestId('audit-target-type');
+    await expect(kinds.nth(0)).toHaveText('Салон');
+    await expect(kinds.nth(1)).toHaveText('Клієнт');
+    await expect(kinds.nth(5)).toHaveText('Платформа');
+
+    await targets.nth(1).click();
+    await expect(page).toHaveURL(/\/clients\/c1/);
+  });
+
   test('lists what a bulk action touched', async ({ page, mockBackend }) => {
     await mockBackend(ADMIN, {
       'GET /admin/me': ME,

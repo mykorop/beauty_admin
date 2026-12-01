@@ -122,18 +122,25 @@
                 >
               }
             </td>
+            <!-- Named as the Журнал активності names its Місце: the name, else the id it was logged by. -->
             <td class="px-3 py-2">
-              {{ targetTypeLabel(entry.targetType) }}
+              @let name = targetName(entry);
               @if (targetLink(entry); as link) {
                 <a
                   class="font-medium hover:underline"
                   data-testid="audit-target"
+                  [class.font-mono]="!name"
                   [routerLink]="link"
-                  >{{ entry.targetId }}</a
+                  >{{ name ?? entry.targetId }}</a
                 >
               } @else {
-                {{ entry.targetId }}
+                <span data-testid="audit-target" [class.font-mono]="!name">{{
+                  name ?? entry.targetId
+                }}</span>
               }
+              <span class="block text-xs text-muted" data-testid="audit-target-type">{{
+                targetTypeLabel(entry.targetType)
+              }}</span>
             </td>
           </tr>
           @if (isExpanded(entry)) {

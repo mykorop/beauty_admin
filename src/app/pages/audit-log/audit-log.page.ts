@@ -17,6 +17,7 @@ import { TranslatePipe } from '../../i18n/translate.pipe';
 import { AuditEntryDetails } from '../../shared/audit/audit-entry-details';
 import { feed } from '../../shared/feed';
 import { PLATFORM_TIME_ZONE } from '../../shared/platform-clock';
+import { profileCardLink } from '../../shared/profile-card-link';
 import { formatVenueDateTime } from '../../shared/venue-date';
 import {
   type AuditLogFilters,
@@ -28,9 +29,13 @@ import {
 
 /** Where the card of each kind of target lives. A backend ahead of this list serves kinds it lacks. */
 const TARGET_CARD_ROUTE: Partial<Record<string, (entry: AuditEntry) => string[] | null>> = {
-  salon: (entry) => ['/salons', entry.targetId],
-  // A Майстер салону lives inside his Салон; the card of a Незалежний майстер is not built yet.
-  master: (entry) => (entry.salonId ? ['/salons', entry.salonId, 'masters', entry.targetId] : null),
+  salon: (entry) => profileCardLink('salon', entry.targetId),
+  // A Майстер салону lives inside his Салон; any other Майстер, on the card of a Незалежний майстер.
+  master: (entry) =>
+    entry.salonId
+      ? ['/salons', entry.salonId, 'masters', entry.targetId]
+      : profileCardLink('independentMaster', entry.targetId),
+  client: (entry) => ['/clients', entry.targetId],
   // The platform's own settings have no card: they live on the «Налаштування» page.
   platform: () => ['/settings'],
 };
@@ -106,6 +111,15 @@ export class AuditLogPage {
 
   protected actionLabel(action: string): string {
     return this.i18n.optional(`audit.action.${action}`) ?? action;
+  }
+
+  /**
+   * The target as its profile reads now, as the backend names it; `null` — a profile that is gone,
+   * or a backend older than the name — leaves the id it was logged by. The platform's settings are
+   * named as the page they live on.
+   */
+  protected targetName(entry: AuditEntry): string | null {
+    return entry.targetName || (entry.targetType === 'platform' ? this.i18n.t('nav.settings') : null);
   }
 
   protected targetTypeLabel(type: string): string {
