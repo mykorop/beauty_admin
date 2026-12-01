@@ -110,7 +110,18 @@
             </td>
             <td class="px-3 py-2 whitespace-nowrap">{{ formatTime(entry.createdAt) }}</td>
             <td class="px-3 py-2">{{ entry.adminEmail || entry.adminId }}</td>
-            <td class="px-3 py-2">{{ actionLabel(entry.action) }}</td>
+            <td class="px-3 py-2">
+              {{ actionLabel(entry.action) }}
+              <!-- The reason is what a heavy action is read for; two lines of it, the rest on hover. -->
+              @if (entry.reason; as reason) {
+                <span
+                  class="line-clamp-2 text-xs text-muted"
+                  data-testid="audit-reason"
+                  [attr.title]="reason"
+                  >{{ 'history.reason' | t: { reason } }}</span
+                >
+              }
+            </td>
             <td class="px-3 py-2">
               {{ targetTypeLabel(entry.targetType) }}
               @if (targetLink(entry); as link) {

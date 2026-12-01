@@ -179,6 +179,33 @@ test.describe('audit log screen', () => {
     await expect(page.getByTestId('audit-details')).toHaveCount(0);
   });
 
+  test('shows the reason of an action on its row, without expanding it', async ({ page, mockBackend }) => {
+    const reason = 'QA тест: прибирання після Фази 8';
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      [AUDIT]: apiOk({
+        items: [
+          auditEntry({
+            action: 'appointment.cancel',
+            changes: [{ field: 'appointments.ap1.status', before: 'BOOKED', after: 'CANCELLED' }],
+            reason,
+          }),
+          auditEntry({ auditId: 'a2', reason: null }),
+        ],
+        nextCursor: null,
+      }),
+    });
+    await signIn(page, ADMIN, '/audit-log');
+
+    const rows = page.getByTestId('audit-row');
+    await expect(rows.nth(0)).toContainText('Скасування Запису');
+    await expect(rows.nth(0).getByTestId('audit-reason')).toHaveText(`Причина: ${reason}`);
+    // The whole of it on hover, should a long one be cut short.
+    await expect(rows.nth(0).getByTestId('audit-reason')).toHaveAttribute('title', reason);
+    await expect(rows.nth(1).getByTestId('audit-reason')).toHaveCount(0);
+    await expect(page.getByTestId('audit-details')).toHaveCount(0);
+  });
+
   test('lists what a bulk action touched', async ({ page, mockBackend }) => {
     await mockBackend(ADMIN, {
       'GET /admin/me': ME,
