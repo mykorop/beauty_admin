@@ -49,7 +49,7 @@
   },
   "devDependencies": {
     "@angular/build": "^20.3.37",
-    "@angular/cli": "^20.3.41",
+    "@angular/cli": "^22.3.0",
     "@angular/compiler-cli": "^20.3.0",
     "@playwright/test": "^1.63.0",
     "@sentry/cli": "^3.8.2",
