@@ -333,6 +333,7 @@ test.describe('salon master Відсутності', () => {
     await expect(page.getByTestId('time-off-empty')).toBeVisible();
     await page.getByTestId('time-off-add').click();
     await expect(page.getByTestId('time-off-save')).toBeDisabled();
+    await expect(page.getByLabel('Вихідний або відпустка')).toBeChecked();
 
     await page.getByTestId('time-off-type-BLOCKED').check();
     await page.getByTestId('time-off-from').fill(day(9));

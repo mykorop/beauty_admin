@@ -315,9 +315,10 @@ export class TimeOffSection {
    */
   readonly changed = output<string | null>();
 
+  /** A DAY_OFF filed for several days in a row is listed as a Відпустка, so its choice says both. */
   protected readonly types = TIME_OFF_TYPES.map((value) => ({
     value,
-    key: TIME_OFF_TYPE_KEYS[value],
+    key: value === 'DAY_OFF' ? ('timeOff.type.DAY_OFF.choice' as const) : TIME_OFF_TYPE_KEYS[value],
   }));
 
   protected readonly form = new FormGroup({
