@@ -271,7 +271,8 @@ test.describe('salon master Відсутності', () => {
     await expect(page.getByTestId('time-off-row')).toHaveCount(2);
     // Two dates, one row.
     await expect(row(page, 0).getByTestId('time-off-period')).toContainText('–');
-    await expect(row(page, 0).getByTestId('time-off-type')).toHaveText('Вихідний');
+    // Two days off in a row are a Відпустка, as the business app names them.
+    await expect(row(page, 0).getByTestId('time-off-type')).toHaveText('Відпустка');
     await expect(row(page, 0).getByTestId('time-off-row-reason')).toHaveText('Conference');
     await expect(row(page, 1).getByTestId('time-off-type')).toContainText('Особливі години');
     await expect(row(page, 1).getByTestId('time-off-type')).toContainText('12:00 – 15:00');
@@ -279,7 +280,7 @@ test.describe('salon master Відсутності', () => {
 
     await page.getByTestId('language-switcher').click();
     await page.getByRole('option', { name: 'Română' }).click();
-    await expect(row(page, 0).getByTestId('time-off-type')).toHaveText('Zi liberă');
+    await expect(row(page, 0).getByTestId('time-off-type')).toHaveText('Concediu');
   });
 
   test('names a one-day Відпустка the business app filed a Відпустка, and a Вихідний beside it a Вихідний', async ({
@@ -571,7 +572,7 @@ test.describe('Журнал дій of a Робочий графік', () => {
     const timeOff = page.getByTestId('audit-details').getByTestId('history-change');
     await expect(timeOff).toContainText('Відсутність');
     await expect(timeOff).not.toContainText('0b0e7c4e');
-    await expect(timeOff).toContainText('Вихідний');
+    await expect(timeOff).toContainText('Відпустка');
     await expect(timeOff).toContainText('Conference');
   });
 

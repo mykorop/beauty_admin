@@ -78,16 +78,29 @@ describe('formatPeriod', () => {
 });
 
 describe('timeOffTypeKey', () => {
-  // The business app's «Відпустка» tab files a Відпустка of one day as a DAY_OFF it marks, since
-  // its span alone would read as a Вихідний.
-  it('names a DAY_OFF marked isVacation a Відпустка', () => {
-    expect(timeOffTypeKey({ type: 'DAY_OFF', isVacation: true })).toBe('timeOff.type.vacation');
+  const oneDay = { fromDate: '2026-10-12', toDate: '2026-10-12' };
+  const days = { fromDate: '2026-10-12', toDate: '2026-10-14' };
+
+  it('names a DAY_OFF of more than one day a Відпустка, as the business app does', () => {
+    expect(timeOffTypeKey({ type: 'DAY_OFF', ...days })).toBe('timeOff.type.vacation');
   });
 
-  it('names every other Відсутність by its type, as it always did', () => {
-    expect(timeOffTypeKey({ type: 'DAY_OFF' })).toBe('timeOff.type.DAY_OFF');
-    expect(timeOffTypeKey({ type: 'DAY_OFF', isVacation: false })).toBe('timeOff.type.DAY_OFF');
-    expect(timeOffTypeKey({ type: 'BLOCKED', isVacation: true })).toBe('timeOff.type.BLOCKED');
-    expect(timeOffTypeKey({ type: 'CUSTOM_HOURS' })).toBe('timeOff.type.CUSTOM_HOURS');
+  // The business app's «Відпустка» tab files a Відпустка of one day as a DAY_OFF it marks, since
+  // its span alone would read as a Вихідний.
+  it('names a one-day DAY_OFF marked isVacation a Відпустка', () => {
+    expect(timeOffTypeKey({ type: 'DAY_OFF', ...oneDay, isVacation: true })).toBe(
+      'timeOff.type.vacation',
+    );
+  });
+
+  it('names a one-day DAY_OFF without the mark a Вихідний, and the other types by their type', () => {
+    expect(timeOffTypeKey({ type: 'DAY_OFF', ...oneDay })).toBe('timeOff.type.DAY_OFF');
+    expect(timeOffTypeKey({ type: 'DAY_OFF', ...oneDay, isVacation: false })).toBe(
+      'timeOff.type.DAY_OFF',
+    );
+    expect(timeOffTypeKey({ type: 'BLOCKED', ...days, isVacation: true })).toBe(
+      'timeOff.type.BLOCKED',
+    );
+    expect(timeOffTypeKey({ type: 'CUSTOM_HOURS', ...days })).toBe('timeOff.type.CUSTOM_HOURS');
   });
 });

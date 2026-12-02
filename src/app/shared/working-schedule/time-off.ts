@@ -17,11 +17,15 @@ export const TIME_OFF_TYPE_KEYS: Record<TimeOffType, TranslationKey> = {
 };
 
 /**
- * How a Відсутність is named — on the tab's list and in the Журнал дій alike: by its type, except a
- * `DAY_OFF` its writer marked a Відпустка (`isVacation`).
+ * How a Відсутність is named — on the tab's list and in the Журнал дій alike — as the business app
+ * names it (its `timeOffTypeKey`): by its type, except a `DAY_OFF` that is a Відпустка, by its span
+ * (more than one day) or, for one day, by the mark the business app's Відпустка tab files it with
+ * (`isVacation`).
  */
-export function timeOffTypeKey(group: Pick<TimeOffGroup, 'type' | 'isVacation'>): TranslationKey {
-  return group.type === 'DAY_OFF' && group.isVacation
+export function timeOffTypeKey(
+  group: Pick<TimeOffGroup, 'type' | 'fromDate' | 'toDate' | 'isVacation'>,
+): TranslationKey {
+  return group.type === 'DAY_OFF' && (group.isVacation || group.fromDate !== group.toDate)
     ? 'timeOff.type.vacation'
     : TIME_OFF_TYPE_KEYS[group.type];
 }

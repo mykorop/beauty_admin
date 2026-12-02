@@ -458,7 +458,7 @@ test.describe('independent master working schedule', () => {
     await expect(page.getByTestId('calendar-day').first()).toBeVisible();
     await expect(page.getByTestId('time-off-row')).toHaveCount(1);
     await expect(page.getByTestId('time-off-row').getByTestId('time-off-type')).toHaveText(
-      'Вихідний',
+      'Відпустка',
     );
   });
 
