@@ -33,6 +33,7 @@ import {
   TIME_OFF_TYPE_KEYS,
   TIME_OFF_TYPES,
   timeOffIssue,
+  timeOffTypeKey,
 } from './time-off';
 import { formatSlots } from './week-hours';
 
@@ -348,7 +349,7 @@ export class TimeOffSection {
       period: formatPeriod(group.fromDate, group.toDate, locale),
       skipped:
         group.skippedDates?.map((date) => formatCalendarDate(date, locale)).join(', ') || null,
-      typeKey: TIME_OFF_TYPE_KEYS[group.type],
+      typeKey: timeOffTypeKey(group),
       slots:
         group.type === 'CUSTOM_HOURS' && group.slots.length > 0 ? formatSlots(group.slots) : null,
       reason: group.reason ?? null,

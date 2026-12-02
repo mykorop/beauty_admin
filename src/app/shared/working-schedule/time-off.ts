@@ -1,4 +1,8 @@
-import type { TimeOffRequest, TimeOffType } from '../../core/api/master-schedule.model';
+import type {
+  TimeOffGroup,
+  TimeOffRequest,
+  TimeOffType,
+} from '../../core/api/master-schedule.model';
 import type { TranslationKey } from '../../i18n/translations';
 
 /** The domain's ceiling of one Відсутність, in dates covered (`MAX_TIME_OFF_DAYS`). */
@@ -11,6 +15,16 @@ export const TIME_OFF_TYPE_KEYS: Record<TimeOffType, TranslationKey> = {
   CUSTOM_HOURS: 'timeOff.type.CUSTOM_HOURS',
   BLOCKED: 'timeOff.type.BLOCKED',
 };
+
+/**
+ * How a Відсутність is named — on the tab's list and in the Журнал дій alike: by its type, except a
+ * `DAY_OFF` its writer marked a Відпустка (`isVacation`).
+ */
+export function timeOffTypeKey(group: Pick<TimeOffGroup, 'type' | 'isVacation'>): TranslationKey {
+  return group.type === 'DAY_OFF' && group.isVacation
+    ? 'timeOff.type.vacation'
+    : TIME_OFF_TYPE_KEYS[group.type];
+}
 
 /** `start` / `end` — the window still worked; they only count for особливі години. */
 export type TimeOffFormValue = {

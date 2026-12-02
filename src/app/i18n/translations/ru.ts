@@ -301,6 +301,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'timeOff.type.DAY_OFF': 'Выходной',
   'timeOff.type.CUSTOM_HOURS': 'Особые часы',
   'timeOff.type.BLOCKED': 'Заблокированный промежуток',
+  'timeOff.type.vacation': 'Отпуск',
   'timeOff.skipped': 'кроме: {{dates}}',
   'timeOff.empty': 'В этом месяце Отсутствий нет.',
   'timeOff.remove': 'Удалить',

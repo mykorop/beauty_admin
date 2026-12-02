@@ -298,6 +298,7 @@ export const UK_TRANSLATIONS = {
   'timeOff.type.DAY_OFF': 'Вихідний',
   'timeOff.type.CUSTOM_HOURS': 'Особливі години',
   'timeOff.type.BLOCKED': 'Заблокований проміжок',
+  'timeOff.type.vacation': 'Відпустка',
   'timeOff.skipped': 'крім: {{dates}}',
   'timeOff.empty': 'Цього місяця Відсутностей немає.',
   'timeOff.remove': 'Видалити',

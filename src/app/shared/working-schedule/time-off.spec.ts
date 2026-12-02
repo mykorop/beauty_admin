@@ -1,4 +1,10 @@
-import { buildTimeOff, formatPeriod, timeOffIssue, type TimeOffFormValue } from './time-off';
+import {
+  buildTimeOff,
+  formatPeriod,
+  timeOffIssue,
+  timeOffTypeKey,
+  type TimeOffFormValue,
+} from './time-off';
 
 const form = (overrides: Partial<TimeOffFormValue> = {}): TimeOffFormValue => ({
   type: 'DAY_OFF',
@@ -68,5 +74,20 @@ describe('formatPeriod', () => {
   it('writes one day once and a range with both ends', () => {
     expect(formatPeriod('2026-10-12', '2026-10-12', 'en-GB')).toBe('12 Oct 2026');
     expect(formatPeriod('2026-10-12', '2026-10-14', 'en-GB')).toBe('12 Oct 2026 – 14 Oct 2026');
+  });
+});
+
+describe('timeOffTypeKey', () => {
+  // The business app's «Відпустка» tab files a Відпустка of one day as a DAY_OFF it marks, since
+  // its span alone would read as a Вихідний.
+  it('names a DAY_OFF marked isVacation a Відпустка', () => {
+    expect(timeOffTypeKey({ type: 'DAY_OFF', isVacation: true })).toBe('timeOff.type.vacation');
+  });
+
+  it('names every other Відсутність by its type, as it always did', () => {
+    expect(timeOffTypeKey({ type: 'DAY_OFF' })).toBe('timeOff.type.DAY_OFF');
+    expect(timeOffTypeKey({ type: 'DAY_OFF', isVacation: false })).toBe('timeOff.type.DAY_OFF');
+    expect(timeOffTypeKey({ type: 'BLOCKED', isVacation: true })).toBe('timeOff.type.BLOCKED');
+    expect(timeOffTypeKey({ type: 'CUSTOM_HOURS' })).toBe('timeOff.type.CUSTOM_HOURS');
   });
 });

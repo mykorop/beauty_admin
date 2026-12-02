@@ -5,7 +5,12 @@ import { TranslatePipe } from '../../i18n/translate.pipe';
 import { serviceCategoryLabel } from '../service-category';
 import { specializationLabel } from '../specialization';
 import { weekdayName } from '../weekday';
-import { formatCalendarDate, formatPeriod, TIME_OFF_TYPE_KEYS } from '../working-schedule/time-off';
+import {
+  formatCalendarDate,
+  formatPeriod,
+  TIME_OFF_TYPE_KEYS,
+  timeOffTypeKey,
+} from '../working-schedule/time-off';
 
 /**
  * What one Журнал дій entry did: the old and new value of every changed field — in full, PII
@@ -167,7 +172,7 @@ export class AuditEntryDetails {
     }
     if (isTimeOff(value)) {
       return [
-        this.i18n.t(TIME_OFF_TYPE_KEYS[value.type]),
+        this.i18n.t(timeOffTypeKey(value)),
         formatPeriod(value.fromDate, value.toDate, this.i18n.locale()),
         ...(value.slots?.length ? [this.display(value.slots)] : []),
         ...(value.reason ? [value.reason] : []),
@@ -232,6 +237,8 @@ type TimeOff = {
   toDate: string;
   slots?: Slot[];
   reason?: string;
+  /** A `DAY_OFF` the business app filed as a Відпустка; absent from rows written before it. */
+  isVacation?: boolean;
 };
 
 /** A whole Відсутність as one value — the «after» of one filed, the «before» of one removed. */

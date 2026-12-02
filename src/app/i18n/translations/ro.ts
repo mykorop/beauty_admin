@@ -301,6 +301,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'timeOff.type.DAY_OFF': 'Zi liberă',
   'timeOff.type.CUSTOM_HOURS': 'Ore speciale',
   'timeOff.type.BLOCKED': 'Interval blocat',
+  'timeOff.type.vacation': 'Concediu',
   'timeOff.skipped': 'cu excepția: {{dates}}',
   'timeOff.empty': 'Nu există Absențe în această lună.',
   'timeOff.remove': 'Șterge',

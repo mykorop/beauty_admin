@@ -73,7 +73,13 @@ type Group = Record<string, unknown> & { groupId: string };
  * current month, so dates are counted from the window it asks for: `from` is always a Monday, and
  * `day(7)` — the Monday of the grid's second week — is the venue's today.
  */
-const backend = (initial: { pattern?: (day: (offset: number) => string) => Pattern; timeOff?: boolean } = {}) => {
+const backend = (
+  initial: {
+    pattern?: (day: (offset: number) => string) => Pattern;
+    /** The Відсутності held, by their dates counted from the window read; `true` for the usual two. */
+    timeOff?: boolean | ((day: (offset: number) => string) => Group[]);
+  } = {},
+) => {
   const state = { from: '', reads: 0, pattern: null as Pattern | null, timeOff: null as Group[] | null };
   const day = (offset: number) => addDays(state.from, offset);
 
@@ -82,6 +88,9 @@ const backend = (initial: { pattern?: (day: (offset: number) => string) => Patte
     state.reads += 1;
     if (state.reads === 1) {
       state.pattern = initial.pattern?.(day) ?? null;
+    }
+    if (typeof initial.timeOff === 'function') {
+      state.timeOff ??= initial.timeOff(day);
     }
     state.timeOff ??= initial.timeOff
       ? [
@@ -271,6 +280,35 @@ test.describe('salon master Відсутності', () => {
     await page.getByTestId('language-switcher').click();
     await page.getByRole('option', { name: 'Română' }).click();
     await expect(row(page, 0).getByTestId('time-off-type')).toHaveText('Zi liberă');
+  });
+
+  test('names a one-day Відпустка the business app filed a Відпустка, and a Вихідний beside it a Вихідний', async ({
+    page,
+    mockBackend,
+  }) => {
+    const absence = (groupId: string, date: string, rest = {}) => ({
+      groupId,
+      type: 'DAY_OFF',
+      fromDate: date,
+      toDate: date,
+      slots: [],
+      createdAt: '2026-09-01T08:00:00.000Z',
+      ...rest,
+    });
+    const { routes } = backend({
+      timeOff: (day) => [absence('g1', day(8), { isVacation: true }), absence('g2', day(9))],
+    });
+    await mockBackend(ADMIN, routes());
+    await signIn(page, ADMIN, TAB);
+
+    await expect(page.getByTestId('time-off-row')).toHaveCount(2);
+    await expect(row(page, 0).getByTestId('time-off-type')).toHaveText('Відпустка');
+    await expect(row(page, 1).getByTestId('time-off-type')).toHaveText('Вихідний');
+
+    await page.getByTestId('language-switcher').click();
+    await page.getByRole('option', { name: 'Română' }).click();
+    await expect(row(page, 0).getByTestId('time-off-type')).toHaveText('Concediu');
+    await expect(row(page, 1).getByTestId('time-off-type')).toHaveText('Zi liberă');
   });
 
   test('files a Відсутність over a range of dates, and the list and the calendar follow', async ({
@@ -535,5 +573,44 @@ test.describe('Журнал дій of a Робочий графік', () => {
     await expect(timeOff).not.toContainText('0b0e7c4e');
     await expect(timeOff).toContainText('Вихідний');
     await expect(timeOff).toContainText('Conference');
+  });
+
+  test('words a one-day Відпустка the business app filed as a Відпустка, not a Вихідний', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/audit': apiOk({
+        items: [
+          {
+            auditId: 'a1',
+            adminId: 'e2e-user-sub',
+            adminEmail: ADMIN.email,
+            targetType: 'master',
+            targetId: 'm2',
+            salonId: 's1',
+            action: 'salon.master.time-off.remove',
+            createdAt: '2026-09-21T10:00:00.000Z',
+            changes: [
+              {
+                field: 'timeOff.0b0e7c4e-1111-4222-8333-444455556666',
+                before: { type: 'DAY_OFF', fromDate: '2026-10-12', toDate: '2026-10-12', slots: [], isVacation: true },
+                after: null,
+              },
+            ],
+            reason: null,
+            affected: [],
+          },
+        ],
+        nextCursor: null,
+      }),
+    });
+    await signIn(page, ADMIN, '/audit-log');
+
+    await page.getByTestId('audit-row').nth(0).click();
+    const timeOff = page.getByTestId('audit-details').getByTestId('history-change');
+    await expect(timeOff).toContainText('Відпустка');
+    await expect(timeOff).not.toContainText('Вихідний');
   });
 });

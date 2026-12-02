@@ -20,6 +20,11 @@ export type TimeOffGroup = {
   /** The window still worked — only for `CUSTOM_HOURS`. */
   slots: TimeSlot[];
   reason?: string;
+  /**
+   * A `DAY_OFF` the business app filed from its «Відпустка» tab — set where the span cannot tell it
+   * from a Вихідний (one day). Absent on every other row and from a backend that predates it.
+   */
+  isVacation?: boolean;
   createdAt: string;
 };
 
