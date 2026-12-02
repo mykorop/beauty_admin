@@ -6,12 +6,11 @@ import { Message } from 'primeng/message';
 import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
 import type { Master } from '../../core/api/masters.client';
-import { MASTER_SPECIALIZATIONS } from '../../core/api/salon-masters.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { concurrentEdit } from '../../shared/concurrent-edit';
 import { loadedCard } from '../../shared/profile-card/loaded-card';
-import { specializationLabel } from '../../shared/specialization';
+import { specializationOptions } from '../../shared/specialization';
 import { MASTER_CARD } from './master-card';
 import { buildMasterProfilePatch, toMasterProfileFormValue } from './master-profile-patch';
 
@@ -64,17 +63,10 @@ export class MasterProfileForm {
     brandColor: text([Validators.pattern(/^\s*(#[0-9a-fA-F]{6})?\s*$/)]),
   });
 
-  /**
-   * The platform's list; a stored value outside it stays selectable so the form opens valid, and
-   * reads as it was stored — worded, an English title would pose as the list's value beside it.
-   */
-  protected readonly specializationOptions = computed(() => {
-    const stored = this.profile().specialization;
-    const options = MASTER_SPECIALIZATIONS.map((value) => ({ value, label: specializationLabel(this.i18n, value) }));
-    return stored && !MASTER_SPECIALIZATIONS.some((value) => value === stored)
-      ? [...options, { value: stored, label: stored }]
-      : options;
-  });
+  /** The platform's list, and a stored value outside it as stored (`specializationOptions`). */
+  protected readonly specializationOptions = computed(() =>
+    specializationOptions(this.i18n, this.profile().specialization),
+  );
 
   /** The saved Майстер is the card's — header and every tab included — before the form closes. */
   protected readonly edit = concurrentEdit({

@@ -10,12 +10,12 @@ import { ButtonDirective } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { Select } from 'primeng/select';
-import { MASTER_SPECIALIZATIONS, type SalonMaster } from '../../core/api/salon-masters.client';
+import type { SalonMaster } from '../../core/api/salon-masters.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { concurrentEdit } from '../../shared/concurrent-edit';
 import { loadedCard } from '../../shared/profile-card/loaded-card';
-import { specializationLabel } from '../../shared/specialization';
+import { specializationOptions } from '../../shared/specialization';
 import { buildSalonMasterPatch, toSalonMasterFormValue } from './salon-master-patch';
 import { SALON_MASTER_CARD } from './salon-master-card';
 
@@ -163,17 +163,10 @@ export class SalonMasterForm {
     bookingForwardDays: new FormControl<number | null>(null, numberValidators(1, 365, /^\d+$/)),
   });
 
-  /**
-   * The platform's list; a stored value outside it stays selectable so the form opens valid, and
-   * reads as it was stored — worded, an English title would pose as the list's value beside it.
-   */
-  protected readonly specializationOptions = computed(() => {
-    const stored = this.profile().specialization;
-    const options = MASTER_SPECIALIZATIONS.map((value) => ({ value, label: specializationLabel(this.i18n, value) }));
-    return stored && !MASTER_SPECIALIZATIONS.some((value) => value === stored)
-      ? [...options, { value: stored, label: stored }]
-      : options;
-  });
+  /** The platform's list, and a stored value outside it as stored (`specializationOptions`). */
+  protected readonly specializationOptions = computed(() =>
+    specializationOptions(this.i18n, this.profile().specialization),
+  );
 
   /** The saved link is the card's — header and every tab included — before the form closes. */
   protected readonly edit = concurrentEdit({
