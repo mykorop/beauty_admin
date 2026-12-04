@@ -1,7 +1,33 @@
+# Apache settings for the panel on Hetzner Webhosting (public_html/admin, public_html/admin-dev).
+# These folders sit inside the website's public_html, but its .htaccess does not reach them:
+# everything the panel needs is in this file.
+
 RewriteEngine On
+
+# http -> https. On Hetzner the konsoleH switch (bookme.md › SSL/HTTPS › HTTPS redirect) does
+# this first; the rule keeps it if the switch is ever turned off. It also redirects a local
+# Apache served over http, so test this build over https or comment the rule out there.
+RewriteCond %{HTTPS} off
+RewriteCond %{HTTP:X-Forwarded-Proto} !https
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
 # Serve existing files and directories directly; let Angular handle other paths.
 # The original query string (including returnUrl) is preserved.
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^ index.html [L]
+
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css text/plain text/javascript application/javascript application/json image/svg+xml
+</IfModule>
+
+# index.html, fonts/, favicon.ico and licenses/ keep their names from build to build, so the
+# browser revalidates them. Angular names scripts, styles and media by their content
+# (chunk-XXXXXXXX.js, styles-XXXXXXXX.css, media/primeicons-XXXXXXXX.woff2): a new build gets
+# new names, so these may be cached for a year.
+<IfModule mod_headers.c>
+  Header set Cache-Control "no-cache"
+  <FilesMatch "-[A-Z0-9]{8}\.(js|css|woff2?|ttf|eot|svg)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+</IfModule>

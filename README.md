@@ -20,17 +20,31 @@ npm run e2e              # Playwright; starts `ng serve` in `e2e` on :4300 and `
 
 ## Hosting
 
+The panel runs on Hetzner Webhosting (konsoleH product «BOOKME HOSTING», server
+`www33.your-server.de`), since 2026-12-04:
+
+| Build | URL | Folder on the server |
+| --- | --- | --- |
+| `npm run build:prod` | https://admin.bookme.md | `public_html/admin` |
+| `npm run build` (development) | https://admin-dev.bookme.md | `public_html/admin-dev` |
+
+No host serves a staging build. How to upload over SFTP, in which order, and what to check
+afterwards: `.claude/skills/hetzner-deploy/SKILL.md`.
+
 Upload the contents of `dist/beauty-admin/browser/` to the subdomain's document root,
 including the hidden `.htaccess` file. Angular's existing `public/` asset configuration
 copies `public/.htaccess` into every build. It serves `index.html` for client-side routes
-such as `/login` and `/dashboard`, so direct links and browser reloads work.
+such as `/login` and `/dashboard`, so direct links and browser reloads work. It also redirects
+http to https, compresses responses and sets caching: content-named scripts, styles and media
+for a year, everything else revalidated. The website's `.htaccess` one folder up does not
+reach the panel's folders, so the panel needs all of this in its own file.
 
 Build it with `npm run build:prod` (or `build:staging`), not a bare `ng build`: the npm script is
 what takes the source maps out of `dist` again (see Sentry).
 
-Apache must enable `mod_rewrite` and allow these rules through `AllowOverride FileInfo`
-(or `AllowOverride All`). If nginx serves the app without Apache, configure the equivalent
-`try_files $uri $uri/ /index.html;` fallback in nginx instead.
+Apache must enable `mod_rewrite` and allow these rules through `AllowOverride FileInfo` (or
+`AllowOverride All`); compression and caching apply where `mod_deflate` and `mod_headers` are on. If nginx serves the app without Apache,
+configure the equivalent `try_files $uri $uri/ /index.html;` fallback in nginx instead.
 
 ## Environments
 
