@@ -46,6 +46,11 @@ Apache must enable `mod_rewrite` and allow these rules through `AllowOverride Fi
 `AllowOverride All`); compression and caching apply where `mod_deflate` and `mod_headers` are on. If nginx serves the app without Apache,
 configure the equivalent `try_files $uri $uri/ /index.html;` fallback in nginx instead.
 
+Search engines are kept out twice: `<meta name="robots" content="noindex, nofollow">` in
+`src/index.html`, and the same in an `X-Robots-Tag` header from `.htaccess` (`mod_headers`). Do not
+add a `robots.txt` that disallows the panel: a crawler that may not open a page never sees its
+`noindex`.
+
 ## Environments
 
 `src/environments/environment*.ts`, swapped by `fileReplacements` per build configuration
