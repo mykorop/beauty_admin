@@ -16,6 +16,7 @@ import { adminApiInterceptor } from './core/api/admin-api.interceptor';
 import { provideSentry, sentryHttpInterceptor } from './core/monitoring/sentry';
 import { PageTitleStrategy } from './i18n/page-title.strategy';
 import { providePrimeNGTexts } from './i18n/primeng-texts';
+import { KeptFocus } from './shared/kept-focus';
 import { matchesSearch } from './shared/text-search';
 import { BookMePreset } from './theme/bookme-preset';
 
@@ -49,6 +50,8 @@ export const appConfig: ApplicationConfig = {
     // `contains` is what the filter of every `p-select` asks, one option and one field at a time.
     // PrimeNG's own knows neither ș and ț nor two words in another order.
     provideAppInitializer(() => inject(FilterService).register('contains', matchesSearch)),
+    // Nothing injects it, so it is made here.
+    provideAppInitializer(() => void inject(KeptFocus)),
     // One app-wide instance: the interceptor adds to it, the root `<p-toast>` renders it.
     MessageService,
     provideSentry(),

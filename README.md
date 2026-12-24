@@ -134,6 +134,9 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
 - Clients return the payload, not the envelope: the interceptor has already unwrapped it.
 - A new page route gets a `title`, a dictionary key (a card takes its section's), for the title of the
   browser tab. No name of a Салон, a Майстер or a Клієнт goes there: titles stay in its history.
+- A button may be disabled while its request runs: `KeptFocus` (`src/app/shared/kept-focus.ts`) gives
+  it the focus back afterwards. A screen moves the focus itself only when the button goes away or
+  another control is to have it, at the latest in the render that enables the button again.
 - No component unit tests (see the spec): logic gets a Karma spec, screens get a Playwright spec.
 - The admin account and its TOTP are set up by hand — this panel can only answer a TOTP challenge,
   not enrol a device. From `bookme-backend`: `bash tools/create-admin.sh` (what it does and why:
