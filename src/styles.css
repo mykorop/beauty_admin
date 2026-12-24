@@ -418,6 +418,11 @@ body {
     white-space: normal;
     overflow-wrap: anywhere;
   }
+  /* After loading PrimeNG keeps the emptied spinner of a `[pButton]` in the button and gives it
+     `p-hidden`, a class it has no rule for: the empty element still took the gap before the text. */
+  .p-button-icon.p-hidden {
+    display: none;
+  }
   .p-toast {
     max-width: calc(100vw - 2rem);
   }
