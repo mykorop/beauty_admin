@@ -555,6 +555,8 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'activityLog.effect.result.sent': 'Отправлено',
   'activityLog.effect.result.failed': 'Не отправлено',
   'activityLog.effect.result.invalid-token': 'Недействительный токен',
+  'activityLog.effect.result.skipped': 'Пропущено',
+  'activityLog.effect.code.recipient-deleted': 'аккаунт удалён',
   'activityLog.effect.noAccount': 'без аккаунта',
   'activityLog.effect.openHistory': 'Открыть «Историю»',
   'activityLog.effect.openAuditLog': 'Открыть в Журнале действий',
@@ -591,28 +593,138 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   // Дії — за `routeKey` API Gateway; маршрут без запису тут показується як є.
   'activity.route.POST /auth/phone/send-code': 'Отправка кода на телефон',
   'activity.route.POST /auth/phone/verify-code': 'Проверка кода с телефона',
+  'activity.route.POST /auth/email-availability': 'Проверка, свободна ли почта',
+  'activity.route.POST /auth/sign-out-everywhere': 'Выход на всех устройствах',
   'activity.route.POST /client/profile': 'Создание профиля Клиента',
   'activity.route.PATCH /client/profile': 'Изменение профиля Клиента',
   'activity.route.DELETE /client/account': 'Удаление аккаунта Клиента',
+  'activity.route.POST /client/images/folder': 'Создание папки для фото Клиента',
+  'activity.route.POST /client/images/upload-signature': 'Подготовка к загрузке фото Клиента',
+  'activity.route.DELETE /client/images': 'Удаление фото Клиента',
+  'activity.route.POST /client/search': 'Поиск Салонов и Мастеров Клиентом',
   'activity.route.POST /client/appointments': 'Запись Клиента в Салон',
   'activity.route.POST /client/masters/{masterId}/appointments':
     'Запись Клиента к Независимому мастеру',
   'activity.route.PATCH /client/appointments/{appointmentId}/cancel': 'Отмена Записи Клиентом',
   'activity.route.PATCH /client/appointments/{appointmentId}/reschedule': 'Перенос Записи Клиентом',
+  'activity.route.POST /client/appointments/{appointmentId}/reschedule/available-dates':
+    'Поиск свободных дат для переноса Записи Клиентом',
+  'activity.route.POST /client/appointments/{appointmentId}/reschedule/available-slots':
+    'Поиск свободного времени для переноса Записи Клиентом',
   'activity.route.POST /client/appointments/{appointmentId}/review': 'Отзыв Клиента о Записи',
   'activity.route.POST /client/notifications/devices': 'Регистрация устройства Клиента для push',
+  'activity.route.POST /client/notifications/devices/unregister':
+    'Отмена регистрации устройства Клиента для push',
+  'activity.route.PATCH /client/notifications/{notificationId}/read':
+    'Отметка уведомления Клиента как прочитанного',
+  'activity.route.PATCH /client/notifications/read-all':
+    'Отметка всех уведомлений Клиента как прочитанных',
   'activity.route.POST /salon/register': 'Регистрация Салона',
+  'activity.route.POST /salon/salons': 'Добавление ещё одного Салона Владельцем',
+  'activity.route.DELETE /salon/salons/{salonId}': 'Удаление одного из Салонов Владельцем',
+  'activity.route.DELETE /salon/account': 'Удаление аккаунта Владельца или Администратора',
   'activity.route.PATCH /salon/profile': 'Изменение профиля Салона',
+  'activity.route.PATCH /salon/profile/information': 'Изменение данных Салона',
   'activity.route.PUT /salon/profile/hours': 'Изменение Часов работы',
+  'activity.route.PUT /salon/client-visibility': 'Изменение Видимости и Скрытых цен Салона',
+  'activity.route.PUT /salon/salons/{salonId}/notifications':
+    'Изменение уведомлений Салона для Владельца',
+  'activity.route.PUT /salon/owner-master': 'Выбор Салона, где Владелец принимает Клиентов',
+  'activity.route.POST /salon/short-link': 'Создание короткой ссылки Салона',
+  'activity.route.POST /salon/short-link/regenerate': 'Замена короткой ссылки Салона',
+  'activity.route.PUT /salon/short-link/handle': 'Изменение @handle Салона',
+  'activity.route.POST /salon/images/folder': 'Создание папки для аватаров Мастеров салона',
+  'activity.route.POST /salon/images/upload-signature': 'Подготовка к загрузке изображения Салоном',
+  'activity.route.DELETE /salon/images/{type}': 'Удаление изображения Салоном',
+  'activity.route.POST /salon/certificates': 'Добавление сертификата Салона',
+  'activity.route.PATCH /salon/certificates/{certificateId}': 'Изменение сертификата Салона',
+  'activity.route.DELETE /salon/certificates/{certificateId}': 'Удаление сертификата Салона',
+  'activity.route.DELETE /salon/certificates/{certificateId}/image':
+    'Удаление скана сертификата Салона',
+  'activity.route.POST /salon/administrators/invites': 'Приглашение Администратора',
+  'activity.route.DELETE /salon/administrators/invites/{inviteId}':
+    'Отзыв приглашения Администратора',
+  'activity.route.POST /salon/administrator-invites/{inviteId}/accept':
+    'Принятие приглашения Администратором',
+  'activity.route.PUT /salon/administrators/{adminId}/assignments/{salonId}':
+    'Назначение Администратора в Салон или изменение его прав',
+  'activity.route.DELETE /salon/administrators/{adminId}/assignments/{salonId}':
+    'Снятие Администратора с Салона',
+  'activity.route.DELETE /salon/administrator/assignments/{salonId}':
+    'Выход Администратора из Салона',
+  'activity.route.PATCH /salon/administrator/profile': 'Изменение профиля Администратора',
   'activity.route.POST /salon/services': 'Создание услуги Каталога',
   'activity.route.PATCH /salon/services/{serviceId}': 'Изменение услуги Каталога',
+  'activity.route.DELETE /salon/services/{serviceId}': 'Деактивация услуги Каталога Салоном',
+  'activity.route.POST /salon/masters/invites': 'Отправка Инвайта Мастеру',
+  'activity.route.DELETE /salon/masters/invites/{inviteId}': 'Отзыв Инвайта Салоном',
+  'activity.route.PATCH /salon/masters/{masterId}': 'Изменение данных Мастера Салоном',
+  'activity.route.DELETE /salon/masters/{masterId}':
+    'Исключение Мастера из Списка мастеров Салоном',
+  'activity.route.PUT /salon/masters/{masterId}/hours': 'Изменение недельных часов Мастера Салоном',
+  'activity.route.PUT /salon/masters/{masterId}/schedule-pattern':
+    'Изменение Ротации Мастера Салоном',
+  'activity.route.POST /salon/masters/{masterId}/time-off': 'Создание Отсутствия Мастера Салоном',
+  'activity.route.DELETE /salon/masters/{masterId}/time-off/{groupId}':
+    'Удаление Отсутствия Мастера Салоном',
+  'activity.route.PUT /salon/masters/{masterId}/delay': 'Изменение Задержки Мастера',
+  'activity.route.POST /salon/masters/{masterId}/services':
+    'Добавление Копии услуги Мастеру Салоном',
+  'activity.route.PATCH /salon/masters/{masterId}/services/{serviceId}':
+    'Изменение Копии услуги Мастера Салоном',
+  'activity.route.DELETE /salon/masters/{masterId}/services/{serviceId}':
+    'Удаление Копии услуги Мастера Салоном',
+  'activity.route.POST /salon/masters/{masterId}/commission-proposal':
+    'Предложение новой Комиссии от Салона',
+  'activity.route.DELETE /salon/masters/{masterId}/commission-proposal':
+    'Отзыв предложения Комиссии Салоном',
+  'activity.route.POST /salon/masters/{masterId}/commission-proposal/{proposalId}/accept':
+    'Принятие новой Комиссии Салоном',
+  'activity.route.POST /salon/masters/{masterId}/commission-proposal/{proposalId}/decline':
+    'Отклонение новой Комиссии Салоном',
+  'activity.route.POST /salon/masters/{masterId}/payouts': 'Фиксация выплаты Мастеру',
+  'activity.route.POST /salon/masters/{masterId}/payouts/{payoutId}/void':
+    'Аннулирование выплаты Мастеру',
+  'activity.route.POST /salon/masters/{masterId}/short-link':
+    'Создание короткой ссылки Салона на Мастера',
+  'activity.route.POST /salon/masters/{masterId}/short-link/regenerate':
+    'Замена короткой ссылки Салона на Мастера',
+  'activity.route.PUT /salon/masters/{masterId}/short-link/handle':
+    'Изменение @handle ссылки Салона на Мастера',
   'activity.route.POST /salon/appointments': 'Создание Записи Салоном',
   'activity.route.POST /salon/appointments/manual-slot': 'Ручная запись Салона',
   'activity.route.PATCH /salon/appointments/{appointmentId}': 'Изменение Записи Салоном',
   'activity.route.PATCH /salon/appointments/{appointmentId}/reschedule': 'Перенос Записи Салоном',
+  'activity.route.PUT /salon/appointments/{appointmentId}/payment':
+    'Сохранение Оплаты Записи Салоном',
+  'activity.route.DELETE /salon/appointments/{appointmentId}/payment':
+    'Отмена Оплаты Записи Салоном',
   'activity.route.POST /salon/notifications/devices': 'Регистрация устройства Салона для push',
+  'activity.route.POST /salon/notifications/devices/unregister':
+    'Отмена регистрации устройства Салона для push',
+  'activity.route.PATCH /salon/notifications/{notificationId}/read':
+    'Отметка уведомления Салона как прочитанного',
+  'activity.route.PATCH /salon/notifications/read-all':
+    'Отметка всех уведомлений Салона как прочитанных',
   'activity.route.POST /master/create-account': 'Регистрация Мастера',
+  'activity.route.DELETE /master/account': 'Удаление аккаунта Мастера',
   'activity.route.PATCH /master/profile': 'Изменение профиля Мастера',
+  'activity.route.PUT /master/client-visibility':
+    'Изменение Видимости и Скрытых цен Независимого мастера',
+  'activity.route.POST /master/short-link': 'Создание короткой ссылки Мастера',
+  'activity.route.POST /master/short-link/regenerate': 'Замена короткой ссылки Мастера',
+  'activity.route.PUT /master/short-link/handle': 'Изменение @handle Мастера',
+  'activity.route.POST /master/images/folder': 'Создание папки для фото Мастера',
+  'activity.route.POST /master/images/upload-signature':
+    'Подготовка к загрузке изображения Мастером',
+  'activity.route.DELETE /master/images/{type}': 'Удаление изображения Мастером',
+  'activity.route.POST /master/certificates': 'Добавление сертификата Мастера',
+  'activity.route.PATCH /master/certificates/{certificateId}': 'Изменение сертификата Мастера',
+  'activity.route.DELETE /master/certificates/{certificateId}': 'Удаление сертификата Мастера',
+  'activity.route.DELETE /master/certificates/{certificateId}/image':
+    'Удаление скана сертификата Мастера',
+  'activity.route.POST /master/services': 'Создание услуги Независимым мастером',
+  'activity.route.PATCH /master/services/{serviceId}': 'Изменение услуги Независимым мастером',
   'activity.route.PUT /master/hours': 'Изменение недельных часов Мастера',
   'activity.route.PUT /master/schedule-pattern': 'Изменение Ротации Мастера',
   'activity.route.POST /master/time-off': 'Создание Отсутствия Мастера',
@@ -621,8 +733,105 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'activity.route.POST /master/appointments/manual-slot': 'Ручная запись Мастера',
   'activity.route.PATCH /master/appointments/{appointmentId}': 'Изменение Записи Мастером',
   'activity.route.PATCH /master/appointments/{appointmentId}/reschedule': 'Перенос Записи Мастером',
+  'activity.route.PUT /master/appointments/{appointmentId}/payment':
+    'Сохранение Оплаты Записи Независимым мастером',
+  'activity.route.DELETE /master/appointments/{appointmentId}/payment':
+    'Отмена Оплаты Записи Независимым мастером',
   'activity.route.POST /master/invites/{inviteId}/accept': 'Принятие Инвайта Мастером',
+  'activity.route.POST /master/invites/{inviteId}/decline': 'Отклонение Инвайта Мастером',
+  'activity.route.PATCH /worker/account': 'Изменение своих данных Мастером салона',
+  'activity.route.PATCH /worker/account/hours': 'Изменение недельных часов Мастером салона',
+  'activity.route.DELETE /worker/account': 'Выход Мастера салона из Списка мастеров',
+  'activity.route.POST /worker/commission-proposal': 'Предложение новой Комиссии от Мастера салона',
+  'activity.route.DELETE /worker/commission-proposal': 'Отзыв предложения Комиссии Мастером салона',
+  'activity.route.POST /worker/commission-proposal/{proposalId}/accept':
+    'Принятие новой Комиссии Мастером салона',
+  'activity.route.POST /worker/commission-proposal/{proposalId}/decline':
+    'Отклонение новой Комиссии Мастером салона',
+  'activity.route.POST /master/payouts/{payoutId}/confirm': 'Подтверждение выплаты Мастером салона',
+  'activity.route.POST /master/payouts/{payoutId}/dispute': 'Оспаривание выплаты Мастером салона',
   'activity.route.POST /master/notifications/devices': 'Регистрация устройства Мастера для push',
+  'activity.route.POST /master/notifications/devices/unregister':
+    'Отмена регистрации устройства Мастера для push',
+  'activity.route.PATCH /master/notifications/{notificationId}/read':
+    'Отметка уведомления Мастера как прочитанного',
+  'activity.route.PATCH /master/notifications/read-all':
+    'Отметка всех уведомлений Мастера как прочитанных',
+  'activity.route.PATCH /admin/salons/{salonId}/profile':
+    'Изменение профиля Салона Администратором платформы',
+  'activity.route.PUT /admin/salons/{salonId}/hours':
+    'Изменение Часов работы Администратором платформы',
+  'activity.route.POST /admin/salons/{salonId}/block': 'Блокировка Салона',
+  'activity.route.POST /admin/salons/{salonId}/unblock': 'Снятие Блокировки Салона',
+  'activity.route.PUT /admin/salons/{salonId}/sms-notifications':
+    'Изменение SMS-уведомлений клиентам',
+  'activity.route.DELETE /admin/salons/{salonId}/images':
+    'Удаление фото Салона Администратором платформы',
+  'activity.route.DELETE /admin/salons/{salonId}/certificates/{certificateId}':
+    'Удаление сертификата Салона Администратором платформы',
+  'activity.route.POST /admin/salons/{salonId}/services':
+    'Создание услуги Каталога Администратором платформы',
+  'activity.route.PATCH /admin/salons/{salonId}/services/{serviceId}':
+    'Изменение услуги Каталога Администратором платформы',
+  'activity.route.DELETE /admin/salons/{salonId}/services/{serviceId}':
+    'Деактивация услуги Каталога Администратором платформы',
+  'activity.route.PATCH /admin/salons/{salonId}/masters/{masterId}':
+    'Изменение данных Мастера салона Администратором платформы',
+  'activity.route.DELETE /admin/salons/{salonId}/masters/{masterId}':
+    'Исключение Мастера из Списка мастеров Администратором платформы',
+  'activity.route.PUT /admin/salons/{salonId}/masters/{masterId}/hours':
+    'Изменение недельных часов Мастера салона Администратором платформы',
+  'activity.route.PUT /admin/salons/{salonId}/masters/{masterId}/schedule-pattern':
+    'Изменение Ротации Мастера салона Администратором платформы',
+  'activity.route.POST /admin/salons/{salonId}/masters/{masterId}/time-off':
+    'Создание Отсутствия Мастера салона Администратором платформы',
+  'activity.route.DELETE /admin/salons/{salonId}/masters/{masterId}/time-off/{groupId}':
+    'Удаление Отсутствия Мастера салона Администратором платформы',
+  'activity.route.POST /admin/salons/{salonId}/masters/{masterId}/services':
+    'Добавление Копии услуги Мастеру Администратором платформы',
+  'activity.route.PATCH /admin/salons/{salonId}/masters/{masterId}/services/{serviceId}':
+    'Изменение Копии услуги Мастера Администратором платформы',
+  'activity.route.DELETE /admin/salons/{salonId}/masters/{masterId}/services/{serviceId}':
+    'Удаление Копии услуги Мастера Администратором платформы',
+  'activity.route.PATCH /admin/masters/{masterId}':
+    'Изменение профиля Мастера Администратором платформы',
+  'activity.route.POST /admin/masters/{masterId}/block': 'Блокировка Мастера',
+  'activity.route.POST /admin/masters/{masterId}/unblock': 'Снятие Блокировки Мастера',
+  'activity.route.DELETE /admin/masters/{masterId}/avatar':
+    'Удаление аватара Мастера Администратором платформы',
+  'activity.route.DELETE /admin/masters/{masterId}/images':
+    'Удаление фото Мастера Администратором платформы',
+  'activity.route.DELETE /admin/masters/{masterId}/certificates/{certificateId}':
+    'Удаление сертификата Мастера Администратором платформы',
+  'activity.route.POST /admin/masters/{masterId}/services':
+    'Создание услуги Независимого мастера Администратором платформы',
+  'activity.route.PATCH /admin/masters/{masterId}/services/{serviceId}':
+    'Изменение услуги Независимого мастера Администратором платформы',
+  'activity.route.DELETE /admin/masters/{masterId}/services/{serviceId}':
+    'Деактивация услуги Независимого мастера Администратором платформы',
+  'activity.route.PUT /admin/masters/{masterId}/hours':
+    'Изменение недельных часов Независимого мастера Администратором платформы',
+  'activity.route.PUT /admin/masters/{masterId}/schedule-pattern':
+    'Изменение Ротации Независимого мастера Администратором платформы',
+  'activity.route.POST /admin/masters/{masterId}/time-off':
+    'Создание Отсутствия Независимого мастера Администратором платформы',
+  'activity.route.DELETE /admin/masters/{masterId}/time-off/{groupId}':
+    'Удаление Отсутствия Независимого мастера Администратором платформы',
+  'activity.route.PATCH /admin/appointments/{appointmentId}':
+    'Изменение статуса Записи Администратором платформы',
+  'activity.route.PATCH /admin/appointments/{appointmentId}/reschedule':
+    'Перенос Записи Администратором платформы',
+  'activity.route.POST /admin/salons/{salonId}/appointments/cancel-upcoming':
+    'Массовая отмена Записей Салона',
+  'activity.route.POST /admin/masters/{masterId}/appointments/cancel-upcoming':
+    'Массовая отмена Записей Независимого мастера',
+  'activity.route.POST /admin/appointments/day': 'Сбор Записей платформы за день',
+  'activity.route.POST /admin/reviews/{reviewId}/hide': 'Скрытие отзыва',
+  'activity.route.POST /admin/reviews/{reviewId}/unhide': 'Возврат отзыва',
+  'activity.route.POST /admin/clients/{clientId}/block': 'Блокировка Клиента',
+  'activity.route.POST /admin/clients/{clientId}/unblock': 'Снятие Блокировки Клиента',
+  'activity.route.PUT /admin/settings/ukrainian-phones': 'Изменение настройки «Украинские номера»',
+  'activity.route.POST /admin/stats/detailed': 'Подсчёт Детальной статистики',
   // Cognito-тригери — за власною назвою дії, не за маршрутом.
   'activity.route.auth.sign-up': 'Регистрация аккаунта',
   'activity.route.auth.code-sent': 'Отправка кода на почту',

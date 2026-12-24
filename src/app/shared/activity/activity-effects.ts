@@ -9,14 +9,18 @@ import { activityRoleLabel } from './activity-wording';
  * words an entry as the screen does.
  */
 
-/** How a delivery's tag is coloured: `secondary` for a result the panel does not know yet. */
+/** How a delivery's tag is coloured: `secondary` for one never tried, or a result not known yet. */
 export type EffectSeverity = 'success' | 'danger' | 'warn' | 'secondary';
 
 const RESULT_SEVERITY: Partial<Record<string, EffectSeverity>> = {
   sent: 'success',
   failed: 'danger',
   'invalid-token': 'warn',
+  skipped: 'secondary',
 };
+
+/** Why a delivery did not go: in words, or — not `worded` — as whoever said no named it. */
+type EffectCode = { text: string; worded: boolean };
 
 /** One effect, worded: a try to deliver, or a Журнал дій row the request wrote. */
 export type EffectLine =
@@ -28,8 +32,7 @@ export type EffectLine =
       recipient: { id: string; role: string | null; link: string[] | null } | null;
       result: string;
       severity: EffectSeverity;
-      /** Why it did not go, as whoever said no named it. */
-      code: string | null;
+      code: EffectCode | null;
     }
   | {
       kind: 'audit';
@@ -78,6 +81,11 @@ function lineOf(i18n: I18nService, effect: ActivityEffect, createdAt: string): E
     },
     result: worded(i18n, `activityLog.effect.result.${effect.result}`, effect.result),
     severity: RESULT_SEVERITY[effect.result] ?? 'secondary',
-    code: effect.code ?? null,
+    code: effect.code ? codeOf(i18n, effect.code) : null,
   };
+}
+
+function codeOf(i18n: I18nService, code: string): EffectCode {
+  const words = i18n.optional(`activityLog.effect.code.${code}`);
+  return { text: words ?? code, worded: words !== null };
 }

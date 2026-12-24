@@ -32,14 +32,14 @@ export type ActivityRecipient = { id: string; role: string | null };
  * One try to deliver something a request caused: a push to one device, an SMS, an email. `recipient`
  * is the account it went to — `role` `null` where the sender did not know it — and `null` for none
  * (an SMS to a walk-in's number, an invitation to an address no account holds); never a device,
- * number or address. `result` — `sent`, `failed`, or `invalid-token` (FCM no longer knows the
- * device); `code` — why not, in the words of whoever said no (`UNREGISTERED`, `rate-limited`,
- * `MessageRejected`).
+ * number or address. `result` — `sent`, `failed`, `invalid-token` (FCM no longer knows the device),
+ * or `skipped` (never tried); `code` — why not, in the words of whoever said no (`UNREGISTERED`,
+ * `rate-limited`, `MessageRejected`), or `recipient-deleted`, the backend's own for `skipped`.
  */
 export type ActivityDeliveryEffect = {
   kind: 'push' | 'sms' | 'email';
   recipient: ActivityRecipient | null;
-  result: 'sent' | 'failed' | 'invalid-token';
+  result: 'sent' | 'failed' | 'invalid-token' | 'skipped';
   code?: string;
 };
 

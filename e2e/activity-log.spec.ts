@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { apiError, apiOk, holdResponse, type MockResponse } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
 import { answerSentryPages, SENTRY_ORG } from './fixtures/sentry-ingest';
@@ -32,6 +33,13 @@ const entry = (overrides: Record<string, unknown> = {}) => ({
 
 const pageOf = (items: unknown[], nextCursor: string | null = null): MockResponse =>
   apiOk({ items, nextCursor });
+
+/** Switches the interface; the list must be gone before the next switch opens it again. */
+const chooseLanguage = async (page: Page, name: string): Promise<void> => {
+  await page.getByTestId('language-switcher').click();
+  await page.getByRole('option', { name }).click();
+  await expect(page.getByRole('option')).toHaveCount(0);
+};
 
 test.describe('activity log screen', () => {
   // The log runs on the platform's clock, wherever the browser is.
@@ -216,18 +224,38 @@ test.describe('activity log screen', () => {
   test('words the action in the language of the interface', async ({ page, mockBackend }) => {
     await mockBackend(ADMIN, {
       'GET /admin/me': ME,
-      [ACTIVITY]: pageOf([entry()]),
+      [ACTIVITY]: pageOf([
+        entry(),
+        // What every app sends on a sign-out.
+        entry({
+          activityId: 'act-2',
+          route: 'POST /client/notifications/devices/unregister',
+          pathParams: {},
+        }),
+      ]),
     });
     await signIn(page, ADMIN, '/activity-log');
     const action = page.getByTestId('activity-action');
-    await expect(action).toHaveText('Скасування Запису Клієнтом');
+    await expect(action).toHaveText([
+      'Скасування Запису Клієнтом',
+      'Скасування реєстрації пристрою Клієнта для push',
+    ]);
 
-    await page.getByTestId('language-switcher').click();
-    await page.getByRole('option', { name: 'Română' }).click();
+    await chooseLanguage(page, 'Română');
 
-    await expect(action).toHaveText('Anularea Programării de către Client');
-    await expect(page.getByTestId('activity-actor')).toContainText('Client');
-    await expect(page.getByTestId('activity-outcome')).toContainText('Succes');
+    await expect(action).toHaveText([
+      'Anularea Programării de către Client',
+      'Anularea înregistrării dispozitivului Clientului pentru push',
+    ]);
+    await expect(page.getByTestId('activity-actor').first()).toContainText('Client');
+    await expect(page.getByTestId('activity-outcome').first()).toContainText('Succes');
+
+    await chooseLanguage(page, 'Русский');
+
+    await expect(action).toHaveText([
+      'Отмена Записи Клиентом',
+      'Отмена регистрации устройства Клиента для push',
+    ]);
   });
 
   test('words an account’s sign-up and a code Cognito sent, with what Cognito sent it for and the address’s domain', async ({
@@ -305,15 +333,13 @@ test.describe('activity log screen', () => {
     await page.getByRole('option', { name: 'Реєстрація акаунта' }).click();
     await expect.poll(() => Object.fromEntries(seen.at(-1)!)).toEqual({ service: 'cognito', route: 'auth.sign-up' });
 
-    await page.getByTestId('language-switcher').click();
-    await page.getByRole('option', { name: 'Română' }).click();
+    await chooseLanguage(page, 'Română');
     await expect(action(0)).toContainText('Trimiterea codului pe email');
     await expect(trigger(0)).toHaveText('Resetarea parolei');
     await expect(action(1)).toContainText('Înregistrarea contului');
     await expect(page.getByTestId('activity-filter-service')).toContainText('Înregistrare și coduri');
 
-    await page.getByTestId('language-switcher').click();
-    await page.getByRole('option', { name: 'Русский' }).click();
+    await chooseLanguage(page, 'Русский');
     await expect(action(0)).toContainText('Отправка кода на почту');
     await expect(trigger(0)).toHaveText('Сброс пароля');
     await expect(action(1)).toContainText('Регистрация аккаунта');
@@ -990,6 +1016,51 @@ test.describe('activity log screen', () => {
     await toggle(3).click();
     await expect(details.getByTestId('activity-request-id')).toHaveText('req-1');
     await expect(details.getByTestId('activity-effects')).toHaveCount(0);
+  });
+
+  test('words a push not sent to a deleted account, and why, in the language of the interface', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      [ACTIVITY]: pageOf([
+        entry({
+          effects: [
+            {
+              kind: 'push',
+              recipient: { id: 'client-1', role: 'client' },
+              result: 'skipped',
+              code: 'recipient-deleted',
+            },
+            {
+              kind: 'push',
+              recipient: { id: 'owner-1', role: 'salon' },
+              result: 'invalid-token',
+              code: 'UNREGISTERED',
+            },
+          ],
+        }),
+      ]),
+    });
+    await signIn(page, ADMIN, '/activity-log');
+    await page.getByTestId('activity-row-toggle').click();
+    const result = page.getByTestId('activity-effect-result');
+    const code = page.getByTestId('activity-effect-code');
+
+    await expect(result).toHaveText(['Пропущено', 'Недійсний токен']);
+    await expect(code).toHaveText(['акаунт видалено', 'UNREGISTERED']);
+    // Words stand in the ordinary type; what FCM, the SMS gateway or SES said, in the code's.
+    await expect(code.nth(0)).not.toHaveClass(/font-mono/);
+    await expect(code.nth(1)).toHaveClass(/font-mono/);
+
+    await chooseLanguage(page, 'Русский');
+    await expect(result.nth(0)).toHaveText('Пропущено');
+    await expect(code).toHaveText(['аккаунт удалён', 'UNREGISTERED']);
+
+    await chooseLanguage(page, 'Română');
+    await expect(result.nth(0)).toHaveText('Omis');
+    await expect(code).toHaveText(['cont șters', 'UNREGISTERED']);
   });
 
   test('expands a row into its trace and its event in Sentry, each where the entry has one, opening in a new tab', async ({

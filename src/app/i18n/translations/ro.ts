@@ -558,6 +558,8 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'activityLog.effect.result.sent': 'Trimis',
   'activityLog.effect.result.failed': 'Netrimis',
   'activityLog.effect.result.invalid-token': 'Token nevalid',
+  'activityLog.effect.result.skipped': 'Omis',
+  'activityLog.effect.code.recipient-deleted': 'cont șters',
   'activityLog.effect.noAccount': 'fără cont',
   'activityLog.effect.openHistory': 'Deschide «Istoric»',
   'activityLog.effect.openAuditLog': 'Deschide în Jurnalul de acțiuni',
@@ -594,9 +596,16 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   // Дії — за `routeKey` API Gateway; маршрут без запису тут показується як є.
   'activity.route.POST /auth/phone/send-code': 'Trimiterea codului pe telefon',
   'activity.route.POST /auth/phone/verify-code': 'Verificarea codului de pe telefon',
+  'activity.route.POST /auth/email-availability': 'Verificarea disponibilității emailului',
+  'activity.route.POST /auth/sign-out-everywhere': 'Deconectarea de pe toate dispozitivele',
   'activity.route.POST /client/profile': 'Crearea profilului Clientului',
   'activity.route.PATCH /client/profile': 'Modificarea profilului Clientului',
   'activity.route.DELETE /client/account': 'Ștergerea contului Clientului',
+  'activity.route.POST /client/images/folder': 'Crearea dosarului pentru fotografiile Clientului',
+  'activity.route.POST /client/images/upload-signature':
+    'Pregătirea încărcării unei fotografii a Clientului',
+  'activity.route.DELETE /client/images': 'Ștergerea unei fotografii a Clientului',
+  'activity.route.POST /client/search': 'Căutarea Saloanelor și a Maeștrilor de către Client',
   'activity.route.POST /client/appointments': 'Programarea Clientului la Salon',
   'activity.route.POST /client/masters/{masterId}/appointments':
     'Programarea Clientului la Maestrul independent',
@@ -604,25 +613,143 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
     'Anularea Programării de către Client',
   'activity.route.PATCH /client/appointments/{appointmentId}/reschedule':
     'Reprogramarea de către Client',
+  'activity.route.POST /client/appointments/{appointmentId}/reschedule/available-dates':
+    'Căutarea datelor libere pentru reprogramarea de către Client',
+  'activity.route.POST /client/appointments/{appointmentId}/reschedule/available-slots':
+    'Căutarea orelor libere pentru reprogramarea de către Client',
   'activity.route.POST /client/appointments/{appointmentId}/review':
     'Recenzia Clientului despre Programare',
   'activity.route.POST /client/notifications/devices':
     'Înregistrarea dispozitivului Clientului pentru push',
+  'activity.route.POST /client/notifications/devices/unregister':
+    'Anularea înregistrării dispozitivului Clientului pentru push',
+  'activity.route.PATCH /client/notifications/{notificationId}/read':
+    'Marcarea unei notificări a Clientului ca citită',
+  'activity.route.PATCH /client/notifications/read-all':
+    'Marcarea tuturor notificărilor Clientului ca citite',
   'activity.route.POST /salon/register': 'Înregistrarea Salonului',
+  'activity.route.POST /salon/salons': 'Adăugarea unui alt Salon de către Proprietar',
+  'activity.route.DELETE /salon/salons/{salonId}':
+    'Ștergerea unuia dintre Saloane de către Proprietar',
+  'activity.route.DELETE /salon/account':
+    'Ștergerea contului Proprietarului sau al Administratorului',
   'activity.route.PATCH /salon/profile': 'Modificarea profilului Salonului',
+  'activity.route.PATCH /salon/profile/information': 'Modificarea datelor Salonului',
   'activity.route.PUT /salon/profile/hours': 'Modificarea Programului de lucru',
+  'activity.route.PUT /salon/client-visibility':
+    'Modificarea Vizibilității și a Prețurilor ascunse ale Salonului',
+  'activity.route.PUT /salon/salons/{salonId}/notifications':
+    'Modificarea notificărilor Salonului pentru Proprietar',
+  'activity.route.PUT /salon/owner-master':
+    'Alegerea Salonului în care Proprietarul primește Clienți',
+  'activity.route.POST /salon/short-link': 'Crearea linkului scurt al Salonului',
+  'activity.route.POST /salon/short-link/regenerate': 'Înlocuirea linkului scurt al Salonului',
+  'activity.route.PUT /salon/short-link/handle': 'Modificarea @handle-ului Salonului',
+  'activity.route.POST /salon/images/folder':
+    'Crearea dosarului pentru avatarele Maeștrilor salonului',
+  'activity.route.POST /salon/images/upload-signature':
+    'Pregătirea încărcării unei imagini de către Salon',
+  'activity.route.DELETE /salon/images/{type}': 'Ștergerea unei imagini de către Salon',
+  'activity.route.POST /salon/certificates': 'Adăugarea unui certificat al Salonului',
+  'activity.route.PATCH /salon/certificates/{certificateId}':
+    'Modificarea unui certificat al Salonului',
+  'activity.route.DELETE /salon/certificates/{certificateId}':
+    'Ștergerea unui certificat al Salonului',
+  'activity.route.DELETE /salon/certificates/{certificateId}/image':
+    'Ștergerea scanului unui certificat al Salonului',
+  'activity.route.POST /salon/administrators/invites': 'Invitarea unui Administrator',
+  'activity.route.DELETE /salon/administrators/invites/{inviteId}':
+    'Retragerea invitației unui Administrator',
+  'activity.route.POST /salon/administrator-invites/{inviteId}/accept':
+    'Acceptarea invitației de către Administrator',
+  'activity.route.PUT /salon/administrators/{adminId}/assignments/{salonId}':
+    'Atribuirea Administratorului la Salon sau modificarea drepturilor lui',
+  'activity.route.DELETE /salon/administrators/{adminId}/assignments/{salonId}':
+    'Retragerea Administratorului din Salon',
+  'activity.route.DELETE /salon/administrator/assignments/{salonId}':
+    'Plecarea Administratorului din Salon',
+  'activity.route.PATCH /salon/administrator/profile': 'Modificarea profilului Administratorului',
   'activity.route.POST /salon/services': 'Crearea unui serviciu din Catalog',
   'activity.route.PATCH /salon/services/{serviceId}': 'Modificarea unui serviciu din Catalog',
+  'activity.route.DELETE /salon/services/{serviceId}':
+    'Dezactivarea unui serviciu din Catalog de către Salon',
+  'activity.route.POST /salon/masters/invites': 'Trimiterea unei Invitații Maestrului',
+  'activity.route.DELETE /salon/masters/invites/{inviteId}': 'Retragerea Invitației de către Salon',
+  'activity.route.PATCH /salon/masters/{masterId}': 'Modificarea datelor Maestrului de către Salon',
+  'activity.route.DELETE /salon/masters/{masterId}':
+    'Excluderea Maestrului din Lista maeștrilor de către Salon',
+  'activity.route.PUT /salon/masters/{masterId}/hours':
+    'Modificarea orelor săptămânale ale Maestrului de către Salon',
+  'activity.route.PUT /salon/masters/{masterId}/schedule-pattern':
+    'Modificarea Rotației Maestrului de către Salon',
+  'activity.route.POST /salon/masters/{masterId}/time-off':
+    'Crearea Absenței Maestrului de către Salon',
+  'activity.route.DELETE /salon/masters/{masterId}/time-off/{groupId}':
+    'Ștergerea Absenței Maestrului de către Salon',
+  'activity.route.PUT /salon/masters/{masterId}/delay': 'Modificarea Întârzierii Maestrului',
+  'activity.route.POST /salon/masters/{masterId}/services':
+    'Adăugarea unei Copii de serviciu Maestrului de către Salon',
+  'activity.route.PATCH /salon/masters/{masterId}/services/{serviceId}':
+    'Modificarea Copiei de serviciu a Maestrului de către Salon',
+  'activity.route.DELETE /salon/masters/{masterId}/services/{serviceId}':
+    'Eliminarea Copiei de serviciu a Maestrului de către Salon',
+  'activity.route.POST /salon/masters/{masterId}/commission-proposal':
+    'Propunerea unui Comision nou de către Salon',
+  'activity.route.DELETE /salon/masters/{masterId}/commission-proposal':
+    'Retragerea propunerii de Comision de către Salon',
+  'activity.route.POST /salon/masters/{masterId}/commission-proposal/{proposalId}/accept':
+    'Acceptarea Comisionului nou de către Salon',
+  'activity.route.POST /salon/masters/{masterId}/commission-proposal/{proposalId}/decline':
+    'Respingerea Comisionului nou de către Salon',
+  'activity.route.POST /salon/masters/{masterId}/payouts': 'Înregistrarea unei plăți către Maestru',
+  'activity.route.POST /salon/masters/{masterId}/payouts/{payoutId}/void':
+    'Anularea unei plăți către Maestru',
+  'activity.route.POST /salon/masters/{masterId}/short-link':
+    'Crearea linkului scurt al Salonului către Maestru',
+  'activity.route.POST /salon/masters/{masterId}/short-link/regenerate':
+    'Înlocuirea linkului scurt al Salonului către Maestru',
+  'activity.route.PUT /salon/masters/{masterId}/short-link/handle':
+    'Modificarea @handle-ului din linkul Salonului către Maestru',
   'activity.route.POST /salon/appointments': 'Crearea unei Programări de către Salon',
   'activity.route.POST /salon/appointments/manual-slot': 'Programare manuală a Salonului',
   'activity.route.PATCH /salon/appointments/{appointmentId}':
     'Modificarea Programării de către Salon',
   'activity.route.PATCH /salon/appointments/{appointmentId}/reschedule':
     'Reprogramarea de către Salon',
+  'activity.route.PUT /salon/appointments/{appointmentId}/payment':
+    'Înregistrarea Plății Programării de către Salon',
+  'activity.route.DELETE /salon/appointments/{appointmentId}/payment':
+    'Anularea Plății Programării de către Salon',
   'activity.route.POST /salon/notifications/devices':
     'Înregistrarea dispozitivului Salonului pentru push',
+  'activity.route.POST /salon/notifications/devices/unregister':
+    'Anularea înregistrării dispozitivului Salonului pentru push',
+  'activity.route.PATCH /salon/notifications/{notificationId}/read':
+    'Marcarea unei notificări a Salonului ca citită',
+  'activity.route.PATCH /salon/notifications/read-all':
+    'Marcarea tuturor notificărilor Salonului ca citite',
   'activity.route.POST /master/create-account': 'Înregistrarea Maestrului',
+  'activity.route.DELETE /master/account': 'Ștergerea contului Maestrului',
   'activity.route.PATCH /master/profile': 'Modificarea profilului Maestrului',
+  'activity.route.PUT /master/client-visibility':
+    'Modificarea Vizibilității și a Prețurilor ascunse ale Maestrului independent',
+  'activity.route.POST /master/short-link': 'Crearea linkului scurt al Maestrului',
+  'activity.route.POST /master/short-link/regenerate': 'Înlocuirea linkului scurt al Maestrului',
+  'activity.route.PUT /master/short-link/handle': 'Modificarea @handle-ului Maestrului',
+  'activity.route.POST /master/images/folder': 'Crearea dosarului pentru fotografiile Maestrului',
+  'activity.route.POST /master/images/upload-signature':
+    'Pregătirea încărcării unei imagini de către Maestru',
+  'activity.route.DELETE /master/images/{type}': 'Ștergerea unei imagini de către Maestru',
+  'activity.route.POST /master/certificates': 'Adăugarea unui certificat al Maestrului',
+  'activity.route.PATCH /master/certificates/{certificateId}':
+    'Modificarea unui certificat al Maestrului',
+  'activity.route.DELETE /master/certificates/{certificateId}':
+    'Ștergerea unui certificat al Maestrului',
+  'activity.route.DELETE /master/certificates/{certificateId}/image':
+    'Ștergerea scanului unui certificat al Maestrului',
+  'activity.route.POST /master/services': 'Crearea unui serviciu de către Maestrul independent',
+  'activity.route.PATCH /master/services/{serviceId}':
+    'Modificarea unui serviciu de către Maestrul independent',
   'activity.route.PUT /master/hours': 'Modificarea orelor săptămânale ale Maestrului',
   'activity.route.PUT /master/schedule-pattern': 'Modificarea Rotației Maestrului',
   'activity.route.POST /master/time-off': 'Crearea Absenței Maestrului',
@@ -633,9 +760,112 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
     'Modificarea Programării de către Maestru',
   'activity.route.PATCH /master/appointments/{appointmentId}/reschedule':
     'Reprogramarea de către Maestru',
+  'activity.route.PUT /master/appointments/{appointmentId}/payment':
+    'Înregistrarea Plății Programării de către Maestrul independent',
+  'activity.route.DELETE /master/appointments/{appointmentId}/payment':
+    'Anularea Plății Programării de către Maestrul independent',
   'activity.route.POST /master/invites/{inviteId}/accept': 'Acceptarea Invitației de către Maestru',
+  'activity.route.POST /master/invites/{inviteId}/decline':
+    'Respingerea Invitației de către Maestru',
+  'activity.route.PATCH /worker/account': 'Modificarea propriilor date de către Maestrul salonului',
+  'activity.route.PATCH /worker/account/hours':
+    'Modificarea orelor săptămânale de către Maestrul salonului',
+  'activity.route.DELETE /worker/account': 'Plecarea Maestrului salonului din Lista maeștrilor',
+  'activity.route.POST /worker/commission-proposal':
+    'Propunerea unui Comision nou de către Maestrul salonului',
+  'activity.route.DELETE /worker/commission-proposal':
+    'Retragerea propunerii de Comision de către Maestrul salonului',
+  'activity.route.POST /worker/commission-proposal/{proposalId}/accept':
+    'Acceptarea Comisionului nou de către Maestrul salonului',
+  'activity.route.POST /worker/commission-proposal/{proposalId}/decline':
+    'Respingerea Comisionului nou de către Maestrul salonului',
+  'activity.route.POST /master/payouts/{payoutId}/confirm':
+    'Confirmarea unei plăți de către Maestrul salonului',
+  'activity.route.POST /master/payouts/{payoutId}/dispute':
+    'Contestarea unei plăți de către Maestrul salonului',
   'activity.route.POST /master/notifications/devices':
     'Înregistrarea dispozitivului Maestrului pentru push',
+  'activity.route.POST /master/notifications/devices/unregister':
+    'Anularea înregistrării dispozitivului Maestrului pentru push',
+  'activity.route.PATCH /master/notifications/{notificationId}/read':
+    'Marcarea unei notificări a Maestrului ca citită',
+  'activity.route.PATCH /master/notifications/read-all':
+    'Marcarea tuturor notificărilor Maestrului ca citite',
+  'activity.route.PATCH /admin/salons/{salonId}/profile':
+    'Modificarea profilului Salonului de către Administratorul platformei',
+  'activity.route.PUT /admin/salons/{salonId}/hours':
+    'Modificarea Programului de lucru de către Administratorul platformei',
+  'activity.route.POST /admin/salons/{salonId}/block': 'Blocarea Salonului',
+  'activity.route.POST /admin/salons/{salonId}/unblock': 'Deblocarea Salonului',
+  'activity.route.PUT /admin/salons/{salonId}/sms-notifications':
+    'Modificarea notificărilor SMS pentru clienți',
+  'activity.route.DELETE /admin/salons/{salonId}/images':
+    'Ștergerea unei fotografii a Salonului de către Administratorul platformei',
+  'activity.route.DELETE /admin/salons/{salonId}/certificates/{certificateId}':
+    'Ștergerea unui certificat al Salonului de către Administratorul platformei',
+  'activity.route.POST /admin/salons/{salonId}/services':
+    'Crearea unui serviciu din Catalog de către Administratorul platformei',
+  'activity.route.PATCH /admin/salons/{salonId}/services/{serviceId}':
+    'Modificarea unui serviciu din Catalog de către Administratorul platformei',
+  'activity.route.DELETE /admin/salons/{salonId}/services/{serviceId}':
+    'Dezactivarea unui serviciu din Catalog de către Administratorul platformei',
+  'activity.route.PATCH /admin/salons/{salonId}/masters/{masterId}':
+    'Modificarea datelor Maestrului salonului de către Administratorul platformei',
+  'activity.route.DELETE /admin/salons/{salonId}/masters/{masterId}':
+    'Excluderea Maestrului din Lista maeștrilor de către Administratorul platformei',
+  'activity.route.PUT /admin/salons/{salonId}/masters/{masterId}/hours':
+    'Modificarea orelor săptămânale ale Maestrului salonului de către Administratorul platformei',
+  'activity.route.PUT /admin/salons/{salonId}/masters/{masterId}/schedule-pattern':
+    'Modificarea Rotației Maestrului salonului de către Administratorul platformei',
+  'activity.route.POST /admin/salons/{salonId}/masters/{masterId}/time-off':
+    'Crearea Absenței Maestrului salonului de către Administratorul platformei',
+  'activity.route.DELETE /admin/salons/{salonId}/masters/{masterId}/time-off/{groupId}':
+    'Ștergerea Absenței Maestrului salonului de către Administratorul platformei',
+  'activity.route.POST /admin/salons/{salonId}/masters/{masterId}/services':
+    'Adăugarea unei Copii de serviciu Maestrului de către Administratorul platformei',
+  'activity.route.PATCH /admin/salons/{salonId}/masters/{masterId}/services/{serviceId}':
+    'Modificarea Copiei de serviciu a Maestrului de către Administratorul platformei',
+  'activity.route.DELETE /admin/salons/{salonId}/masters/{masterId}/services/{serviceId}':
+    'Eliminarea Copiei de serviciu a Maestrului de către Administratorul platformei',
+  'activity.route.PATCH /admin/masters/{masterId}':
+    'Modificarea profilului Maestrului de către Administratorul platformei',
+  'activity.route.POST /admin/masters/{masterId}/block': 'Blocarea Maestrului',
+  'activity.route.POST /admin/masters/{masterId}/unblock': 'Deblocarea Maestrului',
+  'activity.route.DELETE /admin/masters/{masterId}/avatar':
+    'Ștergerea avatarului Maestrului de către Administratorul platformei',
+  'activity.route.DELETE /admin/masters/{masterId}/images':
+    'Ștergerea unei fotografii a Maestrului de către Administratorul platformei',
+  'activity.route.DELETE /admin/masters/{masterId}/certificates/{certificateId}':
+    'Ștergerea unui certificat al Maestrului de către Administratorul platformei',
+  'activity.route.POST /admin/masters/{masterId}/services':
+    'Crearea serviciului Maestrului independent de către Administratorul platformei',
+  'activity.route.PATCH /admin/masters/{masterId}/services/{serviceId}':
+    'Modificarea serviciului Maestrului independent de către Administratorul platformei',
+  'activity.route.DELETE /admin/masters/{masterId}/services/{serviceId}':
+    'Dezactivarea serviciului Maestrului independent de către Administratorul platformei',
+  'activity.route.PUT /admin/masters/{masterId}/hours':
+    'Modificarea orelor săptămânale ale Maestrului independent de către Administratorul platformei',
+  'activity.route.PUT /admin/masters/{masterId}/schedule-pattern':
+    'Modificarea Rotației Maestrului independent de către Administratorul platformei',
+  'activity.route.POST /admin/masters/{masterId}/time-off':
+    'Crearea Absenței Maestrului independent de către Administratorul platformei',
+  'activity.route.DELETE /admin/masters/{masterId}/time-off/{groupId}':
+    'Ștergerea Absenței Maestrului independent de către Administratorul platformei',
+  'activity.route.PATCH /admin/appointments/{appointmentId}':
+    'Schimbarea statutului unei Programări de către Administratorul platformei',
+  'activity.route.PATCH /admin/appointments/{appointmentId}/reschedule':
+    'Reprogramarea unei Programări de către Administratorul platformei',
+  'activity.route.POST /admin/salons/{salonId}/appointments/cancel-upcoming':
+    'Anularea în masă a Programărilor Salonului',
+  'activity.route.POST /admin/masters/{masterId}/appointments/cancel-upcoming':
+    'Anularea în masă a Programărilor Maestrului independent',
+  'activity.route.POST /admin/appointments/day': 'Adunarea Programărilor platformei dintr-o zi',
+  'activity.route.POST /admin/reviews/{reviewId}/hide': 'Ascunderea unei recenzii',
+  'activity.route.POST /admin/reviews/{reviewId}/unhide': 'Readucerea unei recenzii',
+  'activity.route.POST /admin/clients/{clientId}/block': 'Blocarea Clientului',
+  'activity.route.POST /admin/clients/{clientId}/unblock': 'Deblocarea Clientului',
+  'activity.route.PUT /admin/settings/ukrainian-phones': 'Modificarea setării „Numere ucrainene”',
+  'activity.route.POST /admin/stats/detailed': 'Calcularea Statisticii detaliate',
   // Cognito-тригери — за власною назвою дії, не за маршрутом.
   'activity.route.auth.sign-up': 'Înregistrarea contului',
   'activity.route.auth.code-sent': 'Trimiterea codului pe email',

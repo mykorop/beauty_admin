@@ -136,7 +136,12 @@ import {
                   </span>
                   <p-tag data-testid="activity-effect-result" [severity]="line.severity" [value]="line.result" />
                   @if (line.code; as code) {
-                    <span class="font-mono text-muted" data-testid="activity-effect-code">{{ code }}</span>
+                    <span
+                      class="text-muted"
+                      data-testid="activity-effect-code"
+                      [class.font-mono]="!code.worded"
+                      >{{ code.text }}</span
+                    >
                   }
                 } @else if (line.kind === 'audit') {
                   <span>{{ line.action }}</span>

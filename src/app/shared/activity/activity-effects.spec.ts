@@ -36,7 +36,11 @@ describe('effectLinesOf', () => {
     );
 
     expect(invalid).toEqual(
-      jasmine.objectContaining({ result: 'Недійсний токен', severity: 'warn', code: 'UNREGISTERED' }),
+      jasmine.objectContaining({
+        result: 'Недійсний токен',
+        severity: 'warn',
+        code: { text: 'UNREGISTERED', worded: false },
+      }),
     );
     expect(failed).toEqual(
       jasmine.objectContaining({
@@ -44,14 +48,44 @@ describe('effectLinesOf', () => {
         recipient: null,
         result: 'Не надіслано',
         severity: 'danger',
-        code: 'rate-limited',
+        code: { text: 'rate-limited', worded: false },
       }),
     );
   });
 
+  for (const [language, result, code] of [
+    ['uk', 'Пропущено', 'акаунт видалено'],
+    ['ru', 'Пропущено', 'аккаунт удалён'],
+    ['ro', 'Omis', 'cont șters'],
+  ]) {
+    it(`words a push not sent to a deleted account, and why, in ${language}`, () => {
+      i18n.setLanguage(language);
+
+      expect(
+        linesOf({
+          kind: 'push',
+          recipient: { id: 'c-1', role: 'client' },
+          result: 'skipped',
+          code: 'recipient-deleted',
+        }),
+      ).toEqual([
+        jasmine.objectContaining({
+          result,
+          severity: 'secondary',
+          code: { text: code, worded: true },
+        }),
+      ]);
+    });
+  }
+
   it('shows an account of a role its sender did not know without a card, and what the panel does not word as it came', () => {
     expect(
-      linesOf({ kind: 'fax', recipient: { id: 'u-1', role: null }, result: 'queued' } as unknown as ActivityEffect),
+      linesOf({
+        kind: 'fax',
+        recipient: { id: 'u-1', role: null },
+        result: 'queued',
+        code: 'line-busy',
+      } as unknown as ActivityEffect),
     ).toEqual([
       {
         kind: 'delivery',
@@ -59,7 +93,7 @@ describe('effectLinesOf', () => {
         recipient: { id: 'u-1', role: null, link: null },
         result: 'queued',
         severity: 'secondary',
-        code: null,
+        code: { text: 'line-busy', worded: false },
       },
     ]);
   });

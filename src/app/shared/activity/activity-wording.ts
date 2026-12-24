@@ -5,8 +5,9 @@ import type { PathId } from './activity-links';
 export const ACTIVITY_ROUTE_KEY_PREFIX = 'activity.route.';
 
 /**
- * How the panel words an action of the Журнал активності. The dictionaries word the most frequent
- * routes; any other is shown as its `routeKey`, so no entry is left without a name.
+ * How the panel words an action of the Журнал активності. The dictionaries word every route but the
+ * `GET`s (`activity-wording.spec.ts` lists them); any other — a refused read, a route newer than the
+ * panel — is shown as its `routeKey`, so no entry is left without a name.
  */
 export function activityRouteLabel(i18n: I18nService, route: string): string {
   return i18n.optional(`${ACTIVITY_ROUTE_KEY_PREFIX}${route}`) ?? route;
