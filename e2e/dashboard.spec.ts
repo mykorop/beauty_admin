@@ -168,6 +168,44 @@ test.describe('dashboard', () => {
     await expect(page.getByTestId('dashboard-hint-salons')).toHaveCount(0);
   });
 
+  for (const language of ['uk', 'ru', 'ro']) {
+    test(`every counter label stays inside its tile in ${language}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await page.addInitScript(
+        (code) => localStorage.setItem('bookme.admin.language', code),
+        language,
+      );
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/stats/basic': STATS,
+        'GET /admin/stats/detailed': NO_DETAILED_STATS,
+      });
+      await signIn(page, ADMIN);
+      await expect(page.locator('html')).toHaveAttribute('lang', language);
+      await expect(page.locator('.metric-tile')).toHaveCount(16);
+      await page.evaluate(() => document.fonts.ready);
+
+      // Four groups in a row, the same row with more room, two groups in a row, one group.
+      for (const width of [1280, 1440, 768, 390]) {
+        await page.setViewportSize({ width, height: 800 });
+        const overflowing = await page.locator('.metric-tile').evaluateAll((tiles) =>
+          tiles.flatMap((tile) => {
+            const label = tile.querySelector('.metric-label')!;
+            const text = document.createRange();
+            text.selectNodeContents(label);
+            const contentRight =
+              tile.getBoundingClientRect().right - parseFloat(getComputedStyle(tile).paddingRight);
+            const past = text.getBoundingClientRect().right - contentRight;
+            return past > 0.5 ? [`${label.textContent} +${past.toFixed(1)}px`] : [];
+          }),
+        );
+        expect(overflowing, `labels past their tile at ${width}px`).toEqual([]);
+      }
+    });
+  }
+
   test('«Оновити» asks the backend to rebuild the listings behind the counters', async ({ page, mockBackend }) => {
     let served = 0;
     const mock = await mockBackend(ADMIN, {

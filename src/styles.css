@@ -288,6 +288,11 @@ body {
   .metric-tile .metric-count {
     padding-right: 0.75rem;
   }
+  /* «Заблокированных» is wider than a tile when the four groups share a row. */
+  .metric-tile .metric-label {
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
   .dashboard .p-selectbutton {
     flex-wrap: wrap;
     gap: 0.375rem;
