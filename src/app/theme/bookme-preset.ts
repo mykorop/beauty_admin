@@ -49,6 +49,8 @@ export const BookMePreset = definePreset(Aura, {
   components: {
     message: feedback,
     toast: feedback,
+    // Aura's own is surface.800, the colour of an open or hovered table row: the tag vanished on it.
+    tag: { secondary: { background: 'var(--bm-border)' } },
     button: {
       root: {
         borderRadius: '0.5rem',

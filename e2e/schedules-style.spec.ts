@@ -348,6 +348,44 @@ for (const sample of samples) {
   });
 }
 
+for (const [list, path] of [
+  ['platform', '/appointments?date=2026-09-24'],
+  ['salon', '/salons/s1/appointments'],
+  ['client', '/clients/c1/appointments'],
+]) {
+  test(`«Скасовано» stays a tag at rest, under the pointer and in the open details, ${list} list`, async ({
+    page,
+    mockBackend,
+  }, info) => {
+    const tagColour = 'rgb(71, 75, 83)';
+    const raised = 'rgb(37, 40, 45)';
+    const cancelled = items.find((item) => item.status === 'CANCELLED')!;
+    await mockBackend(ADMIN, {
+      ...appointmentRoutes,
+      [`GET /admin/appointments/${cancelled.appointmentId}`]: apiOk({ ...details, ...cancelled }),
+    });
+    await signIn(page, ADMIN, path);
+    const row = page.getByTestId('appointment-row').filter({ hasText: 'Скасовано' });
+    const rowTag = row.getByTestId('appointment-row-status');
+    await page.mouse.move(0, 0);
+    await expect(row).not.toHaveCSS('background-color', raised);
+    await expect(rowTag).toHaveCSS('background-color', tagColour);
+    await row.hover();
+    await expect(row).toHaveCSS('background-color', raised);
+    await expect(rowTag).toHaveCSS('background-color', tagColour);
+    await row.getByTestId('appointment-row-toggle').click();
+    const opened = page.getByTestId('appointment-details');
+    const openedTag = opened.getByTestId('appointment-details-status');
+    await expect(openedTag).toHaveText('Скасовано');
+    await expect(opened).toHaveCSS('background-color', raised);
+    await expect(openedTag).toHaveCSS('background-color', tagColour);
+    // The pointer is still over the row, open now.
+    await expect(row).toHaveCSS('background-color', raised);
+    await expect(rowTag).toHaveCSS('background-color', tagColour);
+    await capture(page, info, `cancelled-${list}`);
+  });
+}
+
 test.describe('narrow dialogs', () => {
   test.use({ viewport: { width: 390, height: 844 } });
   test('rescheduling keeps focus and the chosen slot while busy and after a refusal', async ({
