@@ -27,6 +27,13 @@ export const EMPTY_STATS: MockResponse = apiOk({
  */
 export const NO_DETAILED_STATS: MockResponse = apiOk({ run: null, result: null });
 
+/** The panel's languages as the switcher names them, and what each calls a «×». */
+export const LANGUAGES = [
+  { code: 'uk', name: 'Українська', close: 'Закрити' },
+  { code: 'ru', name: 'Русский', close: 'Закрыть' },
+  { code: 'ro', name: 'Română', close: 'Închide' },
+] as const;
+
 type AppFixtures = {
   /** Installs both mocks. Call before the first navigation. */
   mockBackend: (account: CognitoAccount, routes: MockRoutes) => Promise<ApiMock>;
@@ -69,6 +76,16 @@ export async function signIn(page: Page, account: CognitoAccount, path = '/'): P
   await page.goto(path);
   await submitPassword(page, account.email);
   await submitTotp(page, VALID_TOTP);
+}
+
+/**
+ * Switches the panel's language in the header, without a reload. The page has to have settled first:
+ * a list that opens while the page under it still grows closes again.
+ */
+export async function switchLanguage(page: Page, name: string): Promise<void> {
+  await page.getByTestId('language-switcher').click();
+  await page.getByRole('option', { name }).click();
+  await expect(page.getByRole('listbox')).toBeHidden();
 }
 
 /**

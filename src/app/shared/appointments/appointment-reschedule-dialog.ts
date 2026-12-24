@@ -54,6 +54,7 @@ import { formatVenueDateTime, venueDate, venueToday } from '../venue-date';
       [dismissableMask]="!busy()"
       [closable]="!busy()"
       [closeOnEscape]="false"
+      [closeAriaLabel]="'common.close' | t"
       [header]="'appointments.reschedule.title' | t"
       styleClass="reason-dialog reschedule-dialog"
       [focusOnShow]="false"

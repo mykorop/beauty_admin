@@ -1,5 +1,5 @@
 import { apiError, apiOk } from './fixtures/api-mock';
-import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { ADMIN, expect, LANGUAGES, signIn, switchLanguage, test } from './fixtures/app.fixture';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 
@@ -168,6 +168,26 @@ test.describe('блокування Салону', () => {
     await page.getByTestId('block-open').click();
     await expect(page.getByTestId('reason-input')).toHaveValue('');
     expect(mock.bodies['POST /admin/salons/s1/block']).toBeUndefined();
+  });
+
+  test('names the «×» of the dialog in the language of the panel', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salon()),
+      'GET /admin/salons/s1/appointments/upcoming-count': apiOk({ count: 0 }),
+    });
+    await signIn(page, ADMIN, '/salons/s1/profile');
+    await expect(page.getByTestId('block-open')).toBeVisible();
+
+    for (const { name, close } of LANGUAGES) {
+      await switchLanguage(page, name);
+      await page.getByTestId('block-open').click();
+      await page.getByRole('dialog').getByRole('button', { name: close, exact: true }).click();
+      await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+    }
   });
 
   test('is not offered on a Видалений Салон — every write action refuses there', async ({ page, mockBackend }) => {

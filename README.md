@@ -112,6 +112,7 @@ src/app/core/auth/   Cognito sign-in (password → TOTP → role check), guard, 
 src/app/core/api/    the one interceptor for /admin/* (token, envelope, error codes) + typed clients
 src/app/core/monitoring/  Sentry: options, error handler, failed-request reporting, admin id
 src/app/i18n/        translation service, `t` pipe, uk / ru / ro dictionaries (key parity is tested)
+                     and PrimeNG's own strings worded from them
 src/app/shell/       sidebar + header; `nav-sections.ts` drives both the menu and the routes
 src/app/pages/       screens
 e2e/                 Playwright specs; `fixtures/` mock Cognito, admin-api and Sentry at the network level

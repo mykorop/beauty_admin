@@ -139,7 +139,7 @@ test.describe('independent masters list', () => {
     await signIn(page, ADMIN, '/independent-masters?sort=name&dir=asc');
     await expect(rowNames(page)).toHaveCount(25);
 
-    await page.getByRole('button', { name: 'Next Page' }).click();
+    await page.getByRole('button', { name: 'Наступна сторінка' }).click();
 
     await expect(rowNames(page)).toHaveCount(5);
     await expect(rowNames(page).first()).toHaveText('Master 25');

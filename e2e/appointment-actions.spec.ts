@@ -1,5 +1,5 @@
 import { apiError, apiOk, type MockResponse, type MockRoutes } from './fixtures/api-mock';
-import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { ADMIN, expect, LANGUAGES, signIn, switchLanguage, test } from './fixtures/app.fixture';
 
 /**
  * Дії над Записом from the card the Запис is read on: скасування with a mandatory reason, closing
@@ -296,6 +296,21 @@ test.describe('moving a Запис', () => {
     ]);
     await expect(page.getByTestId('reschedule-dialog')).toHaveCount(0);
     await expect(page.getByTestId('appointment-row-when')).toContainText('14:00');
+  });
+
+  test('names the «×» of the dialog in the language of the panel', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, routes({ [SLOTS]: slotsPage }));
+    await openTheAppointment(page);
+
+    for (const { name, close } of LANGUAGES) {
+      await switchLanguage(page, name);
+      await page.getByTestId('appointment-action-reschedule').click();
+      await page.getByRole('dialog').getByRole('button', { name: close, exact: true }).click();
+      await expect(page.getByTestId('reschedule-dialog')).toHaveCount(0);
+    }
   });
 
   test('re-asks for another day and sends no reason when none was typed', async ({

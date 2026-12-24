@@ -8,10 +8,17 @@ import { provideAnimationsAsync } from '@angular/platform-browser/animations/asy
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { providePrimeNG } from 'primeng/config';
+import { Select } from 'primeng/select';
 import { routes } from './app.routes';
 import { adminApiInterceptor } from './core/api/admin-api.interceptor';
 import { provideSentry, sentryHttpInterceptor } from './core/monitoring/sentry';
+import { providePrimeNGTexts } from './i18n/primeng-texts';
 import { BookMePreset } from './theme/bookme-preset';
+
+// PrimeNG finds a component's entry in `pt` by its class name, which a minified build shortens, or by
+// `componentName`, which its `Select` does not set (20.4). Without this `pt.select` works in
+// development and does nothing on prod.
+Object.assign(Select.prototype, { componentName: 'Select' });
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -29,7 +36,11 @@ export const appConfig: ApplicationConfig = {
           cssLayer: { name: 'primeng', order: 'theme, base, primeng, components, utilities' },
         },
       },
+      // PrimeNG names the arrow of every select «dropdown trigger», in English whatever the language.
+      // The combobox beside it already says and does everything, so a screen reader skips the arrow.
+      pt: { select: { dropdown: { 'aria-hidden': 'true' } } },
     }),
+    providePrimeNGTexts(),
     // One app-wide instance: the interceptor adds to it, the root `<p-toast>` renders it.
     MessageService,
     provideSentry(),

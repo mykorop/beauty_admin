@@ -53,6 +53,7 @@ let reasonInputSequence = 0;
       [dismissableMask]="!busy()"
       [closable]="!busy()"
       [closeOnEscape]="false"
+      [closeAriaLabel]="'common.close' | t"
       [header]="titleKey() | t"
       styleClass="reason-dialog"
       [focusOnShow]="false"
