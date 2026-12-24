@@ -46,6 +46,27 @@ test.describe('sign-in', () => {
     expect(api.authorizations[0]).toMatch(/^Bearer ey/);
   });
 
+  test('a wrong password is called wrong', async ({ page, mockBackend }) => {
+    await mockBackend({ ...ADMIN, refuses: 'wrongPassword' }, {});
+
+    await page.goto('/');
+    await submitPassword(page, ADMIN.email);
+
+    await expect(page.getByTestId('login-error')).toHaveText('Невірний email або пароль.');
+  });
+
+  test('during the temporary lock-out the password is not called wrong', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend({ ...ADMIN, refuses: 'lockedOut' }, {});
+
+    await page.goto('/');
+    await submitPassword(page, ADMIN.email);
+
+    await expect(page.getByTestId('login-error')).toHaveText('Забагато спроб. Спробуйте пізніше.');
+  });
+
   test('a wrong TOTP code shows an error and does not let in', async ({ page, mockBackend }) => {
     await mockBackend(ADMIN, {
       'GET /admin/me': ME,

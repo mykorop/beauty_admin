@@ -12,6 +12,8 @@ export type CognitoAccount = {
   role: string;
   /** `false` answers the password with tokens straight away, as a pool user without TOTP would get. */
   totp?: boolean;
+  /** Refuses any password: as a wrong one, or because of the temporary lock-out. */
+  refuses?: 'wrongPassword' | 'lockedOut';
 };
 
 function base64Url(value: object): string {
@@ -51,13 +53,22 @@ async function fulfillJson(route: Route, status: number, body: object): Promise<
 /**
  * Stands in for the Cognito user pool, so that the app's real Amplify code runs the whole sign-in:
  * SRP password step → `SOFTWARE_TOKEN_MFA` challenge → tokens. The SRP numbers are arbitrary — the
- * client proves the password to the server, never the other way round, and this server accepts any.
+ * client proves the password to the server, never the other way round, and this server accepts any
+ * unless the account `refuses`.
  */
 export async function installCognitoMock(context: BrowserContext, account: CognitoAccount): Promise<void> {
   await context.route(`${COGNITO_ORIGIN}/**`, async (route: Route): Promise<void> => {
     const request = route.request();
     const target = (request.headers()['x-amz-target'] ?? '').split('.').pop();
     const body = (request.postDataJSON() ?? {}) as { ChallengeName?: string; ChallengeResponses?: Record<string, string> };
+
+    if (target === 'InitiateAuth' && account.refuses === 'lockedOut') {
+      await fulfillJson(route, 400, {
+        __type: 'NotAuthorizedException',
+        message: 'Password attempts exceeded',
+      });
+      return;
+    }
 
     if (target === 'InitiateAuth') {
       await fulfillJson(route, 200, {
@@ -69,6 +80,18 @@ export async function installCognitoMock(context: BrowserContext, account: Cogni
           USERNAME: 'e2e-user-sub',
           USER_ID_FOR_SRP: 'e2e-user-sub',
         },
+      });
+      return;
+    }
+
+    if (
+      target === 'RespondToAuthChallenge' &&
+      body.ChallengeName === 'PASSWORD_VERIFIER' &&
+      account.refuses === 'wrongPassword'
+    ) {
+      await fulfillJson(route, 400, {
+        __type: 'NotAuthorizedException',
+        message: 'Incorrect username or password.',
       });
       return;
     }

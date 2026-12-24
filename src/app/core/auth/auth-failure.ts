@@ -20,15 +20,23 @@ export class AuthFailure extends Error {
   }
 }
 
-/** Maps a Cognito error thrown by Amplify onto a reason. `stage` disambiguates `NotAuthorizedException`. */
+/**
+ * Maps a Cognito error thrown by Amplify onto a reason. The message and `stage` disambiguate
+ * `NotAuthorizedException`.
+ */
 export function toAuthFailure(error: unknown, stage: 'password' | 'totp'): AuthFailure {
   if (error instanceof AuthFailure) {
     return error;
   }
 
-  const name = error instanceof Error ? error.name : '';
+  const { name, message } = error instanceof Error ? error : { name: '', message: '' };
   switch (name) {
     case 'NotAuthorizedException':
+      // Cognito refuses even the right password during its temporary lock-out, and only the message
+      // («Password attempts exceeded») tells that from the cases below.
+      if (/attempts exceeded/i.test(message)) {
+        return new AuthFailure('tooManyAttempts');
+      }
       // On the password step this is a wrong password; on the TOTP step the password was already
       // accepted, so it can only mean the three-minute challenge session ran out.
       return new AuthFailure(stage === 'password' ? 'credentials' : 'totpExpired');
