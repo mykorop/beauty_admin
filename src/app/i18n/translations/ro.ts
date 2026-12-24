@@ -387,6 +387,15 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'invites.empty': 'Salonul nu a trimis încă nicio Invitație.',
   'invites.readonly':
     'Doar vizualizare: Invitațiile le trimite și le retrage Proprietarul salonului. Rândurile dispar la scurt timp după expirare.',
+  'periodNote.tooLong': 'Se afișează până la {{to}}: perioada poate acoperi cel mult 92 de zile.',
+  'periodNote.reversed':
+    'Se afișează până la {{to}}: sfârșitul perioadei era înaintea începutului ({{from}}).',
+  'periodNote.endLeftOut':
+    'Sfârșitul perioadei ({{to}}) este înaintea începutului, de aceea a fost ignorat.',
+  'periodNote.startLeftOut':
+    'Începutul perioadei ({{from}}) este după sfârșit, de aceea a fost ignorat.',
+  'periodNote.bothLeftOut':
+    'Sfârșitul perioadei ({{to}}) este înaintea începutului ({{from}}), de aceea ambele date au fost ignorate.',
   'appointments.filter.from': 'De la data',
   'appointments.filter.to': 'Până la data',
   'appointments.filter.status': 'Status',

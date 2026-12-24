@@ -22,10 +22,14 @@ import {
 } from '../../shared/activity/activity-wording';
 import { chosenLabel } from '../../shared/chosen-label';
 import { FilterDay } from '../../shared/filter-day';
+import type { PeriodNote } from '../../shared/period';
+import { handedOverNote, PeriodNoteLine } from '../../shared/period-note';
 import {
   type ActivityLogFilterChange,
   type ActivityLogFilters,
+  activityPeriodNote,
   changeFilters,
+  changeNote,
   NO_ACTIVITY_LOG_FILTERS,
   openPeriod,
   parseActivityLogFilters,
@@ -49,6 +53,7 @@ import {
     FilterDay,
     FormsModule,
     InputText,
+    PeriodNoteLine,
     Select,
     TranslatePipe,
   ],
@@ -64,6 +69,13 @@ export class ActivityLogPage {
   protected readonly filters = toSignal(this.route.queryParamMap.pipe(map(parseActivityLogFilters)), {
     initialValue: parseActivityLogFilters(this.route.snapshot.queryParamMap),
   });
+  /** The end a typed one went past comes with the navigation, a link’s dates with the address. */
+  protected readonly periodNote = toSignal(
+    this.route.queryParamMap.pipe(
+      map((params) => handedOverNote(this.router) ?? activityPeriodNote(params)),
+    ),
+    { initialValue: activityPeriodNote(this.route.snapshot.queryParamMap) },
+  );
   protected readonly filtered = computed(() => Object.values(this.filters()).some((value) => value !== null));
   /** «Today», or «all that is kept» for an account or a Місце, while no period is set. */
   protected readonly openPeriod = computed(() => openPeriod(this.filters()));
@@ -102,7 +114,7 @@ export class ActivityLogPage {
   protected readonly chosenLabel = chosenLabel;
 
   protected setFilter(change: ActivityLogFilterChange): void {
-    this.navigate(changeFilters(this.filters(), change));
+    this.navigate(changeFilters(this.filters(), change), changeNote(this.filters(), change));
   }
 
   /**
@@ -120,7 +132,11 @@ export class ActivityLogPage {
     this.navigate(NO_ACTIVITY_LOG_FILTERS);
   }
 
-  private navigate(filters: ActivityLogFilters): void {
-    void this.router.navigate([], { relativeTo: this.route, queryParams: toQueryParams(filters) });
+  private navigate(filters: ActivityLogFilters, info: PeriodNote | null = null): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: toQueryParams(filters),
+      info,
+    });
   }
 }

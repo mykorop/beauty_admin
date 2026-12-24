@@ -18,6 +18,8 @@ import { AuditEntryDetails } from '../../shared/audit/audit-entry-details';
 import { chosenLabel } from '../../shared/chosen-label';
 import { feed } from '../../shared/feed';
 import { FilterDay } from '../../shared/filter-day';
+import { readPeriodNote } from '../../shared/period';
+import { PeriodNoteLine } from '../../shared/period-note';
 import { PLATFORM_TIME_ZONE } from '../../shared/platform-clock';
 import { profileCardLink } from '../../shared/profile-card-link';
 import { formatVenueDateTime } from '../../shared/venue-date';
@@ -56,6 +58,7 @@ const TARGET_CARD_ROUTE: Partial<Record<string, (entry: AuditEntry) => string[] 
     FilterDay,
     FormsModule,
     InputText,
+    PeriodNoteLine,
     RouterLink,
     Select,
     TranslatePipe,
@@ -75,6 +78,10 @@ export class AuditLogPage {
 
   protected readonly filters = toSignal(this.route.queryParamMap.pipe(map(parseAuditLogFilters)), {
     initialValue: parseAuditLogFilters(this.route.snapshot.queryParamMap),
+  });
+  /** An end the address has before its start; the next filter writes the address without it. */
+  protected readonly periodNote = toSignal(this.route.queryParamMap.pipe(map(readPeriodNote)), {
+    initialValue: readPeriodNote(this.route.snapshot.queryParamMap),
   });
   protected readonly filtered = computed(() => Object.values(this.filters()).some((value) => value !== null));
 

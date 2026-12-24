@@ -5,8 +5,9 @@ import {
   type AuditLogQuery,
   type AuditTargetType,
 } from '../../core/api/audit.client';
-import { addCalendarDays, parseCalendarDay } from '../../shared/calendar-day';
+import { addCalendarDays } from '../../shared/calendar-day';
 import { oneOf } from '../../shared/one-of';
+import { readPeriod } from '../../shared/period';
 import { PLATFORM_TIME_ZONE, zonedDayStart } from '../../shared/platform-clock';
 
 /** The filters of the Журнал дій screen, as the address holds them; days are `YYYY-MM-DD`, both inclusive. */
@@ -23,11 +24,8 @@ type ParamReader = { get(name: string): string | null };
 
 /** Anything a hand-edited address got wrong reads as "not set" rather than as a refusal. */
 export function parseAuditLogFilters(params: ParamReader): AuditLogFilters {
-  const from = parseCalendarDay(params.get('from'));
-  const to = parseCalendarDay(params.get('to'));
   return {
-    from,
-    to: from && to && to < from ? null : to,
+    ...readPeriod(params),
     targetType: oneOf(AUDIT_TARGET_TYPES, params.get('targetType')),
     action: oneOf(AUDIT_ACTIONS, params.get('action')),
   };

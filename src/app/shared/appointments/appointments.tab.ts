@@ -24,6 +24,8 @@ import { SalonMastersClient } from '../../core/api/salon-masters.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { FilterDay } from '../filter-day';
+import type { PeriodNote } from '../period';
+import { handedOverNote, PeriodNoteLine } from '../period-note';
 import { cardScope } from '../profile-card/loaded-card';
 import { formatVenueDateTime, venueToday } from '../venue-date';
 import { appointmentStatusLabel, formatPrice } from './appointment-wording';
@@ -31,6 +33,7 @@ import { AppointmentDetailsPanel } from './appointment-details';
 import { AppointmentInteraction } from './appointment-interaction';
 import {
   type AppointmentFilters,
+  appointmentPeriodNote,
   isStaleBooking,
   matchesAddress,
   parseAppointmentFilters,
@@ -55,7 +58,16 @@ type AppointmentsFilterMaster = { masterId: string; masterName: string };
  */
 @Component({
   selector: 'app-appointments',
-  imports: [AppointmentDetailsPanel, FilterDay, FormsModule, InputText, Select, Tag, TranslatePipe],
+  imports: [
+    AppointmentDetailsPanel,
+    FilterDay,
+    FormsModule,
+    InputText,
+    PeriodNoteLine,
+    Select,
+    Tag,
+    TranslatePipe,
+  ],
   providers: [AppointmentInteraction],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -114,6 +126,7 @@ type AppointmentsFilterMaster = { masterId: string; masterName: string };
           />
         }
       </div>
+      <app-period-note [note]="periodNote()" />
 
       @if (rows(); as rows) {
         <div class="profile-table-scroll" tabindex="0" role="region" [attr.aria-label]="'nav.appointments' | t"><table class="profile-data-table appointments-table">
@@ -222,6 +235,7 @@ export class AppointmentsTab implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly filters = signal<AppointmentFilters | null>(null);
+  protected readonly periodNote = signal<PeriodNote | null>(null);
   protected readonly masters = signal<AppointmentsFilterMaster[] | null>(null);
   /** The whole name, for the tooltip of a field that may cut it. */
   protected readonly chosenMaster = computed(
@@ -285,10 +299,15 @@ export class AppointmentsTab implements OnInit {
 
     this.route.queryParamMap
       .pipe(
-        map((params) => ({ params, asked: parseAppointmentFilters(params, today) })),
+        map((params) => ({
+          params,
+          asked: parseAppointmentFilters(params, today),
+          note: appointmentPeriodNote(params, today),
+        })),
         // An address that named no window, or one the backend would refuse, is rewritten to the
-        // window actually shown — so a copied link reopens this view, not a refusal.
-        filter(({ params, asked }) => {
+        // window actually shown — so a copied link reopens this view, not a refusal. What was wrong
+        // with it goes along, since the address read next is right.
+        filter(({ params, asked, note }) => {
           if (matchesAddress(params, asked)) {
             return true;
           }
@@ -296,11 +315,13 @@ export class AppointmentsTab implements OnInit {
             relativeTo: this.route,
             queryParams: toQueryParams(asked),
             replaceUrl: true,
+            info: note,
           });
           return false;
         }),
         tap(({ asked }) => {
           this.filters.set(asked);
+          this.periodNote.set(handedOverNote(this.router));
           this.failed.set(false);
           this.interaction.show(null);
         }),

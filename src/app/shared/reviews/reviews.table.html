@@ -78,6 +78,9 @@
     (onClick)="reviews.reload()"
   />
 </div>
+@if (shows('to')) {
+  <app-period-note [note]="periodNote()" />
+}
 
 @if (rows(); as rows) {
   <div

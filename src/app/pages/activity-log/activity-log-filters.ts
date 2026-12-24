@@ -7,8 +7,9 @@ import {
   type ActivityRoleFilter,
   type ActivityService,
 } from '../../core/api/activity.client';
-import { addCalendarDays, parseCalendarDay } from '../../shared/calendar-day';
+import { addCalendarDays } from '../../shared/calendar-day';
 import { oneOf } from '../../shared/one-of';
+import { askedPeriod, isReversed, type PeriodNote } from '../../shared/period';
 import { PLATFORM_TIME_ZONE, zonedDayStart } from '../../shared/platform-clock';
 
 /**
@@ -74,12 +75,9 @@ function parseRoute(raw: string | null): string | null {
  * filter has.
  */
 export function parseActivityLogFilters(params: ParamReader): ActivityLogFilters {
-  const from = parseCalendarDay(params.get('from'));
-  const to = parseCalendarDay(params.get('to'));
-  const backwards = from !== null && to !== null && to < from;
+  const asked = askedPeriod(params);
   return {
-    from: backwards ? null : from,
-    to: backwards ? null : to,
+    ...(isReversed(asked) ? { from: null, to: null } : asked),
     account: parseAccount(params.get('account')),
     place: parseWord(params.get('place'), MAX_ID_LENGTH),
     role: oneOf(ACTIVITY_ROLE_FILTERS, params.get('role')),
@@ -87,6 +85,12 @@ export function parseActivityLogFilters(params: ParamReader): ActivityLogFilters
     service: oneOf(ACTIVITY_SERVICES, params.get('service')),
     route: parseRoute(params.get('route')),
   };
+}
+
+/** What `parseActivityLogFilters` left out of the period, for the screen to say. */
+export function activityPeriodNote(params: ParamReader): PeriodNote | null {
+  const asked = askedPeriod(params);
+  return isReversed(asked) ? { kind: 'bothLeftOut', ...asked } : null;
 }
 
 /** What an input hands over: a value, `''` for a cleared one, `null` for a cleared select. */
@@ -98,11 +102,33 @@ export type ActivityLogFilterChange = Partial<Record<keyof ActivityLogFilters, s
  * is dropped, so the address never holds a period that would read back as none.
  */
 export function changeFilters(filters: ActivityLogFilters, change: ActivityLogFilterChange): ActivityLogFilters {
+  return applyChange(filters, change).filters;
+}
+
+/** The end `changeFilters` drops from the period, for the screen to say: no address holds it. */
+export function changeNote(
+  filters: ActivityLogFilters,
+  change: ActivityLogFilterChange,
+): PeriodNote | null {
+  return applyChange(filters, change).note;
+}
+
+function applyChange(
+  filters: ActivityLogFilters,
+  change: ActivityLogFilterChange,
+): { filters: ActivityLogFilters; note: PeriodNote | null } {
   const next: Record<string, string | null> = { ...toQueryParams(filters), ...change };
-  if (next['from'] && next['to'] && next['to'] < next['from']) {
-    next[change.to === undefined ? 'to' : 'from'] = null;
+  const params: ParamReader = { get: (name) => next[name] ?? null };
+  const asked = askedPeriod(params);
+  if (!isReversed(asked)) {
+    return { filters: parseActivityLogFilters(params), note: null };
   }
-  return parseActivityLogFilters({ get: (name) => next[name] ?? null });
+  const note: PeriodNote =
+    change.to === undefined
+      ? { kind: 'endLeftOut', to: asked.to }
+      : { kind: 'startLeftOut', from: asked.from };
+  next[change.to === undefined ? 'to' : 'from'] = null;
+  return { filters: parseActivityLogFilters(params), note };
 }
 
 /**

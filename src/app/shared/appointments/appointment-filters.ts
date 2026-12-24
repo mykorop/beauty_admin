@@ -1,11 +1,12 @@
 import { APPOINTMENT_STATUSES, type AppointmentQuery, type AppointmentStatus } from '../../core/api/appointments.client';
-import { addCalendarDays, calendarDaysBetween, parseCalendarDay } from '../calendar-day';
+import { addCalendarDays, calendarDaysBetween } from '../calendar-day';
+import { askedPeriod, isReversed, type PeriodNote } from '../period';
 
 /**
  * Mirror of the backend's `MAX_APPOINTMENT_WINDOW_DAYS`: a window this wide or wider is refused
  * with `422`. The tab trims instead of asking — and then writes the trimmed window back into the
  * address, so what the reader sees, what the address holds and what the backend was asked are
- * always the same window.
+ * always the same window — and says so (`appointmentPeriodNote`).
  */
 export const MAX_APPOINTMENT_WINDOW_DAYS = 92;
 
@@ -35,14 +36,32 @@ export function defaultAppointmentWindow(venueToday: string): { from: string; to
  * window always ends up one the backend will answer: present, in order and inside the cap.
  */
 export function parseAppointmentFilters(params: ParamReader, venueToday: string): AppointmentFilters {
-  const fallback = defaultAppointmentWindow(venueToday);
-  const from = parseCalendarDay(params.get('from')) ?? fallback.from;
-  const asked = parseCalendarDay(params.get('to'));
-  // The default end, unless the asked start has already moved past it.
-  const to = asked && asked >= from ? asked : maxEnd(from, fallback.to);
+  const { from, to } = readWindow(params, venueToday);
   const status = APPOINTMENT_STATUSES.find((value) => value === params.get('status')) ?? null;
   const masterId = params.get('masterId')?.trim() || null;
-  return { from, to: clampEnd(from, to), status, masterId };
+  return { from, to, status, masterId };
+}
+
+/** What `parseAppointmentFilters` made of the period; `null` when nothing had to be corrected. */
+export function appointmentPeriodNote(params: ParamReader, venueToday: string): PeriodNote | null {
+  return readWindow(params, venueToday).note;
+}
+
+function readWindow(
+  params: ParamReader,
+  venueToday: string,
+): { from: string; to: string; note: PeriodNote | null } {
+  const fallback = defaultAppointmentWindow(venueToday);
+  const asked = askedPeriod(params);
+  const from = asked.from ?? fallback.from;
+  const reversed = isReversed({ from, to: asked.to });
+  // The default end, unless the asked start has already moved past it.
+  const end = asked.to && !reversed ? asked.to : maxEnd(from, fallback.to);
+  const to = clampEnd(from, end);
+  if (reversed) {
+    return { from, to, note: { kind: 'reversed', from, to } };
+  }
+  return { from, to, note: to === end ? null : { kind: 'tooLong', to } };
 }
 
 const maxEnd = (from: string, fallbackTo: string): string => (fallbackTo >= from ? fallbackTo : from);

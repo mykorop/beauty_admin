@@ -386,6 +386,12 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'invites.empty': 'Салон ещё не отправлял Инвайтов.',
   'invites.readonly':
     'Только просмотр: Инвайты отправляет и отзывает Владелец салона. Строки исчезают вскоре после истечения срока действия.',
+  'periodNote.tooLong': 'Показано по {{to}}: период может охватывать не более 92 дней.',
+  'periodNote.reversed': 'Показано по {{to}}: конец периода был раньше начала ({{from}}).',
+  'periodNote.endLeftOut': 'Конец периода ({{to}}) раньше начала, поэтому он не учтён.',
+  'periodNote.startLeftOut': 'Начало периода ({{from}}) позже конца, поэтому оно не учтено.',
+  'periodNote.bothLeftOut':
+    'Конец периода ({{to}}) раньше начала ({{from}}), поэтому обе даты не учтены.',
   'appointments.filter.from': 'С даты',
   'appointments.filter.to': 'По дату',
   'appointments.filter.status': 'Статус',

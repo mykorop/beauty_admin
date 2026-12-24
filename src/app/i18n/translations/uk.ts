@@ -383,6 +383,14 @@ export const UK_TRANSLATIONS = {
   'invites.empty': 'Салон ще не надсилав Інвайтів.',
   'invites.readonly':
     'Лише перегляд: Інвайти надсилає й відкликає Власник салону. Рядки зникають невдовзі після спливу строку дії.',
+  'periodNote.tooLong': 'Показано по {{to}}: період може охоплювати щонайбільше 92 дні.',
+  'periodNote.reversed':
+    'Показано по {{to}}: кінець періоду був раніше за початок ({{from}}).',
+  'periodNote.endLeftOut': 'Кінець періоду ({{to}}) раніше за початок, тому його не враховано.',
+  'periodNote.startLeftOut':
+    'Початок періоду ({{from}}) пізніше за кінець, тому його не враховано.',
+  'periodNote.bothLeftOut':
+    'Кінець періоду ({{to}}) раніше за початок ({{from}}), тому обидві дати не враховано.',
   'appointments.filter.from': 'З дати',
   'appointments.filter.to': 'По дату',
   'appointments.filter.status': 'Статус',

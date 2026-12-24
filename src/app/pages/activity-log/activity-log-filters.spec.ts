@@ -1,7 +1,9 @@
 import { activityLogLink } from '../../shared/activity/activity-subject';
 import {
   type ActivityLogFilters,
+  activityPeriodNote,
   changeFilters,
+  changeNote,
   NO_ACTIVITY_LOG_FILTERS,
   openPeriod,
   parseActivityLogFilters,
@@ -123,6 +125,22 @@ describe('parseActivityLogFilters', () => {
   });
 });
 
+describe('activityPeriodNote', () => {
+  it('names both dates of a period that ends before it starts', () => {
+    expect(activityPeriodNote(params({ from: '2026-09-10', to: '2026-09-01' }))).toEqual({
+      kind: 'bothLeftOut',
+      from: '2026-09-10',
+      to: '2026-09-01',
+    });
+  });
+
+  it('has nothing to say of a period read as asked', () => {
+    expect(activityPeriodNote(params({ from: '2026-09-01', to: '2026-09-01' }))).toBeNull();
+    expect(activityPeriodNote(params({ from: '2026-09-10' }))).toBeNull();
+    expect(activityPeriodNote(params({}))).toBeNull();
+  });
+});
+
 describe('changeFilters', () => {
   it('sets one end and keeps the other', () => {
     expect(changeFilters(filters({ from: '2026-09-01' }), { to: '2026-09-21' })).toEqual(
@@ -160,6 +178,28 @@ describe('changeFilters', () => {
       filters({ account: 'Ana@Example.com' }),
     );
     expect(changeFilters(filters({ place: 'salon-2' }), { place: 'two words' })).toEqual(NO_ACTIVITY_LOG_FILTERS);
+  });
+});
+
+describe('changeNote', () => {
+  const current = filters({ from: '2026-09-10', to: '2026-09-21' });
+
+  it('names the end a typed one went past', () => {
+    expect(changeNote(current, { to: '2026-09-01' })).toEqual({
+      kind: 'startLeftOut',
+      from: '2026-09-10',
+    });
+    expect(changeNote(current, { from: '2026-09-22' })).toEqual({
+      kind: 'endLeftOut',
+      to: '2026-09-21',
+    });
+  });
+
+  it('has nothing to say of any other change', () => {
+    expect(changeNote(current, { to: '2026-09-10' })).toBeNull();
+    expect(changeNote(current, { from: '' })).toBeNull();
+    expect(changeNote(current, { role: 'client' })).toBeNull();
+    expect(changeNote(filters({ from: '2026-09-10' }), { to: '2026-09-21' })).toBeNull();
   });
 });
 

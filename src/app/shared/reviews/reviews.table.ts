@@ -12,6 +12,8 @@ import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { feed } from '../feed';
 import { FilterDay } from '../filter-day';
+import { readPeriodNote } from '../period';
+import { PeriodNoteLine } from '../period-note';
 import { reasonAction } from '../reason-dialog/reason-action';
 import { ReasonDialog } from '../reason-dialog/reason-dialog';
 import { formatVenueDateTime } from '../venue-date';
@@ -39,6 +41,7 @@ import { NO_REVIEW_FILTERS, parseReviewFilters, toQueryParams, type ReviewFilter
     FilterDay,
     FormsModule,
     InputText,
+    PeriodNoteLine,
     ReasonDialog,
     Select,
     Tag,
@@ -72,6 +75,10 @@ export class ReviewsTable {
 
   protected readonly filters = toSignal(this.route.queryParamMap.pipe(map(parseReviewFilters)), {
     initialValue: parseReviewFilters(this.route.snapshot.queryParamMap),
+  });
+  /** An end the address has before its start; the next filter writes the address without it. */
+  protected readonly periodNote = toSignal(this.route.queryParamMap.pipe(map(readPeriodNote)), {
+    initialValue: readPeriodNote(this.route.snapshot.queryParamMap),
   });
   protected readonly filtered = computed(() =>
     this.feed().filters.some((name) => this.filters()[name] !== null),

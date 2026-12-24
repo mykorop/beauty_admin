@@ -3,8 +3,12 @@ import {
   type AppointmentStatus,
   type PlatformAppointmentQuery,
 } from '../../core/api/appointments.client';
-import { parseAppointmentFilters } from '../../shared/appointments/appointment-filters';
+import {
+  appointmentPeriodNote,
+  parseAppointmentFilters,
+} from '../../shared/appointments/appointment-filters';
 import { parseCalendarDay } from '../../shared/calendar-day';
+import type { PeriodNote } from '../../shared/period';
 
 /**
  * The filters of the наскрізний список Записів, as the address holds them.
@@ -35,6 +39,12 @@ type ParamReader = { get(name: string): string | null };
 const idFrom = (params: ParamReader, name: string): string | null =>
   params.get(name)?.trim() || null;
 
+const scopeFrom = (params: ParamReader) => ({
+  salonId: idFrom(params, 'salonId'),
+  masterId: idFrom(params, 'masterId'),
+  clientId: idFrom(params, 'clientId'),
+});
+
 /** Whether the view names somebody — and is therefore a window rather than a day of the platform. */
 export function isScoped(
   filters: Pick<PlatformAppointmentFilters, 'salonId' | 'masterId' | 'clientId'>,
@@ -51,11 +61,7 @@ export function parsePlatformAppointmentFilters(
   params: ParamReader,
   platformToday: string,
 ): PlatformAppointmentFilters {
-  const scope = {
-    salonId: idFrom(params, 'salonId'),
-    masterId: idFrom(params, 'masterId'),
-    clientId: idFrom(params, 'clientId'),
-  };
+  const scope = scopeFrom(params);
   const status = APPOINTMENT_STATUSES.find((value) => value === params.get('status')) ?? null;
   if (!isScoped(scope)) {
     return {
@@ -68,6 +74,11 @@ export function parsePlatformAppointmentFilters(
   }
   const { from, to } = parseAppointmentFilters(params, platformToday);
   return { ...scope, date: null, from, to, status };
+}
+
+/** What became of the window of a narrowed list; a day of the platform has no period to correct. */
+export function platformPeriodNote(params: ParamReader, platformToday: string): PeriodNote | null {
+  return isScoped(scopeFrom(params)) ? appointmentPeriodNote(params, platformToday) : null;
 }
 
 /** `null` makes the router drop the parameter, so what the view does not use leaves the address. */

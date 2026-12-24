@@ -103,6 +103,7 @@
       (ngModelChange)="setFilter({ status: $event })"
     />
   </div>
+  <app-period-note [note]="periodNote()" />
 
   @if (scoped()) {
     @if (items(); as items) {

@@ -2,6 +2,7 @@ import {
   isScoped,
   matchesAddress,
   parsePlatformAppointmentFilters,
+  platformPeriodNote,
   toApiQuery,
   toQueryParams,
 } from './platform-appointment-filters';
@@ -79,6 +80,21 @@ describe('parsePlatformAppointmentFilters', () => {
         TODAY,
       ),
     ).toEqual(jasmine.objectContaining({ salonId: null, date: TODAY, status: null }));
+  });
+});
+
+describe('platformPeriodNote', () => {
+  it('says what became of the window of a narrowed list', () => {
+    expect(
+      platformPeriodNote(params({ clientId: 'c-1', from: '2026-01-01', to: '2026-12-31' }), TODAY),
+    ).toEqual({ kind: 'tooLong', to: '2026-04-02' });
+    expect(
+      platformPeriodNote(params({ clientId: 'c-1', from: '2026-09-01', to: '2026-09-30' }), TODAY),
+    ).toBeNull();
+  });
+
+  it('has nothing to say of a day of the whole platform, which has no period', () => {
+    expect(platformPeriodNote(params({ from: '2026-01-01', to: '2026-12-31' }), TODAY)).toBeNull();
   });
 });
 

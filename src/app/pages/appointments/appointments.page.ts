@@ -35,6 +35,8 @@ import { SalonsClient } from '../../core/api/salons.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { FilterDay } from '../../shared/filter-day';
+import type { PeriodNote } from '../../shared/period';
+import { handedOverNote, PeriodNoteLine } from '../../shared/period-note';
 import { PLATFORM_TIME_ZONE } from '../../shared/platform-clock';
 import type { PickableProfile } from '../../shared/profile-picker/profile-options';
 import { ProfilePicker } from '../../shared/profile-picker/profile-picker';
@@ -45,6 +47,7 @@ import {
   matchesAddress,
   parsePlatformAppointmentFilters,
   type PlatformAppointmentFilters,
+  platformPeriodNote,
   toApiQuery,
   toQueryParams,
 } from './platform-appointment-filters';
@@ -76,6 +79,7 @@ const orEmpty = <T>(): OperatorFunction<T[], T[]> => catchError(() => of([]));
     FilterDay,
     FormsModule,
     InputText,
+    PeriodNoteLine,
     PlatformAppointmentsTable,
     ProfilePicker,
     Select,
@@ -93,6 +97,7 @@ export class AppointmentsPage {
   private readonly independentMasters = inject(MastersClient);
 
   protected readonly filters = signal<PlatformAppointmentFilters | null>(null);
+  protected readonly periodNote = signal<PeriodNote | null>(null);
   protected readonly scoped = computed(() => {
     const filters = this.filters();
     return filters !== null && isScoped(filters);
@@ -161,13 +166,18 @@ export class AppointmentsPage {
     const destroyRef = inject(DestroyRef);
     this.route.queryParamMap
       .pipe(
-        map((params) => ({
-          params,
-          asked: parsePlatformAppointmentFilters(params, venueToday(PLATFORM_TIME_ZONE)),
-        })),
+        map((params) => {
+          const today = venueToday(PLATFORM_TIME_ZONE);
+          return {
+            params,
+            asked: parsePlatformAppointmentFilters(params, today),
+            note: platformPeriodNote(params, today),
+          };
+        }),
         // An address that names no view, or one the backend would refuse, is rewritten to the view
-        // actually shown — so a copied link reopens this view, not a refusal.
-        filter(({ params, asked }) => {
+        // actually shown — so a copied link reopens this view, not a refusal. What was wrong with
+        // its period goes along, since the address read next is right.
+        filter(({ params, asked, note }) => {
           if (matchesAddress(params, asked)) {
             return true;
           }
@@ -175,11 +185,13 @@ export class AppointmentsPage {
             relativeTo: this.route,
             queryParams: toQueryParams(asked),
             replaceUrl: true,
+            info: note,
           });
           return false;
         }),
         tap(({ asked }) => {
           this.filters.set(asked);
+          this.periodNote.set(handedOverNote(this.router));
           this.items.set(null);
           this.failed.set(false);
         }),
