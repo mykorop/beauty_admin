@@ -297,6 +297,43 @@ test.describe('independent master profile editing', () => {
     await expect(page.getByTestId('field-name')).toHaveText('Ion Popa');
   });
 
+  test('says the email is the master’s sign-in address, and the phone the profile’s contact number', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, { 'GET /admin/me': ME, 'GET /admin/masters/m1': apiOk(master()) });
+    await signIn(page, ADMIN, '/independent-masters/m1/profile');
+    await page.getByTestId('profile-edit').click();
+
+    for (const { language, emailHint, phoneHint } of [
+      {
+        language: 'Українська',
+        emailHint:
+          'З цим email Майстер входить в акаунт. Змінити його не можна ні тут, ні в застосунку.',
+        phoneHint: 'Контактний номер профілю; новий номер стає непідтвердженим.',
+      },
+      {
+        language: 'Русский',
+        emailHint:
+          'С этим email Мастер входит в аккаунт. Изменить его нельзя ни здесь, ни в приложении.',
+        phoneHint: 'Контактный номер профиля; новый номер становится неподтверждённым.',
+      },
+      {
+        language: 'Română',
+        emailHint:
+          'Cu acest email Maestrul intră în cont. Nu poate fi schimbat nici aici, nici în aplicație.',
+        phoneHint: 'Numărul de contact al profilului; un număr nou devine neconfirmat.',
+      },
+    ]) {
+      await page.getByTestId('language-switcher').click();
+      await page.getByRole('option', { name: language }).click();
+
+      await expect(input(page, 'email').locator('..')).toHaveText(emailHint);
+      await expect(input(page, 'phone')).toBeEditable();
+      await expect(input(page, 'phone').locator('..')).toHaveText(phoneHint);
+    }
+  });
+
   test('on an edit conflict offers to reload, and reloads the form with the master’s data', async ({
     page,
     mockBackend,

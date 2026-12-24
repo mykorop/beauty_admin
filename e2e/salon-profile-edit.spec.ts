@@ -126,6 +126,47 @@ test.describe('salon profile editing', () => {
     await expect(page.getByTestId('field-name')).toHaveText('Beauty Lab');
   });
 
+  test('says whose sign-in address the email is, and that the phone is the salon’s contact number', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, { 'GET /admin/me': ME, 'GET /admin/salons/s1': apiOk(salon()) });
+    await signIn(page, ADMIN, '/salons/s1/profile');
+    await page.getByTestId('profile-edit').click();
+
+    for (const { language, emailLabel, emailHint, phoneHint } of [
+      {
+        language: 'Українська',
+        emailLabel: 'Email акаунта Власника',
+        emailHint:
+          'З цим email Власник входить в акаунт. Змінити його не можна ні тут, ні в застосунку.',
+        phoneHint: 'Контактний номер профілю; новий номер стає непідтвердженим.',
+      },
+      {
+        language: 'Русский',
+        emailLabel: 'Email аккаунта Владельца',
+        emailHint:
+          'С этим email Владелец входит в аккаунт. Изменить его нельзя ни здесь, ни в приложении.',
+        phoneHint: 'Контактный номер профиля; новый номер становится неподтверждённым.',
+      },
+      {
+        language: 'Română',
+        emailLabel: 'Emailul contului Proprietarului',
+        emailHint:
+          'Cu acest email Proprietarul intră în cont. Nu poate fi schimbat nici aici, nici în aplicație.',
+        phoneHint: 'Numărul de contact al profilului; un număr nou devine neconfirmat.',
+      },
+    ]) {
+      await page.getByTestId('language-switcher').click();
+      await page.getByRole('option', { name: language }).click();
+
+      await expect(page.getByLabel(emailLabel, { exact: true })).toHaveValue('ana@beautylab.md');
+      await expect(input(page, 'email').locator('..')).toHaveText(emailHint);
+      await expect(input(page, 'phone')).toBeEditable();
+      await expect(input(page, 'phone').locator('..')).toHaveText(phoneHint);
+    }
+  });
+
   test('on an edit conflict offers to reload, and reloads the form with the owner’s data', async ({
     page,
     mockBackend,

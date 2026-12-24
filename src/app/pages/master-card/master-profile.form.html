@@ -95,15 +95,19 @@
   />
 
   <label class="pt-2 text-muted" for="edit-phone">{{ 'master.field.phone' | t }}</label>
-  <input
-    pInputText
-    id="edit-phone"
-    data-testid="edit-phone"
-    type="tel"
-    formControlName="phone"
-    [invalid]="invalid('phone')"
-    [attr.aria-invalid]="invalid('phone')"
-  />
+  <div>
+    <input
+      pInputText
+      class="w-full"
+      id="edit-phone"
+      data-testid="edit-phone"
+      type="tel"
+      formControlName="phone"
+      [invalid]="invalid('phone')"
+      [attr.aria-invalid]="invalid('phone')"
+    />
+    <p class="mt-1 text-xs text-muted">{{ 'salon.edit.phoneHint' | t }}</p>
+  </div>
 
   <label class="pt-2 text-muted" for="edit-email">{{ 'master.field.email' | t }}</label>
   <div>

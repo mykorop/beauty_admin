@@ -223,7 +223,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'salon.field.hours': 'Часы работы',
   'salon.field.hours.isOpen': 'открыто',
   'salon.field.hours.slots': 'окна',
-  'salon.field.accountEmail': 'Email аккаунта',
+  'salon.field.accountEmail': 'Email аккаунта Владельца',
   'salon.field.addressStreet': 'Улица',
   'salon.field.addressHouseNumber': 'Дом',
   'salon.field.addressCityCode': 'Код населённого пункта (CUATM)',
@@ -242,7 +242,9 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'salon.edit.save': 'Сохранить',
   'salon.edit.cancel': 'Отмена',
   'salon.edit.reason': 'Причина изменения (необязательно)',
-  'salon.edit.accountReadonly': 'Email, телефон и пароль аккаунта меняет только Владелец салона.',
+  'salon.edit.phoneHint': 'Контактный номер профиля; новый номер становится неподтверждённым.',
+  'salon.edit.accountReadonly':
+    'С этим email Владелец входит в аккаунт. Изменить его нельзя ни здесь, ни в приложении.',
   'salon.edit.cityCodeHint': 'Сейчас: {{city}}. Семь цифр; индекс должен принадлежать этому населённому пункту.',
   'salon.edit.brandColorHint': 'HEX, например #aa3366. Пусто — без цвета.',
   'salon.edit.conflict':
@@ -713,7 +715,8 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'master.field.locationLatitude': 'Широта',
   'master.field.locationLongitude': 'Долгота',
   'master.field.locationAccuracy': 'Точность координат',
-  'master.edit.accountReadonly': 'Email, телефон и пароль аккаунта меняет только сам Мастер.',
+  'master.edit.accountReadonly':
+    'С этим email Мастер входит в аккаунт. Изменить его нельзя ни здесь, ни в приложении.',
   'master.edit.conflict':
     'Данные изменились, пока вы редактировали. Перезагрузите форму — несохранённые изменения будут потеряны.',
   'master.history.empty': 'Действий над этим Мастером ещё не было.',

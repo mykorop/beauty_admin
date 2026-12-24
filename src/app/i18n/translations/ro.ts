@@ -223,7 +223,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'salon.field.hours': 'Program de lucru',
   'salon.field.hours.isOpen': 'deschis',
   'salon.field.hours.slots': 'intervale',
-  'salon.field.accountEmail': 'Email-ul contului',
+  'salon.field.accountEmail': 'Emailul contului Proprietarului',
   'salon.field.addressStreet': 'Stradă',
   'salon.field.addressHouseNumber': 'Număr',
   'salon.field.addressCityCode': 'Codul localității (CUATM)',
@@ -242,7 +242,9 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'salon.edit.save': 'Salvează',
   'salon.edit.cancel': 'Anulează',
   'salon.edit.reason': 'Motivul modificării (opțional)',
-  'salon.edit.accountReadonly': 'Emailul, telefonul și parola contului le schimbă doar Proprietarul salonului.',
+  'salon.edit.phoneHint': 'Numărul de contact al profilului; un număr nou devine neconfirmat.',
+  'salon.edit.accountReadonly':
+    'Cu acest email Proprietarul intră în cont. Nu poate fi schimbat nici aici, nici în aplicație.',
   'salon.edit.cityCodeHint': 'Acum: {{city}}. Șapte cifre; codul poștal trebuie să aparțină acestei localități.',
   'salon.edit.brandColorHint': 'HEX, de exemplu #aa3366. Gol — fără culoare.',
   'salon.edit.conflict':
@@ -726,7 +728,8 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'master.field.locationLatitude': 'Latitudine',
   'master.field.locationLongitude': 'Longitudine',
   'master.field.locationAccuracy': 'Precizia coordonatelor',
-  'master.edit.accountReadonly': 'Emailul, telefonul și parola contului le schimbă doar Maestrul însuși.',
+  'master.edit.accountReadonly':
+    'Cu acest email Maestrul intră în cont. Nu poate fi schimbat nici aici, nici în aplicație.',
   'master.edit.conflict':
     'Datele s-au schimbat în timp ce editați. Reîncărcați formularul — modificările nesalvate se vor pierde.',
   'master.history.empty': 'Încă nu există acțiuni asupra acestui Maestru.',
