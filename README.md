@@ -122,7 +122,10 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
 ## Conventions
 
 - A new backend `error.code` gets an `error.<CODE>` entry in all three dictionaries; without one the
-  code itself is shown. A caller that words a code itself passes it in `SILENT_ERROR_CODES`.
+  code itself is shown. A caller that words a code itself passes it in `SILENT_ERROR_CODES`. An
+  answer without the envelope, from API Gateway itself, gets the code `HTTP_<status>` if the browser
+  may read it (CORS; otherwise `NETWORK_ERROR`) and it is not a 401: every 5xx of those reads as
+  `INTERNAL_SERVER_ERROR`, and a 429 has its own entry.
 - Clients return the payload, not the envelope: the interceptor has already unwrapped it.
 - No component unit tests (see the spec): logic gets a Karma spec, screens get a Playwright spec.
 - The admin account and its TOTP are set up by hand — this panel can only answer a TOTP challenge,

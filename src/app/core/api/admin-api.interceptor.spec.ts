@@ -112,6 +112,38 @@ describe('adminApiInterceptor', () => {
     );
   });
 
+  for (const status of [500, 502, 503, 504]) {
+    it(`words a ${status} API Gateway answers itself as the backend’s own 500`, async () => {
+      let error: unknown;
+      http.get(ME_URL).subscribe({ error: (value: unknown) => (error = value) });
+      await flushPromises();
+
+      backend
+        .expectOne(ME_URL)
+        .flush({ message: 'Service Unavailable' }, { status, statusText: 'Refused' });
+
+      expect(messages.add).toHaveBeenCalledOnceWith(
+        jasmine.objectContaining({ detail: 'Помилка на сервері. Спробуйте пізніше.' }),
+      );
+      // The caller and Sentry still learn which status it was.
+      expect((error as ApiError).code).toBe(`HTTP_${status}`);
+      expect((error as ApiError).status).toBe(status);
+    });
+  }
+
+  it('words a 429 API Gateway answers itself as too many requests', async () => {
+    http.get(ME_URL).subscribe({ error: () => undefined });
+    await flushPromises();
+
+    backend
+      .expectOne(ME_URL)
+      .flush({ message: 'Too Many Requests' }, { status: 429, statusText: 'Too Many Requests' });
+
+    expect(messages.add).toHaveBeenCalledOnceWith(
+      jasmine.objectContaining({ detail: 'Забагато запитів. Спробуйте пізніше.' }),
+    );
+  });
+
   it('stays quiet about a code the caller said it words itself', async () => {
     let error: unknown;
     const context = new HttpContext().set(SILENT_ERROR_CODES, ['FORBIDDEN']);

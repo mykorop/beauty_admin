@@ -13,6 +13,9 @@ type TranslationDictionary = Record<LanguageCode, Record<string, string>>;
 /** Where the chosen language is persisted in the browser. */
 export const LANGUAGE_STORAGE_KEY = 'bookme.admin.language';
 
+/** The code the `admin-api` interceptor gives a 5xx that came without the backend's envelope. */
+const GATEWAY_FAILURE = /^HTTP_5\d\d$/;
+
 @Injectable({ providedIn: 'root' })
 export class I18nService {
   private readonly _language = signal<LanguageCode>(readStoredLanguage() ?? DEFAULT_LANGUAGE);
@@ -38,10 +41,12 @@ export class I18nService {
   /**
    * Wording for a backend `error.code`. A code with no dictionary entry is shown as it is: a raw
    * `SOME_NEW_CODE` on screen tells the administrator which domain law refused the change, while a
-   * generic "something went wrong" would swallow it.
+   * generic "something went wrong" would swallow it. A 5xx without the backend's envelope
+   * (`HTTP_503`, from API Gateway) names no law, so it reads as the backend's own 500.
    */
   errorMessage(code: string): string {
-    return this.lookup(`error.${code}`) ?? code;
+    const wordedAs = GATEWAY_FAILURE.test(code) ? 'INTERNAL_SERVER_ERROR' : code;
+    return this.lookup(`error.${wordedAs}`) ?? code;
   }
 
   /**

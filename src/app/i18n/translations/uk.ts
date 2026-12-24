@@ -986,6 +986,7 @@ export const UK_TRANSLATIONS = {
   'error.MASTER_HOURS_OUTSIDE_SALON_HOURS': 'Години Майстра виходять за Години роботи Салону.',
   'error.VALIDATION_ERROR': 'Дані не пройшли перевірку.',
   'error.INTERNAL_SERVER_ERROR': 'Помилка на сервері. Спробуйте пізніше.',
+  'error.HTTP_429': 'Забагато запитів. Спробуйте пізніше.',
   'error.NETWORK_ERROR': 'Немає зв’язку із сервером. Перевірте з’єднання.',
 
   'appointments.action.cancel': 'Скасувати Запис',

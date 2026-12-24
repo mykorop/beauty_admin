@@ -260,4 +260,27 @@ test.describe('dashboard', () => {
     await expect(page.getByTestId('dashboard-empty')).toContainText('Не вдалося завантажити показники');
     await expect(page.getByTestId('toast')).toContainText('Помилка на сервері. Спробуйте пізніше.');
   });
+
+  test('a refresh API Gateway refuses itself is worded, not shown as a status code', async ({
+    page,
+    mockBackend,
+  }) => {
+    let refuse = false;
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/stats/basic': () =>
+        refuse ? { status: 503, body: { message: 'Service Unavailable' } } : STATS,
+      'GET /admin/stats/detailed': NO_DETAILED_STATS,
+    });
+    await signIn(page, ADMIN);
+    await expect(page.getByTestId('tile-salons-total')).toContainText('4');
+
+    refuse = true;
+    await page.getByTestId('dashboard-refresh').click();
+
+    const toast = page.getByTestId('toast');
+    await expect(toast).toContainText('Помилка на сервері. Спробуйте пізніше.');
+    await expect(toast).not.toContainText('HTTP_503');
+    await expect(page.getByTestId('tile-salons-total')).toContainText('4');
+  });
 });

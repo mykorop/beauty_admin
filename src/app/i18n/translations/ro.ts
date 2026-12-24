@@ -1025,6 +1025,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'error.MASTER_HOURS_OUTSIDE_SALON_HOURS': 'Orele Maestrului ies din Programul de lucru al Salonului.',
   'error.VALIDATION_ERROR': 'Datele nu au trecut verificarea.',
   'error.INTERNAL_SERVER_ERROR': 'Eroare de server. Încercați mai târziu.',
+  'error.HTTP_429': 'Prea multe cereri. Încercați mai târziu.',
   'error.NETWORK_ERROR': 'Nu există conexiune cu serverul. Verificați conexiunea.',
 
   'appointments.action.cancel': 'Anulează Programarea',

@@ -990,6 +990,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'error.MASTER_HOURS_OUTSIDE_SALON_HOURS': 'Часы Мастера выходят за Часы работы Салона.',
   'error.VALIDATION_ERROR': 'Данные не прошли проверку.',
   'error.INTERNAL_SERVER_ERROR': 'Ошибка на сервере. Попробуйте позже.',
+  'error.HTTP_429': 'Слишком много запросов. Попробуйте позже.',
   'error.NETWORK_ERROR': 'Нет связи с сервером. Проверьте соединение.',
 
   'appointments.action.cancel': 'Отменить Запись',
