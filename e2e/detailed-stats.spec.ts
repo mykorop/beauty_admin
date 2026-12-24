@@ -237,7 +237,7 @@ test.describe('Детальна статистика', () => {
 
     // Followed: the share of the table read so far, while the backend reads it.
     await expect(page.getByTestId('detailed-stats-progress-text')).toContainText(
-      /Прочитано 1\s?250 з ≈ 5\s?000 рядків/,
+      /Опрацьовано 1\s?250 з ≈ 5\s?000…/,
       FOLLOW,
     );
     // …and then the result, drawn, with when it was built.
@@ -289,9 +289,7 @@ test.describe('Детальна статистика', () => {
     await signIn(page, ADMIN);
 
     // No estimate: the count alone, and the previous result on screen.
-    await expect(page.getByTestId('detailed-stats-progress-text')).toHaveText(
-      /Прочитано 400 рядків/,
-    );
+    await expect(page.getByTestId('detailed-stats-progress-text')).toHaveText('Опрацьовано 400…');
     await expect(page.getByTestId('detailed-stats-result')).toBeVisible();
     await expect(page.getByTestId('detailed-stats-progress')).toHaveCount(0, FOLLOW);
     expect(polls).toBeGreaterThan(1);
@@ -325,7 +323,7 @@ test.describe('Детальна статистика', () => {
     const bar = section.getByRole('progressbar', { name: 'Обчислення детальної статистики' });
     await expect(bar).toHaveAttribute(
       'aria-valuetext',
-      /^Прочитано 1\s?250 з ≈ 5\s?000 рядків таблиці…$/,
+      /^Опрацьовано 1\s?250 з ≈ 5\s?000…$/,
       FOLLOW,
     );
     await expect(bar).toHaveAttribute('aria-valuenow', '25');
@@ -357,7 +355,7 @@ test.describe('Детальна статистика', () => {
     const section = page.getByTestId('detailed-stats');
     await expect(section.getByRole('status')).toHaveText('Обчислення детальної статистики триває.');
     const bar = section.getByRole('progressbar', { name: 'Обчислення детальної статистики' });
-    await expect(bar).toHaveAttribute('aria-valuetext', 'Прочитано 400 рядків таблиці…');
+    await expect(bar).toHaveAttribute('aria-valuetext', 'Опрацьовано 400…');
     await expect(bar).not.toHaveAttribute('aria-valuenow');
   });
 

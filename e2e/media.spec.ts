@@ -144,7 +144,7 @@ test.describe('вкладка «Фото й сертифікати» Салон�
     await signIn(page, ADMIN, '/salons/s1/media');
 
     await page.getByTestId('media-photo-delete').first().click();
-    await expect(page.getByTestId('reason-message')).toContainText('знищено');
+    await expect(page.getByTestId('reason-message')).toContainText('знищено назавжди');
     // The reason is mandatory: nothing is sent until there is one.
     await expect(page.getByTestId('reason-confirm')).toBeDisabled();
 
@@ -167,6 +167,7 @@ test.describe('вкладка «Фото й сертифікати» Салон�
 
     await page.getByTestId('media-certificate-delete').click();
     await expect(page.getByTestId('reason-message')).toContainText('Диплом перукаря');
+    await expect(page.getByTestId('reason-message')).toContainText('знищено назавжди');
     await page.getByTestId('reason-input').fill('Підроблений документ');
     await page.getByTestId('reason-confirm').click();
 
@@ -241,6 +242,7 @@ test.describe('вкладка «Фото й сертифікати» Незал�
 
     await expect(page.getByTestId('media-avatar-image')).toHaveAttribute('src', AVATAR);
     await page.getByTestId('media-avatar-delete').click();
+    await expect(page.getByTestId('reason-message')).toContainText('знищено назавжди');
     await page.getByTestId('reason-input').fill('Невідповідне зображення');
     await page.getByTestId('reason-confirm').click();
 

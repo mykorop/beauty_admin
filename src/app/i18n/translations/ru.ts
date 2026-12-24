@@ -67,9 +67,9 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'stats.detailed.title': 'Детальная статистика',
   'stats.detailed.run': 'Посчитать',
   'stats.detailed.never':
-    'Детальную статистику ещё не считали. «Посчитать» прочитает всю таблицу с живыми данными — это может занять несколько минут.',
-  'stats.detailed.progress': 'Прочитано {{scanned}} из ≈ {{estimated}} строк таблицы…',
-  'stats.detailed.progressCount': 'Прочитано {{scanned}} строк таблицы…',
+    'Детальную статистику ещё не считали. «Посчитать» соберёт данные всей платформы — это может занять несколько минут.',
+  'stats.detailed.progress': 'Обработано {{scanned}} из ≈ {{estimated}}…',
+  'stats.detailed.progressCount': 'Обработано {{scanned}}…',
   'stats.detailed.progressName': 'Расчёт детальной статистики',
   'stats.detailed.running': 'Идёт расчёт детальной статистики.',
   'stats.detailed.succeeded': 'Детальная статистика готова.',
@@ -1120,8 +1120,8 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'error.REVIEW_MODERATION_RETRY_LATER': 'Рейтинг менялся во время действия, поэтому ничего не записано. Попробуйте ещё раз.',
 
   'media.irreversible':
-    'Удаление здесь необратимо: файл уничтожается в Cloudinary, и вернуть его невозможно. Загрузить что-либо вместо владельца админка не может.',
-  'media.readonly': 'Добавить фото или сертификат может только владелец профиля — эндпоинта загрузки не существует.',
+    'Удаление здесь необратимо: файл уничтожается навсегда, и вернуть его невозможно. Загрузить что-либо вместо владельца админка не может.',
+  'media.readonly': 'Добавить фото или сертификат может только владелец профиля, в приложении.',
   'media.deletedProfile': 'Профиль удалён: содержимое остаётся видимым, но изменять его уже нельзя.',
   'media.avatar': 'Аватар',
   'media.gallery': 'Галерея фото',
@@ -1139,13 +1139,13 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'media.delete': 'Удалить',
   'media.photo.title': 'Удалить фото',
   'media.photo.message':
-    'Фото исчезнет из галереи профиля, а файл будет уничтожен в Cloudinary навсегда. Владелец получит уведомление с причиной.',
+    'Фото исчезнет из галереи профиля, а файл будет уничтожен навсегда. Владелец получит уведомление с причиной.',
   'media.avatar.title': 'Удалить аватар',
   'media.avatar.message':
-    'Аватар исчезнет из профиля, а файл будет уничтожен в Cloudinary навсегда. Владелец получит уведомление с причиной.',
+    'Аватар исчезнет из профиля, а файл будет уничтожен навсегда. Владелец получит уведомление с причиной.',
   'media.certificate.title': 'Удалить сертификат',
   'media.certificate.message':
-    'Сертификат «{{name}}» будет удалён вместе со сканом, а файл уничтожен в Cloudinary навсегда. Владелец получит уведомление с причиной.',
+    'Сертификат «{{name}}» будет удалён вместе со сканом, а файл уничтожен навсегда. Владелец получит уведомление с причиной.',
   'media.auditField': 'Содержимое профиля',
   'media.field.image': 'Фото',
   'media.field.avatar': 'Аватар',
@@ -1190,13 +1190,13 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'platformAppointments.scope.clientPlaceholder': 'Любой Клиент',
   'platformAppointments.filter.day': 'День',
   'platformAppointments.day.hint':
-    'Записи всей платформы за день собирает отдельный расчёт: он читает всю таблицу, как Детальная статистика, и может занять несколько минут. День — по времени Кишинёва; Записи, созданные или изменённые после сбора, появятся после следующего.',
+    'Записи всей платформы за день собирает отдельный расчёт: он, как и Детальная статистика, обрабатывает все данные платформы и может занять несколько минут. День — по времени Кишинёва; Записи, созданные или изменённые после сбора, появятся после следующего.',
   'platformAppointments.day.run': 'Собрать Записи за день',
   'platformAppointments.day.rerun': 'Собрать заново',
   'platformAppointments.day.never': 'Записи за этот день ещё не собирали.',
   'platformAppointments.day.builtAt': 'Собрано {{time}}',
-  'platformAppointments.day.progress': 'Прочитано {{scanned}} из ≈ {{estimated}} строк таблицы…',
-  'platformAppointments.day.progressCount': 'Прочитано {{scanned}} строк таблицы…',
+  'platformAppointments.day.progress': 'Обработано {{scanned}} из ≈ {{estimated}}…',
+  'platformAppointments.day.progressCount': 'Обработано {{scanned}}…',
   'platformAppointments.day.progressName': 'Сбор Записей за день',
   'platformAppointments.day.running': 'Идёт сбор Записей за день.',
   'platformAppointments.day.succeeded': 'Записи за день собраны.',

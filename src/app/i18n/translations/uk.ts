@@ -65,9 +65,9 @@ export const UK_TRANSLATIONS = {
   'stats.detailed.title': 'Детальна статистика',
   'stats.detailed.run': 'Порахувати',
   'stats.detailed.never':
-    'Детальну статистику ще не рахували. «Порахувати» прочитає всю таблицю з живими даними — це може тривати кілька хвилин.',
-  'stats.detailed.progress': 'Прочитано {{scanned}} з ≈ {{estimated}} рядків таблиці…',
-  'stats.detailed.progressCount': 'Прочитано {{scanned}} рядків таблиці…',
+    'Детальну статистику ще не рахували. «Порахувати» збере дані всієї платформи — це може тривати кілька хвилин.',
+  'stats.detailed.progress': 'Опрацьовано {{scanned}} з ≈ {{estimated}}…',
+  'stats.detailed.progressCount': 'Опрацьовано {{scanned}}…',
   'stats.detailed.progressName': 'Обчислення детальної статистики',
   'stats.detailed.running': 'Обчислення детальної статистики триває.',
   'stats.detailed.succeeded': 'Детальна статистика готова.',
@@ -1118,8 +1118,8 @@ export const UK_TRANSLATIONS = {
   'error.REVIEW_MODERATION_RETRY_LATER': 'Рейтинг змінювався під час дії, тож нічого не записано. Спробуйте ще раз.',
 
   'media.irreversible':
-    'Видалення тут незворотне: файл знищується в Cloudinary, і повернути його неможливо. Завантажити щось замість власника адмінка не може.',
-  'media.readonly': 'Додати фото чи сертифікат може лише власник профілю — ендпоінта завантаження не існує.',
+    'Видалення тут незворотне: файл знищується назавжди, і повернути його неможливо. Завантажити щось замість власника адмінка не може.',
+  'media.readonly': 'Додати фото чи сертифікат може лише власник профілю, у застосунку.',
   'media.deletedProfile': 'Профіль видалено: вміст лишається видимим, але змінювати його вже не можна.',
   'media.avatar': 'Аватар',
   'media.gallery': 'Галерея фото',
@@ -1137,13 +1137,13 @@ export const UK_TRANSLATIONS = {
   'media.delete': 'Видалити',
   'media.photo.title': 'Видалити фото',
   'media.photo.message':
-    'Фото зникне з галереї профілю, а файл буде знищено в Cloudinary назавжди. Власник отримає сповіщення з причиною.',
+    'Фото зникне з галереї профілю, а файл буде знищено назавжди. Власник отримає сповіщення з причиною.',
   'media.avatar.title': 'Видалити аватар',
   'media.avatar.message':
-    'Аватар зникне з профілю, а файл буде знищено в Cloudinary назавжди. Власник отримає сповіщення з причиною.',
+    'Аватар зникне з профілю, а файл буде знищено назавжди. Власник отримає сповіщення з причиною.',
   'media.certificate.title': 'Видалити сертифікат',
   'media.certificate.message':
-    'Сертифікат «{{name}}» буде видалено разом зі сканом, а файл знищено в Cloudinary назавжди. Власник отримає сповіщення з причиною.',
+    'Сертифікат «{{name}}» буде видалено разом зі сканом, а файл знищено назавжди. Власник отримає сповіщення з причиною.',
   'media.auditField': 'Вміст профілю',
   'media.field.image': 'Фото',
   'media.field.avatar': 'Аватар',
@@ -1188,13 +1188,13 @@ export const UK_TRANSLATIONS = {
   'platformAppointments.scope.clientPlaceholder': 'Будь-який Клієнт',
   'platformAppointments.filter.day': 'День',
   'platformAppointments.day.hint':
-    'Записи всієї платформи за день збирає окреме обчислення: воно читає всю таблицю, як Детальна статистика, і може тривати кілька хвилин. День — за часом Кишинева; Записи, зроблені чи змінені після збирання, з’являться після наступного.',
+    'Записи всієї платформи за день збирає окреме обчислення: воно, як і Детальна статистика, опрацьовує всі дані платформи й може тривати кілька хвилин. День — за часом Кишинева; Записи, зроблені чи змінені після збирання, з’являться після наступного.',
   'platformAppointments.day.run': 'Зібрати Записи за день',
   'platformAppointments.day.rerun': 'Зібрати знову',
   'platformAppointments.day.never': 'Записи за цей день ще не збирали.',
   'platformAppointments.day.builtAt': 'Зібрано {{time}}',
-  'platformAppointments.day.progress': 'Прочитано {{scanned}} з ≈ {{estimated}} рядків таблиці…',
-  'platformAppointments.day.progressCount': 'Прочитано {{scanned}} рядків таблиці…',
+  'platformAppointments.day.progress': 'Опрацьовано {{scanned}} з ≈ {{estimated}}…',
+  'platformAppointments.day.progressCount': 'Опрацьовано {{scanned}}…',
   'platformAppointments.day.progressName': 'Збирання Записів за день',
   'platformAppointments.day.running': 'Збирання Записів за день триває.',
   'platformAppointments.day.succeeded': 'Записи за день зібрано.',

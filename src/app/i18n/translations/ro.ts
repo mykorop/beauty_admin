@@ -67,9 +67,9 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'stats.detailed.title': 'Statistică detaliată',
   'stats.detailed.run': 'Calculează',
   'stats.detailed.never':
-    'Statistica detaliată nu a fost calculată încă. „Calculează” citește întregul tabel cu datele reale — poate dura câteva minute.',
-  'stats.detailed.progress': 'Rânduri citite din tabel: {{scanned}} din ≈ {{estimated}}…',
-  'stats.detailed.progressCount': 'Rânduri citite din tabel: {{scanned}}…',
+    'Statistica detaliată nu a fost calculată încă. „Calculează” adună datele întregii platforme — poate dura câteva minute.',
+  'stats.detailed.progress': 'Procesate: {{scanned}} din ≈ {{estimated}}…',
+  'stats.detailed.progressCount': 'Procesate: {{scanned}}…',
   'stats.detailed.progressName': 'Calculul statisticii detaliate',
   'stats.detailed.running': 'Calculul statisticii detaliate este în curs.',
   'stats.detailed.succeeded': 'Statistica detaliată este gata.',
@@ -1158,8 +1158,9 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'error.REVIEW_MODERATION_RETRY_LATER': 'Ratingul s-a schimbat în timpul acțiunii, așa că nu s-a scris nimic. Încercați din nou.',
 
   'media.irreversible':
-    'Ștergerea de aici este ireversibilă: fișierul este distrus în Cloudinary și nu poate fi recuperat. Panoul nu poate încărca nimic în locul proprietarului.',
-  'media.readonly': 'Doar proprietarul profilului poate adăuga o fotografie sau un certificat — nu există un endpoint de încărcare.',
+    'Ștergerea de aici este ireversibilă: fișierul este distrus definitiv și nu poate fi recuperat. Panoul nu poate încărca nimic în locul proprietarului.',
+  'media.readonly':
+    'Doar proprietarul profilului poate adăuga o fotografie sau un certificat, în aplicație.',
   'media.deletedProfile': 'Profilul a fost șters: conținutul rămâne vizibil, dar nu mai poate fi modificat.',
   'media.avatar': 'Avatar',
   'media.gallery': 'Galerie foto',
@@ -1177,13 +1178,13 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'media.delete': 'Șterge',
   'media.photo.title': 'Șterge fotografia',
   'media.photo.message':
-    'Fotografia va dispărea din galeria profilului, iar fișierul va fi distrus definitiv în Cloudinary. Proprietarul va primi o notificare cu motivul.',
+    'Fotografia va dispărea din galeria profilului, iar fișierul va fi distrus definitiv. Proprietarul va primi o notificare cu motivul.',
   'media.avatar.title': 'Șterge avatarul',
   'media.avatar.message':
-    'Avatarul va dispărea din profil, iar fișierul va fi distrus definitiv în Cloudinary. Proprietarul va primi o notificare cu motivul.',
+    'Avatarul va dispărea din profil, iar fișierul va fi distrus definitiv. Proprietarul va primi o notificare cu motivul.',
   'media.certificate.title': 'Șterge certificatul',
   'media.certificate.message':
-    'Certificatul „{{name}}” va fi șters împreună cu scanul, iar fișierul va fi distrus definitiv în Cloudinary. Proprietarul va primi o notificare cu motivul.',
+    'Certificatul „{{name}}” va fi șters împreună cu scanul, iar fișierul va fi distrus definitiv. Proprietarul va primi o notificare cu motivul.',
   'media.auditField': 'Conținutul profilului',
   'media.field.image': 'Fotografie',
   'media.field.avatar': 'Avatar',
@@ -1228,13 +1229,13 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'platformAppointments.scope.clientPlaceholder': 'Orice Client',
   'platformAppointments.filter.day': 'Ziua',
   'platformAppointments.day.hint':
-    'Programările întregii platforme dintr-o zi sunt adunate de un calcul separat: citește întregul tabel, ca Statistica detaliată, și poate dura câteva minute. Ziua — după ora Chișinăului; programările create sau modificate după adunare apar după următoarea.',
+    'Programările întregii platforme dintr-o zi sunt adunate de un calcul separat: acesta procesează toate datele platformei, la fel ca Statistica detaliată, și poate dura câteva minute. Ziua — după ora Chișinăului; programările create sau modificate după adunare apar după următoarea.',
   'platformAppointments.day.run': 'Adună programările zilei',
   'platformAppointments.day.rerun': 'Adună din nou',
   'platformAppointments.day.never': 'Programările acestei zile nu au fost adunate încă.',
   'platformAppointments.day.builtAt': 'Adunate la {{time}}',
-  'platformAppointments.day.progress': 'Rânduri citite din tabel: {{scanned}} din ≈ {{estimated}}…',
-  'platformAppointments.day.progressCount': 'Rânduri citite din tabel: {{scanned}}…',
+  'platformAppointments.day.progress': 'Procesate: {{scanned}} din ≈ {{estimated}}…',
+  'platformAppointments.day.progressCount': 'Procesate: {{scanned}}…',
   'platformAppointments.day.progressName': 'Adunarea programărilor zilei',
   'platformAppointments.day.running': 'Adunarea programărilor zilei este în curs.',
   'platformAppointments.day.succeeded': 'Programările zilei au fost adunate.',

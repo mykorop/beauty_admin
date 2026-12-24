@@ -61,4 +61,18 @@ describe('translation dictionaries', () => {
 
     expect(statutes).toEqual([]);
   });
+
+  it('no wording explains itself with an endpoint, the file storage or the database table', () => {
+    // «Таблиця» alone is fine, the panel has tables on screen; reading the whole one or its rows
+    // means the database.
+    const developerWords =
+      /cloudinary|endpoint|ендпоінт|эндпоинт|всю таблиц|(?:рядків|строк) таблиц|întregul tabel|citite din tabel/i;
+    const technical = SUPPORTED_LANGUAGES.flatMap((language) =>
+      Object.entries(dictionaries[language])
+        .filter(([, value]) => developerWords.test(value))
+        .map(([key]) => `${language} ${key}`),
+    );
+
+    expect(technical).toEqual([]);
+  });
 });
