@@ -391,6 +391,53 @@ for (const language of LANGUAGES) {
   });
 }
 
+/** 23.12.2026 as the lists word a registration date; uk and ru end it with a suffix of the year. */
+const REGISTRATION_DATE = { uk: '23 груд. 2026 р.', ru: '23 дек. 2026 г.', ro: '23 dec. 2026' };
+for (const language of LANGUAGES) {
+  test(`the registration date of a profile stays on one line, ${language.code}`, async ({
+    page,
+    mockBackend,
+  }) => {
+    await page.addInitScript(
+      (code) => localStorage.setItem('bookme.admin.language', code),
+      language.code,
+    );
+    // The long names and emails of the samples and the wide «Видалений» leave the date little room.
+    const deletedRow = { status: 'deleted', createdAt: '2026-12-23T10:00:00.000Z' };
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons': apiOk({ builtAt: DATE, items: [{ ...salon, ...deletedRow }] }),
+      'GET /admin/masters': apiOk({
+        builtAt: DATE,
+        items: [{ ...independentMaster, ...deletedRow }],
+      }),
+      'GET /admin/clients': apiOk({ builtAt: DATE, items: [{ ...client, ...deletedRow }] }),
+    });
+    await signIn(page, ADMIN, '/salons?status=deleted');
+    for (const [url, row] of [
+      ['/salons', 'salon-row'],
+      ['/independent-masters', 'master-row'],
+      ['/clients', 'client-row'],
+    ]) {
+      if (url !== '/salons') await page.goto(`${url}?status=deleted`);
+      const date = page
+        .getByTestId(row)
+        .getByRole('cell', { name: REGISTRATION_DATE[language.code], exact: true });
+      await expect(date).toHaveCount(1);
+      await page.evaluate(() => document.fonts.ready);
+      for (const viewport of [1280, 1440]) {
+        await page.setViewportSize({ width: viewport, height: 900 });
+        const lines = await date.evaluate((cell) => {
+          const text = document.createRange();
+          text.selectNodeContents(cell);
+          return new Set([...text.getClientRects()].map((line) => line.top)).size;
+        });
+        expect(lines, `lines of the date on ${url} at ${viewport}px`).toBe(1);
+      }
+    }
+  });
+}
+
 test('chained reason dialogs return focus to the original profile action', async ({
   page,
   mockBackend,
