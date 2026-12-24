@@ -1,8 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, type ParamMap, Router } from '@angular/router';
 import { ButtonDirective } from 'primeng/button';
 import { Select } from 'primeng/select';
 import { Tag } from 'primeng/tag';
+import { map } from 'rxjs';
 import {
   APPOINTMENT_STATUS_SEVERITY,
   APPOINTMENT_STATUSES,
@@ -17,9 +20,14 @@ import { AppointmentInteraction } from '../../shared/appointments/appointment-in
 import { appointmentStatusLabel, formatPrice } from '../../shared/appointments/appointment-wording';
 import { isStaleBooking } from '../../shared/appointments/appointment-filters';
 import { feed } from '../../shared/feed';
+import { oneOf } from '../../shared/one-of';
 import { loadedCard } from '../../shared/profile-card/loaded-card';
 import { formatVenueDateTime } from '../../shared/venue-date';
 import { CLIENT_CARD } from './client-card';
+
+/** The status the address asks for; one that names no status of a Запис reads as "not set". */
+const statusOf = (params: ParamMap): AppointmentStatus | null =>
+  oneOf(APPOINTMENT_STATUSES, params.get('status'));
 
 /**
  * Записи of one Клієнт — everywhere he has ever booked, newest first, each row opening into the
@@ -30,7 +38,8 @@ import { CLIENT_CARD } from './client-card';
  * places, so there is no one clock for the page and the venue travels on the row. It is also not
  * cut by dates at all: a person's own history is already the bound, and the backend's sort key
  * means two different moments depending on whether a Запис is still open — so the feed pages by
- * cursor and «показати давніші» is how it is read further.
+ * cursor and «показати давніші» is how it is read further. The status is the one narrowing it
+ * offers, and it lives in the address, so a view can be linked to.
  *
  * A Запис is never **made** here, and the actions over one are the Запис's own card, exactly as on
  * a Салон's tab: which Запис is open, its read and where an action's answer lands belong to
@@ -54,7 +63,7 @@ import { CLIENT_CARD } from './client-card';
         [placeholder]="'appointments.filter.status' | t"
         [ariaLabel]="'appointments.filter.status' | t"
         [ngModel]="status()"
-        (ngModelChange)="status.set($event)"
+        (ngModelChange)="setStatus($event)"
       />
     </div>
 
@@ -176,12 +185,15 @@ export class ClientAppointmentsTab {
   private readonly clients = inject(ClientsClient);
   private readonly clientId = loadedCard(CLIENT_CARD).profile().clientId;
   private readonly i18n = inject(I18nService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   protected readonly interaction: AppointmentInteraction<VenueAppointment> =
     inject(AppointmentInteraction);
 
-  /** The one narrowing this feed offers; kept in the component, since the feed has no window. */
-  protected readonly status = signal<AppointmentStatus | null>(null);
+  protected readonly status = toSignal(this.route.queryParamMap.pipe(map(statusOf)), {
+    initialValue: statusOf(this.route.snapshot.queryParamMap),
+  });
 
   /**
    * Another status starts the feed over, and a page asked for the old one is dropped; an older page
@@ -216,4 +228,9 @@ export class ClientAppointmentsTab {
       })) ?? null
     );
   });
+
+  /** A cleared select reports `null`, which makes the router drop the parameter. */
+  protected setStatus(status: AppointmentStatus | null): void {
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { status } });
+  }
 }

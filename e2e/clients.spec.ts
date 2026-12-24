@@ -101,6 +101,17 @@ async function pick(page: Page, selectTestId: string, option: string): Promise<v
   await expect(page.getByRole('listbox')).toBeHidden();
 }
 
+/** Picks a status of his Записи, again if the list closed under the click before it took. */
+async function pickStatus(page: Page, status: string): Promise<void> {
+  const filter = page.getByTestId('appointments-filter-status');
+  await expect(async () => {
+    await filter.click({ timeout: 2_000 });
+    await page.getByRole('option', { name: status }).click({ timeout: 2_000 });
+    await expect(filter).toContainText(status, { timeout: 2_000 });
+  }).toPass();
+  await expect(page.getByRole('listbox')).toBeHidden();
+}
+
 test.describe('clients list', () => {
   test('shows every client except Deleted ones, newest first', async ({ page, mockBackend }) => {
     await mockBackend(ADMIN, { 'GET /admin/me': ME, 'GET /admin/clients': CLIENTS });
@@ -267,6 +278,87 @@ test.describe('client card', () => {
     await expect(page.getByTestId('appointment-row')).toHaveCount(1);
     const asked = mock.bodies['GET /admin/clients/c1/appointments'];
     expect(asked).toHaveLength(2);
+  });
+
+  test('keeps the status of his Записи in the address, through a reload and Back', async ({
+    page,
+    mockBackend,
+  }) => {
+    const asked: (string | null)[] = [];
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/clients/c1': apiOk(client()),
+      'GET /admin/clients/c1/appointments': (url) => {
+        const status = url.searchParams.get('status');
+        asked.push(status);
+        return apiOk({
+          items: status
+            ? [appointment({ status })]
+            : [appointment(), appointment({ appointmentId: 'a2', status: 'CANCELLED' })],
+          nextCursor: null,
+        });
+      },
+      'GET /admin/clients/c1/reviews': apiOk({ items: [], nextCursor: null }),
+    });
+    const filter = page.getByTestId('appointments-filter-status');
+    const statuses = page.getByTestId('appointment-row-status');
+
+    // A copied link opens the narrowed list, and never the whole one first.
+    await signIn(page, ADMIN, '/clients/c1/appointments?status=CANCELLED');
+    await expect(statuses).toHaveText(['Скасовано']);
+    await expect(filter).toContainText('Скасовано');
+    expect(asked).toEqual(['CANCELLED']);
+
+    await page.reload();
+    await expect(statuses).toHaveText(['Скасовано']);
+    await expect(filter).toContainText('Скасовано');
+    expect(asked).toEqual(['CANCELLED', 'CANCELLED']);
+
+    await pickStatus(page, 'Не з’явився');
+    await expect(page).toHaveURL(/\/clients\/c1\/appointments\?status=NO_SHOW$/);
+    await expect(statuses).toHaveText(['Не з’явився']);
+
+    await page.getByTestId('card-tab').filter({ hasText: 'Відгуки' }).click();
+    await expect(page).toHaveURL(/\/clients\/c1\/reviews$/);
+    await expect(page.getByTestId('reviews-empty')).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/clients\/c1\/appointments\?status=NO_SHOW$/);
+    await expect(filter).toContainText('Не з’явився');
+    await expect(statuses).toHaveText(['Не з’явився']);
+    expect(asked).toEqual(['CANCELLED', 'CANCELLED', 'NO_SHOW', 'NO_SHOW']);
+  });
+
+  test('reads a ?status= that names no status as no filter, and drops a cleared one', async ({
+    page,
+    mockBackend,
+  }) => {
+    const asked: (string | null)[] = [];
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/clients/c1': apiOk(client()),
+      'GET /admin/clients/c1/appointments': (url) => {
+        const status = url.searchParams.get('status');
+        asked.push(status);
+        return apiOk({ items: [appointment(status ? { status } : {})], nextCursor: null });
+      },
+    });
+    const filter = page.getByTestId('appointments-filter-status');
+    const statuses = page.getByTestId('appointment-row-status');
+
+    await signIn(page, ADMIN, '/clients/c1/appointments?status=ARRIVED');
+    await expect(statuses).toHaveText(['Заброньовано']);
+    await expect(filter).toContainText('Статус');
+    expect(asked).toEqual([null]);
+
+    await pickStatus(page, 'Завершено');
+    await expect(page).toHaveURL(/\?status=COMPLETED$/);
+    await expect(statuses).toHaveText(['Завершено']);
+
+    await filter.locator('.p-select-clear-icon').click();
+    await expect(page).toHaveURL(/\/clients\/c1\/appointments$/);
+    await expect(filter).toContainText('Статус');
+    await expect(statuses).toHaveText(['Заброньовано']);
+    expect(asked).toEqual([null, 'COMPLETED', null]);
   });
 
   test('offers over each Запис what its own Місце allows — not what his own state does', async ({

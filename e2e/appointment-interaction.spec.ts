@@ -578,7 +578,7 @@ async function olderPage(page: Page): Promise<void> {
   await expect(rows(page)).toHaveCount(3);
 }
 
-/** Picks a status in the feed's own filter; it lives in the tab, not in the address. */
+/** Picks a status in the feed's own filter. */
 async function pickStatus(page: Page, label: string): Promise<void> {
   await page.getByTestId('appointments-filter-status').click();
   await page.getByRole('option', { name: label }).click();
