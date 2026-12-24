@@ -17,6 +17,20 @@ export const LANGUAGE_OPTIONS: readonly { code: LanguageCode; label: string }[] 
   { code: 'ro', label: 'Română' },
 ];
 
+/**
+ * What the apps speak: the panel's languages and English, which the panel itself does not offer.
+ * Mirrors `SUPPORTED_LANGUAGES` of the backend (bookme-backend packages/shared/src/constants/language.ts).
+ */
+const APP_LANGUAGE_LABELS: ReadonlyMap<string, string> = new Map([
+  ...LANGUAGE_OPTIONS.map(({ code, label }) => [code, label] as const),
+  ['en', 'English'],
+]);
+
+/** The language of someone's app, named in itself; a code the panel does not know stays as stored. */
+export function appLanguageLabel(code: string): string {
+  return code ? (APP_LANGUAGE_LABELS.get(code) ?? code) : '—';
+}
+
 export function isSupportedLanguage(value: unknown): value is LanguageCode {
   return typeof value === 'string' && SUPPORTED_LANGUAGES.includes(value as LanguageCode);
 }

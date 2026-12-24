@@ -214,6 +214,22 @@ test.describe('client card', () => {
     await expect(page.getByTestId('profile-edit')).toHaveCount(0);
   });
 
+  test('names the language of the app in its own words, and «—» when none was chosen', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/clients/c1': apiOk(client({ language: 'en' })),
+      'GET /admin/clients/c2': apiOk(client({ clientId: 'c2', language: '' })),
+    });
+    await signIn(page, ADMIN, '/clients/c1/profile');
+    await expect(page.getByTestId('field-language')).toHaveText('English');
+
+    await page.goto('/clients/c2/profile');
+    await expect(page.getByTestId('field-language')).toHaveText('—');
+  });
+
   test('lists his Записи across venues, each on the clock it was booked under', async ({ page, mockBackend }) => {
     const mock = await mockBackend(ADMIN, {
       'GET /admin/me': ME,

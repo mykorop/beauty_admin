@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
+import { appLanguageLabel } from '../../i18n/language.model';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { cardDates, loadedCard } from '../../shared/profile-card/loaded-card';
 import { CLIENT_CARD } from './client-card';
@@ -27,7 +28,7 @@ import { CLIENT_CARD } from './client-card';
       <dd data-testid="field-phone">{{ client.phone || '—' }}</dd>
 
       <dt class="text-muted">{{ 'client.field.language' | t }}</dt>
-      <dd data-testid="field-language">{{ client.language || '—' }}</dd>
+      <dd data-testid="field-language">{{ language() }}</dd>
 
       <dt class="text-muted">{{ 'client.field.registeredAt' | t }}</dt>
       <dd data-testid="field-createdAt">{{ createdAt() }}</dd>
@@ -49,6 +50,7 @@ export class ClientProfileTab {
   private readonly dates = cardDates();
   protected readonly profile = loadedCard(CLIENT_CARD).profile;
 
+  protected readonly language = computed(() => appLanguageLabel(this.profile().language));
   protected readonly createdAt = computed(() => this.dates.dateTime(this.profile().createdAt));
   protected readonly blockedAt = computed(() => this.dates.dateTime(this.profile().blockedAt));
 }
