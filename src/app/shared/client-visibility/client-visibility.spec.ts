@@ -13,6 +13,7 @@ describe('the Видимість a card shows', () => {
     it('is the state, the prices and who chose them when', () => {
       expect(
         ownClientVisibility({
+          status: 'active',
           clientVisibility: 'link',
           pricesHidden: true,
           clientVisibilityUpdatedAt: CHOSEN_AT,
@@ -21,6 +22,7 @@ describe('the Видимість a card shows', () => {
       ).toEqual({
         decidedBy: 'own',
         visibility: 'link',
+        applies: true,
         pricesHidden: true,
         lastChange: { at: CHOSEN_AT, by: 'Olena Popa' },
       });
@@ -29,26 +31,43 @@ describe('the Видимість a card shows', () => {
     it('names no change where nobody ever chose it — a Прихований set by the backfill', () => {
       expect(
         ownClientVisibility({
+          status: 'active',
           clientVisibility: 'hidden',
           pricesHidden: false,
           clientVisibilityUpdatedAt: null,
           clientVisibilityUpdatedBy: null,
         }),
-      ).toEqual({ decidedBy: 'own', visibility: 'hidden', pricesHidden: false, lastChange: null });
+      ).toEqual({
+        decidedBy: 'own',
+        visibility: 'hidden',
+        applies: true,
+        pricesHidden: false,
+        lastChange: null,
+      });
     });
 
     it('says nothing it was not told by an admin-api from before Видимість — never Публічний', () => {
-      expect(ownClientVisibility({})).toEqual({
+      expect(ownClientVisibility({ status: 'active' })).toEqual({
         decidedBy: 'own',
         visibility: null,
+        applies: true,
         pricesHidden: null,
         lastChange: null,
       });
+    });
+
+    it('keeps the choice of a Видалений or a Заблокований one, which does not apply', () => {
+      for (const status of ['deleted', 'blocked'] as const) {
+        expect(ownClientVisibility({ status, clientVisibility: 'public' })).toEqual(
+          jasmine.objectContaining({ visibility: 'public', applies: false }),
+        );
+      }
     });
   });
 
   describe('of a Майстер, as GET /admin/masters/{masterId} answers', () => {
     const OWN = {
+      status: 'active',
       clientVisibility: 'link',
       pricesHidden: false,
       clientVisibilityUpdatedAt: CHOSEN_AT,
@@ -70,6 +89,7 @@ describe('the Видимість a card shows', () => {
       expect(masterClientVisibility({ ...OWN, salon: salon() })).toEqual({
         decidedBy: 'own',
         visibility: 'link',
+        applies: true,
         pricesHidden: false,
         lastChange: { at: CHOSEN_AT, by: 'Ion Popa' },
       });
@@ -82,9 +102,18 @@ describe('the Видимість a card shows', () => {
       expect(masterClientVisibility({ ...OWN, salon: current })).toEqual({
         decidedBy: 'salon',
         visibility: 'hidden',
+        applies: true,
         pricesHidden: true,
         lastChange: null,
       });
+    });
+
+    it('applies by the state of the Салон he is on the Ростер of, not of one he has left', () => {
+      const left = salon({ status: 'blocked' });
+      const current = salon({ status: 'blocked', current: true, leftAt: null });
+
+      expect(masterClientVisibility({ ...OWN, salon: left }).applies).toBeTrue();
+      expect(masterClientVisibility({ ...OWN, salon: current }).applies).toBeFalse();
     });
 
     it('is a dash, not Публічний, for a Майстер салону whose Салон’s row is gone', () => {
@@ -99,6 +128,7 @@ describe('the Видимість a card shows', () => {
       expect(masterClientVisibility({ ...OWN, salon: gone })).toEqual({
         decidedBy: 'salon',
         visibility: null,
+        applies: false,
         pricesHidden: null,
         lastChange: null,
       });
@@ -107,6 +137,7 @@ describe('the Видимість a card shows', () => {
 
   describe('of a Майстер салону, on his card inside the Салон', () => {
     const SALON = {
+      status: 'active',
       clientVisibility: 'link',
       pricesHidden: true,
       clientVisibilityUpdatedAt: CHOSEN_AT,
@@ -117,15 +148,25 @@ describe('the Видимість a card shows', () => {
       expect(salonMasterClientVisibility({ status: 'ACTIVE' }, SALON)).toEqual({
         decidedBy: 'salon',
         visibility: 'link',
+        applies: true,
         pricesHidden: true,
         lastChange: null,
       });
     });
 
+    it('does not apply while the Салон is Заблокований or Видалений', () => {
+      for (const status of ['blocked', 'deleted'] as const) {
+        expect(salonMasterClientVisibility({ status: 'ACTIVE' }, { ...SALON, status })).toEqual(
+          jasmine.objectContaining({ visibility: 'link', applies: false }),
+        );
+      }
+    });
+
     it('is a dash, not Публічний, where the Салон’s card does not say', () => {
-      expect(salonMasterClientVisibility({ status: 'ACTIVE' }, {})).toEqual({
+      expect(salonMasterClientVisibility({ status: 'ACTIVE' }, { status: 'active' })).toEqual({
         decidedBy: 'salon',
         visibility: null,
+        applies: true,
         pricesHidden: null,
         lastChange: null,
       });

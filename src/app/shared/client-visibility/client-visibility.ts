@@ -3,8 +3,9 @@ import type {
   ProfileClientVisibility,
   SalonClientVisibility,
 } from '../../core/api/client-visibility.model';
-import type { Master } from '../../core/api/masters.client';
+import type { Master, MasterSalon } from '../../core/api/masters.client';
 import type { SalonMaster } from '../../core/api/salon-masters.client';
+import type { ProfileStatus } from '../profile-status';
 
 /**
  * What a card shows of a profile's Видимість — read only: it is the business's own choice, and the
@@ -15,18 +16,26 @@ export type ClientVisibilityView = {
   decidedBy: 'own' | 'salon';
   /** `null` where the answer does not say: a dash, never a guessed Публічний. */
   visibility: ClientVisibility | null;
+  /**
+   * Whether the choice applies now — only to an active profile: a Видалений or a Заблокований one
+   * keeps its choice, but clients neither find nor book it, whatever the choice says.
+   */
+  applies: boolean;
   pricesHidden: boolean | null;
   /** Who last changed either, and when; `null` where nobody ever chose them. */
   lastChange: { at: string | null; by: string | null } | null;
 };
 
 /** A Салон's or a Незалежний майстер's own Видимість, as its card has it. */
-export function ownClientVisibility(profile: ProfileClientVisibility): ClientVisibilityView {
+export function ownClientVisibility(
+  profile: ProfileClientVisibility & { status: ProfileStatus },
+): ClientVisibilityView {
   const at = profile.clientVisibilityUpdatedAt ?? null;
   const by = profile.clientVisibilityUpdatedBy?.actorName || null;
   return {
     decidedBy: 'own',
     visibility: profile.clientVisibility ?? null,
+    applies: profile.status === 'active',
     pricesHidden: profile.pricesHidden ?? null,
     lastChange: at || by ? { at, by } : null,
   };
@@ -36,10 +45,13 @@ export function ownClientVisibility(profile: ProfileClientVisibility): ClientVis
  * The Видимість a Майстер салону lives by: his Салон's. Who chose it is the Салон card's to say —
  * `salon` on a master's card does not carry it.
  */
-function visibilityDecidedBySalon(salon: SalonClientVisibility): ClientVisibilityView {
+function visibilityDecidedBySalon(
+  salon: SalonClientVisibility & Pick<MasterSalon, 'status'>,
+): ClientVisibilityView {
   return {
     decidedBy: 'salon',
     visibility: salon.clientVisibility ?? null,
+    applies: salon.status === 'active',
     pricesHidden: salon.pricesHidden ?? null,
     lastChange: null,
   };
@@ -55,7 +67,7 @@ function visibilityDecidedBySalon(salon: SalonClientVisibility): ClientVisibilit
  * made here rather than left to that redirect: his own must never be shown as the one in force.
  */
 export function masterClientVisibility(
-  master: ProfileClientVisibility & Pick<Master, 'salon'>,
+  master: ProfileClientVisibility & Pick<Master, 'status' | 'salon'>,
 ): ClientVisibilityView {
   return master.salon?.current
     ? visibilityDecidedBySalon(master.salon)
@@ -69,7 +81,7 @@ export function masterClientVisibility(
  */
 export function salonMasterClientVisibility(
   rosterLink: Pick<SalonMaster, 'status'>,
-  salon: SalonClientVisibility,
+  salon: SalonClientVisibility & Pick<MasterSalon, 'status'>,
 ): ClientVisibilityView | null {
   return rosterLink.status === 'ACTIVE' ? visibilityDecidedBySalon(salon) : null;
 }
