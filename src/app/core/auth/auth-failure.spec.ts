@@ -24,4 +24,26 @@ describe('toAuthFailure', () => {
     expect(toAuthFailure(lockedOut, 'totp').reason).toBe('tooManyAttempts');
     expect(toAuthFailure(expired, 'totp').reason).toBe('totpExpired');
   });
+
+  it('tells a used code from an expired one by Cognito’s words, on the code step only', () => {
+    const used = cognitoError(
+      'ExpiredCodeException',
+      'Your software token has already been used once.',
+    );
+    const expired = cognitoError('ExpiredCodeException', 'Invalid code provided, code is expired.');
+
+    expect(toAuthFailure(used, 'totp').reason).toBe('totpUsed');
+    expect(toAuthFailure(expired, 'totp').reason).toBe('totpExpired');
+    expect(toAuthFailure(used, 'password').reason).toBe('totpExpired');
+  });
+
+  it('names a lost connection on either step', () => {
+    // Amplify's own error: Cognito has not answered.
+    const offline = Object.assign(new Error('A network error has occurred.'), {
+      name: 'NetworkError',
+    });
+
+    expect(toAuthFailure(offline, 'password').reason).toBe('offline');
+    expect(toAuthFailure(offline, 'totp').reason).toBe('offline');
+  });
 });

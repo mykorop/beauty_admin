@@ -152,6 +152,63 @@ test.describe('sign-in', () => {
     await expect(page.getByTestId('admin-email')).toBeVisible();
   });
 
+  for (const { failsOnce, name, message } of [
+    {
+      failsOnce: 'usedCode',
+      name: 'a used code',
+      message: 'Цей код уже використано. Дочекайтеся наступного в застосунку-автентифікаторі.',
+    },
+    {
+      failsOnce: 'offlineCode',
+      name: 'a code sent without a connection',
+      message: 'Немає зв’язку із сервером. Перевірте з’єднання.',
+    },
+  ] as const) {
+    test(`after ${name} the next one signs in without the password`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await mockBackend(
+        { ...ADMIN, failsOnce },
+        {
+          'GET /admin/me': ME,
+          'GET /admin/stats/basic': EMPTY_STATS,
+          'GET /admin/stats/detailed': NO_DETAILED_STATS,
+        },
+      );
+      await page.goto('/login');
+      await submitPassword(page, ADMIN.email);
+      await submitTotp(page, '654321');
+
+      await expect(page.getByTestId('login-error')).toHaveText(message);
+      await expect(codeField(page)).toBeFocused();
+      await expect(codeField(page)).toHaveValue('');
+      await expect(codeField(page)).toHaveAttribute('aria-invalid', 'true');
+
+      await page.keyboard.type('123456');
+      await page.keyboard.press('Enter');
+      await expect(page.getByTestId('admin-email')).toBeVisible();
+    });
+  }
+
+  test('without a connection the password step names the connection and stays', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend({ ...ADMIN, failsOnce: 'offlinePassword' }, {});
+    await page.goto('/login');
+    await submitPassword(page, ADMIN.email);
+
+    await expect(page.getByTestId('login-error')).toHaveText(
+      'Немає зв’язку із сервером. Перевірте з’єднання.',
+    );
+    await expect(page.getByTestId('login-email')).toHaveValue(ADMIN.email);
+
+    await page.getByTestId('login-submit').click();
+    await expect(codeField(page)).toBeFocused();
+    await expect(page.getByTestId('login-error')).toBeHidden();
+  });
+
   test('the whole sign-in works from the keyboard', async ({ page, mockBackend }) => {
     await mockBackend(ADMIN, {
       'GET /admin/me': ME,

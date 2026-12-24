@@ -8,6 +8,9 @@ const COGNITO_ORIGIN = `https://cognito-idp.${environment.aws.region}.amazonaws.
 /** The only TOTP code the mocked pool accepts. */
 export const VALID_TOTP = '123456';
 
+/** How many times Amplify sends a request that gets no answer before it gives up. */
+const AMPLIFY_TRIES = 3;
+
 export type CognitoAccount = {
   email: string;
   /** Value of the `custom:role` claim in the issued ID token. */
@@ -19,6 +22,11 @@ export type CognitoAccount = {
    * refuses any TOTP code, as after the three minutes a challenge stays open.
    */
   refuses?: 'wrongPassword' | 'lockedOut' | 'lateCode';
+  /**
+   * Goes wrong once, and the next password or code is answered as usual: the first code was used
+   * before, or the first password or code is sent without a connection.
+   */
+  failsOnce?: 'usedCode' | 'offlineCode' | 'offlinePassword';
 };
 
 function base64Url(value: object): string {
@@ -72,13 +80,33 @@ async function fulfillJson(route: Route, status: number, body: object): Promise<
  * Stands in for the Cognito user pool, so that the app's real Amplify code runs the whole sign-in:
  * SRP password step → `SOFTWARE_TOKEN_MFA` challenge → tokens. The SRP numbers are arbitrary — the
  * client proves the password to the server, never the other way round, and this server accepts any
- * unless the account `refuses` it.
+ * unless the account `refuses` it or `failsOnce`.
  */
 export async function installCognitoMock(context: BrowserContext, account: CognitoAccount): Promise<void> {
+  const { failsOnce } = account;
+  let failuresLeft = failsOnce === 'usedCode' ? 1 : AMPLIFY_TRIES;
+
   await context.route(`${COGNITO_ORIGIN}/**`, async (route: Route): Promise<void> => {
     const request = route.request();
     const target = operationOf(route);
     const body = (request.postDataJSON() ?? {}) as { ChallengeName?: string; ChallengeResponses?: Record<string, string> };
+
+    const failsHere =
+      failsOnce === 'offlinePassword'
+        ? target === 'InitiateAuth'
+        : failsOnce !== undefined && body.ChallengeName === 'SOFTWARE_TOKEN_MFA';
+    if (failsHere && failuresLeft > 0) {
+      failuresLeft -= 1;
+      if (failsOnce === 'usedCode') {
+        await fulfillJson(route, 400, {
+          __type: 'ExpiredCodeException',
+          message: 'Your software token has already been used once.',
+        });
+      } else {
+        await route.abort('internetdisconnected');
+      }
+      return;
+    }
 
     if (target === 'InitiateAuth' && account.refuses === 'lockedOut') {
       await fulfillJson(route, 400, {

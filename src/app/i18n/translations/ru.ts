@@ -34,6 +34,8 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'login.totp.back': 'Назад',
   'login.error.credentials': 'Неверный email или пароль.',
   'login.error.totpInvalid': 'Неверный код. Попробуйте ещё раз.',
+  'login.error.totpUsed':
+    'Этот код уже использован. Дождитесь следующего в приложении-аутентификаторе.',
   'login.error.totpExpired': 'Время на ввод кода истекло. Войдите ещё раз.',
   'login.error.notAdmin': 'У этого аккаунта нет доступа к админке. Вы вышли из системы.',
   'login.error.mfaRequired':

@@ -76,7 +76,7 @@
         <div class="login-code" data-testid="login-totp">
           <div #boxes class="login-code-boxes" aria-hidden="true">
             @for (box of codeBoxes; track box) {
-              <span class="p-inputtext" [class.p-invalid]="codeRefused()"></span>
+              <span class="p-inputtext" [class.p-invalid]="codeAskedAgain()"></span>
             }
           </div>
           <input
@@ -87,7 +87,7 @@
             autocomplete="one-time-code"
             [attr.maxlength]="totpLength"
             [attr.aria-label]="'login.totp.code' | t"
-            [attr.aria-invalid]="codeRefused()"
+            [attr.aria-invalid]="codeAskedAgain()"
             aria-describedby="login-totp-hint"
             (input)="keepDigits($event)"
             (compositionend)="keepDigits($event)"

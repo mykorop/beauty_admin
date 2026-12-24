@@ -34,6 +34,8 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'login.totp.back': 'Înapoi',
   'login.error.credentials': 'Email sau parolă greșită.',
   'login.error.totpInvalid': 'Cod greșit. Încercați din nou.',
+  'login.error.totpUsed':
+    'Acest cod a fost deja folosit. Așteptați următorul cod din aplicația de autentificare.',
   'login.error.totpExpired': 'Timpul pentru introducerea codului a expirat. Autentificați-vă din nou.',
   'login.error.notAdmin': 'Acest cont nu are acces la panoul de administrare. Ați fost deconectat.',
   'login.error.mfaRequired':

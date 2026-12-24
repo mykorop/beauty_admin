@@ -80,7 +80,10 @@ export class AuthService {
     }
   }
 
-  /** Answers the TOTP challenge. A wrong code keeps the challenge open, so it can simply be retried. */
+  /**
+   * Answers the TOTP challenge. A wrong code and a used one keep the challenge open, so it can
+   * simply be answered again; so does a lost connection, unless only Cognito's answer was lost.
+   */
   async confirmTotp(code: string): Promise<void> {
     try {
       const { isSignedIn, nextStep } = await confirmSignIn({ challengeResponse: code });

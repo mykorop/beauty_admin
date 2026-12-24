@@ -32,6 +32,8 @@ export const UK_TRANSLATIONS = {
   'login.totp.back': 'Назад',
   'login.error.credentials': 'Невірний email або пароль.',
   'login.error.totpInvalid': 'Невірний код. Спробуйте ще раз.',
+  'login.error.totpUsed':
+    'Цей код уже використано. Дочекайтеся наступного в застосунку-автентифікаторі.',
   'login.error.totpExpired': 'Час на введення коду сплив. Увійдіть ще раз.',
   'login.error.notAdmin': 'Цей акаунт не має доступу до адмінки. Вас виведено з системи.',
   'login.error.mfaRequired':

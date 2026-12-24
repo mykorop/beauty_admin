@@ -16,7 +16,7 @@ import { Button } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { map } from 'rxjs';
-import { AuthFailure } from '../../core/auth/auth-failure';
+import { AuthFailure, type AuthFailureReason } from '../../core/auth/auth-failure';
 import { AuthService } from '../../core/auth/auth.service';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
@@ -24,6 +24,9 @@ import { LanguageSwitcher } from '../../shared/language-switcher';
 import { safeReturnUrl } from './return-url';
 
 const TOTP_LENGTH = 6;
+
+/** The failures that leave the TOTP challenge open: the next code needs no password. */
+const CHALLENGE_STAYS_OPEN: readonly AuthFailureReason[] = ['totpInvalid', 'totpUsed', 'offline'];
 
 /** The code in a text, without the spaces, dashes or further digits it was copied with. */
 function totpDigits(text: string): string {
@@ -55,7 +58,13 @@ export class LoginPage {
   protected readonly busy = signal(false);
   protected readonly passwordShown = signal(false);
   private readonly failure = signal<AuthFailure | null>(null);
-  protected readonly codeRefused = computed(() => this.failure()?.reason === 'totpInvalid');
+  /** The code just sent signed nobody in, and the step waits for another one. */
+  protected readonly codeAskedAgain = computed(() => {
+    const failure = this.failure();
+    return (
+      this.step() === 'totp' && failure !== null && CHALLENGE_STAYS_OPEN.includes(failure.reason)
+    );
+  });
 
   private readonly redirectReason = toSignal(
     this.route.queryParamMap.pipe(map((params) => params.get('reason') as RedirectReason | null)),
@@ -65,6 +74,9 @@ export class LoginPage {
   /** A failure of the current attempt outranks the reason the screen was opened with. */
   protected readonly errorMessage = computed<string | null>(() => {
     const failure = this.failure();
+    if (failure?.reason === 'offline') {
+      return this.i18n.t('error.NETWORK_ERROR');
+    }
     if (failure) {
       return this.i18n.t(`login.error.${failure.reason}`, { step: failure.step });
     }
@@ -187,11 +199,10 @@ export class LoginPage {
       const failure = error instanceof AuthFailure ? error : new AuthFailure('generic');
       this.failure.set(failure);
       this.totpForm.reset();
-      // A wrong code can be retried on the spot; every other TOTP failure ended the challenge (or
-      // the session), so the only way forward is the password again.
-      if (failure.reason === 'totpInvalid') {
+      if (this.codeAskedAgain()) {
         this.openStep('totp');
       } else if (this.step() === 'totp') {
+        // The challenge (or the session) has ended, so the only way forward is the password again.
         this.askPasswordAgain();
       }
     } finally {
