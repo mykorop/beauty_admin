@@ -161,7 +161,7 @@ export const UK_TRANSLATIONS = {
   'chart.table.point': 'Дата',
   'chart.table.total': 'Усього',
 
-  'list.updatedAt': 'Оновлено о {{time}}',
+  'list.updatedAt': 'Оновлено {{time}}',
   'list.refresh': 'Оновити',
   'list.total': 'Знайдено: {{count}}',
   'list.empty': 'Нічого не знайдено.',

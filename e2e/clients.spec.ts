@@ -110,7 +110,7 @@ test.describe('clients list', () => {
     await expect(page.getByTestId('section-title')).toHaveText('Клієнти');
     await expect(rowNames(page)).toHaveText(['Maria Rusu', 'Vasile Ciobanu', 'Ion Popa']);
     await expect(page.getByTestId('client-row').nth(1).getByTestId('client-status')).toHaveText('Заблокований');
-    await expect(page.getByTestId('clients-built-at')).toContainText('Оновлено о');
+    await expect(page.getByTestId('clients-built-at')).toHaveText(/^Оновлено \d/);
   });
 
   test('searches by name, email and phone, keeping the query in the address', async ({ page, mockBackend }) => {

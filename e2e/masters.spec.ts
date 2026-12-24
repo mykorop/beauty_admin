@@ -64,7 +64,7 @@ test.describe('independent masters list', () => {
     await expect(rowNames(page)).toHaveText(['Ion Popa', 'Vasile Ciobanu', 'Ana Rusu']);
     await expect(page.getByTestId('master-row').first()).toContainText('Барбер');
     await expect(page.getByTestId('master-row').nth(1).getByTestId('master-status')).toHaveText('Заблокований');
-    await expect(page.getByTestId('masters-built-at')).toContainText('Оновлено о');
+    await expect(page.getByTestId('masters-built-at')).toHaveText(/^Оновлено \d/);
   });
 
   test('searches by name, email and phone, keeping the query in the address', async ({ page, mockBackend }) => {

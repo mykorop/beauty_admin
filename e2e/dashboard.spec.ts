@@ -77,7 +77,23 @@ test.describe('dashboard', () => {
     await expect(page.getByTestId('tile-salons-deleted')).toContainText('1');
     await expect(page.getByTestId('dashboard-group-independentMasters')).toContainText('Незалежні майстри');
     await expect(page.getByTestId('tile-clients-total')).toContainText('12');
-    await expect(page.getByTestId('dashboard-built-at')).toContainText('Оновлено о');
+    await expect(page.getByTestId('dashboard-built-at')).toHaveText(/^Оновлено \d/);
+  });
+
+  test('in Russian the age of the figures reads «Обновлено» and the date, no «в» between', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/stats/basic': STATS,
+      'GET /admin/stats/detailed': NO_DETAILED_STATS,
+    });
+    await page.addInitScript(() => localStorage.setItem('bookme.admin.language', 'ru'));
+
+    await signIn(page, ADMIN);
+
+    await expect(page.getByTestId('dashboard-built-at')).toHaveText(/^Обновлено \d/);
   });
 
   test('in Romanian each group words its states for what it counts: saloane, but clienți', async ({

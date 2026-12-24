@@ -163,7 +163,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'chart.table.point': 'Дата',
   'chart.table.total': 'Всего',
 
-  'list.updatedAt': 'Обновлено в {{time}}',
+  'list.updatedAt': 'Обновлено {{time}}',
   'list.refresh': 'Обновить',
   'list.total': 'Найдено: {{count}}',
   'list.empty': 'Ничего не найдено.',

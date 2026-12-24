@@ -60,7 +60,7 @@ test.describe('salons list', () => {
     await expect(rowNames(page)).toHaveText(['Beauty Lab', 'Atelier', 'Nails Bar']);
     await expect(page.getByTestId('salon-row').first()).toContainText('Ana Rusu');
     await expect(page.getByTestId('salon-row').nth(1).getByTestId('salon-status')).toHaveText('Заблокований');
-    await expect(page.getByTestId('salons-built-at')).toContainText('Оновлено о');
+    await expect(page.getByTestId('salons-built-at')).toHaveText(/^Оновлено \d/);
   });
 
   test('searches by name, email and phone, keeping the query in the address', async ({ page, mockBackend }) => {
