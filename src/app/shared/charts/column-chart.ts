@@ -45,6 +45,12 @@ const MARGIN = { top: 8, right: 8, bottom: 24, left: 52 };
 const X_LABEL_SPACING = 80;
 const MAX_X_LABELS = 10;
 const TOOLTIP_WIDTH = 240;
+/**
+ * A stack also names its series beside each value: room for the widest row, the Russian «999 999 MDL
+ * Забронированная наперёд», and some to spare, as Cyrillic is drawn in the font of the reader's
+ * system.
+ */
+const STACKED_TOOLTIP_WIDTH = 300;
 
 /**
  * A column chart — stacked when it is given more than one series — drawn as plain SVG.
@@ -198,14 +204,16 @@ const TOOLTIP_WIDTH = 240;
             class="chart-tooltip pointer-events-none absolute z-10 rounded-md border border-control bg-raised px-3 py-2 text-xs shadow-md"
             [style.left.px]="tip.left"
             [style.top.px]="tip.top"
-            [style.width.px]="tooltipWidth"
+            [style.width.px]="tooltipWidth()"
             [attr.data-testid]="testId() + '-tooltip'"
           >
             <p class="mb-1 text-muted">{{ tip.title }}</p>
             @for (row of tip.rows; track row.key) {
-              <p class="flex items-center gap-2">
-                <span class="inline-block h-0.5 w-3" [style.background]="row.color"></span>
-                <span class="font-semibold tabular-nums text-ink">{{ row.value }}</span>
+              <p class="flex items-center gap-2" [attr.data-testid]="testId() + '-tooltip-row'">
+                <span class="inline-block h-0.5 w-3 shrink-0" [style.background]="row.color"></span>
+                <span class="whitespace-nowrap font-semibold tabular-nums text-ink">{{
+                  row.value
+                }}</span>
                 @if (stacked()) {
                   <span class="text-muted">{{ row.label }}</span>
                 }
@@ -248,13 +256,15 @@ export class ColumnChart {
 
   protected readonly margin = MARGIN;
   protected readonly ink = INK;
-  protected readonly tooltipWidth = TOOLTIP_WIDTH;
 
   protected readonly width = signal(640);
   protected readonly hovered = signal<number | null>(null);
   protected readonly showTable = signal(false);
 
   protected readonly stacked = computed(() => this.series().length > 1);
+  protected readonly tooltipWidth = computed(() =>
+    this.stacked() ? STACKED_TOOLTIP_WIDTH : TOOLTIP_WIDTH,
+  );
   protected readonly svgHeight = computed(() => MARGIN.top + this.plotHeight() + MARGIN.bottom);
 
   private readonly stacks = computed(() =>
@@ -339,7 +349,7 @@ export class ColumnChart {
       ...placeTooltip(
         { center: MARGIN.left + (index + 0.5) * band, width: band },
         { width: this.width(), height: this.svgHeight() },
-        TOOLTIP_WIDTH,
+        this.tooltipWidth(),
       ),
     };
   });

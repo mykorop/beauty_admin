@@ -4,6 +4,7 @@ import { apiOk, type MockResponse, type MockRoutes } from './fixtures/api-mock';
 import {
   ADMIN,
   EMPTY_STATS,
+  LANGUAGES,
   NO_DETAILED_STATS,
   expect,
   signIn,
@@ -128,6 +129,14 @@ const readColumn = (page: Page, chart: string) =>
         tooltip.bottom > column.top,
     };
   }, `${chart}-tooltip`);
+
+/** How many lines of text each element is tall. */
+const linesOf = (elements: Element[]) =>
+  elements.map((element) =>
+    Math.round(
+      element.getBoundingClientRect().height / parseFloat(getComputedStyle(element).lineHeight),
+    ),
+  );
 
 test.describe('Детальна статистика', () => {
   /** The dashboard cut to 30 days, every column of its charts as tall as the plot. */
@@ -355,6 +364,59 @@ test.describe('Детальна статистика', () => {
     await expect(tooltip).toContainText('Заброньовано наперед');
     await expect(tooltip).toContainText('Усього: 3');
   });
+
+  for (const { code, name } of LANGUAGES) {
+    test(`a tooltip keeps each value and the name of its series on one line, ${name}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await page.addInitScript(
+        (language) => localStorage.setItem('bookme.admin.language', language),
+        code,
+      );
+      const day = '2026-09-23';
+      const states = {
+        completed: 1234,
+        pastBooked: 1234,
+        upcoming: 1234,
+        noShow: 1234,
+        cancelled: 1234,
+      };
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/stats/basic': EMPTY_STATS,
+        'GET /admin/stats/detailed': detailed({
+          run: run({ status: 'succeeded' }),
+          result: result({
+            appointments: {
+              daily: [{ day, ...states }],
+              undated: 0,
+            },
+            value: {
+              currency: 'MDL',
+              daily: [{ day, past: 123456, ahead: 123456 }],
+              unconverted: 0,
+            },
+          }),
+        }),
+      });
+      await signIn(page, ADMIN);
+      await expect(page.locator('html')).toHaveAttribute('lang', code);
+      // Off the charts: one that scrolls from under the pointer drops its tooltip.
+      await page.mouse.move(0, 0);
+
+      for (const [chart, count] of [
+        ['chart-appointments', 5],
+        ['chart-value', 2],
+      ] as const) {
+        await page.getByTestId(chart).locator('svg').focus();
+        const rows = page.getByTestId(`${chart}-tooltip-row`);
+        await expect(rows).toHaveCount(count);
+        await page.evaluate(() => document.fonts.ready);
+        expect(await rows.evaluateAll(linesOf), chart).toEqual(Array(count).fill(1));
+      }
+    });
+  }
 
   for (const width of [390, 1024, 1440]) {
     test(`the tooltip of a chart never covers the column it describes, ${width} px`, async ({
