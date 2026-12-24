@@ -1,5 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import type { BrowserContext, Route } from '@playwright/test';
 import { environment } from '../../src/environments/environment.e2e';
+import type { MockResponse } from './api-mock';
 
 const COGNITO_ORIGIN = `https://cognito-idp.${environment.aws.region}.amazonaws.com`;
 
@@ -29,11 +31,19 @@ function jwt(claims: Record<string, unknown>): string {
   return `${base64Url({ alg: 'RS256', kid: 'e2e' })}.${base64Url({ iat: now, exp: now + 3600, ...claims })}.signature`;
 }
 
+/** What a sign-in ends with: a session of its own each time, named by `origin_jti` as Cognito does. */
 function authenticationResult(account: CognitoAccount): object {
   const sub = 'e2e-user-sub';
+  const session = randomUUID();
   return {
     AuthenticationResult: {
-      AccessToken: jwt({ sub, username: sub, token_use: 'access', scope: 'aws.cognito.signin.user.admin' }),
+      AccessToken: jwt({
+        sub,
+        username: sub,
+        token_use: 'access',
+        scope: 'aws.cognito.signin.user.admin',
+        origin_jti: session,
+      }),
       IdToken: jwt({
         sub,
         'cognito:username': sub,
@@ -41,12 +51,17 @@ function authenticationResult(account: CognitoAccount): object {
         email: account.email,
         'custom:role': account.role,
       }),
-      RefreshToken: 'e2e-refresh-token',
+      RefreshToken: `e2e-refresh-token-${session}`,
       ExpiresIn: 3600,
       TokenType: 'Bearer',
     },
     ChallengeParameters: {},
   };
+}
+
+/** The Cognito operation a request asks for, e.g. `RevokeToken`. */
+function operationOf(route: Route): string | undefined {
+  return (route.request().headers()['x-amz-target'] ?? '').split('.').pop();
 }
 
 async function fulfillJson(route: Route, status: number, body: object): Promise<void> {
@@ -62,7 +77,7 @@ async function fulfillJson(route: Route, status: number, body: object): Promise<
 export async function installCognitoMock(context: BrowserContext, account: CognitoAccount): Promise<void> {
   await context.route(`${COGNITO_ORIGIN}/**`, async (route: Route): Promise<void> => {
     const request = route.request();
-    const target = (request.headers()['x-amz-target'] ?? '').split('.').pop();
+    const target = operationOf(route);
     const body = (request.postDataJSON() ?? {}) as { ChallengeName?: string; ChallengeResponses?: Record<string, string> };
 
     if (target === 'InitiateAuth' && account.refuses === 'lockedOut') {
@@ -134,7 +149,37 @@ export async function installCognitoMock(context: BrowserContext, account: Cogni
       return;
     }
 
-    // RevokeToken / GlobalSignOut on sign-out: nothing to answer with.
+    // RevokeToken on sign-out: nothing to answer with.
     await fulfillJson(route, 200, {});
   });
+}
+
+/**
+ * Answers RevokeToken as the spec says instead, on top of `installCognitoMock`: `'offline'` is a
+ * request that never reaches Cognito. Returns the refresh tokens the panel asked to revoke, in order.
+ */
+export async function answerRevokeToken(
+  context: BrowserContext,
+  respond: () => MockResponse | 'offline' | Promise<MockResponse | 'offline'>,
+): Promise<string[]> {
+  const tokens: string[] = [];
+  await context.route(`${COGNITO_ORIGIN}/**`, async (route: Route): Promise<void> => {
+    if (operationOf(route) !== 'RevokeToken') {
+      await route.fallback();
+      return;
+    }
+
+    tokens.push((route.request().postDataJSON() as { Token: string }).Token);
+    const answer = await respond();
+    if (answer === 'offline') {
+      await route.abort('internetdisconnected');
+      return;
+    }
+    try {
+      await fulfillJson(route, answer.status ?? 200, answer.body as object);
+    } finally {
+      answer.delivered?.();
+    }
+  });
+  return tokens;
 }

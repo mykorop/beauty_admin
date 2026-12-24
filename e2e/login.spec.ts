@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { apiError, apiOk } from './fixtures/api-mock';
+import { apiError, apiOk, holdResponse } from './fixtures/api-mock';
 import {
   ADMIN,
   EMPTY_STATS,
@@ -10,8 +10,17 @@ import {
   submitTotp,
   test,
 } from './fixtures/app.fixture';
+import { answerRevokeToken } from './fixtures/cognito-mock';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
+/** What the landing screen asks for. */
+const LANDING = {
+  'GET /admin/me': ME,
+  'GET /admin/stats/basic': EMPTY_STATS,
+  'GET /admin/stats/detailed': NO_DETAILED_STATS,
+};
+/** RevokeToken's answer: Cognito has nothing to say but that it is done. */
+const REVOKED = { body: {} };
 
 /** The one field drawn over the six boxes of the code. */
 function codeField(page: Page): Locator {
@@ -482,5 +491,177 @@ test.describe('sign-in', () => {
     await page.goto('/salons');
     await expect(page).toHaveURL(/\/login\?returnUrl=%2Fsalons/);
     await expect(page.getByTestId('login-email')).toHaveCSS('color-scheme', 'dark');
+  });
+});
+
+/** What the browser keeps of a session, by the names Amplify gives it. */
+async function storedSession(page: Page): Promise<Record<string, string>> {
+  const entries = await page.evaluate(() => [
+    ...Object.entries(localStorage),
+    ...Object.entries(sessionStorage),
+  ]);
+  return Object.fromEntries(
+    entries.filter(([key]) => key.startsWith('CognitoIdentityServiceProvider.')),
+  );
+}
+
+async function storedRefreshToken(page: Page): Promise<string> {
+  const session = await storedSession(page);
+  const key = Object.keys(session).find((name) => name.endsWith('.refreshToken'));
+  expect(key, 'a session is kept in this browser').toBeDefined();
+  return session[key!];
+}
+
+test.describe('the end of a session, whatever Cognito answers', () => {
+  test('«Вийти» leaves nothing behind while RevokeToken is not answered', async ({
+    page,
+    context,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, LANDING);
+    const revoked = await answerRevokeToken(context, holdResponse(REVOKED).respond);
+    await signIn(page, ADMIN);
+    await expect(page.getByTestId('admin-email')).toBeVisible();
+    const refreshToken = await storedRefreshToken(page);
+
+    await page.getByTestId('sign-out').click();
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByTestId('login-email')).toBeVisible();
+    expect(await storedSession(page)).toEqual({});
+    await expect.poll(() => revoked).toEqual([refreshToken]);
+
+    await page.goto('/dashboard');
+    await expect(page).toHaveURL(/\/login\?returnUrl=%2Fdashboard$/);
+    const secondTab = await context.newPage();
+    await secondTab.goto('/dashboard');
+    await expect(secondTab).toHaveURL(/\/login\?returnUrl=%2Fdashboard$/);
+  });
+
+  test('«Вийти» on a line that answers nothing leaves the page in a tab that never showed the sign-in', async ({
+    page,
+    context,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, LANDING);
+    await signIn(page, ADMIN);
+    await expect(page.getByTestId('admin-email')).toBeVisible();
+    const laterTab = await context.newPage();
+    await laterTab.goto('/dashboard');
+    await expect(laterTab.getByTestId('tile-salons-total')).toBeVisible();
+    // The file of the sign-in page comes ahead, under a name that changes with every build.
+    await laterTab.waitForLoadState('networkidle');
+    await laterTab.route('**', () => new Promise<void>(() => undefined));
+
+    await laterTab.getByTestId('sign-out').click();
+
+    await expect(laterTab.getByTestId('login-email')).toBeVisible();
+    await expect(laterTab.getByTestId('tile-salons-total')).toHaveCount(0);
+    expect(await storedSession(laterTab)).toEqual({});
+  });
+
+  test('a refused Клієнт gives way to the next account, which a late RevokeToken leaves alone', async ({
+    page,
+    context,
+    mockBackend,
+  }) => {
+    const account = { email: 'client@mail.md', role: 'client', totp: false };
+    await mockBackend(account, LANDING);
+    const held = holdResponse(REVOKED);
+    const revoked = await answerRevokeToken(context, held.respond);
+    await page.goto('/login');
+
+    await submitPassword(page, account.email);
+    await expect(page.getByTestId('login-error')).toContainText('не має доступу');
+    expect(await storedSession(page)).toEqual({});
+    await expect.poll(() => revoked.length).toBe(1);
+
+    Object.assign(account, { ...ADMIN, totp: true });
+    await submitPassword(page, ADMIN.email);
+    await submitTotp(page, '123456');
+    await expect(page.getByTestId('admin-email')).toHaveText(ADMIN.email);
+    const session = await storedSession(page);
+    expect(await storedRefreshToken(page)).not.toBe(revoked[0]);
+
+    await held.release();
+    await page.reload();
+    await expect(page.getByTestId('admin-email')).toHaveText(ADMIN.email);
+    expect(await storedSession(page)).toEqual(session);
+    expect(revoked).toHaveLength(1);
+  });
+
+  test('«Вийти» offline is told to Cognito once the network is back, and to nobody else', async ({
+    page,
+    context,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, LANDING);
+    let online = false;
+    const answered: number[] = [];
+    const revoked = await answerRevokeToken(context, () => {
+      if (!online) return 'offline';
+      answered.push(revoked.length);
+      return REVOKED;
+    });
+    await signIn(page, ADMIN);
+    await expect(page.getByTestId('tile-salons-total')).toBeVisible();
+    const refreshToken = await storedRefreshToken(page);
+
+    await context.setOffline(true);
+    await page.getByTestId('sign-out').click();
+    await expect(page.getByTestId('login-email')).toBeVisible();
+    await expect.poll(() => revoked).toEqual([refreshToken, refreshToken, refreshToken]);
+    const stored = await page.evaluate(() =>
+      JSON.stringify([{ ...localStorage }, { ...sessionStorage }]),
+    );
+    expect(stored).not.toContain(refreshToken);
+
+    // Somebody signs in before the old session is revoked.
+    await submitPassword(page, ADMIN.email);
+    await submitTotp(page, '123456');
+    await expect(page.getByTestId('admin-email')).toBeVisible();
+    const session = await storedSession(page);
+
+    online = true;
+    await context.setOffline(false);
+    await expect.poll(() => answered).toEqual([4]);
+    expect(revoked[3]).toBe(refreshToken);
+    const refreshed = page.waitForResponse('**/admin/stats/basic**');
+    await page.getByTestId('dashboard-refresh').click();
+    await refreshed;
+    await expect(page).toHaveURL(/\/dashboard$/);
+    expect(await storedSession(page)).toEqual(session);
+    expect(revoked).toHaveLength(4);
+  });
+
+  test('a session that has run out ends on the sign-in with its own message', async ({
+    page,
+    context,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, { ...LANDING, 'GET /admin/clients': apiError(401, 'UNAUTHORIZED') });
+    await answerRevokeToken(context, holdResponse(REVOKED).respond);
+    await signIn(page, ADMIN);
+    await expect(page.getByTestId('tile-salons-total')).toBeVisible();
+
+    await page.getByTestId('sidebar').getByRole('link', { name: 'Клієнти' }).click();
+
+    await expect(page).toHaveURL(/\/login\?returnUrl=%2Fclients&reason=sessionExpired$/);
+    await expect(page.getByText('Сесія спливла.')).toBeVisible();
+    expect(await storedSession(page)).toEqual({});
+  });
+
+  test('an administrator the backend refuses ends on the sign-in with the refusal', async ({
+    page,
+    context,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, { 'GET /admin/me': apiError(403, 'FORBIDDEN') });
+    await answerRevokeToken(context, holdResponse(REVOKED).respond);
+
+    await signIn(page, ADMIN);
+
+    await expect(page).toHaveURL(/\/login\?reason=notAdmin$/);
+    await expect(page.getByTestId('login-error')).toContainText('не має доступу');
+    expect(await storedSession(page)).toEqual({});
   });
 });

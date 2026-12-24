@@ -113,7 +113,7 @@ wins); never in a tracked file:
 ## Layout
 
 ```
-src/app/core/auth/   Cognito sign-in (password → TOTP → role check), guard, session expiry
+src/app/core/auth/   Cognito sign-in (password → TOTP → role check) and sign-out, guard, session expiry
 src/app/core/api/    the one interceptor for /admin/* (token, envelope, error codes) + typed clients
 src/app/core/monitoring/  Sentry: options, error handler, failed-request reporting, admin id, scrubbing
 src/app/i18n/        translation service, `t` pipe, uk / ru / ro dictionaries (key parity is tested)

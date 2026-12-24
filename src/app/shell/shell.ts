@@ -43,6 +43,9 @@ export class Shell {
 
   constructor() {
     void this.readTokenEmail();
+    // A tab opened over a live session has not loaded the sign-in page. Without it, on a line that
+    // answers nothing, «Вийти» would end the session and leave people's data on the screen.
+    import('../pages/login/login.page').catch(() => undefined);
   }
 
   protected closeNavigation(): void {
