@@ -1,4 +1,4 @@
-import type { Page, TestInfo } from '@playwright/test';
+import type { Locator, Page, TestInfo } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { apiError, apiOk, installApiMock } from './fixtures/api-mock';
 import { installCognitoMock } from './fixtures/cognito-mock';
@@ -173,6 +173,37 @@ test('password, TOTP and refusal retain the brand and visible input states', asy
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/login');
   await capture(page, info, 'login-password-1440');
+});
+
+/** One 3px accent frame: around the whole control, not around its text part as well. */
+async function hasOneFocusFrame(select: Locator) {
+  await expect(select.getByRole('combobox')).toBeFocused();
+  await expect(select).toHaveCSS('outline', 'rgb(245, 158, 12) solid 3px');
+  await expect(select.getByRole('combobox')).toHaveCSS('outline-style', 'none');
+}
+
+test('a select reached by keyboard shows one focus frame around the whole control', async ({
+  page,
+  mockBackend,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mockBackend(ADMIN, {
+    'GET /admin/me': ME,
+    'GET /admin/masters': apiOk({ builtAt: '2026-09-20T10:00:00.000Z', items: [] }),
+  });
+  await page.goto('/independent-masters?status=active');
+  await expect(page.getByTestId('login-email')).toBeVisible();
+  await page.keyboard.press('Tab');
+  await hasOneFocusFrame(page.getByTestId('language-switcher'));
+
+  await submitPassword(page, ADMIN.email);
+  await submitTotp(page, '123456');
+  // A chosen «Стан» also has the clear «×», which the second frame used to cut through.
+  const state = page.getByTestId('masters-status-filter');
+  await expect(state.getByRole('combobox')).toHaveText('Активний');
+  await page.getByTestId('masters-search').focus();
+  await page.keyboard.press('Tab');
+  await hasOneFocusFrame(state);
 });
 
 for (const sample of samples) {

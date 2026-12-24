@@ -344,6 +344,10 @@ body {
     outline: 3px solid var(--bm-accent);
     outline-offset: 3px;
   }
+  /* The focus lands on the text part of a select, while the whole control draws the ring. */
+  .p-select-label:focus-visible {
+    outline: none;
+  }
   .p-select-option-selected {
     font-weight: 600;
     text-decoration: underline;
