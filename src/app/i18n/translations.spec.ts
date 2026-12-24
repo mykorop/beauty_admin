@@ -53,4 +53,12 @@ describe('translation dictionaries', () => {
 
     expect(ungrammatical).toEqual([]);
   });
+
+  it('ro calls the state of a Запис «status», as the business app does, never «statut» (a statute)', () => {
+    const statutes = Object.entries(dictionaries['ro'])
+      .filter(([, value]) => /statut/i.test(value))
+      .map(([key]) => key);
+
+    expect(statutes).toEqual([]);
+  });
 });

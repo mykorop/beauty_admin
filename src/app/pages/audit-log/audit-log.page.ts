@@ -58,6 +58,9 @@ export class AuditLogPage {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
+  /** The Журнал дій spans every venue, so all of it is dated on the platform's clock. */
+  protected readonly timezone = PLATFORM_TIME_ZONE;
+
   protected readonly filters = toSignal(this.route.queryParamMap.pipe(map(parseAuditLogFilters)), {
     initialValue: parseAuditLogFilters(this.route.snapshot.queryParamMap),
   });
@@ -127,7 +130,7 @@ export class AuditLogPage {
   }
 
   protected formatTime(iso: string): string {
-    return formatVenueDateTime(iso, this.i18n.locale(), PLATFORM_TIME_ZONE);
+    return formatVenueDateTime(iso, this.i18n.locale(), this.timezone);
   }
 
   private navigate(filters: AuditLogFilters): void {

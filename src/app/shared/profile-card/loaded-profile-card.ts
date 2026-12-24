@@ -138,7 +138,9 @@ const TAB_MATCH: IsActiveMatchOptions = {
           icon="pi pi-ban"
           data-testid="card-blocked-banner"
         >
-          {{ banner | t: { date: dates.dateTime(blocked.at), reason: blocked.reason || '—' } }}
+          <span class="whitespace-pre-line">{{
+            banner | t: { date: dates.dateTime(blocked.at), reason: blocked.reason || '—' }
+          }}</span>
         </p-message>
       }
     }

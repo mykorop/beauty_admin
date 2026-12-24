@@ -528,6 +528,10 @@ test.describe('client card', () => {
     await expect(entry).toContainText('Repeated no-shows');
     // 08:00 UTC is 11:00 in Chișinău, and the browser is nine hours behind it.
     await expect(entry).toContainText('11:00');
+    // The moment itself is written as the entry's own time beside it.
+    await expect(page.getByTestId('history-change').first()).toContainText(
+      '22 вер. 2026 р., 11:00',
+    );
   });
 
   test('says so when the client is not there', async ({ page, mockBackend }) => {

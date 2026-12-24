@@ -31,7 +31,7 @@ import { AuditEntryDetails } from './audit-entry-details';
               <span class="text-muted">{{ venueDate(entry.createdAt) }}</span>
               <span class="text-muted">{{ entry.adminEmail || entry.adminId }}</span>
             </header>
-            <app-audit-entry-details [entry]="entry" />
+            <app-audit-entry-details [entry]="entry" [timezone]="scope().timezone" />
           </article>
         } @empty {
           <p class="content-state text-muted" data-testid="history-empty">{{ emptyKey | t }}</p>
@@ -63,7 +63,7 @@ export class AuditHistory {
   private readonly client = inject(AuditClient);
 
   private readonly card = inject(LOADED_CARD);
-  private readonly scope = this.card.scope;
+  protected readonly scope = this.card.scope;
   /** Whose rows: one profile's for as long as the tab stands, whatever changes on it meanwhile. */
   private readonly audit = this.scope().audit;
   protected readonly emptyKey = this.card.kind.copy.historyEmpty ?? 'history.empty';

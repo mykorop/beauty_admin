@@ -349,4 +349,133 @@ test.describe('audit log screen', () => {
 
     await expect(page).toHaveURL(/\/salons\/s1\/masters\/m2/);
   });
+
+  test('writes moments, states and a proposed Комісія as the rest of the panel does', async ({
+    page,
+    mockBackend,
+  }) => {
+    const ofMaster = { targetType: 'master', targetId: 'm2', reason: null };
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      [AUDIT]: apiOk({
+        items: [
+          auditEntry({
+            action: 'appointment.reschedule',
+            changes: [
+              {
+                field: 'appointments.ap1.startTime',
+                before: '2026-12-31T11:00:00.000Z',
+                after: '2027-01-02T09:00:00.000Z',
+              },
+            ],
+            reason: null,
+          }),
+          auditEntry({
+            auditId: 'a2',
+            action: 'review.hide',
+            changes: [
+              { field: 'reviews.r1.hiddenAt', before: null, after: '2026-12-31T11:00:00.000Z' },
+            ],
+            reason: null,
+          }),
+          auditEntry({
+            auditId: 'a3',
+            ...ofMaster,
+            action: 'salon.master.remove',
+            changes: [{ field: 'status', before: 'ACTIVE', after: 'INACTIVE' }],
+          }),
+          auditEntry({
+            auditId: 'a4',
+            ...ofMaster,
+            action: 'salon.master.update',
+            changes: [
+              {
+                field: 'commissionProposal',
+                before: null,
+                after: {
+                  percent: 35.5,
+                  proposalId: 'p1',
+                  proposedAt: '2026-12-23T22:56:11.620Z',
+                  proposedBy: 'salon',
+                  viaAdmin: true,
+                },
+              },
+            ],
+          }),
+          // The Майстер's own proposal, answered with one of the same figure.
+          auditEntry({
+            auditId: 'a5',
+            ...ofMaster,
+            action: 'salon.master.update',
+            changes: [
+              { field: 'commissionProposal.proposalId', before: 'p1', after: 'p2' },
+              {
+                field: 'commissionProposal.proposedAt',
+                before: '2026-12-23T22:58:11.620Z',
+                after: '2026-12-23T22:59:30.000Z',
+              },
+              { field: 'commissionProposal.proposedBy', before: 'master', after: 'salon' },
+              { field: 'commissionProposal.viaAdmin', before: null, after: true },
+            ],
+          }),
+        ],
+        nextCursor: null,
+      }),
+    });
+    await signIn(page, ADMIN, '/audit-log');
+
+    const rows = page.getByTestId('audit-row');
+    await expect(rows).toHaveCount(5);
+    for (const row of await rows.all()) {
+      await row.getByTestId('audit-row-toggle').click();
+    }
+
+    // Everything on the platform's clock, as the time of the entry is.
+    await expect(page.getByTestId('history-change')).toHaveText([
+      /Запис ap1 · Початок\s*31 груд\. 2026 р\., 13:00\s*2 січ\. 2027 р\., 11:00/,
+      /Відгук r1 · Приховано о\s*—\s*31 груд\. 2026 р\., 13:00/,
+      /Статус лінку\s*Активний\s*Співпрацю завершено/,
+      /Запропонована Комісія\s*—\s*35,5\s% \(Адміністрація\)/,
+      /Запропоновано\s*24 груд\. 2026 р\., 00:58\s*24 груд\. 2026 р\., 00:59/,
+      /Хто пропонує\s*Майстер\s*Адміністрація/,
+    ]);
+  });
+
+  test('names a deleted certificate by its title and file, and keeps the lines of the reason', async ({
+    page,
+    mockBackend,
+  }) => {
+    const fileUrl = 'https://files.test/colour-basics.pdf';
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      [AUDIT]: apiOk({
+        items: [
+          auditEntry({
+            action: 'salon.certificate.remove',
+            changes: [
+              {
+                field: 'media.certificate',
+                before: { certificateId: 'c1', title: 'Colour basics', fileUrl },
+                after: null,
+              },
+            ],
+            reason: 'Not theirs\nThe school confirmed it',
+          }),
+        ],
+        nextCursor: null,
+      }),
+    });
+    await signIn(page, ADMIN, '/audit-log');
+    await page.getByTestId('audit-row-toggle').click();
+
+    const change = page.getByTestId('history-change');
+    await expect(change).toContainText('Вміст профілю · Сертифікат');
+    await expect.poll(() => change.innerText()).toContain(`Colour basics\n${fileUrl}`);
+    await expect(change).not.toContainText('{');
+    for (const reason of [page.getByTestId('audit-reason'), page.getByTestId('history-reason')]) {
+      await expect
+        .poll(() => reason.innerText())
+        .toBe('Причина: Not theirs\nThe school confirmed it');
+    }
+  });
 });

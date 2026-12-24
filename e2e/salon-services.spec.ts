@@ -435,6 +435,58 @@ test.describe('salon service catalog', () => {
     await expect(change).toContainText('Послуга');
     await expect(change).toContainText('Beard trim · Барберинг · 20 хв · 250 MDL');
     await expect(change).not.toContainText('{');
+    await expect(change).not.toContainText('Деактивована');
+  });
+
+  test('says in the «Історія» that a created service was off, priced by the hour, and described', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salon()),
+      'GET /admin/audit': apiOk({
+        items: [
+          {
+            auditId: 'a1',
+            adminId: 'e2e-user-sub',
+            adminEmail: ADMIN.email,
+            targetType: 'salon',
+            targetId: 's1',
+            salonId: 's1',
+            action: 'salon.service.create',
+            createdAt: '2026-09-21T10:00:00.000Z',
+            changes: [
+              {
+                field: 'services.svc9',
+                before: null,
+                after: {
+                  name: 'Beard trim',
+                  description: 'With a hot towel',
+                  category: 'beard_and_mustache',
+                  durationMinutes: 20,
+                  price: 250,
+                  currency: 'MDL',
+                  priceUnit: 'PER_HOUR',
+                  isActive: false,
+                },
+              },
+            ],
+            reason: null,
+            affected: [],
+          },
+        ],
+        nextCursor: null,
+      }),
+    });
+    await signIn(page, ADMIN, '/salons/s1/history');
+
+    const change = page.getByTestId('history-change');
+    await expect(change).toContainText(
+      'Beard trim · Барберинг · 20 хв · 250 MDL / год · Деактивована',
+    );
+    // The description stands on a line of its own.
+    await expect.poll(() => change.innerText()).toContain('Деактивована\nWith a hot towel');
   });
 
   test('is read-only in a Видалений salon', async ({ page, mockBackend }) => {

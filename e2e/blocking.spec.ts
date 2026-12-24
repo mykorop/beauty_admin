@@ -269,4 +269,55 @@ test.describe('Журнал дій', () => {
     await expect(changes.nth(1)).toContainText('Причина Блокування');
     await expect(page.getByTestId('history-reason')).toContainText('Fraud reports');
   });
+
+  test('dates a Блокування on the salon’s clock and keeps the lines of its reason, on the banner too', async ({
+    page,
+    mockBackend,
+  }) => {
+    const reason = 'Fraud reports\nSecond warning';
+    const blocked = { ...BLOCKED, blockedReason: reason };
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(
+        salon({ status: 'blocked', timezone: 'Europe/London', ...blocked }),
+      ),
+      'GET /admin/salons/s1/appointments/upcoming-count': apiOk({ count: 0 }),
+      'GET /admin/audit': apiOk({
+        items: [
+          {
+            auditId: 'a1',
+            adminId: 'e2e-user-sub',
+            adminEmail: ADMIN.email,
+            targetType: 'salon',
+            targetId: 's1',
+            salonId: 's1',
+            action: 'salon.block',
+            createdAt: BLOCKED.blockedAt,
+            changes: [
+              { field: 'blockedAt', before: null, after: blocked.blockedAt },
+              { field: 'blockedReason', before: null, after: reason },
+            ],
+            reason,
+            affected: [],
+          },
+        ],
+        nextCursor: null,
+      }),
+    });
+    await signIn(page, ADMIN, '/salons/s1/history');
+
+    // 08:00 UTC is 09:00 in London; the entry's own time beside it says the same.
+    await expect(page.getByTestId('history-entry').locator('header')).toContainText(
+      '22 вер. 2026 р., 09:00',
+    );
+    await expect(page.getByTestId('history-change').first()).toContainText(
+      '22 вер. 2026 р., 09:00',
+    );
+    for (const text of [
+      page.getByTestId('history-reason'),
+      page.getByTestId('card-blocked-banner'),
+    ]) {
+      await expect.poll(() => text.innerText()).toContain('Причина: Fraud reports\nSecond warning');
+    }
+  });
 });

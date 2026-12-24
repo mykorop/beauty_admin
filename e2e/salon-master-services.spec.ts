@@ -342,6 +342,12 @@ test.describe('salon master service copies', () => {
         items: [
           entry('a2', 'salon.master.service.remove', held, null),
           entry('a1', 'salon.master.service.create', null, held),
+          entry(
+            'a0',
+            'salon.master.service.remove',
+            { ...held, priceUnit: 'PER_HOUR', isActive: false },
+            null,
+          ),
         ],
         nextCursor: null,
       }),
@@ -357,6 +363,12 @@ test.describe('salon master service copies', () => {
     await expect(change).toContainText('Послуга');
     await expect(change).toContainText('Haircut · 45 хв · 700 MDL');
     await expect(change).not.toContainText('{');
+    await expect(change).not.toContainText('Деактивована');
+
+    // After a removal the row is all that is left of the Копія: that it was off is told here only.
+    await rows.nth(0).getByTestId('audit-row-toggle').click();
+    await rows.nth(2).getByTestId('audit-row-toggle').click();
+    await expect(change).toContainText('Haircut · 45 хв · 700 MDL / год · Деактивована');
   });
 
   test('drops a Копія the Власник салону removed first', async ({ page, mockBackend }) => {

@@ -115,7 +115,7 @@
               <!-- The reason is what a heavy action is read for; two lines of it, the rest on hover. -->
               @if (entry.reason; as reason) {
                 <span
-                  class="line-clamp-2 text-xs text-muted"
+                  class="line-clamp-2 text-xs whitespace-pre-line text-muted"
                   data-testid="audit-reason"
                   [attr.title]="reason"
                   >{{ 'history.reason' | t: { reason } }}</span
@@ -147,7 +147,7 @@
             <tr class="border-t border-divider bg-raised" data-testid="audit-details">
               <td></td>
               <td colspan="4" class="px-3 py-3">
-                <app-audit-entry-details [entry]="entry" />
+                <app-audit-entry-details [entry]="entry" [timezone]="timezone" />
               </td>
             </tr>
           }
