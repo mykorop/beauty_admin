@@ -7,6 +7,7 @@ import {
   signIn,
   test,
 } from './fixtures/app.fixture';
+import { choose } from './fixtures/select';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 
@@ -68,6 +69,66 @@ test.describe('language', () => {
     await page.getByTestId('language-switcher').click();
     await page.getByRole('option', { name: 'Русский' }).click();
     await expect(salons).toHaveText('Салоны');
+  });
+});
+
+/** WCAG 2.4.2: browser tabs, history entries and bookmarks are told apart by it. */
+test.describe('the title of the browser tab', () => {
+  const NO_PROFILES = apiOk({ builtAt: '2026-09-20T10:00:00.000Z', items: [] });
+  const NO_ENTRIES = apiOk({ items: [], nextCursor: null });
+
+  test('names the sign-in form and every section', async ({ page, mockBackend }) => {
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/stats/basic': EMPTY_STATS,
+      'GET /admin/stats/detailed': NO_DETAILED_STATS,
+      'GET /admin/salons': NO_PROFILES,
+      'GET /admin/masters': NO_PROFILES,
+      'GET /admin/clients': NO_PROFILES,
+      'GET /admin/appointments/day': apiOk({ run: null, result: null }),
+      'GET /admin/reviews': NO_ENTRIES,
+      'GET /admin/audit': NO_ENTRIES,
+      'GET /admin/activity': NO_ENTRIES,
+      'GET /admin/settings': apiOk({ ukrainianPhonesEnabled: false, updatedAt: null }),
+    });
+    await page.goto('/');
+    await expect(page).toHaveTitle('Вхід для адміністратора · BookMe Admin');
+
+    await signIn(page, ADMIN);
+    await expect(page).toHaveTitle('Дашборд · BookMe Admin');
+
+    for (const section of [
+      'Салони',
+      'Незалежні майстри',
+      'Клієнти',
+      'Записи',
+      'Відгуки',
+      'Журнал дій',
+      'Журнал активності',
+      'Налаштування',
+      'Дашборд',
+    ]) {
+      await page.getByTestId('sidebar').getByRole('link', { name: section, exact: true }).click();
+      await expect(page).toHaveTitle(`${section} · BookMe Admin`);
+    }
+  });
+
+  test('follows a switch of the language without a navigation', async ({ page, mockBackend }) => {
+    await mockBackend(ADMIN, { 'GET /admin/me': ME, 'GET /admin/clients': NO_PROFILES });
+    const languages = page.getByTestId('language-switcher');
+    await page.goto('/clients');
+    await expect(page).toHaveTitle('Вхід для адміністратора · BookMe Admin');
+    await choose(languages, 'Русский');
+    await expect(page).toHaveTitle('Вход для администратора · BookMe Admin');
+
+    await signIn(page, ADMIN, '/clients');
+    await expect(page).toHaveTitle('Клиенты · BookMe Admin');
+    let navigations = 0;
+    page.on('framenavigated', () => navigations++);
+
+    await choose(languages, 'Română');
+    await expect(page).toHaveTitle('Clienți · BookMe Admin');
+    expect(navigations).toBe(0);
   });
 });
 

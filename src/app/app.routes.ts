@@ -1,11 +1,16 @@
-import type { Routes } from '@angular/router';
+import type { Route } from '@angular/router';
 import { adminGuard } from './core/auth/admin.guard';
+import type { TranslationKey } from './i18n/translations';
 import { loginGuard } from './pages/login/login.guard';
 import { NAV_SECTIONS } from './shell/nav-sections';
 
-export const routes: Routes = [
+/** `title` is a dictionary key: `PageTitleStrategy` words it in the title of the browser tab. */
+type PageRoute = Route & { title?: TranslationKey; children?: PageRoute[] };
+
+export const routes: PageRoute[] = [
   {
     path: 'login',
+    title: 'login.title',
     canActivate: [loginGuard],
     loadComponent: () => import('./pages/login/login.page').then((m) => m.LoginPage),
   },
@@ -18,15 +23,18 @@ export const routes: Routes = [
       // The landing screen: `NAV_SECTIONS[0]` is what an empty address redirects to.
       {
         path: 'dashboard',
+        title: 'nav.dashboard',
         loadComponent: () => import('./pages/dashboard/dashboard.page').then((m) => m.DashboardPage),
       },
       {
         path: 'salons',
+        title: 'nav.salons',
         loadComponent: () => import('./pages/salons/salons.page').then((m) => m.SalonsPage),
       },
       // Before the salon card: its own tab routes end in a wildcard that would swallow this path.
       {
         path: 'salons/:salonId/masters/:masterId',
+        title: 'nav.salons',
         loadComponent: () =>
           import('./pages/salon-master-card/salon-master-card.page').then((m) => m.SalonMasterCardPage),
         loadChildren: () =>
@@ -34,45 +42,55 @@ export const routes: Routes = [
       },
       {
         path: 'salons/:salonId',
+        title: 'nav.salons',
         loadComponent: () => import('./pages/salon-card/salon-card.page').then((m) => m.SalonCardPage),
         loadChildren: () => import('./pages/salon-card/salon-card').then((m) => m.SALON_CARD_ROUTES),
       },
       {
         path: 'independent-masters',
+        title: 'nav.independentMasters',
         loadComponent: () => import('./pages/masters/masters.page').then((m) => m.MastersPage),
       },
       {
         path: 'independent-masters/:masterId',
+        title: 'nav.independentMasters',
         loadComponent: () => import('./pages/master-card/master-card.page').then((m) => m.MasterCardPage),
         loadChildren: () => import('./pages/master-card/master-card').then((m) => m.MASTER_CARD_ROUTES),
       },
       {
         path: 'clients',
+        title: 'nav.clients',
         loadComponent: () => import('./pages/clients/clients.page').then((m) => m.ClientsPage),
       },
       {
         path: 'clients/:clientId',
+        title: 'nav.clients',
         loadComponent: () => import('./pages/client-card/client-card.page').then((m) => m.ClientCardPage),
         loadChildren: () => import('./pages/client-card/client-card').then((m) => m.CLIENT_CARD_ROUTES),
       },
       {
         path: 'appointments',
+        title: 'nav.appointments',
         loadComponent: () => import('./pages/appointments/appointments.page').then((m) => m.AppointmentsPage),
       },
       {
         path: 'reviews',
+        title: 'nav.reviews',
         loadComponent: () => import('./pages/reviews/reviews.page').then((m) => m.ReviewsPage),
       },
       {
         path: 'audit-log',
+        title: 'nav.auditLog',
         loadComponent: () => import('./pages/audit-log/audit-log.page').then((m) => m.AuditLogPage),
       },
       {
         path: 'activity-log',
+        title: 'nav.activityLog',
         loadComponent: () => import('./pages/activity-log/activity-log.page').then((m) => m.ActivityLogPage),
       },
       {
         path: 'settings',
+        title: 'nav.settings',
         loadComponent: () => import('./pages/settings/settings.page').then((m) => m.SettingsPage),
       },
     ],

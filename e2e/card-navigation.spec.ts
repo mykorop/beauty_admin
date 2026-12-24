@@ -5,6 +5,7 @@ import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
 /**
  * The ways out of a card and between its tabs: «До списку …» leads to the list as it was left, and a
  * tab opens as it was left. The state of both lives in the address, so the address is what is read.
+ * And what the browser tab is called meanwhile.
  */
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
@@ -52,6 +53,17 @@ const profile = (id: string, name: string) => ({
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-05-02T11:30:00.000Z',
 });
+
+/** A Майстер салону as «Список майстрів» and the card answer it. */
+const ROSTER_MASTER = {
+  ...profile('m1', 'Ion Popa'),
+  isOwner: false,
+  masterName: 'Ion Popa',
+  masterAvatar: '',
+  status: 'ACTIVE',
+  commissionPercent: 40,
+  joinedAt: '2026-02-01T09:00:00.000Z',
+};
 
 /** Two pages of them, so that the second one is worth coming back to. */
 const PROFILES = Array.from({ length: 30 }, (_, i) =>
@@ -120,21 +132,12 @@ test.describe('«До списку …»', () => {
     page,
     mockBackend,
   }) => {
-    const master = {
-      ...profile('m1', 'Ion Popa'),
-      isOwner: false,
-      masterName: 'Ion Popa',
-      masterAvatar: '',
-      status: 'ACTIVE',
-      commissionPercent: 40,
-      joinedAt: '2026-02-01T09:00:00.000Z',
-    };
     await mockBackend(ADMIN, {
       'GET /admin/me': ME,
       'GET /admin/salons': LISTING,
       'GET /admin/salons/p26': apiOk(OPENED),
-      'GET /admin/salons/p26/masters': apiOk({ items: [master] }),
-      'GET /admin/salons/p26/masters/m1': apiOk(master),
+      'GET /admin/salons/p26/masters': apiOk({ items: [ROSTER_MASTER] }),
+      'GET /admin/salons/p26/masters/m1': apiOk(ROSTER_MASTER),
     });
     await signIn(page, ADMIN, `/salons${NARROWED}`);
 
@@ -288,4 +291,33 @@ test.describe('the tabs of a card', () => {
     await page.goBack();
     await expect(page).toHaveURL(/\/salons\/p1\/profile$/);
   });
+});
+
+test.describe('the title of the browser tab', () => {
+  const [PROFILE] = PROFILES;
+
+  for (const card of [
+    { path: '/salons/p1', name: PROFILE.name, section: 'Салони' },
+    { path: '/salons/p1/masters/m1', name: ROSTER_MASTER.name, section: 'Салони' },
+    { path: '/independent-masters/p1', name: PROFILE.name, section: 'Незалежні майстри' },
+    { path: '/clients/p1', name: PROFILE.name, section: 'Клієнти' },
+  ]) {
+    test(`names the section on ${card.path}, never the profile`, async ({ page, mockBackend }) => {
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/salons/p1': apiOk(PROFILE),
+        'GET /admin/salons/p1/masters/m1': apiOk(ROSTER_MASTER),
+        'GET /admin/masters/p1': apiOk(PROFILE),
+        'GET /admin/clients/p1': apiOk(PROFILE),
+        'GET /admin/activity': apiOk({ items: [], nextCursor: null }),
+      });
+      await signIn(page, ADMIN, `${card.path}/profile`);
+      await expect(page.getByTestId('card-title')).toHaveText(card.name);
+      await expect(page).toHaveTitle(`${card.section} · BookMe Admin`);
+
+      await tab(page, 'Активність').click();
+      await expect(page.getByTestId('activity-empty')).toBeVisible();
+      await expect(page).toHaveTitle(`${card.section} · BookMe Admin`);
+    });
+  }
 });

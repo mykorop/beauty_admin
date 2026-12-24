@@ -117,7 +117,7 @@ src/app/core/auth/   Cognito sign-in (password → TOTP → role check) and sign
 src/app/core/api/    the one interceptor for /admin/* (token, envelope, error codes) + typed clients
 src/app/core/monitoring/  Sentry: options, error handler, failed-request reporting, admin id, scrubbing
 src/app/i18n/        translation service, `t` pipe, uk / ru / ro dictionaries (key parity is tested)
-                     and PrimeNG's own strings worded from them
+                     and PrimeNG's own strings and the title of the browser tab worded from them
 src/app/shell/       sidebar + header; `nav-sections.ts` drives both the menu and the routes
 src/app/pages/       screens
 e2e/                 Playwright specs; `fixtures/` mock Cognito, admin-api and Sentry at the network level
@@ -132,6 +132,8 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
   may read it (CORS; otherwise `NETWORK_ERROR`) and it is not a 401: every 5xx of those reads as
   `INTERNAL_SERVER_ERROR`, and a 429 has its own entry.
 - Clients return the payload, not the envelope: the interceptor has already unwrapped it.
+- A new page route gets a `title`, a dictionary key (a card takes its section's), for the title of the
+  browser tab. No name of a Салон, a Майстер or a Клієнт goes there: titles stay in its history.
 - No component unit tests (see the spec): logic gets a Karma spec, screens get a Playwright spec.
 - The admin account and its TOTP are set up by hand — this panel can only answer a TOTP challenge,
   not enrol a device. From `bookme-backend`: `bash tools/create-admin.sh` (what it does and why:
