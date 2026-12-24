@@ -7,16 +7,36 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+  ActivatedRoute,
+  type IsActiveMatchOptions,
+  NavigationEnd,
+  type Params,
+  Router,
+  RouterLink,
+  RouterLinkActive,
+  RouterOutlet,
+} from '@angular/router';
 import { Message } from 'primeng/message';
 import { Tag } from 'primeng/tag';
+import { filter } from 'rxjs';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { UpcomingAppointments } from '../appointments/upcoming-appointments';
 import { BlockAction } from '../block-action/block-action';
+import { ListAddress } from '../profile-table/list-address';
 import { reasonAction } from '../reason-dialog/reason-action';
 import { CardStore } from './card-store';
 import { cardDates, LOADED_CARD, type LoadedCardOfKind } from './loaded-card';
 import type { CardAdapter, Loaded, ProfileCardKind, Versioned } from './profile-card.model';
+
+/** A tab is open whatever its filters are: the parameters its link carries do not decide it. */
+const TAB_MATCH: IsActiveMatchOptions = {
+  paths: 'subset',
+  queryParams: 'ignored',
+  matrixParams: 'ignored',
+  fragment: 'ignored',
+};
 
 /**
  * A profile card whose profile has loaded: the way back, the title and the state tag, the banners
@@ -49,7 +69,12 @@ import type { CardAdapter, Loaded, ProfileCardKind, Versioned } from './profile-
   host: { class: 'profile-card' },
   template: `
     @let header = view();
-    <a class="profile-back" data-testid="card-back" [routerLink]="backLink()">
+    <a
+      class="profile-back"
+      data-testid="card-back"
+      [routerLink]="backLink()"
+      [queryParams]="backParams()"
+    >
       <i class="pi pi-arrow-left" aria-hidden="true"></i>
       {{ kind().back.labelKey | t }}
     </a>
@@ -131,7 +156,9 @@ import type { CardAdapter, Loaded, ProfileCardKind, Versioned } from './profile-
           class="profile-tab"
           data-testid="card-tab"
           [routerLink]="[tab.path]"
+          [queryParams]="tabParams()[tab.path]"
           routerLinkActive="is-active"
+          [routerLinkActiveOptions]="tabMatch"
           ariaCurrentWhenActive="page"
           >{{ tab.labelKey | t }}</a
         >
@@ -144,6 +171,8 @@ import type { CardAdapter, Loaded, ProfileCardKind, Versioned } from './profile-
 })
 export class LoadedProfileCard {
   private readonly store = inject(CardStore);
+  private readonly route = inject(ActivatedRoute);
+  private readonly listAddress = inject(ListAddress);
 
   readonly kind = input.required<ProfileCardKind<unknown, Versioned, unknown>>();
   /** The kind's own adapter — resolved once, by the card. */
@@ -153,6 +182,8 @@ export class LoadedProfileCard {
   protected readonly view = computed(() => this.adapter().header(this.loaded()));
   protected readonly scope = computed(() => this.adapter().scope(this.loaded()));
   protected readonly backLink = computed(() => this.kind().back.link(this.loaded()));
+  /** The search, filters, sorting and page of the list this card was opened from. */
+  protected readonly backParams = computed(() => this.listAddress.queryParamsOf(this.backLink()));
   protected readonly dates = cardDates(this.scope);
 
   /** Where the kind offers it, and never on a Видалений profile — every write action refuses there. */
@@ -170,6 +201,31 @@ export class LoadedProfileCard {
   protected readonly upcomingCount = signal<number | null>(null);
 
   private readonly upcoming = viewChild(UpcomingAppointments);
+
+  /**
+   * The filters each tab was left with, by its path, so that its link opens it that way again. They
+   * live in the address, which names one tab at a time, and are kept for this opening of the card.
+   */
+  protected readonly tabParams = signal<Record<string, Params>>({});
+  protected readonly tabMatch = TAB_MATCH;
+
+  constructor() {
+    this.keepTabParams();
+    inject(Router)
+      .events.pipe(
+        filter((event) => event instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => this.keepTabParams());
+  }
+
+  private keepTabParams(): void {
+    const tab = this.route.snapshot.firstChild;
+    const path = tab?.routeConfig?.path;
+    if (path) {
+      this.tabParams.update((kept) => ({ ...kept, [path]: tab.queryParams }));
+    }
+  }
 
   /**
    * The Блокування dialog offered the масове скасування and the administrator took it. Блокування

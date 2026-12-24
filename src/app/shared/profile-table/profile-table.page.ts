@@ -5,6 +5,7 @@ import type { TableLazyLoadEvent } from 'primeng/table';
 import { map, type Observable, type Subscription } from 'rxjs';
 import { I18nService } from '../../i18n/i18n.service';
 import { formatBuiltAt } from '../built-at';
+import { ListAddress } from './list-address';
 import {
   applyProfileTableState,
   cityOptionsOf,
@@ -113,6 +114,8 @@ export abstract class ProfileTablePage<Row extends ProfileRow, Sort extends keyo
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly config: ProfileTableConfig<Sort>) {
+    // Follows the address from here on, for the way back of the cards opened from this list.
+    inject(ListAddress);
     const parse = (params: { get(name: string): string | null }): ProfileTableState<Sort> => {
       const state = parseProfileTableState(params, config.sortFields, config.defaults);
       // An address is user input, and a page without the control cannot honour — or undo — this one.
