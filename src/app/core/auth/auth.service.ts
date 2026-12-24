@@ -59,7 +59,8 @@ export class AuthService {
    */
   async signInWithPassword(email: string, password: string): Promise<void> {
     try {
-      // Amplify refuses to start a sign-in over a live session, e.g. one left by a closed tab.
+      // Amplify refuses to start a sign-in over a live session. To an administrator's the sign-in
+      // page gives way (`loginGuard`, `LoginPage`), unless it could not be renewed just then.
       await this.signOut();
 
       const { isSignedIn, nextStep } = await signIn({ username: email, password });

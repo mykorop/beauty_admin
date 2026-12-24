@@ -722,3 +722,192 @@ test.describe('the end of a session, whatever Cognito answers', () => {
     expect(await storedSession(page)).toEqual({});
   });
 });
+
+/**
+ * Tells a tab that it is shown again, as the browser does when somebody comes back to it. The tabs
+ * of a test all count as shown and focused, so the browser itself never says it here.
+ */
+async function showAgain(page: Page, event: 'visibilitychange' | 'focus'): Promise<void> {
+  await page.evaluate((name) => {
+    (name === 'focus' ? window : document).dispatchEvent(new Event(name));
+  }, event);
+}
+
+test.describe('the sign-in page over a live session', () => {
+  const PANEL = {
+    ...LANDING,
+    'GET /admin/clients': apiOk({ builtAt: '2026-09-20T10:00:00.000Z', items: [] }),
+  };
+
+  test('Back after the sign-in does not bring the form back', async ({ page, mockBackend }) => {
+    await mockBackend(ADMIN, PANEL);
+    // An entry of the form older than the one that is signed in from.
+    await page.goto('/login');
+    await page.goto('/clients');
+    await expect(page).toHaveURL(/\/login\?returnUrl=%2Fclients$/);
+    const entries = await page.evaluate(() => history.length);
+
+    await submitPassword(page, ADMIN.email);
+    await submitTotp(page, '123456');
+    await expect(page).toHaveURL(/\/clients$/);
+    await expect(page.getByTestId('admin-email')).toBeVisible();
+    expect(await page.evaluate(() => history.length), 'the panel takes the place of the form').toBe(
+      entries,
+    );
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page.getByTestId('admin-email')).toBeVisible();
+  });
+
+  for (const { address, opens } of [
+    { address: '/login', opens: /\/dashboard$/ },
+    { address: '/login?returnUrl=%2Fclients&reason=sessionExpired', opens: /\/clients$/ },
+    { address: '/login?reason=notAdmin', opens: /\/dashboard$/ },
+  ]) {
+    test(`${address} opens the panel`, async ({ page, context, mockBackend }) => {
+      await mockBackend(ADMIN, PANEL);
+      const revoked = await answerRevokeToken(context, () => REVOKED);
+      await signIn(page, ADMIN);
+      await expect(page.getByTestId('admin-email')).toBeVisible();
+      const session = await storedSession(page);
+
+      await page.goto(address);
+
+      await expect(page).toHaveURL(opens);
+      await expect(page.getByTestId('admin-email')).toHaveText(ADMIN.email);
+      await expect(page.getByTestId('login-error')).toHaveCount(0);
+      expect(await storedSession(page)).toEqual(session);
+      expect(revoked).toEqual([]);
+    });
+  }
+
+  test('/login over a session the backend refuses ends on the form with the refusal', async ({
+    page,
+    mockBackend,
+  }) => {
+    let meRequests = 0;
+    await mockBackend(ADMIN, {
+      ...PANEL,
+      'GET /admin/me': () => (meRequests++ === 0 ? ME : apiError(403, 'FORBIDDEN')),
+    });
+    await signIn(page, ADMIN);
+    await expect(page.getByTestId('admin-email')).toBeVisible();
+
+    await page.goto('/login');
+
+    await expect(page).toHaveURL(/\/login\?reason=notAdmin$/);
+    await expect(page.getByTestId('login-error')).toContainText('не має доступу');
+    expect(await storedSession(page)).toEqual({});
+    expect(meRequests).toBe(2);
+  });
+
+  for (const event of ['visibilitychange', 'focus'] as const) {
+    test(`a form left open in another tab opens its own page when that tab is shown (${event})`, async ({
+      page,
+      context,
+      mockBackend,
+    }) => {
+      await mockBackend(ADMIN, PANEL);
+      const revoked = await answerRevokeToken(context, () => REVOKED);
+      const otherTab = await context.newPage();
+      await otherTab.goto('/login?returnUrl=%2Fclients&reason=sessionExpired');
+      await expect(otherTab.getByTestId('login-info')).toBeVisible();
+      await signIn(page, ADMIN);
+      await expect(page.getByTestId('tile-salons-total')).toBeVisible();
+      const session = await storedSession(page);
+
+      await showAgain(otherTab, event);
+
+      await expect(otherTab).toHaveURL(/\/clients$/);
+      await expect(otherTab.getByTestId('admin-email')).toHaveText(ADMIN.email);
+      const refreshed = page.waitForResponse('**/admin/stats/basic**');
+      await page.getByTestId('dashboard-refresh').click();
+      await refreshed;
+      await expect(page).toHaveURL(/\/dashboard$/);
+      expect(await storedSession(page)).toEqual(session);
+      expect(revoked).toEqual([]);
+    });
+  }
+
+  test('a form that gives way to the panel is not sent, and comes back if the backend refuses', async ({
+    page,
+    context,
+    mockBackend,
+  }) => {
+    const refusal = holdResponse(apiError(403, 'FORBIDDEN'));
+    let meRequests = 0;
+    await mockBackend(ADMIN, {
+      ...PANEL,
+      'GET /admin/me': () => (meRequests++ === 0 ? ME : refusal.respond()),
+    });
+    const otherTab = await context.newPage();
+    await otherTab.goto('/login');
+    await otherTab.getByTestId('login-email').fill(ADMIN.email);
+    await otherTab.getByTestId('login-password').locator('input').fill('a-wrong-one');
+    const submit = otherTab.getByTestId('login-submit').locator('button');
+    await expect(submit).toBeEnabled();
+    await signIn(page, ADMIN);
+    await expect(page.getByTestId('admin-email')).toBeVisible();
+
+    await showAgain(otherTab, 'focus');
+    await refusal.requested;
+    await expect(submit).toBeDisabled();
+    await refusal.release();
+
+    await expect(otherTab).toHaveURL(/\/login\?reason=notAdmin$/);
+    await expect(otherTab.getByTestId('login-error')).toContainText('не має доступу');
+    await expect(submit).toBeEnabled();
+    expect(meRequests).toBe(2);
+  });
+
+  test('a form that is shown again while it is being sent stays locked', async ({
+    page,
+    context,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {});
+    let answerPassword!: () => void;
+    const answered = new Promise<void>((resolve) => (answerPassword = resolve));
+    let sent = 0;
+    await context.route(/cognito-idp/, async (route) => {
+      if (route.request().headers()['x-amz-target']?.endsWith('.InitiateAuth')) {
+        sent++;
+        await answered;
+      }
+      await route.fallback();
+    });
+    await page.goto('/login');
+    await submitPassword(page, ADMIN.email);
+    await expect.poll(() => sent).toBe(1);
+
+    await showAgain(page, 'focus');
+    await page.getByTestId('login-password').locator('input').press('Enter');
+    answerPassword();
+
+    await expect(codeField(page)).toBeFocused();
+    expect(sent, 'the password is sent once').toBe(1);
+  });
+
+  test('without a session a form that is shown again stays as it was left', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend({ ...ADMIN, refuses: 'wrongPassword' }, {});
+    await page.goto('/login?returnUrl=%2Fclients');
+    await submitPassword(page, ADMIN.email);
+    await expect(page.getByTestId('login-error')).toHaveText('Невірний email або пароль.');
+
+    await showAgain(page, 'visibilitychange');
+    await showAgain(page, 'focus');
+
+    await expect(page.getByTestId('login-error')).toHaveText('Невірний email або пароль.');
+    await expect(page.getByTestId('login-email')).toHaveValue(ADMIN.email);
+    // Not locked either: the same form is sent once more.
+    const sentAgain = page.waitForRequest(/cognito-idp/);
+    await page.getByTestId('login-submit').click();
+    await sentAgain;
+    await expect(page.getByTestId('login-error')).toHaveText('Невірний email або пароль.');
+    await expect(page).toHaveURL(/\/login\?returnUrl=%2Fclients$/);
+  });
+});

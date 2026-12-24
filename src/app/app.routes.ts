@@ -1,10 +1,12 @@
 import type { Routes } from '@angular/router';
 import { adminGuard } from './core/auth/admin.guard';
+import { loginGuard } from './pages/login/login.guard';
 import { NAV_SECTIONS } from './shell/nav-sections';
 
 export const routes: Routes = [
   {
     path: 'login',
+    canActivate: [loginGuard],
     loadComponent: () => import('./pages/login/login.page').then((m) => m.LoginPage),
   },
   {

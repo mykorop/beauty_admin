@@ -9,13 +9,13 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Button } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
-import { map } from 'rxjs';
+import { filter, fromEvent, map, merge } from 'rxjs';
 import { AuthFailure, type AuthFailureReason } from '../../core/auth/auth-failure';
 import { AuthService } from '../../core/auth/auth.service';
 import { I18nService } from '../../i18n/i18n.service';
@@ -99,6 +99,15 @@ export class LoginPage {
     }),
   });
 
+  constructor() {
+    merge(fromEvent(document, 'visibilitychange'), fromEvent(window, 'focus'))
+      .pipe(
+        filter(() => document.visibilityState === 'visible'),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => void this.giveWayToLiveSession());
+  }
+
   protected async submitPassword(): Promise<void> {
     if (this.passwordForm.invalid || this.busy()) {
       return;
@@ -120,7 +129,7 @@ export class LoginPage {
 
     await this.attempt(async () => {
       await this.auth.confirmTotp(this.totpForm.controls.code.value);
-      await this.router.navigateByUrl(safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl')));
+      await this.openPanel();
     });
   }
 
@@ -177,6 +186,34 @@ export class LoginPage {
     if (box && caret === field.selectionEnd && event.clientX >= box.left + box.width / 2) {
       field.setSelectionRange(caret + 1, caret + 1);
     }
+  }
+
+  /**
+   * Somebody comes back to this tab, and meanwhile an administrator may have signed in in another
+   * one: that session opens the panel here too, because sending the form would end it. The form is
+   * busy from the first moment, so that it is not sent while the session is looked for; and one
+   * that is busy already stays, for an attempt can hold a session that is about to be refused.
+   */
+  private async giveWayToLiveSession(): Promise<void> {
+    if (this.busy()) {
+      return;
+    }
+
+    this.busy.set(true);
+    try {
+      if (await this.auth.hasAdminSession()) {
+        this.failure.set(null);
+        await this.openPanel();
+      }
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  /** The panel takes the place of the form in the history: Back does not lead to a form again. */
+  private async openPanel(): Promise<void> {
+    const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+    await this.router.navigateByUrl(safeReturnUrl(returnUrl), { replaceUrl: true });
   }
 
   /** Shows the step, also one already on screen, with the focus in the field it waits for. */
