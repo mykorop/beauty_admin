@@ -3,17 +3,27 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MessageService } from 'primeng/api';
 import { ButtonDirective } from 'primeng/button';
 import { Tag } from 'primeng/tag';
-import { finalize, forkJoin, type Observable } from 'rxjs';
+import { catchError, forkJoin, map, type Observable, throwError } from 'rxjs';
 import { ApiError, EDIT_CONFLICT_CODE } from '../../core/api/api-error';
 import { type Dictionaries, DictionariesClient } from '../../core/api/dictionaries.client';
 import { ServiceCatalogClient } from '../../core/api/service-catalog.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import type { TranslationKey } from '../../i18n/translations';
 import { type NameListItem, NameList } from '../name-list/name-list';
+import { actionLevel } from '../profile-card/card-lifetime';
 import { cardScope } from '../profile-card/loaded-card';
 import { serviceCategoryLabel } from '../service-category';
 import { ServiceCatalogForm } from './service-catalog.form';
 import type { CatalogService, ServiceBookingCounts } from './service-catalog.model';
+
+/** What «Активувати» or «Деактивувати» brought: the service as it is now, and how that is told. */
+type ToggleOutcome = {
+  service: CatalogService;
+  message: TranslationKey;
+  /** Somebody saved the service first, so the press changed nothing. */
+  refused?: boolean;
+};
 
 /**
  * A Каталог послуг: every service, deactivated ones included. Created, edited and deactivated here
@@ -38,6 +48,7 @@ import type { CatalogService, ServiceBookingCounts } from './service-catalog.mod
           [dictionaries]="dictionaries"
           [copies]="copies()"
           (closed)="close($event)"
+          (reloaded)="put($event)"
         />
       }
     } @else if (rows(); as rows) {
@@ -186,6 +197,7 @@ export class ServiceCatalogTab {
   private readonly messages = inject(MessageService);
   private readonly catalog = inject(ServiceCatalogClient);
   private readonly scope = cardScope();
+  private readonly level = actionLevel();
 
   protected readonly writable = computed(() => this.scope().writable);
   /** Копії майстрів can exist in this Каталог: the column and the cascade note belong to it. */
@@ -195,7 +207,7 @@ export class ServiceCatalogTab {
   private readonly bookingCounts = signal<ServiceBookingCounts>({});
   protected readonly dictionaries = signal<Dictionaries | null>(null);
   protected readonly failed = signal(false);
-  protected readonly busy = signal(false);
+  protected readonly busy = this.level.state(false);
   /** The open form: on a service, or on a new one (`service: null`). */
   protected readonly editing = signal<{ service: CatalogService | null } | null>(null);
 
@@ -248,49 +260,53 @@ export class ServiceCatalogTab {
     this.editing.set(null);
   }
 
-  protected deactivate(service: CatalogService): void {
-    this.toggle(this.catalog.deactivate(this.scope(), service.serviceId), 'services.deactivated');
-  }
-
-  protected activate(service: CatalogService): void {
+  protected deactivate({ serviceId }: CatalogService): void {
     this.toggle(
-      this.catalog.update(this.scope(), service.serviceId, {
-        updatedAt: service.updatedAt,
-        patch: { isActive: true },
-      }),
-      'services.activated',
+      this.catalog
+        .deactivate(this.scope(), serviceId)
+        .pipe(map((service) => ({ service, message: 'services.deactivated' }))),
     );
   }
 
-  private toggle(
-    request: Observable<CatalogService>,
-    doneKey: 'services.deactivated' | 'services.activated',
-  ): void {
+  /**
+   * Refused when somebody saved the service since the row was read. There is no form here to
+   * reload, so the row itself takes what was saved, and the next press goes under its `updatedAt`.
+   */
+  protected activate({ serviceId, updatedAt }: CatalogService): void {
+    const scope = this.scope();
+    this.toggle(
+      this.catalog.update(scope, serviceId, { updatedAt, patch: { isActive: true } }).pipe(
+        map((service): ToggleOutcome => ({ service, message: 'services.activated' })),
+        catchError((error: unknown) =>
+          error instanceof ApiError && error.code === EDIT_CONFLICT_CODE
+            ? this.catalog.get(scope, serviceId).pipe(map(changedMeanwhile))
+            : throwError(() => error),
+        ),
+      ),
+    );
+  }
+
+  /** Any other refusal the interceptor has already worded as a toast; the row stays as it was. */
+  private toggle(request: Observable<ToggleOutcome>): void {
     if (this.busy()) {
       return;
     }
     this.busy.set(true);
-    request.pipe(finalize(() => this.busy.set(false))).subscribe({
-      next: (saved) => {
-        this.put(saved);
-        this.messages.add({ severity: 'success', summary: this.i18n.t(doneKey), life: 4000 });
+    this.level.run(request, {
+      next: ({ service, message, refused }) => {
+        this.put(service);
+        this.messages.add({
+          severity: refused ? 'warn' : 'success',
+          summary: this.i18n.t(message),
+          life: refused ? 6000 : 4000,
+        });
       },
-      // Already worded as a toast — all but a lost race, which the client leaves to a form; there
-      // is none here, so the row says it itself.
-      error: (error: unknown) => {
-        if (error instanceof ApiError && error.code === EDIT_CONFLICT_CODE) {
-          this.messages.add({
-            severity: 'warn',
-            summary: this.i18n.t('error.EDIT_CONFLICT'),
-            life: 6000,
-          });
-        }
-      },
+      done: () => this.busy.set(false),
     });
   }
 
-  /** Replaces the saved service in place, or appends a new one. */
-  private put(saved: CatalogService): void {
+  /** Replaces a service in place with what was saved or read anew, or appends a new one. */
+  protected put(saved: CatalogService): void {
     this.services.update((services) => {
       const known = services?.some((service) => service.serviceId === saved.serviceId);
       return known
@@ -300,4 +316,10 @@ export class ServiceCatalogTab {
         : [...(services ?? []), saved];
     });
   }
+}
+
+/** «Активувати» came too late: another press is asked for only while the service is still off. */
+function changedMeanwhile(service: CatalogService): ToggleOutcome {
+  const message = service.isActive ? 'services.alreadyActive' : 'services.changedMeanwhile';
+  return { service, message, refused: true };
 }

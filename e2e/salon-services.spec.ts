@@ -285,6 +285,59 @@ test.describe('salon service catalog', () => {
     await expect(page.getByTestId('edit-conflict')).toHaveCount(0);
     await expect(page.getByTestId('service-name')).toHaveValue('Haircut deluxe');
     await expect(page.getByTestId('service-price')).toHaveValue('500');
+
+    // What the reload brought is the table's too, whether or not anything is saved after it.
+    await page.getByTestId('service-cancel').click();
+    await expect(page.getByTestId('service-row')).toHaveCount(1);
+    await expect(page.getByTestId('service-row-name')).toHaveText('Haircut deluxe');
+  });
+
+  test('«Активувати» refused by a newer edit takes the fresh row, and the next press goes under it', async ({
+    page,
+    mockBackend,
+  }) => {
+    const fresh = service({ isActive: false, price: 650, updatedAt: '2026-09-21T10:00:00.000Z' });
+    let saves = 0;
+    const mock = await mockBackend(ADMIN, {
+      ...base([service({ isActive: false })]),
+      [`PATCH ${SERVICES_PATH}/svc1`]: () =>
+        saves++ === 0
+          ? apiError(409, 'EDIT_CONFLICT')
+          : apiOk({ ...fresh, isActive: true, updatedAt: '2026-09-21T10:05:00.000Z' }),
+      [`GET ${SERVICES_PATH}/svc1`]: apiOk(fresh),
+    });
+    await signIn(page, ADMIN, '/salons/s1/services');
+
+    await page.getByTestId('service-activate').click();
+    await expect(page.getByText('натисніть «Активувати» ще раз')).toBeVisible();
+    // There is no form here to reload.
+    expect(await page.getByText('Перезавантажте форму').count()).toBe(0);
+    await expect(page.getByTestId('service-row-price')).toContainText('650');
+    await expect(page.getByTestId('service-row-active')).toHaveText('Деактивована');
+
+    await page.getByTestId('service-activate').click();
+    await expect(page.getByTestId('service-row-active')).toHaveText('Активна');
+    expect(mock.bodies[`PATCH ${SERVICES_PATH}/svc1`]).toEqual([
+      { updatedAt: '2026-06-01T00:00:00.000Z', isActive: true },
+      { updatedAt: '2026-09-21T10:00:00.000Z', isActive: true },
+    ]);
+  });
+
+  test('«Активувати» on a service somebody has activated meanwhile says so and asks for no second press', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      ...base([service({ isActive: false })]),
+      [`PATCH ${SERVICES_PATH}/svc1`]: apiError(409, 'EDIT_CONFLICT'),
+      [`GET ${SERVICES_PATH}/svc1`]: apiOk(service({ updatedAt: '2026-09-21T10:00:00.000Z' })),
+    });
+    await signIn(page, ADMIN, '/salons/s1/services');
+
+    await page.getByTestId('service-activate').click();
+    await expect(page.getByText('уже активували')).toBeVisible();
+    await expect(page.getByTestId('service-row-active')).toHaveText('Активна');
+    await expect(page.getByTestId('service-deactivate')).toBeEnabled();
   });
 
   test('deactivates a service and brings it back — it is never deleted', async ({

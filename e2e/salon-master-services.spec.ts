@@ -295,6 +295,10 @@ test.describe('salon master service copies', () => {
     await page.getByTestId('edit-reload').click();
     await expect(page.getByTestId('edit-conflict')).toHaveCount(0);
     await expect(page.getByTestId('copy-price')).toHaveValue('750');
+
+    // What the reload brought is the table's too, whether or not anything is saved after it.
+    await page.getByTestId('copy-cancel').click();
+    await expect(page.getByTestId('copy-row-price')).toContainText('750');
   });
 
   test('is read-only inside a Видалений salon', async ({ page, mockBackend }) => {

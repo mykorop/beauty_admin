@@ -46,7 +46,7 @@ export class ServiceCatalogClient {
     });
   }
 
-  /** `EDIT_CONFLICT` is the form's own message, so it is left to the caller. */
+  /** `EDIT_CONFLICT` is the form's or the row's own message, so it is left to the caller. */
   update(
     scope: CardScope,
     serviceId: string,

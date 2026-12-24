@@ -226,6 +226,8 @@ export class MasterServiceForm implements OnInit {
 
   /** The saved Копія, or `null` when cancelled — either way the tab goes back to the table. */
   readonly closed = output<MasterService | null>();
+  /** What a conflict reload brought: the table's too, even if the form is cancelled after it. */
+  readonly reloaded = output<MasterService>();
   /** The Копія was removed meanwhile — found by a save or a conflict reload: the id of what is gone. */
   readonly gone = output<string>();
 
@@ -289,7 +291,10 @@ export class MasterServiceForm implements OnInit {
       this.client
         .list(this.salonId(), this.masterId())
         .pipe(map(({ items }) => items.find((item) => item.serviceId === copy.serviceId) ?? null)),
-    fill: (copy) => this.resetTo(copy),
+    fill: (copy) => {
+      this.resetTo(copy);
+      this.reloaded.emit(copy);
+    },
     saved: (copy) => this.closed.emit(copy),
     // The POST never overwrites: a Копія added meanwhile comes back as stored, not as typed.
     toast: (saved, typed) => {

@@ -254,6 +254,8 @@ export class ServiceCatalogForm implements OnInit {
 
   /** The saved service, or `null` when cancelled — either way the tab goes back to the table. */
   readonly closed = output<CatalogService | null>();
+  /** What a conflict reload brought: the table's too, even if the form is cancelled after it. */
+  readonly reloaded = output<CatalogService>();
 
   /** What the form is open on: the input, until a conflict reload brings a fresher one. */
   protected readonly current = signal<CatalogService | null>(null);
@@ -301,7 +303,10 @@ export class ServiceCatalogForm implements OnInit {
       return fields && this.catalog.create(this.scope(), { fields, reason });
     },
     reload: (service) => this.catalog.get(this.scope(), service.serviceId),
-    fill: (service) => this.resetTo(service),
+    fill: (service) => {
+      this.resetTo(service);
+      this.reloaded.emit(service);
+    },
     saved: (service) => this.closed.emit(service),
   });
 

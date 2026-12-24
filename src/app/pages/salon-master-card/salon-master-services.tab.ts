@@ -39,6 +39,7 @@ import { SALON_MASTER_CARD } from './salon-master-card';
         [copy]="editing.copy"
         [available]="available()"
         (closed)="close($event)"
+        (reloaded)="put($event)"
         (gone)="vanished($event)"
       />
     } @else if (rows(); as rows) {
@@ -315,8 +316,8 @@ export class SalonMasterServicesTab {
     this.copies.update((copies) => copies?.filter((copy) => copy.serviceId !== serviceId) ?? null);
   }
 
-  /** Replaces the saved Копія in place, or appends a new one. */
-  private put(saved: MasterService): void {
+  /** Replaces a Копія in place with what was saved or read anew, or appends a new one. */
+  protected put(saved: MasterService): void {
     this.copies.update((copies) => {
       const known = copies?.some((copy) => copy.serviceId === saved.serviceId);
       return known

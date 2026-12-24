@@ -854,6 +854,9 @@ export const UK_TRANSLATIONS = {
   'services.activate': 'Активувати',
   'services.deactivated': 'Послугу деактивовано.',
   'services.activated': 'Послугу активовано.',
+  'services.changedMeanwhile':
+    'Послугу тим часом змінили. Рядок оновлено — натисніть «Активувати» ще раз.',
+  'services.alreadyActive': 'Послугу тим часом уже активували. Рядок оновлено.',
   'services.auditField': 'Послуга',
   'services.field.name': 'Назва',
   'services.field.description': 'Опис',

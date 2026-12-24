@@ -856,6 +856,9 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'services.activate': 'Активировать',
   'services.deactivated': 'Услуга деактивирована.',
   'services.activated': 'Услуга активирована.',
+  'services.changedMeanwhile':
+    'Услугу тем временем изменили. Строка обновлена — нажмите «Активировать» ещё раз.',
+  'services.alreadyActive': 'Услугу тем временем уже активировали. Строка обновлена.',
   'services.auditField': 'Услуга',
   'services.field.name': 'Название',
   'services.field.description': 'Описание',

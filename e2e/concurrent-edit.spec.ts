@@ -383,6 +383,41 @@ test.describe('конкурентна правка, answered after the card move
     await expect(page.getByTestId('service-row-price')).toContainText('300');
   });
 
+  test('an «Активувати» refused for one Салон neither reads its service anew nor speaks on the next one’s card', async ({
+    page,
+    mockBackend,
+  }) => {
+    const lateRefusal = holdResponse(apiError(409, 'EDIT_CONFLICT'));
+    const manicure = service({ serviceId: 'svc9', name: 'Manicure', isActive: false });
+    // No route for a read of `svc1`: asked for, it would fail the test as unmatched.
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salon()),
+      'GET /admin/salons/s2': apiOk(salon({ salonId: 's2', name: 'Nail Studio' })),
+      'GET /admin/dictionaries': DICTIONARIES,
+      'GET /admin/salons/s1/services': apiOk({ items: [service({ isActive: false })] }),
+      'GET /admin/salons/s2/services': apiOk({ items: [manicure] }),
+      'PATCH /admin/salons/s1/services/svc1': lateRefusal.respond,
+      'GET /admin/audit': apiOk({ items: [], nextCursor: null }),
+    });
+    await signIn(page, ADMIN, '/salons/s1/services');
+
+    await page.getByTestId('service-activate').click();
+    await lateRefusal.requested;
+    await goBackTo(page, '/salons/s2/services');
+    await expect(page.getByTestId('service-row-name')).toHaveText('Manicure');
+    await expect(page.getByTestId('service-activate')).toBeEnabled();
+
+    await lateRefusal.release();
+    // A read of this card's own, drawn after the late answer had its chance.
+    await tab(page, 'history').click();
+    await expect(page.getByTestId('history-empty')).toBeVisible();
+    expect(await page.getByText('Рядок оновлено').count()).toBe(0);
+    await tab(page, 'services').click();
+    await expect(page.getByTestId('service-row')).toHaveCount(1);
+    await expect(page.getByTestId('service-row-name')).toHaveText('Manicure');
+  });
+
   test('a Копія save of one Майстер салону neither closes the next one’s form nor lands in his Копії', async ({
     page,
     mockBackend,
