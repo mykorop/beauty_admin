@@ -107,6 +107,8 @@ type AppointmentsFilterMaster = { masterId: string; masterName: string };
             [showClear]="true"
             [placeholder]="'appointments.filter.master' | t"
             [ariaLabel]="'appointments.filter.master' | t"
+            [tooltip]="chosenMaster()"
+            tooltipPosition="top"
             [ngModel]="filters.masterId"
             (ngModelChange)="setFilter({ masterId: $event })"
           />
@@ -221,6 +223,12 @@ export class AppointmentsTab implements OnInit {
 
   protected readonly filters = signal<AppointmentFilters | null>(null);
   protected readonly masters = signal<AppointmentsFilterMaster[] | null>(null);
+  /** The whole name, for the tooltip of a field that may cut it. */
+  protected readonly chosenMaster = computed(
+    () =>
+      this.masters()?.find(({ masterId }) => masterId === this.filters()?.masterId)?.masterName ??
+      '',
+  );
   /** The clock the answered page was cut on — the venue's, as the backend states it. */
   private readonly timezone = signal('');
   protected readonly failed = signal(false);

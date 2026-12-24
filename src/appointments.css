@@ -9,10 +9,6 @@
     min-width: 0;
     max-width: 100%;
   }
-  .appointment-filters .p-select-label {
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
   .appointments-page .p-button-label,
   .appointments-table .p-button-label {
     white-space: normal;

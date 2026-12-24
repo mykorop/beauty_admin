@@ -86,6 +86,7 @@ const numberValidators = (min: number, max: number): ValidatorFn[] => [
           optionLabel="label"
           optionValue="value"
           [filter]="true"
+          [resetFilterOnHide]="true"
           [options]="serviceOptions()"
           [placeholder]="'copies.field.servicePlaceholder' | t"
           (onChange)="startFromCatalog($event.value)"

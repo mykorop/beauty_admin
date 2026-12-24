@@ -9,34 +9,26 @@
 <div class="content-filters mb-5 flex flex-wrap items-end gap-3">
   <label class="flex flex-col gap-1 text-xs text-muted">
     {{ 'reviews.scope.salon' | t }}
-    <p-select
+    <app-profile-picker
       data-testid="reviews-scope-salon"
       class="w-72"
-      optionLabel="label"
-      optionValue="value"
-      [options]="salonOptions()"
-      [filter]="true"
-      [showClear]="true"
+      [profiles]="salons()"
       [placeholder]="'reviews.scope.salonPlaceholder' | t"
-      [ariaLabel]="'reviews.scope.salon' | t"
-      [ngModel]="scope().salonId ?? null"
-      (ngModelChange)="pick({ salonId: $event, masterId: null })"
+      [label]="'reviews.scope.salon' | t"
+      [chosen]="scope().salonId ?? null"
+      (picked)="pick({ salonId: $event, masterId: null })"
     />
   </label>
   <label class="flex flex-col gap-1 text-xs text-muted">
     {{ 'reviews.scope.master' | t }}
-    <p-select
+    <app-profile-picker
       data-testid="reviews-scope-master"
       class="w-72"
-      optionLabel="label"
-      optionValue="value"
-      [options]="masterOptions()"
-      [filter]="true"
-      [showClear]="true"
+      [profiles]="masters()"
       [placeholder]="'reviews.scope.masterPlaceholder' | t"
-      [ariaLabel]="'reviews.scope.master' | t"
-      [ngModel]="scope().masterId ?? null"
-      (ngModelChange)="pick({ masterId: $event, salonId: null })"
+      [label]="'reviews.scope.master' | t"
+      [chosen]="scope().masterId ?? null"
+      (picked)="pick({ masterId: $event, salonId: null })"
     />
   </label>
 </div>

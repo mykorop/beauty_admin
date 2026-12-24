@@ -51,13 +51,15 @@
   />
   <p-select
     data-testid="audit-filter-action"
-    class="w-64"
+    class="w-96"
     [options]="actionOptions()"
     optionLabel="label"
     optionValue="value"
     [showClear]="true"
     [placeholder]="'auditLog.filter.action' | t"
     [ariaLabel]="'auditLog.filter.action' | t"
+    [tooltip]="chosenLabel(actionOptions(), filters().action)"
+    tooltipPosition="top"
     [ngModel]="filters().action"
     (ngModelChange)="setFilter({ action: $event })"
   />

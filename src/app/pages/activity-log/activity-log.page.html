@@ -73,6 +73,8 @@
     [showClear]="true"
     [placeholder]="'activityLog.filter.role' | t"
     [ariaLabel]="'activityLog.filter.role' | t"
+    [tooltip]="chosenLabel(roleOptions(), filters().role)"
+    tooltipPosition="top"
     [ngModel]="filters().role"
     (ngModelChange)="setFilter({ role: $event })"
   />
@@ -97,19 +99,25 @@
     [showClear]="true"
     [placeholder]="'activityLog.filter.service' | t"
     [ariaLabel]="'activityLog.filter.service' | t"
+    [tooltip]="chosenLabel(serviceOptions(), filters().service)"
+    tooltipPosition="top"
     [ngModel]="filters().service"
     (ngModelChange)="setFilter({ service: $event })"
   />
+  <!-- As wide as «Тип дії» of the Журнал дій, less what the reset button needs to stay in the row. -->
   <p-select
     data-testid="activity-filter-route"
-    class="w-80"
+    class="max-w-96 grow basis-80"
     [options]="routeOptions()"
     optionLabel="label"
     optionValue="value"
     [filter]="true"
+    [resetFilterOnHide]="true"
     [showClear]="true"
     [placeholder]="'activityLog.filter.route' | t"
     [ariaLabel]="'activityLog.filter.route' | t"
+    [tooltip]="chosenLabel(routeOptions(), filters().route)"
+    tooltipPosition="top"
     [ngModel]="filters().route"
     (ngModelChange)="setFilter({ route: $event })"
   />

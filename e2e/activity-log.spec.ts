@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { apiError, apiOk, holdResponse, type MockResponse } from './fixtures/api-mock';
-import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { ADMIN, expect, LANGUAGES, signIn, test } from './fixtures/app.fixture';
+import { expectSteadyFilter } from './fixtures/select';
 import { answerSentryPages, SENTRY_ORG } from './fixtures/sentry-ingest';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
@@ -1178,3 +1179,25 @@ test.describe('activity log screen', () => {
     await expect(page.getByTestId('activity-failed')).toHaveCount(0);
   });
 });
+
+for (const { code } of LANGUAGES) {
+  test(`no «Дія» moves the Журнал активності under its filters, in ${code}`, async ({
+    page,
+    mockBackend,
+  }) => {
+    await page.addInitScript((it) => localStorage.setItem('bookme.admin.language', it), code);
+    await mockBackend(ADMIN, { 'GET /admin/me': ME, [ACTIVITY]: pageOf([entry()]) });
+    await signIn(page, ADMIN, '/activity-log');
+    await expect(page.getByTestId('activity-row')).toHaveCount(1);
+
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/activity-log');
+      await expect(page.getByTestId('activity-row')).toHaveCount(1);
+      await expectSteadyFilter(
+        page.getByTestId('activity-filter-route'),
+        page.locator('.content-filters').last(),
+      );
+    }
+  });
+}

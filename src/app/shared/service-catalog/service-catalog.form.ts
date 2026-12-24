@@ -114,6 +114,7 @@ const withStored = (values: readonly string[], stored: string | undefined): read
         optionLabel="label"
         optionValue="value"
         [filter]="true"
+        [resetFilterOnHide]="true"
         [options]="categoryOptions()"
         [placeholder]="'services.field.categoryPlaceholder' | t"
       />

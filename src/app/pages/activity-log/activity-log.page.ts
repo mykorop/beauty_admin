@@ -20,6 +20,7 @@ import {
   activityRoleLabel,
   activityRouteLabel,
 } from '../../shared/activity/activity-wording';
+import { chosenLabel } from '../../shared/chosen-label';
 import { FilterDay } from '../../shared/filter-day';
 import {
   type ActivityLogFilterChange,
@@ -98,6 +99,7 @@ export class ActivityLogPage {
     const routes = [...new Set([...this.wordedRoutes, ...seen, ...(chosen ? [chosen] : [])])];
     return routes.map((value) => ({ value, label: activityRouteLabel(this.i18n, value) }));
   });
+  protected readonly chosenLabel = chosenLabel;
 
   protected setFilter(change: ActivityLogFilterChange): void {
     this.navigate(changeFilters(this.filters(), change));

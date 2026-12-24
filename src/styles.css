@@ -426,6 +426,25 @@ body {
   .p-button-icon.p-hidden {
     display: none;
   }
+  .profile-picker-panel {
+    width: 28rem;
+  }
+  .profile-picker-panel .p-select-list {
+    width: 100%;
+    gap: 0;
+    padding-block: 0.25rem 0;
+  }
+  /* The height ProfilePicker tells the scroller: a row of another one leaves its end empty. */
+  .profile-picker-panel .p-select-option {
+    height: 48px;
+    padding-block: 0;
+  }
+  .profile-picker-details {
+    color: var(--bm-muted);
+  }
+  .p-select-option-selected .profile-picker-details {
+    color: inherit;
+  }
   .p-toast {
     max-width: calc(100vw - 2rem);
   }

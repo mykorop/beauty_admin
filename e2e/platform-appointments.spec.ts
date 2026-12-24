@@ -1,6 +1,17 @@
+import type { Locator } from '@playwright/test';
 import { apiError, apiOk, type MockResponse, type MockRoutes } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
 import { expectEveryAction, expectOnlyCancellation } from './fixtures/appointment-offers';
+import {
+  choose,
+  expectOnly,
+  expectWholeOnHover,
+  heightOf,
+  openSelect,
+  optionNames,
+  optionsOf,
+  searchOf,
+} from './fixtures/select';
 
 /**
  * «Записи» — the наскрізний список of the whole platform.
@@ -127,24 +138,21 @@ const SALON = {
 
 const SALONS = apiOk({ builtAt: '2026-09-20T10:00:00.000Z', items: [SALON] });
 
-const MASTERS = apiOk({
-  builtAt: '2026-09-20T10:00:00.000Z',
-  items: [
-    {
-      masterId: 'm9',
-      name: 'Ana Rusu',
-      city: 'Chișinău',
-      cityCode: '0100000',
-      specialization: 'nail_specialist',
-      email: 'm9@bookme.md',
-      phone: '+37360000002',
-      rating: 4.6,
-      reviewCount: 7,
-      status: 'active',
-      createdAt: '2026-01-01T00:00:00.000Z',
-    },
-  ],
-});
+const MASTER = {
+  masterId: 'm9',
+  name: 'Ana Rusu',
+  city: 'Chișinău',
+  cityCode: '0100000',
+  specialization: 'nail_specialist',
+  email: 'm9@bookme.md',
+  phone: '+37360000002',
+  rating: 4.6,
+  reviewCount: 7,
+  status: 'active',
+  createdAt: '2026-01-01T00:00:00.000Z',
+};
+
+const MASTERS = apiOk({ builtAt: '2026-09-20T10:00:00.000Z', items: [MASTER] });
 
 const CLIENTS = apiOk({
   builtAt: '2026-09-20T10:00:00.000Z',
@@ -462,7 +470,7 @@ test.describe('Записи одного Салону, Майстра чи Кл�
     await expect(async () => {
       await picker.click({ timeout: 2_000 });
       await page.locator('.p-select-filter').fill('stefanel', { timeout: 2_000 });
-      await expect(page.getByRole('option')).toHaveText(['QA Frumusețe Ștefănel'], {
+      await expect(page.getByRole('option')).toContainText(['QA Frumusețe Ștefănel'], {
         timeout: 2_000,
       });
       await page.getByRole('option').click({ timeout: 2_000 });
@@ -567,4 +575,242 @@ test.describe('Записи одного Салону, Майстра чи Кл�
     await page.getByTestId('appointment-row').nth(1).click();
     await expectEveryAction(page);
   });
+});
+
+const client = (clientId: string, overrides: Record<string, unknown> = {}) => ({
+  clientId,
+  name: clientId,
+  email: `${clientId}@bookme.md`,
+  phone: '+37360000003',
+  status: 'active',
+  createdAt: '2026-01-01T00:00:00.000Z',
+  ...overrides,
+});
+
+const listOf = (items: unknown[]): MockResponse =>
+  apiOk({ builtAt: '2026-09-20T10:00:00.000Z', items });
+
+test.describe('Кого пропонують Салон, Майстер і Клієнт', () => {
+  const DELETED_CLIENT = client('c-gone', {
+    name: 'Видалений клієнт',
+    email: '',
+    phone: '',
+    status: 'deleted',
+  });
+
+  test('living profiles by name, each with what tells it from a namesake', async ({
+    page,
+    mockBackend,
+  }) => {
+    const erased = { name: '', email: '', phone: '', status: 'deleted' };
+    await mockBackend(
+      ADMIN,
+      routes({
+        [DAY_STATE]: dayState({ run: null, result: null }),
+        // In no order, as the backend reads them from the table.
+        'GET /admin/salons': listOf([
+          { ...SALON, salonId: 's3', name: 'Closed Doors', status: 'deleted' },
+          { ...SALON, salonId: 's2', name: 'Nails Bar', city: 'Bălți', status: 'blocked' },
+          SALON,
+        ]),
+        'GET /admin/masters': listOf([
+          { ...MASTER, ...erased, masterId: 'e54c8428-1011-70ea-6b10-1e4b7a6f3c55' },
+          { ...MASTER, masterId: 'm8', email: 'two@bookme.md' },
+          { ...MASTER, masterId: 'm9', email: 'one@bookme.md' },
+        ]),
+        'GET /admin/clients': listOf([
+          DELETED_CLIENT,
+          client('c3', { name: 'Zoe Client' }),
+          client('c2', { name: '', email: 'nameless@bookme.md' }),
+          client('c1', { name: 'Ana Client', phone: '' }),
+        ]),
+      }),
+    );
+    await signIn(page, ADMIN, '/appointments');
+    await expect(page.getByTestId('appointments-day-never')).toBeVisible();
+
+    for (const [testId, names] of [
+      [
+        'appointments-scope-salon',
+        [
+          'Beauty Lab · Chișinău · s1@bookme.md · +37360000000',
+          'Nails Bar · Заблокований · Bălți · s1@bookme.md · +37360000000',
+        ],
+      ],
+      [
+        'appointments-scope-master',
+        [
+          'Ana Rusu · Chișinău · one@bookme.md · +37360000002',
+          'Ana Rusu · Chișinău · two@bookme.md · +37360000002',
+        ],
+      ],
+      [
+        'appointments-scope-client',
+        [
+          'Ana Client · c1@bookme.md',
+          'nameless@bookme.md · +37360000003',
+          'Zoe Client · c3@bookme.md · +37360000003',
+        ],
+      ],
+    ] as const) {
+      const picker = page.getByTestId(testId);
+      await openSelect(picker);
+      expect(await optionNames(picker)).toEqual([...names]);
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('listbox')).toBeHidden();
+    }
+  });
+
+  test('a Видалений Клієнт named by the address stays chosen, marked as one, and no other is offered', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(
+      ADMIN,
+      routes({
+        'GET /admin/clients': listOf([
+          client('c-left', { name: 'Видалений клієнт', email: '', phone: '', status: 'deleted' }),
+          DELETED_CLIENT,
+          client('c1', { name: 'Zoe Client', phone: '' }),
+        ]),
+        [LIST]: apiOk({ items: [] }),
+      }),
+    );
+    await signIn(page, ADMIN, '/appointments?clientId=c-gone');
+    await expect(page.getByTestId('appointments-empty')).toBeVisible();
+
+    const picker = page.getByTestId('appointments-scope-client');
+    await expect(picker.getByRole('combobox')).toHaveText('Видалений клієнт · Видалений');
+
+    await openSelect(picker);
+    expect(await optionNames(picker)).toEqual([
+      'Видалений клієнт · Видалений',
+      'Zoe Client · c1@bookme.md',
+    ]);
+  });
+
+  test('a Клієнт is found by all that the Клієнти list finds him by', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(
+      ADMIN,
+      routes({
+        [DAY_STATE]: dayState({ run: null, result: null }),
+        'GET /admin/clients': listOf([
+          client('c1', { name: 'Олена Ștefănescu-Ковальчук', phone: '+37360024008' }),
+          client('c2', { name: 'Ion Popa', email: 'first@example.com', phone: '+37360024019' }),
+          client('c3', { name: 'Ion Popa', email: 'second@example.com', phone: '+37379000600' }),
+          client('c4', { name: 'Ion Popa', email: '', phone: '+37360024008', status: 'deleted' }),
+        ]),
+      }),
+    );
+    const searches = [
+      ['+373 600 24 008', ['+37360024008']],
+      ['060024019', ['first@example.com']],
+      ['stefanescu', ['+37360024008']],
+      ['Ковальчук Олена', ['+37360024008']],
+      ['second@example', ['+37379000600']],
+      ['Popa Ion', ['first@example.com', 'second@example.com']],
+    ] as const;
+
+    await signIn(page, ADMIN, '/appointments');
+    await expect(page.getByTestId('appointments-day-never')).toBeVisible();
+    const picker = page.getByTestId('appointments-scope-client');
+    await openSelect(picker);
+    for (const [typed, found] of searches) {
+      await searchOf(picker).fill(typed);
+      await expectOnly(optionsOf(picker), found);
+    }
+
+    await page.goto('/clients?sort=name&dir=asc');
+    await expect(page.getByTestId('client-row')).toHaveCount(3);
+    for (const [typed, found] of searches) {
+      await page.getByTestId('clients-search').fill(typed);
+      await expectOnly(page.getByTestId('client-row'), found);
+    }
+  });
+
+  test('a long list ends with its last option, and a long name is one row of it', async ({
+    page,
+    mockBackend,
+  }) => {
+    const many = Array.from({ length: 150 }, (_, index) =>
+      client(`c${index}`, { name: `Client ${String(index).padStart(3, '0')}` }),
+    );
+    many[148] = client('c148', {
+      name: `Client 148 ${'Довгеімʼя '.repeat(12)}`,
+      email: `${'very-long-address.'.repeat(8)}@example.com`,
+    });
+    await mockBackend(
+      ADMIN,
+      routes({
+        [DAY_STATE]: dayState({ run: null, result: null }),
+        'GET /admin/clients': listOf(many),
+      }),
+    );
+    await signIn(page, ADMIN, '/appointments');
+    await expect(page.getByTestId('appointments-day-never')).toBeVisible();
+
+    const picker = page.getByTestId('appointments-scope-client');
+    await openSelect(picker);
+    const list = picker.locator('.p-virtualscroller');
+    const last = picker.getByRole('option', { name: 'Client 149' });
+    await expect(async () => {
+      await list.evaluate((node) => node.scrollTo(0, node.scrollHeight));
+      await expect(last).toBeVisible({ timeout: 1_000 });
+    }).toPass();
+
+    const bottomOf = async (locator: Locator): Promise<number> => {
+      const box = (await locator.boundingBox())!;
+      return box.y + box.height;
+    };
+    await expect
+      .poll(async () => Math.abs((await bottomOf(last)) - (await bottomOf(list))))
+      .toBeLessThanOrEqual(1);
+    const sizes = await optionsOf(picker).evaluateAll((options: HTMLElement[]) =>
+      options.map(({ offsetWidth, offsetHeight }) => `${offsetWidth}x${offsetHeight}`),
+    );
+    expect(new Set(sizes).size, `sizes of the options: ${sizes.join(', ')}`).toBe(1);
+    // A long name is cut: nothing of it is off to the side.
+    expect(await list.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
+  });
+
+  for (const width of [1440, 390]) {
+    test(`the chosen one takes one line at ${width} px, and a pointer over it tells the whole`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      const name = 'Салон краси з дуже довгою назвою на шістдесят символів рівно';
+      const person = client('c1', {
+        name: 'Олександра-Вікторія Ștefănescu-Ковальчук',
+        email: 'oleksandra-viktoria.stefanescu-kovalchuk@example.com',
+      });
+      await mockBackend(
+        ADMIN,
+        routes({
+          [DAY_STATE]: dayState({ run: null, result: null }),
+          'GET /admin/salons': listOf([{ ...SALON, name }]),
+          'GET /admin/clients': listOf([person]),
+          'GET /admin/salons/s1/masters': ROSTER,
+          [LIST]: apiOk({ items: [] }),
+        }),
+      );
+      await signIn(page, ADMIN, '/appointments');
+      await expect(page.getByTestId('appointments-day-never')).toBeVisible();
+      const filters = page.locator('.appointment-filters').first();
+      const before = await heightOf(filters);
+
+      for (const [testId, label] of [
+        ['appointments-scope-salon', `${name} · Chișinău · s1@bookme.md · +37360000000`],
+        ['appointments-scope-client', `${person.name} · ${person.email} · ${person.phone}`],
+      ] as const) {
+        const picker = page.getByTestId(testId);
+        await choose(picker, label);
+        expect(await heightOf(filters)).toBe(before);
+        await expectWholeOnHover(picker, label);
+      }
+    });
+  }
 });

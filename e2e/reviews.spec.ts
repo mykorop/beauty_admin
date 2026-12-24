@@ -1,5 +1,13 @@
 import { apiError, apiOk } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import {
+  choose,
+  expectOnly,
+  openSelect,
+  optionNames,
+  optionsOf,
+  searchOf,
+} from './fixtures/select';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 const REVIEWS = 'GET /admin/reviews';
@@ -298,6 +306,134 @@ test.describe('стрічка модерації відгуків', () => {
 
     await expect(page.getByTestId('review-row')).toHaveCount(1);
     await expect(page.getByTestId('reviews-more')).toHaveCount(0);
+  });
+});
+
+test.describe('вибір профілю для відгуків', () => {
+  const SALON = (SALONS.body as { data: { items: [Record<string, unknown>] } }).data.items[0];
+  const MASTER = (MASTERS.body as { data: { items: [Record<string, unknown>] } }).data.items[0];
+  const listOf = (items: unknown[]) => apiOk({ builtAt: '2026-09-20T10:00:00.000Z', items });
+
+  for (const { testId, list, search, row, call, idOf, item } of [
+    {
+      testId: 'reviews-scope-master',
+      list: '/independent-masters',
+      search: 'masters-search',
+      row: 'master-row',
+      call: 'GET /admin/masters',
+      idOf: 'masterId',
+      item: MASTER,
+    },
+    {
+      testId: 'reviews-scope-salon',
+      list: '/salons',
+      search: 'salons-search',
+      row: 'salon-row',
+      call: 'GET /admin/salons',
+      idOf: 'salonId',
+      item: SALON,
+    },
+  ]) {
+    test(`${testId} tells namesakes apart, and finds whom ${list} finds`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const seen: URLSearchParams[] = [];
+      const profile = (id: string, overrides: Record<string, unknown>) => ({
+        ...item,
+        name: 'Studio Ștefan',
+        [idOf]: id,
+        ...overrides,
+      });
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/salons': listOf([]),
+        'GET /admin/masters': listOf([]),
+        [call]: listOf([
+          profile('p3', { name: 'Zoe Studio', email: 'zoe@bookme.md' }),
+          profile('p2', { email: 'second@bookme.md', phone: '+37379000600' }),
+          profile('p1', { email: 'first@bookme.md', phone: '+37360024008' }),
+          profile('p0', { email: 'gone@bookme.md', phone: '+37360024008', status: 'deleted' }),
+        ]),
+        [REVIEWS]: (url) => {
+          seen.push(url.searchParams);
+          return apiOk({ items: [], nextCursor: null });
+        },
+      });
+      const searches = [
+        ['+373 600 24 008', ['first@bookme.md']],
+        ['079000600', ['second@bookme.md']],
+        ['second@', ['second@bookme.md']],
+        ['stefan studio', ['first@bookme.md', 'second@bookme.md']],
+      ] as const;
+
+      await signIn(page, ADMIN, '/reviews');
+      await expect(page.getByTestId('reviews-scope-empty')).toBeVisible();
+      const picker = page.getByTestId(testId);
+      await openSelect(picker);
+      expect(await optionNames(picker)).toEqual([
+        'Studio Ștefan · Chișinău · first@bookme.md · +37360024008',
+        'Studio Ștefan · Chișinău · second@bookme.md · +37379000600',
+        `Zoe Studio · Chișinău · zoe@bookme.md · ${item['phone']}`,
+      ]);
+      for (const [typed, found] of searches) {
+        await searchOf(picker).fill(typed);
+        await expectOnly(optionsOf(picker), found);
+      }
+
+      // The one of the two whose phone the support request names: the відгуки read are his.
+      await choose(
+        picker,
+        'Studio Ștefan · Chișinău · second@bookme.md · +37379000600',
+        '79 000 600',
+      );
+      await expect.poll(() => seen.at(-1)?.get(idOf)).toBe('p2');
+
+      await page.goto(`${list}?sort=name&dir=asc`);
+      await expect(page.getByTestId(row)).toHaveCount(3);
+      for (const [typed, found] of searches) {
+        await page.getByTestId(search).fill(typed);
+        await expectOnly(page.getByTestId(row), found);
+      }
+    });
+  }
+
+  test('a Видалений profile named by the address stays chosen, marked as one', async ({
+    page,
+    mockBackend,
+  }) => {
+    const erased = { name: '', email: '', phone: '', city: '', status: 'deleted' };
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons': listOf([
+        { ...SALON, salonId: 's0', name: 'Closed Doors', status: 'deleted' },
+        SALON,
+      ]),
+      'GET /admin/masters': listOf([
+        { ...MASTER, ...erased, masterId: 'm-gone' },
+        { ...MASTER, ...erased, masterId: 'm-left' },
+        MASTER,
+      ]),
+      [REVIEWS]: apiOk({ items: [], nextCursor: null }),
+    });
+
+    await signIn(page, ADMIN, '/reviews?salonId=s0');
+    await expect(page.getByTestId('reviews-scope-salon').getByRole('combobox')).toHaveText(
+      'Closed Doors · Видалений · Chișinău · s1@bookme.md · +37360000000',
+    );
+
+    // A deletion takes a Майстер's name, phone and email: his id is all there is to call him by.
+    await page.goto('/reviews?masterId=m-gone');
+    await expect(page.getByTestId('reviews-scope-master').getByRole('combobox')).toHaveText(
+      'm-gone · Видалений',
+    );
+    await expect(page.getByTestId('reviews-empty')).toBeVisible();
+    const picker = page.getByTestId('reviews-scope-master');
+    await openSelect(picker);
+    expect(await optionNames(picker)).toEqual([
+      'Ion Popa · Chișinău · m9@bookme.md · +37360000002',
+      'm-gone · Видалений',
+    ]);
   });
 });
 

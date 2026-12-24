@@ -1,5 +1,6 @@
 import { apiOk } from './fixtures/api-mock';
-import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { ADMIN, expect, LANGUAGES, signIn, test } from './fixtures/app.fixture';
+import { expectSteadyFilter } from './fixtures/select';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 const AUDIT = 'GET /admin/audit';
@@ -479,3 +480,28 @@ test.describe('audit log screen', () => {
     }
   });
 });
+
+for (const { code } of LANGUAGES) {
+  test(`no «Тип дії» moves the Журнал дій under its filters, in ${code}`, async ({
+    page,
+    mockBackend,
+  }) => {
+    await page.addInitScript((it) => localStorage.setItem('bookme.admin.language', it), code);
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      [AUDIT]: apiOk({ items: [auditEntry()], nextCursor: null }),
+    });
+    await signIn(page, ADMIN, '/audit-log');
+    await expect(page.getByTestId('audit-row')).toHaveCount(1);
+
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/audit-log');
+      await expect(page.getByTestId('audit-row')).toHaveCount(1);
+      await expectSteadyFilter(
+        page.getByTestId('audit-filter-action'),
+        page.locator('.content-filters'),
+      );
+    }
+  });
+}

@@ -10,57 +10,43 @@
   <div class="appointment-filters mb-3 flex flex-wrap items-end gap-3">
     <label class="flex flex-col gap-1 text-xs text-muted">
       {{ 'platformAppointments.scope.salon' | t }}
-      <p-select
+      <app-profile-picker
         data-testid="appointments-scope-salon"
         class="w-64"
-        optionLabel="label"
-        optionValue="value"
-        [options]="salonOptions()"
-        [filter]="true"
-        [showClear]="true"
+        [profiles]="salons()"
         [placeholder]="'platformAppointments.scope.salonPlaceholder' | t"
-        [ariaLabel]="'platformAppointments.scope.salon' | t"
-        [ngModel]="filters.salonId"
-        (ngModelChange)="pick({ salonId: $event })"
+        [label]="'platformAppointments.scope.salon' | t"
+        [chosen]="filters.salonId"
+        (picked)="pick({ salonId: $event })"
       />
     </label>
     <label class="flex flex-col gap-1 text-xs text-muted">
       {{ 'platformAppointments.scope.master' | t }}
-      <p-select
+      <app-profile-picker
         data-testid="appointments-scope-master"
         class="w-64"
-        optionLabel="label"
-        optionValue="value"
-        [options]="masterOptions()"
-        [filter]="true"
-        [showClear]="true"
+        [profiles]="masters()"
         [placeholder]="
           (filters.salonId
             ? 'platformAppointments.scope.masterOfSalon'
             : 'platformAppointments.scope.masterIndependent'
           ) | t
         "
-        [ariaLabel]="'platformAppointments.scope.master' | t"
-        [ngModel]="filters.masterId"
-        (ngModelChange)="pick({ masterId: $event })"
+        [label]="'platformAppointments.scope.master' | t"
+        [chosen]="filters.masterId"
+        (picked)="pick({ masterId: $event })"
       />
     </label>
     <label class="flex flex-col gap-1 text-xs text-muted">
       {{ 'platformAppointments.scope.client' | t }}
-      <p-select
+      <app-profile-picker
         data-testid="appointments-scope-client"
         class="w-80"
-        optionLabel="label"
-        optionValue="value"
-        [options]="clientOptions()"
-        [filter]="true"
-        [virtualScroll]="clientOptions().length > 100"
-        [virtualScrollItemSize]="38"
-        [showClear]="true"
+        [profiles]="clients()"
         [placeholder]="'platformAppointments.scope.clientPlaceholder' | t"
-        [ariaLabel]="'platformAppointments.scope.client' | t"
-        [ngModel]="filters.clientId"
-        (ngModelChange)="pick({ clientId: $event })"
+        [label]="'platformAppointments.scope.client' | t"
+        [chosen]="filters.clientId"
+        (picked)="pick({ clientId: $event })"
       />
     </label>
   </div>

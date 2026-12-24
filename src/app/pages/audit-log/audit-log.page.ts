@@ -15,6 +15,7 @@ import {
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { AuditEntryDetails } from '../../shared/audit/audit-entry-details';
+import { chosenLabel } from '../../shared/chosen-label';
 import { feed } from '../../shared/feed';
 import { FilterDay } from '../../shared/filter-day';
 import { PLATFORM_TIME_ZONE } from '../../shared/platform-clock';
@@ -90,6 +91,7 @@ export class AuditLogPage {
   protected readonly actionOptions = computed(() =>
     AUDIT_ACTIONS.map((value) => ({ value, label: this.i18n.t(`audit.action.${value}`) })),
   );
+  protected readonly chosenLabel = chosenLabel;
 
   protected setFilter(change: Partial<AuditLogFilters>): void {
     // A cleared date input reports '', a cleared select `null`.

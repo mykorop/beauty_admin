@@ -17,6 +17,7 @@ import {
   EMPTY,
   filter,
   map,
+  type Observable,
   of,
   type OperatorFunction,
   switchMap,
@@ -35,6 +36,8 @@ import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { FilterDay } from '../../shared/filter-day';
 import { PLATFORM_TIME_ZONE } from '../../shared/platform-clock';
+import type { PickableProfile } from '../../shared/profile-picker/profile-options';
+import { ProfilePicker } from '../../shared/profile-picker/profile-picker';
 import { venueToday } from '../../shared/venue-date';
 import { AppointmentsDaySection } from './appointments-day.section';
 import {
@@ -46,8 +49,6 @@ import {
   toQueryParams,
 } from './platform-appointment-filters';
 import { PlatformAppointmentsTable } from './platform-appointments.table';
-
-type Option = { value: string; label: string };
 
 /** A picker whose list cannot be read is left empty; the other pickers, and the list, stand. */
 const orEmpty = <T>(): OperatorFunction<T[], T[]> => catchError(() => of([]));
@@ -76,6 +77,7 @@ const orEmpty = <T>(): OperatorFunction<T[], T[]> => catchError(() => of([]));
     FormsModule,
     InputText,
     PlatformAppointmentsTable,
+    ProfilePicker,
     Select,
     TranslatePipe,
   ],
@@ -107,64 +109,49 @@ export class AppointmentsPage {
     })),
   );
 
-  protected readonly salonOptions = toSignal(
+  protected readonly salons = toSignal(
     inject(SalonsClient)
       .list()
       .pipe(
-        map((list): Option[] =>
-          list.items.map((salon) => ({ value: salon.salonId, label: salon.name || salon.salonId })),
-        ),
-        orEmpty<Option>(),
+        map((list) => list.items.map((salon) => ({ ...salon, id: salon.salonId }))),
+        orEmpty<PickableProfile>(),
       ),
     { initialValue: [] },
   );
 
-  /**
-   * A Клієнт is looked up from a support request, which may name him by phone or email as often as
-   * by name — so the picker's filter matches all three.
-   */
-  protected readonly clientOptions = toSignal(
+  protected readonly clients = toSignal(
     inject(ClientsClient)
       .list()
       .pipe(
-        map((list): Option[] =>
-          list.items.map((client) => ({
-            value: client.clientId,
-            label:
-              [client.name, client.email, client.phone].filter(Boolean).join(' · ') ||
-              client.clientId,
-          })),
-        ),
-        orEmpty<Option>(),
+        map((list) => list.items.map((client) => ({ ...client, id: client.clientId }))),
+        orEmpty<PickableProfile>(),
       ),
     { initialValue: [] },
   );
 
   private readonly chosenSalon = computed(() => this.filters()?.salonId ?? null);
 
-  /** The chosen Салон's Ростер, or the Незалежні майстри when no Салон is chosen. */
-  protected readonly masterOptions = toSignal(
+  /**
+   * The chosen Салон's Ростер, or the Незалежні майстри when no Салон is chosen. A Ростер is
+   * offered whole, by name: a former Майстер's Записи are found there too.
+   */
+  protected readonly masters = toSignal(
     toObservable(this.chosenSalon).pipe(
       distinctUntilChanged(),
-      switchMap((salonId) =>
+      switchMap((salonId): Observable<PickableProfile[]> =>
         (salonId
           ? this.roster.roster(salonId).pipe(
-              map((roster): Option[] =>
-                roster.items.map((master) => ({
-                  value: master.masterId,
-                  label: master.masterName || master.masterId,
+              map((roster) =>
+                roster.items.map(({ masterId, masterName }) => ({
+                  id: masterId,
+                  name: masterName,
                 })),
               ),
             )
-          : this.independentMasters.list().pipe(
-              map((list): Option[] =>
-                list.items.map((master) => ({
-                  value: master.masterId,
-                  label: master.name || master.masterId,
-                })),
-              ),
-            )
-        ).pipe(orEmpty<Option>()),
+          : this.independentMasters
+              .list()
+              .pipe(map((list) => list.items.map((master) => ({ ...master, id: master.masterId }))))
+        ).pipe(orEmpty<PickableProfile>()),
       ),
     ),
     { initialValue: [] },

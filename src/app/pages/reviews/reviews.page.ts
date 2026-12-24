@@ -1,14 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Select } from 'primeng/select';
 import { catchError, map, of } from 'rxjs';
 import { MastersClient } from '../../core/api/masters.client';
 import { ReviewsClient, type ReviewsScope } from '../../core/api/reviews.client';
 import { SalonsClient } from '../../core/api/salons.client';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { PLATFORM_TIME_ZONE } from '../../shared/platform-clock';
+import { ProfilePicker } from '../../shared/profile-picker/profile-picker';
 import { entityReviewsFeed } from '../../shared/reviews/reviews.feed';
 import { ReviewsTable } from '../../shared/reviews/reviews.table';
 
@@ -27,7 +26,7 @@ import { ReviewsTable } from '../../shared/reviews/reviews.table';
  */
 @Component({
   selector: 'app-reviews-page',
-  imports: [FormsModule, ReviewsTable, Select, TranslatePipe],
+  imports: [ProfilePicker, ReviewsTable, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'moderation-page' },
   templateUrl: './reviews.page.html',
@@ -63,33 +62,23 @@ export class ReviewsPage {
 
   // A list that failed to load leaves the other picker — and a scope already in the address —
   // standing: it is a convenience over the feed, not the feed itself.
-  private readonly salons = toSignal(
+  protected readonly salons = toSignal(
     inject(SalonsClient)
       .list()
       .pipe(
-        map((list) => list.items),
+        map((list) => list.items.map((salon) => ({ ...salon, id: salon.salonId }))),
         catchError(() => of([])),
       ),
     { initialValue: [] },
   );
-  private readonly masters = toSignal(
+  protected readonly masters = toSignal(
     inject(MastersClient)
       .list()
       .pipe(
-        map((list) => list.items),
+        map((list) => list.items.map((master) => ({ ...master, id: master.masterId }))),
         catchError(() => of([])),
       ),
     { initialValue: [] },
-  );
-
-  protected readonly salonOptions = computed(() =>
-    this.salons().map((salon) => ({ value: salon.salonId, label: salon.name || salon.salonId })),
-  );
-  protected readonly masterOptions = computed(() =>
-    this.masters().map((master) => ({
-      value: master.masterId,
-      label: master.name || master.masterId,
-    })),
   );
 
   /**
