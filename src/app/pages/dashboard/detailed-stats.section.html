@@ -105,6 +105,9 @@
           </div>
         }
       </div>
+      @if (view.growthFirstWeekNote; as firstWeekNote) {
+        <p class="mb-2 text-xs text-muted" data-testid="growth-first-week">{{ firstWeekNote }}</p>
+      }
       @if (view.growthUndated > 0) {
         <p class="mb-2 text-xs text-muted">
           {{ 'stats.growth.undated' | t: { count: view.growthUndated } }}

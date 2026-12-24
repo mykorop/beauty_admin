@@ -518,6 +518,70 @@ test.describe('Детальна статистика', () => {
     expect(reads).toBe(1);
   });
 
+  /** For 30 and for 90 days: the Monday of the first week drawn, then the first day of the period. */
+  const FIRST_WEEK_LINES = {
+    uk: [
+      'Перший тиждень показано цілим, з 24 серпня 2026 р., а число з «+» рахує лише дні періоду, з 25 серпня 2026 р.',
+      'Перший тиждень показано цілим, з 22 червня 2026 р., а число з «+» рахує лише дні періоду, з 26 червня 2026 р.',
+    ],
+    ru: [
+      'Первая неделя показана целиком, с 24 августа 2026 г., а число с «+» считает только дни периода, с 25 августа 2026 г.',
+      'Первая неделя показана целиком, с 22 июня 2026 г., а число с «+» считает только дни периода, с 26 июня 2026 г.',
+    ],
+    ro: [
+      'Prima săptămână este afișată întreagă, din 24 august 2026, iar numărul cu „+” numără doar zilele perioadei, din 25 august 2026.',
+      'Prima săptămână este afișată întreagă, din 22 iunie 2026, iar numărul cu „+” numără doar zilele perioadei, din 26 iunie 2026.',
+    ],
+  };
+
+  for (const { code, name } of LANGUAGES) {
+    test(`a first week that begins before the period is explained under the charts of registrations, ${name}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await page.addInitScript(
+        (language) => localStorage.setItem('bookme.admin.language', language),
+        code,
+      );
+      const { growth } = result();
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/stats/basic': EMPTY_STATS,
+        'GET /admin/stats/detailed': detailed({
+          run: run({ status: 'succeeded' }),
+          result: result({
+            growth: {
+              ...growth,
+              // Tuesday 23 June, three days before a 90-day period.
+              daily: [{ day: '2026-06-23', salons: 0, masters: 0, clients: 2 }, ...growth.daily],
+              weekly: [{ day: '2026-06-22', salons: 0, masters: 0, clients: 2 }, ...growth.weekly],
+            },
+          }),
+        }),
+      });
+      await signIn(page, ADMIN);
+      await expect(page.locator('html')).toHaveAttribute('lang', code);
+      const periods = page.getByTestId('detailed-stats-period').locator('.p-togglebutton');
+      const steps = page.getByTestId('detailed-stats-step').locator('.p-togglebutton');
+      const [days30, days90, allHistory] = [periods.nth(0), periods.nth(1), periods.nth(3)];
+      const [byDay, byWeek] = [steps.nth(0), steps.nth(1)];
+      const line = page.getByTestId('growth-first-week');
+
+      await days30.click();
+      await byWeek.click();
+      await expect(line).toHaveText(FIRST_WEEK_LINES[code][0]);
+      await days90.click();
+      await expect(line).toHaveText(FIRST_WEEK_LINES[code][1]);
+
+      await allHistory.click();
+      await expect(line).toHaveCount(0);
+      await days30.click();
+      await expect(line).toBeVisible();
+      await byDay.click();
+      await expect(line).toHaveCount(0);
+    });
+  }
+
   test('hovering a day of the Записи chart lists every state of it', async ({
     page,
     mockBackend,

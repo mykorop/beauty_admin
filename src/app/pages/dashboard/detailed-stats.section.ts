@@ -39,6 +39,7 @@ import {
   attentionFiltered,
   attentionLink,
   daysFrom,
+  firstWeekBeforePeriod,
   lowRatedFeed,
   weeksFrom,
   growthTotals,
@@ -196,6 +197,7 @@ export class DetailedStatsSection {
         label: short.format(calendarDayAsUtcDate(day)),
         title: long.format(calendarDayAsUtcDate(day)),
       }),
+      date: (day: string) => date.format(calendarDayAsUtcDate(day)),
       /** A window of calendar days, as one range: «25 серпня – 23 вересня 2026 р.». */
       window: ({ from, to }: StatsWindow) =>
         date.formatRange(calendarDayAsUtcDate(from), calendarDayAsUtcDate(to)),
@@ -269,6 +271,7 @@ export class DetailedStatsSection {
       ];
       return { kind, label, total: formats.count(growthSums[kind]), series };
     });
+    const firstWeek = weekly ? firstWeekBeforePeriod(growthDays, start) : null;
 
     const appointmentDays = daysFrom(result.appointments.daily, start);
     const appointmentSums = appointmentTotals(appointmentDays, result.today);
@@ -285,6 +288,13 @@ export class DetailedStatsSection {
     return {
       growthPoints,
       growth,
+      growthFirstWeekNote:
+        firstWeek && start
+          ? this.i18n.t('stats.growth.firstWeek', {
+              week: formats.date(firstWeek),
+              start: formats.date(start),
+            })
+          : null,
       growthUndated: result.growth.undated,
       appointmentPoints: appointmentDays.map(({ day }) => formats.dayPoint(day)),
       appointmentSeries,

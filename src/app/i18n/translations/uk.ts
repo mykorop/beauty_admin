@@ -95,6 +95,8 @@ export const UK_TRANSLATIONS = {
   'stats.growth.masters': 'Майстри',
   'stats.growth.clients': 'Клієнти',
   'stats.growth.total': '+{{count}}',
+  'stats.growth.firstWeek':
+    'Перший тиждень показано цілим, з {{week}}, а число з «+» рахує лише дні періоду, з {{start}}',
   'stats.growth.undated': 'Профілів без дати реєстрації — на графіках їх немає: {{count}}',
   'stats.appointments.title': 'Записи за днями',
   'stats.appointments.total': 'Записів за період, разом із заброньованими наперед',

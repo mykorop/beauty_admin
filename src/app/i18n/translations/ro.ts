@@ -97,6 +97,8 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'stats.growth.masters': 'Maeștri',
   'stats.growth.clients': 'Clienți',
   'stats.growth.total': '+{{count}}',
+  'stats.growth.firstWeek':
+    'Prima săptămână este afișată întreagă, din {{week}}, iar numărul cu „+” numără doar zilele perioadei, din {{start}}.',
   'stats.growth.undated': 'Profiluri fără dată de înregistrare — nu apar pe grafice: {{count}}',
   'stats.appointments.title': 'Programări pe zile',
   'stats.appointments.total': 'Programări în perioadă, inclusiv cele rezervate în avans',

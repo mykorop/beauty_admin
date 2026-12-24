@@ -97,6 +97,8 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'stats.growth.masters': 'Мастера',
   'stats.growth.clients': 'Клиенты',
   'stats.growth.total': '+{{count}}',
+  'stats.growth.firstWeek':
+    'Первая неделя показана целиком, с {{week}}, а число с «+» считает только дни периода, с {{start}}',
   'stats.growth.undated': 'Профилей без даты регистрации — на графиках их нет: {{count}}',
   'stats.appointments.title': 'Записи по дням',
   'stats.appointments.total': 'Записей за период, включая забронированные наперёд',
