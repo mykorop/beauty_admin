@@ -24,6 +24,8 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'login.title': 'Autentificare administrator',
   'login.email': 'Email',
   'login.password': 'Parolă',
+  'login.password.show': 'Afișează parola',
+  'login.password.hide': 'Ascunde parola',
   'login.submit': 'Intră',
   'login.totp.title': 'Verificare în doi pași',
   'login.totp.hint': 'Introduceți codul din 6 cifre din aplicația de autentificare.',

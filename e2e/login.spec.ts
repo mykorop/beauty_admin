@@ -65,6 +65,59 @@ test.describe('sign-in', () => {
     await expect(page.getByTestId('admin-email')).toBeVisible();
   });
 
+  for (const { language, show, hide } of [
+    { language: 'uk', show: 'Показати пароль', hide: 'Сховати пароль' },
+    { language: 'ru', show: 'Показать пароль', hide: 'Скрыть пароль' },
+    { language: 'ro', show: 'Afișează parola', hide: 'Ascunde parola' },
+  ]) {
+    test(`the password is shown and hidden from the keyboard in ${language}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await page.addInitScript(
+        (code) => localStorage.setItem('bookme.admin.language', code),
+        language,
+      );
+      await mockBackend(ADMIN, {});
+      await page.goto('/login');
+      // A form ready to be sent: a key that submitted it would leave this step.
+      await page.getByTestId('login-email').fill(ADMIN.email);
+      const password = page.getByTestId('login-password').locator('input');
+      await password.fill('correct-horse-battery');
+      await expect(password).toHaveAttribute('type', 'password');
+
+      await page.keyboard.press('Tab');
+      const showButton = page.getByRole('button', { name: show, exact: true });
+      const hideButton = page.getByRole('button', { name: hide, exact: true });
+      await expect(showButton).toBeFocused();
+
+      await page.keyboard.press('Enter');
+      await expect(password).toHaveAttribute('type', 'text');
+      await expect(hideButton).toBeFocused();
+
+      await page.keyboard.press('Space');
+      await expect(password).toHaveAttribute('type', 'password');
+      await expect(showButton).toBeFocused();
+
+      await expect(password).toHaveValue('correct-horse-battery');
+    });
+  }
+
+  test('«Назад» from the code hides a password that was shown', async ({ page, mockBackend }) => {
+    await mockBackend(ADMIN, {});
+    await page.goto('/login');
+    await page.getByRole('button', { name: 'Показати пароль', exact: true }).click();
+    const password = page.getByTestId('login-password').locator('input');
+    await expect(password).toHaveAttribute('type', 'text');
+
+    await submitPassword(page, ADMIN.email);
+    await page.getByRole('button', { name: 'Назад', exact: true }).click();
+
+    await expect(password).toHaveAttribute('type', 'password');
+    await expect(password).toHaveValue('');
+    await expect(page.getByRole('button', { name: 'Показати пароль', exact: true })).toBeVisible();
+  });
+
   test('returns to the address that asked for the sign-in', async ({ page, mockBackend }) => {
     await mockBackend(ADMIN, {
       'GET /admin/me': ME,

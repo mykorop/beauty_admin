@@ -6,7 +6,6 @@ import { Button } from 'primeng/button';
 import { InputOtp } from 'primeng/inputotp';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
-import { Password } from 'primeng/password';
 import { map } from 'rxjs';
 import { AuthFailure } from '../../core/auth/auth-failure';
 import { AuthService } from '../../core/auth/auth.service';
@@ -22,7 +21,7 @@ type RedirectReason = 'notAdmin' | 'sessionExpired';
 
 @Component({
   selector: 'app-login-page',
-  imports: [ReactiveFormsModule, Button, InputOtp, InputText, Message, Password, TranslatePipe, LanguageSwitcher],
+  imports: [ReactiveFormsModule, Button, InputOtp, InputText, Message, TranslatePipe, LanguageSwitcher],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './login.page.html',
 })
@@ -35,6 +34,7 @@ export class LoginPage {
   protected readonly totpLength = TOTP_LENGTH;
   protected readonly step = signal<'password' | 'totp'>('password');
   protected readonly busy = signal(false);
+  protected readonly passwordShown = signal(false);
   private readonly failure = signal<AuthFailure | null>(null);
 
   private readonly redirectReason = toSignal(
@@ -75,6 +75,8 @@ export class LoginPage {
     const { email, password } = this.passwordForm.getRawValue();
     await this.attempt(async () => {
       await this.auth.signInWithPassword(email.trim(), password);
+      // Whatever brings the password step back, it opens masked.
+      this.passwordShown.set(false);
       this.step.set('totp');
     });
   }

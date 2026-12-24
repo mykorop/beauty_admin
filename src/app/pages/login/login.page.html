@@ -36,18 +36,28 @@
             data-testid="login-email"
           />
         </label>
-        <label class="flex flex-col gap-1 text-sm text-ink">
-          {{ 'login.password' | t }}
-          <p-password
-            formControlName="password"
-            [feedback]="false"
-            [toggleMask]="true"
-            autocomplete="current-password"
-            inputStyleClass="w-full"
-            styleClass="w-full"
-            data-testid="login-password"
-          />
-        </label>
+        <div class="flex flex-col gap-1 text-sm text-ink">
+          <label for="login-password">{{ 'login.password' | t }}</label>
+          <div class="relative" data-testid="login-password">
+            <input
+              pInputText
+              id="login-password"
+              class="w-full pr-11"
+              [type]="passwordShown() ? 'text' : 'password'"
+              formControlName="password"
+              autocomplete="current-password"
+            />
+            <p-button
+              type="button"
+              class="absolute inset-y-0 right-0"
+              severity="secondary"
+              [text]="true"
+              [icon]="passwordShown() ? 'pi pi-eye-slash' : 'pi pi-eye'"
+              [ariaLabel]="(passwordShown() ? 'login.password.hide' : 'login.password.show') | t"
+              (onClick)="passwordShown.set(!passwordShown())"
+            />
+          </div>
+        </div>
         <p-button
           type="submit"
           styleClass="w-full"

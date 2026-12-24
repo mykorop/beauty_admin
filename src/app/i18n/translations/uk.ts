@@ -22,6 +22,8 @@ export const UK_TRANSLATIONS = {
   'login.title': 'Вхід для адміністратора',
   'login.email': 'Email',
   'login.password': 'Пароль',
+  'login.password.show': 'Показати пароль',
+  'login.password.hide': 'Сховати пароль',
   'login.submit': 'Увійти',
   'login.totp.title': 'Двофакторна перевірка',
   'login.totp.hint': 'Введіть 6-значний код із застосунку-автентифікатора.',

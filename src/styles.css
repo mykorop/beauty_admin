@@ -111,8 +111,9 @@ body {
   .login-card .p-inputotp-input {
     width: min(2.75rem, 11vw);
   }
-  .login-card .p-password {
-    display: flex;
+  /* Edge draws an eye of its own in a password field, beside the panel's button. */
+  .login-card input::-ms-reveal {
+    display: none;
   }
   .login-card .p-button {
     min-height: 2.75rem;
