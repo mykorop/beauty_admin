@@ -147,6 +147,7 @@ const numberValidators = (min: number, max: number): ValidatorFn[] => [
       @if (current()) {
         <label class="pt-2 text-muted" for="copy-active">{{ 'services.field.isActive' | t }}</label>
         <p-checkbox
+          class="md:mt-2.5"
           inputId="copy-active"
           data-testid="copy-active"
           formControlName="isActive"

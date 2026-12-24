@@ -169,6 +169,7 @@ const withStored = (values: readonly string[], stored: string | undefined): read
         'services.field.isActive' | t
       }}</label>
       <p-checkbox
+        class="md:mt-2.5"
         inputId="service-active"
         data-testid="service-active"
         formControlName="isActive"
