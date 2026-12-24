@@ -100,7 +100,12 @@ import { CLIENT_CARD } from './client-card';
                   </p>
                 }
               </td>
-              <td class="px-4 py-3" data-testid="appointment-row-venue">{{ row.appointment.venueName || '—' }}</td>
+              <td class="px-4 py-3" data-testid="appointment-row-venue">
+                {{ row.appointment.venueName || '—' }}
+                @if (!row.appointment.salonId) {
+                  <p class="text-xs text-muted">{{ 'appointments.details.independent' | t }}</p>
+                }
+              </td>
               <td class="px-4 py-3" data-testid="appointment-row-master">{{ row.appointment.masterName || '—' }}</td>
               <td class="px-4 py-3" data-testid="appointment-row-services">
                 {{ row.services }}

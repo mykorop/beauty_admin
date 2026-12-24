@@ -753,7 +753,9 @@ test.describe('Записи Клієнта', () => {
     expect(cursors).toEqual([null, 'next-1']);
     await expect(page.getByTestId('appointments-more')).toHaveCount(0);
     const older = rows(page).nth(2);
-    await expect(older.getByTestId('appointment-row-venue')).toHaveText('Ana Rusu');
+    await expect(older.getByTestId('appointment-row-venue')).toHaveText(
+      'Ana Rusu Незалежний майстер',
+    );
     await expect(older.getByTestId('appointment-row-timezone')).toHaveText('Asia/Tbilisi');
     await expect(older.getByTestId('appointment-row-when')).toContainText('14:00');
 

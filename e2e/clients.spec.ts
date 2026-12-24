@@ -238,6 +238,10 @@ test.describe('client card', () => {
 
     await expect(page.getByTestId('appointment-row')).toHaveCount(2);
     await expect(page.getByTestId('appointment-row-venue').first()).toHaveText('Beauty Lab');
+    // No Салон behind it: the name is the Незалежний майстер's own, and the row says so.
+    await expect(page.getByTestId('appointment-row-venue').nth(1)).toHaveText(
+      'Ion Popa Незалежний майстер',
+    );
     await expect(page.getByTestId('appointment-row-timezone').first()).toHaveText('Europe/Chisinau');
     await expect(page.getByTestId('appointment-row-timezone').nth(1)).toHaveText('Europe/Bucharest');
     // 07:00 UTC is 10:00 in Chișinău, and Los Angeles is ten hours behind it.
