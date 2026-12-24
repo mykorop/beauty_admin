@@ -124,6 +124,19 @@ describe('profile table rows', () => {
     expect(names(items, state({ q: '  ' })).length).toBe(2);
   });
 
+  it('finds a person by the phone and the name as they are usually written', () => {
+    const items = [
+      salon({ name: 'Дарина Орлеанська', phone: '+37360024008' }),
+      salon({ name: 'Роман Пʼятко', phone: '+37369111222' }),
+      salon({ name: 'Ștefănescu', phone: '+37369333444' }),
+    ];
+
+    expect(names(items, state({ q: '060024008' }))).toEqual(['Дарина Орлеанська']);
+    expect(names(items, state({ q: 'Орлеанська Дарина' }))).toEqual(['Дарина Орлеанська']);
+    expect(names(items, state({ q: "П'ятко" }))).toEqual(['Роман Пʼятко']);
+    expect(names(items, state({ q: 'Stefanescu' }))).toEqual(['Ștefănescu']);
+  });
+
   it('filters by city code, so two spellings of one city are one filter', () => {
     const items = [
       salon({ salonId: '1', name: 'A', city: 'Bălți', cityCode: '0300000' }),

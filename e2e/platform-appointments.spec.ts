@@ -111,24 +111,21 @@ const gathered = (items: unknown[], overrides: Record<string, unknown> = {}) => 
 
 const dayState = (state: { run: unknown; result: unknown }): MockResponse => apiOk(state);
 
-const SALONS = apiOk({
-  builtAt: '2026-09-20T10:00:00.000Z',
-  items: [
-    {
-      salonId: 's1',
-      name: 'Beauty Lab',
-      city: 'Chișinău',
-      cityCode: '0100000',
-      ownerName: 'Ana Rusu',
-      email: 's1@bookme.md',
-      phone: '+37360000000',
-      rating: 4.5,
-      reviewCount: 3,
-      status: 'active',
-      createdAt: '2026-01-01T00:00:00.000Z',
-    },
-  ],
-});
+const SALON = {
+  salonId: 's1',
+  name: 'Beauty Lab',
+  city: 'Chișinău',
+  cityCode: '0100000',
+  ownerName: 'Ana Rusu',
+  email: 's1@bookme.md',
+  phone: '+37360000000',
+  rating: 4.5,
+  reviewCount: 3,
+  status: 'active',
+  createdAt: '2026-01-01T00:00:00.000Z',
+};
+
+const SALONS = apiOk({ builtAt: '2026-09-20T10:00:00.000Z', items: [SALON] });
 
 const MASTERS = apiOk({
   builtAt: '2026-09-20T10:00:00.000Z',
@@ -395,6 +392,37 @@ test.describe('Записи одного Салону, Майстра чи Кл�
     await expect(page).toHaveURL(/masterId=m2/);
     await expect.poll(() => asked.at(-1)?.get('masterId')).toBe('m2');
     expect(Object.fromEntries(asked.at(-1)!)).toEqual({ salonId: 's1', masterId: 'm2', ...window });
+  });
+
+  test('find a Салон in its picker without the Romanian letters', async ({ page, mockBackend }) => {
+    const salon = (salonId: string, name: string) => ({ ...SALON, salonId, name });
+    await mockBackend(
+      ADMIN,
+      routes({
+        [DAY_STATE]: dayState({ run: null, result: null }),
+        'GET /admin/salons': apiOk({
+          builtAt: '2026-09-20T10:00:00.000Z',
+          items: [salon('s1', 'Beauty Lab'), salon('s2', 'QA Frumusețe Ștefănel')],
+        }),
+        'GET /admin/salons/s2/masters': ROSTER,
+        [LIST]: apiOk({ items: [] }),
+      }),
+    );
+    await signIn(page, ADMIN, '/appointments');
+    await expect(page.getByTestId('appointments-day-never')).toBeVisible();
+    const picker = page.getByTestId('appointments-scope-salon');
+
+    await expect(async () => {
+      await picker.click({ timeout: 2_000 });
+      await page.locator('.p-select-filter').fill('stefanel', { timeout: 2_000 });
+      await expect(page.getByRole('option')).toHaveText(['QA Frumusețe Ștefănel'], {
+        timeout: 2_000,
+      });
+      await page.getByRole('option').click({ timeout: 2_000 });
+      await expect(picker).toContainText('QA Frumusețe Ștefănel', { timeout: 2_000 });
+    }).toPass();
+
+    await expect(page).toHaveURL(/salonId=s2/);
   });
 
   test('reopen a Клієнт’s view exactly as the address names it', async ({ page, mockBackend }) => {

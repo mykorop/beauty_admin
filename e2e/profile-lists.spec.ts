@@ -3,14 +3,15 @@ import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
 
 /**
  * What Салони, Незалежні майстри and Клієнти say while their list has not arrived, and once a
- * refused «Оновити» has left them the list they had. The three are one table (`ProfileTablePage`),
- * each with a template of its own, so every case runs on all three.
+ * refused «Оновити» has left them the list they had; and that each finds a person however his phone
+ * and name are written. The three are one table (`ProfileTablePage`), each with a template of its
+ * own, so every case runs on all three.
  */
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 const REFUSED = apiError(500, 'INTERNAL_SERVER_ERROR');
 
-const profile = (id: string, name: string) => ({
+const profile = (id: string, name: string, phone = '+37360000000') => ({
   // Each list identifies its rows by an id of its own and ignores the other two.
   salonId: id,
   masterId: id,
@@ -21,7 +22,7 @@ const profile = (id: string, name: string) => ({
   ownerName: 'Ana Rusu',
   specialization: 'barber',
   email: `${id}@bookme.md`,
-  phone: '+37360000000',
+  phone,
   rating: 4.5,
   reviewCount: 3,
   status: 'active',
@@ -97,6 +98,37 @@ for (const list of [
       await page.getByTestId(`${list.testId}-search`).fill('zzzz');
       await expect(page.getByTestId(`${list.testId}-empty`)).toHaveText('Нічого не знайдено.');
       await expect(total).toHaveText('Знайдено: 0');
+    });
+
+    test('finds a person by the phone and the name as they are usually written', async ({
+      page,
+      mockBackend,
+    }) => {
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        [list.call]: apiOk({
+          builtAt: '2026-09-20T10:00:00.000Z',
+          items: [
+            profile('p1', 'Дарина Орлеанська', '+37360024008'),
+            profile('p2', 'Роман Пʼятко'),
+            profile('p3', 'Олена Ștefănescu'),
+          ],
+        }),
+      });
+      await signIn(page, ADMIN, list.path);
+      const rows = page.getByTestId(`${list.testId}-table`).locator('tbody tr');
+      await expect(rows).toHaveCount(3);
+
+      for (const [typed, name] of [
+        ['060024008', 'Дарина Орлеанська'],
+        ["П'ятко", 'Роман Пʼятко'],
+        ['Орлеанська Дарина', 'Дарина Орлеанська'],
+        ['Stefanescu', 'Олена Ștefănescu'],
+      ]) {
+        await page.getByTestId(`${list.testId}-search`).fill(typed);
+        await expect(rows).toHaveCount(1);
+        await expect(rows).toContainText(name);
+      }
     });
   });
 }

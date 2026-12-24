@@ -102,6 +102,26 @@ test.describe('salons list', () => {
     await expect(page).toHaveURL(/city=0300000/);
   });
 
+  test('the city filter offers «Chișinău» when it is typed without the Romanian letters', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, { 'GET /admin/me': ME, 'GET /admin/salons': SALONS });
+    await signIn(page, ADMIN, '/salons');
+    await expect(rowNames(page)).toHaveCount(3);
+    const filter = page.getByTestId('salons-city-filter');
+
+    await expect(async () => {
+      await filter.click({ timeout: 2_000 });
+      await page.locator('.p-select-filter').fill('chisinau', { timeout: 2_000 });
+      await expect(page.getByRole('option')).toHaveText(['Chișinău'], { timeout: 2_000 });
+      await page.getByRole('option', { name: 'Chișinău' }).click({ timeout: 2_000 });
+      await expect(filter).toContainText('Chișinău', { timeout: 2_000 });
+    }).toPass();
+
+    await expect(rowNames(page)).toHaveText(['Beauty Lab', 'Atelier']);
+  });
+
   test('the census filter a dashboard tile links to is on the screen, and can be undone there', async ({
     page,
     mockBackend,

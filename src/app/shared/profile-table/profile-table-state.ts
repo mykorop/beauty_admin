@@ -1,3 +1,5 @@
+import { searchMatcher } from '../text-search';
+
 /**
  * The table of every Салон, of every Незалежний майстер and of every Клієнт is the same table: the
  * backend hands over the whole list, and searching, filtering, sorting and paging happen here with
@@ -138,13 +140,13 @@ export function applyProfileTableState<Row extends ProfileRow, Sort extends keyo
   locale: string,
   { idOf, sortValueOf }: ProfileTableAccessors<Row, Sort>,
 ): ProfileTableView<Row> {
-  const matchesSearch = searchMatcher<Row>(state.q);
+  const matchesSearch = searchMatcher(state.q);
   const matchesStatus = statusMatcher(state.status);
   const filtered = items.filter(
     (item) =>
       matchesStatus(item.status) &&
       (state.city === null || cityKeyOf(item) === state.city) &&
-      matchesSearch(item),
+      [item.name, item.email, item.phone].some(matchesSearch),
   );
 
   const compare = comparator<Row, Sort>(state.sort, locale, sortValueOf);
@@ -166,22 +168,6 @@ function statusMatcher(filter: ProfileStatusFilter | null): (status: ProfileStat
     return () => true;
   }
   return (status) => status === filter;
-}
-
-const digitsOf = (value: string): string => value.replace(/\D/g, '');
-
-function searchMatcher<Row extends ProfileRow>(q: string): (item: Row) => boolean {
-  const needle = q.trim().toLocaleLowerCase();
-  if (needle === '') {
-    return () => true;
-  }
-  // "(373) 60-111" should find "+37360111…", but only when the query looks like a phone at all.
-  const phoneNeedle = /^[\d\s+()-]+$/.test(needle) ? digitsOf(needle) : '';
-
-  return (item) =>
-    item.name.toLocaleLowerCase().includes(needle) ||
-    item.email.toLocaleLowerCase().includes(needle) ||
-    (phoneNeedle !== '' && digitsOf(item.phone).includes(phoneNeedle));
 }
 
 function comparator<Row extends ProfileRow, Sort extends keyof Row & string>(

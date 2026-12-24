@@ -1,18 +1,21 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   type ApplicationConfig,
+  inject,
+  provideAppInitializer,
   provideBrowserGlobalErrorListeners,
   provideZonelessChangeDetection,
 } from '@angular/core';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
-import { MessageService } from 'primeng/api';
+import { FilterService, MessageService } from 'primeng/api';
 import { providePrimeNG } from 'primeng/config';
 import { Select } from 'primeng/select';
 import { routes } from './app.routes';
 import { adminApiInterceptor } from './core/api/admin-api.interceptor';
 import { provideSentry, sentryHttpInterceptor } from './core/monitoring/sentry';
 import { providePrimeNGTexts } from './i18n/primeng-texts';
+import { matchesSearch } from './shared/text-search';
 import { BookMePreset } from './theme/bookme-preset';
 
 // PrimeNG finds a component's entry in `pt` by its class name, which a minified build shortens, or by
@@ -41,6 +44,9 @@ export const appConfig: ApplicationConfig = {
       pt: { select: { dropdown: { 'aria-hidden': 'true' } } },
     }),
     providePrimeNGTexts(),
+    // `contains` is what the filter of every `p-select` asks, one option and one field at a time.
+    // PrimeNG's own knows neither ș and ț nor two words in another order.
+    provideAppInitializer(() => inject(FilterService).register('contains', matchesSearch)),
     // One app-wide instance: the interceptor adds to it, the root `<p-toast>` renders it.
     MessageService,
     provideSentry(),
