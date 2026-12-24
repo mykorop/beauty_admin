@@ -1,6 +1,6 @@
 import type { Page, TestInfo } from '@playwright/test';
 import { apiError, apiOk } from './fixtures/api-mock';
-import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { ADMIN, expect, LANGUAGES, signIn, test } from './fixtures/app.fixture';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 const DATE = '2026-09-23T09:00:00.000Z';
@@ -347,6 +347,47 @@ for (const sample of samples) {
       await fitsViewport(page);
       await capture(page, info, 'copy-form');
     });
+  });
+}
+
+/** The longest value of the state filter, the one a dashboard tile's «усього» opens a list with. */
+const ALL_STATES = {
+  uk: 'Усі, разом із Видаленими',
+  ru: 'Все, включая Удалённых',
+  ro: 'Toate, inclusiv starea „Șters”',
+};
+for (const language of LANGUAGES) {
+  test(`the state filter shows its longest value whole, ${language.code}`, async ({
+    page,
+    mockBackend,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.addInitScript(
+      (code) => localStorage.setItem('bookme.admin.language', code),
+      language.code,
+    );
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons': apiOk({ builtAt: DATE, items: [salon] }),
+      'GET /admin/masters': apiOk({ builtAt: DATE, items: [independentMaster] }),
+      'GET /admin/clients': apiOk({ builtAt: DATE, items: [client] }),
+    });
+    await signIn(page, ADMIN, '/salons?status=all');
+    for (const [url, filter] of [
+      ['/salons', 'salons-status-filter'],
+      ['/independent-masters', 'masters-status-filter'],
+      ['/clients', 'clients-status-filter'],
+    ]) {
+      if (url !== '/salons') await page.goto(`${url}?status=all`);
+      const label = page.getByTestId(filter).locator('.p-select-label');
+      await expect(label).toHaveText(ALL_STATES[language.code]);
+      await page.evaluate(() => document.fonts.ready);
+      const { roomWidth, textWidth } = await label.evaluate((node) => ({
+        roomWidth: node.clientWidth,
+        textWidth: node.scrollWidth,
+      }));
+      expect(textWidth, `the value of ${filter} is cut`).toBeLessThanOrEqual(roomWidth);
+    }
   });
 }
 
