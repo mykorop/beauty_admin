@@ -11,6 +11,7 @@ import { REVIEW_STATES, ReviewsClient, type Review } from '../../core/api/review
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { feed } from '../feed';
+import { FilterDay } from '../filter-day';
 import { reasonAction } from '../reason-dialog/reason-action';
 import { ReasonDialog } from '../reason-dialog/reason-dialog';
 import { formatVenueDateTime } from '../venue-date';
@@ -32,7 +33,17 @@ import { NO_REVIEW_FILTERS, parseReviewFilters, toQueryParams, type ReviewFilter
  */
 @Component({
   selector: 'app-reviews',
-  imports: [Button, ButtonDirective, FormsModule, InputText, ReasonDialog, Select, Tag, TranslatePipe],
+  imports: [
+    Button,
+    ButtonDirective,
+    FilterDay,
+    FormsModule,
+    InputText,
+    ReasonDialog,
+    Select,
+    Tag,
+    TranslatePipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'moderation-page' },
   templateUrl: './reviews.table.html',

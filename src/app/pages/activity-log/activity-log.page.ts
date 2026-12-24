@@ -20,6 +20,7 @@ import {
   activityRoleLabel,
   activityRouteLabel,
 } from '../../shared/activity/activity-wording';
+import { FilterDay } from '../../shared/filter-day';
 import {
   type ActivityLogFilterChange,
   type ActivityLogFilters,
@@ -44,6 +45,7 @@ import {
     ActivityTable,
     Button,
     ButtonDirective,
+    FilterDay,
     FormsModule,
     InputText,
     Select,

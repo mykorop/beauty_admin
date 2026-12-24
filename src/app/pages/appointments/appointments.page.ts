@@ -33,6 +33,7 @@ import { SalonMastersClient } from '../../core/api/salon-masters.client';
 import { SalonsClient } from '../../core/api/salons.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { FilterDay } from '../../shared/filter-day';
 import { PLATFORM_TIME_ZONE } from '../../shared/platform-clock';
 import { venueToday } from '../../shared/venue-date';
 import { AppointmentsDaySection } from './appointments-day.section';
@@ -71,6 +72,7 @@ const orEmpty = <T>(): OperatorFunction<T[], T[]> => catchError(() => of([]));
   host: { class: 'appointments-page' },
   imports: [
     AppointmentsDaySection,
+    FilterDay,
     FormsModule,
     InputText,
     PlatformAppointmentsTable,

@@ -4,11 +4,12 @@
       {{ 'reviews.filter.from' | t }}
       <input
         pInputText
+        appFilterDay
         type="date"
         data-testid="reviews-filter-from"
         [max]="filters().to ?? ''"
-        [value]="filters().from ?? ''"
-        (change)="setFilter({ from: $any($event.target).value })"
+        [day]="filters().from"
+        (dayChange)="setFilter({ from: $event })"
       />
     </label>
   }
@@ -17,11 +18,12 @@
       {{ 'reviews.filter.to' | t }}
       <input
         pInputText
+        appFilterDay
         type="date"
         data-testid="reviews-filter-to"
         [min]="filters().from ?? ''"
-        [value]="filters().to ?? ''"
-        (change)="setFilter({ to: $any($event.target).value })"
+        [day]="filters().to"
+        (dayChange)="setFilter({ to: $event })"
       />
     </label>
   }

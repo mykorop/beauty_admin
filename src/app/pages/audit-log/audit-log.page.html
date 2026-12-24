@@ -17,22 +17,24 @@
     {{ 'auditLog.filter.from' | t }}
     <input
       pInputText
+      appFilterDay
       type="date"
       data-testid="audit-filter-from"
       [max]="filters().to ?? ''"
-      [value]="filters().from ?? ''"
-      (change)="setFilter({ from: $any($event.target).value })"
+      [day]="filters().from"
+      (dayChange)="setFilter({ from: $event })"
     />
   </label>
   <label class="flex flex-col gap-1 text-xs text-muted">
     {{ 'auditLog.filter.to' | t }}
     <input
       pInputText
+      appFilterDay
       type="date"
       data-testid="audit-filter-to"
       [min]="filters().from ?? ''"
-      [value]="filters().to ?? ''"
-      (change)="setFilter({ to: $any($event.target).value })"
+      [day]="filters().to"
+      (dayChange)="setFilter({ to: $event })"
     />
   </label>
   <p-select

@@ -71,10 +71,11 @@
         {{ 'platformAppointments.filter.day' | t }}
         <input
           pInputText
+          appFilterDay
           type="date"
           data-testid="appointments-filter-date"
-          [value]="date"
-          (change)="setFilter({ date: $any($event.target).value })"
+          [day]="date"
+          (dayChange)="setFilter({ date: $event })"
         />
       </label>
     } @else {
@@ -82,22 +83,24 @@
         {{ 'appointments.filter.from' | t }}
         <input
           pInputText
+          appFilterDay
           type="date"
           data-testid="appointments-filter-from"
           [max]="filters.to"
-          [value]="filters.from"
-          (change)="setFilter({ from: $any($event.target).value })"
+          [day]="filters.from"
+          (dayChange)="setFilter({ from: $event })"
         />
       </label>
       <label class="flex flex-col gap-1 text-xs text-muted">
         {{ 'appointments.filter.to' | t }}
         <input
           pInputText
+          appFilterDay
           type="date"
           data-testid="appointments-filter-to"
           [min]="filters.from"
-          [value]="filters.to"
-          (change)="setFilter({ to: $any($event.target).value })"
+          [day]="filters.to"
+          (dayChange)="setFilter({ to: $event })"
         />
       </label>
     }

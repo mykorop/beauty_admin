@@ -16,6 +16,7 @@ import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { AuditEntryDetails } from '../../shared/audit/audit-entry-details';
 import { feed } from '../../shared/feed';
+import { FilterDay } from '../../shared/filter-day';
 import { PLATFORM_TIME_ZONE } from '../../shared/platform-clock';
 import { profileCardLink } from '../../shared/profile-card-link';
 import { formatVenueDateTime } from '../../shared/venue-date';
@@ -47,7 +48,17 @@ const TARGET_CARD_ROUTE: Partial<Record<string, (entry: AuditEntry) => string[] 
  */
 @Component({
   selector: 'app-audit-log-page',
-  imports: [AuditEntryDetails, Button, ButtonDirective, FormsModule, InputText, RouterLink, Select, TranslatePipe],
+  imports: [
+    AuditEntryDetails,
+    Button,
+    ButtonDirective,
+    FilterDay,
+    FormsModule,
+    InputText,
+    RouterLink,
+    Select,
+    TranslatePipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'moderation-page' },
   templateUrl: './audit-log.page.html',

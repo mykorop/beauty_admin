@@ -23,6 +23,7 @@ import {
 import { SalonMastersClient } from '../../core/api/salon-masters.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { FilterDay } from '../filter-day';
 import { cardScope } from '../profile-card/loaded-card';
 import { formatVenueDateTime, venueToday } from '../venue-date';
 import { appointmentStatusLabel, formatPrice } from './appointment-wording';
@@ -54,7 +55,7 @@ type AppointmentsFilterMaster = { masterId: string; masterName: string };
  */
 @Component({
   selector: 'app-appointments',
-  imports: [AppointmentDetailsPanel, FormsModule, InputText, Select, Tag, TranslatePipe],
+  imports: [AppointmentDetailsPanel, FilterDay, FormsModule, InputText, Select, Tag, TranslatePipe],
   providers: [AppointmentInteraction],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -64,22 +65,24 @@ type AppointmentsFilterMaster = { masterId: string; masterName: string };
           {{ 'appointments.filter.from' | t }}
           <input
             pInputText
+            appFilterDay
             type="date"
             data-testid="appointments-filter-from"
             [max]="filters.to"
-            [value]="filters.from"
-            (change)="setFilter({ from: $any($event.target).value })"
+            [day]="filters.from"
+            (dayChange)="setFilter({ from: $event })"
           />
         </label>
         <label class="flex flex-col gap-1 text-xs text-muted">
           {{ 'appointments.filter.to' | t }}
           <input
             pInputText
+            appFilterDay
             type="date"
             data-testid="appointments-filter-to"
             [min]="filters.from"
-            [value]="filters.to"
-            (change)="setFilter({ to: $any($event.target).value })"
+            [day]="filters.to"
+            (dayChange)="setFilter({ to: $event })"
           />
         </label>
         <p-select
