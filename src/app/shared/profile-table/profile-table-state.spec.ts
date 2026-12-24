@@ -154,6 +154,75 @@ describe('profile table rows', () => {
     ]);
   });
 
+  it('puts a row without a code into the one coded city of its name', () => {
+    const items = [
+      salon({ salonId: '1', name: 'Legacy', city: 'Chisinau', cityCode: '' }),
+      salon({ salonId: '2', name: 'Today' }),
+      salon({ salonId: '3', name: 'Elsewhere', city: 'Bălți', cityCode: '0300000' }),
+    ];
+
+    expect(cityOptionsOf(items, 'uk-UA')).toEqual([
+      { key: '0300000', label: 'Bălți' },
+      { key: '0100000', label: 'Chișinău' },
+    ]);
+    expect(names(items, state({ city: '0100000', sort: 'name', dir: 'asc' }))).toEqual([
+      'Legacy',
+      'Today',
+    ]);
+  });
+
+  it('keeps a row without a code apart from two coded namesakes', () => {
+    const items = [
+      salon({ salonId: '1', name: 'In Chișinău', city: 'Codru', cityCode: '0131000' }),
+      salon({ salonId: '2', name: 'In Telenești', city: 'Codru', cityCode: '8925001' }),
+      salon({ salonId: '3', name: 'Legacy', city: 'codru', cityCode: '' }),
+    ];
+
+    expect(cityOptionsOf(items, 'uk-UA')).toEqual([
+      { key: 'codru', label: 'codru' },
+      { key: '0131000', label: 'Codru' },
+      { key: '8925001', label: 'Codru' },
+    ]);
+    expect(names(items, state({ city: 'codru' }))).toEqual(['Legacy']);
+    expect(names(items, state({ city: '0131000' }))).toEqual(['In Chișinău']);
+    expect(names(items, state({ city: '8925001' }))).toEqual(['In Telenești']);
+  });
+
+  it('offers a city without a code once, as most of its rows spell it', () => {
+    const items = [
+      salon({ salonId: '1', name: 'A', city: 'чернівці', cityCode: '' }),
+      salon({ salonId: '2', name: 'B', city: 'Чернівці', cityCode: '' }),
+      salon({ salonId: '3', name: 'C', city: 'Чернівці', cityCode: '' }),
+      salon({ salonId: '4', name: 'D', city: 'Chernivtsi', cityCode: '' }),
+    ];
+
+    expect(cityOptionsOf(items, 'uk-UA')).toEqual([
+      { key: 'Чернівці', label: 'Чернівці' },
+      { key: 'Chernivtsi', label: 'Chernivtsi' },
+    ]);
+    expect(names(items, state({ city: 'Чернівці', sort: 'name', dir: 'asc' }))).toEqual([
+      'A',
+      'B',
+      'C',
+    ]);
+  });
+
+  it('opens the city an address names in any of its spellings', () => {
+    const items = [
+      salon({ salonId: '1', name: 'Today' }),
+      salon({ salonId: '2', name: 'Legacy', city: 'Chisinau', cityCode: '' }),
+      salon({ salonId: '3', name: 'Abroad', city: 'Чернівці', cityCode: '' }),
+      salon({ salonId: '4', name: 'Nowhere', city: '', cityCode: '' }),
+    ];
+
+    expect(names(items, state({ city: 'Chisinau', sort: 'name', dir: 'asc' }))).toEqual([
+      'Legacy',
+      'Today',
+    ]);
+    expect(names(items, state({ city: 'чернівці' }))).toEqual(['Abroad']);
+    expect(names(items, state({ city: 'Soroca' }))).toEqual([]);
+  });
+
   it('sorts text by the interface locale and numbers numerically, both ways', () => {
     const items = [
       salon({ salonId: '1', name: 'Яна', rating: 10, reviewCount: 2 }),

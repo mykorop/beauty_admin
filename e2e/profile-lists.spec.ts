@@ -5,7 +5,7 @@ import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
  * What Салони, Незалежні майстри and Клієнти say while their list has not arrived, and once a
  * refused «Оновити» has left them the list they had; and that each finds a person however his phone
  * and name are written. The three are one table (`ProfileTablePage`), each with a template of its
- * own, so every case runs on all three.
+ * own, so every case runs on all three; «Місто» on two, because a Клієнт has none.
  */
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
@@ -126,6 +126,72 @@ for (const list of [
         await expect(rows).toHaveCount(1);
         await expect(rows).toContainText(name);
       }
+    });
+  });
+}
+
+for (const list of [
+  { path: '/salons', call: 'GET /admin/salons', testId: 'salons' },
+  { path: '/independent-masters', call: 'GET /admin/masters', testId: 'masters' },
+]) {
+  test.describe(`the «Місто» filter of ${list.path}`, () => {
+    const CITIES = apiOk({
+      builtAt: '2026-09-20T10:00:00.000Z',
+      items: [
+        // Older than the city directory: a name typed by hand and no code.
+        { ...profile('p1', 'Legacy'), city: 'Chisinau', cityCode: '' },
+        profile('p2', 'Today'),
+        { ...profile('p3', 'Abroad'), city: 'Чернівці', cityCode: '' },
+        { ...profile('p4', 'Abroad too'), city: 'чернівці', cityCode: '' },
+      ],
+    });
+
+    test('offers each city once and lists every profile of it', async ({ page, mockBackend }) => {
+      await mockBackend(ADMIN, { 'GET /admin/me': ME, [list.call]: CITIES });
+      await signIn(page, ADMIN, list.path);
+      const rows = page.getByTestId(`${list.testId}-table`).locator('tbody tr');
+      await expect(rows).toHaveCount(4);
+      const filter = page.getByTestId(`${list.testId}-city-filter`);
+
+      await expect(async () => {
+        await filter.click({ timeout: 2_000 });
+        const typed = page.locator('.p-select-filter');
+        // A repeat finds what the last try has typed.
+        await typed.fill('', { timeout: 2_000 });
+        const options = page.getByRole('option');
+        await expect(options).toHaveText(['Чернівці', 'Chișinău'], { timeout: 2_000 });
+        await typed.fill('chisinau', { timeout: 2_000 });
+        await expect(options).toHaveText(['Chișinău'], { timeout: 2_000 });
+        await options.click({ timeout: 2_000 });
+        await expect(filter).toContainText('Chișinău', { timeout: 2_000 });
+      }).toPass();
+
+      await expect(rows).toHaveCount(2);
+      await expect(rows.filter({ hasText: 'Legacy' })).toHaveCount(1);
+      await expect(rows.filter({ hasText: 'Today' })).toHaveCount(1);
+      await expect(page).toHaveURL(/\?city=0100000$/);
+    });
+
+    test('opens the same entry from an address with an old spelling', async ({
+      page,
+      mockBackend,
+    }) => {
+      await mockBackend(ADMIN, { 'GET /admin/me': ME, [list.call]: CITIES });
+      await signIn(page, ADMIN, `${list.path}?city=Chisinau`);
+
+      await expect(page.getByTestId(`${list.testId}-total`)).toHaveText('Знайдено: 2');
+      const filter = page.getByTestId(`${list.testId}-city-filter`);
+      await expect(filter).toContainText('Chișinău');
+      await expect(async () => {
+        await filter.click({ timeout: 2_000 });
+        await expect(page.getByRole('option')).toHaveText(['Чернівці', 'Chișinău'], {
+          timeout: 2_000,
+        });
+      }).toPass();
+      await expect(page.getByRole('option', { name: 'Chișinău' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
     });
   });
 }

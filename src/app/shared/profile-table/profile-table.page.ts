@@ -8,6 +8,7 @@ import { formatBuiltAt } from '../built-at';
 import { ListAddress } from './list-address';
 import {
   applyProfileTableState,
+  cityKeyIn,
   cityOptionsOf,
   PAGE_SIZES,
   parseProfileTableState,
@@ -96,10 +97,16 @@ export abstract class ProfileTablePage<Row extends ProfileRow, Sort extends keyo
     PROFILE_STATUS_FILTERS.map((status) => ({ value: status, label: this.i18n.t(`profile.status.${status}`) })),
   );
 
+  /** The option «Місто» stands on; the address may name it by an old spelling. */
+  protected readonly city = computed(() => {
+    const { city } = this.state();
+    return city === null ? null : cityKeyIn(this.list()?.items ?? [], city);
+  });
+
   protected readonly cityOptions = computed(() => {
     const options = cityOptionsOf(this.list()?.items ?? [], this.i18n.locale());
     // A city from the address stays selectable even when no profile of the current list is in it.
-    const selected = this.state().city;
+    const selected = this.city();
     return selected && !options.some((option) => option.key === selected)
       ? [...options, { key: selected, label: selected }]
       : options;

@@ -1,4 +1,4 @@
-import { searchMatcher } from '../text-search';
+import { foldText, searchMatcher } from '../text-search';
 
 /**
  * The table of every Салон, of every Незалежний майстер and of every Клієнт is the same table: the
@@ -45,7 +45,7 @@ export type ProfileTableState<Sort extends string> = {
   q: string;
   /** `null` is the everyday view: every profile except Видалені, which only an explicit filter shows. */
   status: ProfileStatusFilter | null;
-  /** A `cityKeyOf` value: the CUATM code, so one locality spelled two ways is still one filter. */
+  /** The key of a `CityOption`, or a name as an older link spells it, which `cityKeyIn` reads. */
   city: string | null;
   sort: Sort;
   dir: 'asc' | 'desc';
@@ -95,27 +95,92 @@ export function toProfileQueryParams<Sort extends string>(
   return Object.fromEntries(entries);
 }
 
-/** Profiles older than the city directory carry a name but no code; the name is then the key. */
-export const cityKeyOf = (item: Pick<ProfileRow, 'city' | 'cityCode'>): string =>
-  item.cityCode || item.city || '';
+type CityFields = Pick<ProfileRow, 'city' | 'cityCode'>;
+
+/** The cities of one list, each of them one entry of the filter. */
+type Cities = {
+  /** The label of each entry, by its key: the CUATM code, or the name where there is no code. */
+  labels: ReadonlyMap<string, string>;
+  /** The key of the row's entry; empty for a row without a city. */
+  keyOf: (item: CityFields) => string;
+  /** The key of the entry an address names; what names none of them comes back as it is. */
+  find: (city: string) => string;
+};
+
+/**
+ * Profiles older than the city directory carry a name typed by hand and no code, so a name is
+ * compared folded. Such a row belongs to the coded city of its name only when the list has exactly
+ * one: namesakes are different places (one Codru is in Chișinău, another in Telenești), and the
+ * name alone does not say which.
+ */
+function citiesOf(items: readonly CityFields[]): Cities {
+  const labels = new Map<string, string>();
+  const codesByName = new Map<string, Set<string>>();
+  const spellingsByName = new Map<string, string[]>();
+  for (const { city = '', cityCode } of items) {
+    const name = foldText(city);
+    if (cityCode) {
+      if (!labels.has(cityCode)) {
+        labels.set(cityCode, city || cityCode);
+      }
+      codesByName.set(name, (codesByName.get(name) ?? new Set()).add(cityCode));
+    } else {
+      const spellings = spellingsByName.get(name) ?? [];
+      spellings.push(city);
+      spellingsByName.set(name, spellings);
+    }
+  }
+  // A row that names no city is in none.
+  codesByName.delete('');
+  spellingsByName.delete('');
+
+  const keyByName = new Map<string, string>();
+  for (const [name, codes] of codesByName) {
+    if (codes.size === 1) {
+      keyByName.set(name, [...codes][0]);
+    }
+  }
+  for (const [name, spellings] of spellingsByName) {
+    if (!keyByName.has(name)) {
+      const spelling = mostFrequent(spellings);
+      keyByName.set(name, spelling);
+      labels.set(spelling, spelling);
+    }
+  }
+
+  return {
+    labels,
+    keyOf: ({ city = '', cityCode }) => cityCode || keyByName.get(foldText(city)) || '',
+    find: (city) => (labels.has(city) ? city : (keyByName.get(foldText(city)) ?? city)),
+  };
+}
+
+/** The first of them on a tie. */
+function mostFrequent(values: readonly string[]): string {
+  const counts = new Map<string, number>();
+  for (const value of values) {
+    counts.set(value, (counts.get(value) ?? 0) + 1);
+  }
+  return [...counts].reduce((best, next) => (next[1] > best[1] ? next : best))[0];
+}
 
 export type CityOption = { key: string; label: string };
 
-/** One option per locality present in the list, labelled by name and ordered for the locale. */
-export function cityOptionsOf(
-  items: readonly Pick<ProfileRow, 'city' | 'cityCode'>[],
-  locale: string,
-): CityOption[] {
-  const labels = new Map<string, string>();
-  for (const item of items) {
-    const key = cityKeyOf(item);
-    if (key && !labels.has(key)) {
-      labels.set(key, item.city || key);
-    }
-  }
+/** One option per city present in the list, labelled by name and ordered for the locale. */
+export function cityOptionsOf(items: readonly CityFields[], locale: string): CityOption[] {
   const collator = new Intl.Collator(locale);
-  return [...labels].map(([key, label]) => ({ key, label })).sort((a, b) => collator.compare(a.label, b.label));
+  return [...citiesOf(items).labels]
+    .map(([key, label]) => ({ key, label }))
+    .sort((a, b) => collator.compare(a.label, b.label));
 }
+
+/**
+ * The key of the option that a city from the address opens. A link keeps the spelling it was saved
+ * with, also after its rows have joined the entry of another. A name that no city of the list bears,
+ * or that only coded namesakes share, stays as it is.
+ */
+export const cityKeyIn = (items: readonly CityFields[], city: string): string =>
+  citiesOf(items).find(city);
 
 export type ProfileTableView<Row> = {
   rows: Row[];
@@ -142,10 +207,11 @@ export function applyProfileTableState<Row extends ProfileRow, Sort extends keyo
 ): ProfileTableView<Row> {
   const matchesSearch = searchMatcher(state.q);
   const matchesStatus = statusMatcher(state.status);
+  const matchesCity = cityMatcher(items, state.city);
   const filtered = items.filter(
     (item) =>
       matchesStatus(item.status) &&
-      (state.city === null || cityKeyOf(item) === state.city) &&
+      matchesCity(item) &&
       [item.name, item.email, item.phone].some(matchesSearch),
   );
 
@@ -168,6 +234,18 @@ function statusMatcher(filter: ProfileStatusFilter | null): (status: ProfileStat
     return () => true;
   }
   return (status) => status === filter;
+}
+
+function cityMatcher(
+  items: readonly CityFields[],
+  city: string | null,
+): (item: CityFields) => boolean {
+  if (city === null) {
+    return () => true;
+  }
+  const { keyOf, find } = citiesOf(items);
+  const key = find(city);
+  return (item) => keyOf(item) === key;
 }
 
 function comparator<Row extends ProfileRow, Sort extends keyof Row & string>(

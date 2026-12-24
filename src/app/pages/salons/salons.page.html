@@ -53,7 +53,7 @@
     [filter]="true"
     [placeholder]="'salons.filter.city' | t"
     [ariaLabel]="'salons.filter.city' | t"
-    [ngModel]="state().city"
+    [ngModel]="city()"
     (ngModelChange)="onCity($event)"
   />
   @if (loaded()) {
