@@ -7,9 +7,10 @@ import { Toast } from 'primeng/toast';
   imports: [RouterOutlet, Toast],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block h-full' },
+  // Bottom right: «Вийти» and the buttons of every page heading stand at the top right.
   template: `
     <p-toast
-      position="top-right"
+      position="bottom-right"
       data-testid="toast"
       [pt]="{ closeButton: { autofocus: false } }"
     />

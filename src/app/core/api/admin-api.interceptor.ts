@@ -16,6 +16,7 @@ import { I18nService } from '../../i18n/i18n.service';
 import { AuthService } from '../auth/auth.service';
 import { SessionExpiry } from '../auth/session-expiry';
 import { ApiError, NETWORK_ERROR_CODE } from './api-error';
+import { REFUSAL_LIFE_MS, ToldRefusals } from './told-refusals';
 
 /**
  * Error codes the caller words itself, so the interceptor must not also raise a toast for them.
@@ -66,7 +67,7 @@ export function refusalMessage(i18n: I18nService, code: string): ToastMessageOpt
     severity: 'error',
     summary: i18n.t('error.title'),
     detail: i18n.errorMessage(code),
-    life: 8000,
+    life: REFUSAL_LIFE_MS,
   };
 }
 
@@ -75,6 +76,9 @@ export function refusalMessage(i18n: I18nService, code: string): ToastMessageOpt
  * `{ success, data }` envelope comes off, and a refusal becomes an `ApiError` shown as a toast worded by its
  * `error.code`. A 401 gets one forced token refresh and one retry; if that fails too the session
  * is over, and the login screen — not a toast — is the feedback.
+ *
+ * A failed read whose code was told moments ago adds no second toast (`ToldRefusals`). The answer
+ * to an action is told every time: nothing else says that the action was refused.
  */
 export const adminApiInterceptor: HttpInterceptorFn = (req, next) => {
   if (!req.url.startsWith(`${environment.adminApiUrl}/`)) {
@@ -85,6 +89,7 @@ export const adminApiInterceptor: HttpInterceptorFn = (req, next) => {
   const sessionExpiry = inject(SessionExpiry);
   const i18n = inject(I18nService);
   const messages = inject(MessageService);
+  const refusals = inject(ToldRefusals);
 
   const expireSession = (): Observable<never> =>
     from(sessionExpiry.expire()).pipe(switchMap(() => throwError(sessionExpiredError)));
@@ -108,7 +113,9 @@ export const adminApiInterceptor: HttpInterceptorFn = (req, next) => {
       }
       const apiError = error instanceof ApiError ? error : toApiError(error);
       const silent = apiError.status === UNAUTHORIZED || req.context.get(SILENT_ERROR_CODES).includes(apiError.code);
-      if (!silent) {
+      const repeated = req.method === 'GET' && refusals.toldRecently(apiError.code);
+      if (!silent && !repeated) {
+        refusals.record(apiError.code);
         messages.add(refusalMessage(i18n, apiError.code));
       }
       return throwError(() => apiError);

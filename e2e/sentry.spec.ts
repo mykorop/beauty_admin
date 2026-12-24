@@ -42,11 +42,6 @@ const goesToCognito = (request: Request): boolean =>
   new URL(request.url()).host.startsWith('cognito-idp.');
 const isEnvelope = (request: Request): boolean => /\/api\/\d+\/envelope\//.test(request.url());
 
-/** «Оновити» on the dashboard, by keyboard: the toasts of earlier refusals lie over the button. */
-async function refreshDashboard(page: Page): Promise<void> {
-  await page.getByTestId('dashboard-refresh').getByRole('button').press('Enter');
-}
-
 /** An error of the page itself: its event carries everything the admin did since the page loaded. */
 async function throwInPage(page: Page, message: string): Promise<void> {
   await page.evaluate((text) => {
@@ -101,7 +96,7 @@ test.describe('with a DSN', () => {
     await expect(page.getByTestId('toast')).toContainText('Не знайдено.');
     await expect.poll(() => ingest.transactions).toContain('/login/');
 
-    await refreshDashboard(page);
+    await page.getByTestId('dashboard-refresh').click();
     // The 404 came first: had it been reported, its event would stand here before the 500's.
     await expect
       .poll(() => ingest.events.map(exceptionOf))
@@ -114,7 +109,7 @@ test.describe('with a DSN', () => {
     );
 
     await page.route(BASIC_STATS, (route) => route.abort('internetdisconnected'));
-    await refreshDashboard(page);
+    await page.getByTestId('dashboard-refresh').click();
     await expect
       .poll(() => ingest.events.map(exceptionOf))
       .toEqual(['ApiError: Internal server error', 'ApiError: Network error']);
@@ -183,7 +178,7 @@ test.describe('with a DSN', () => {
     await expect.poll(() => ingest.transactions).toContain('/login/');
     expect(ingest.events).toEqual([]);
 
-    await refreshDashboard(page);
+    await page.getByTestId('dashboard-refresh').click();
     await expect
       .poll(() => ingest.events.map(exceptionOf))
       .toEqual([expect.stringMatching(/^TypeError: .*'total'/)]);

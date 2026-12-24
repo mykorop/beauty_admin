@@ -169,6 +169,77 @@ describe('adminApiInterceptor', () => {
     expect(messages.add).toHaveBeenCalledTimes(1);
   });
 
+  describe('refusals that repeat', () => {
+    let now: number;
+
+    beforeEach(() => {
+      now = 60_000;
+      spyOn(performance, 'now').and.callFake(() => now);
+    });
+
+    async function refuse(
+      method: 'GET' | 'PATCH',
+      code: string,
+      silent: string[] = [],
+    ): Promise<void> {
+      const context = new HttpContext().set(SILENT_ERROR_CODES, silent);
+      http.request(method, ME_URL, { context }).subscribe({ error: () => undefined });
+      await flushPromises();
+      backend
+        .expectOne(ME_URL)
+        .flush({ success: false, error: { code, message: code } }, { status: 409, statusText: '' });
+    }
+
+    it('tells two reads that failed for one reason once', async () => {
+      await refuse('GET', 'CONFLICT');
+      await refuse('GET', 'CONFLICT');
+
+      expect(messages.add).toHaveBeenCalledTimes(1);
+    });
+
+    it('tells a read that failed for another reason beside the first', async () => {
+      await refuse('GET', 'CONFLICT');
+      await refuse('GET', 'FORBIDDEN');
+
+      expect(messages.add).toHaveBeenCalledTimes(2);
+    });
+
+    it('tells an action every time, also right after a read with the same code', async () => {
+      await refuse('GET', 'CONFLICT');
+      await refuse('PATCH', 'CONFLICT');
+      expect(messages.add).toHaveBeenCalledTimes(2);
+
+      await refuse('PATCH', 'CONFLICT');
+      expect(messages.add).toHaveBeenCalledTimes(3);
+    });
+
+    it('leaves out a read whose reason an action was just refused for', async () => {
+      await refuse('PATCH', 'CONFLICT');
+      await refuse('GET', 'CONFLICT');
+
+      expect(messages.add).toHaveBeenCalledTimes(1);
+    });
+
+    it('tells a read again once the 8 s of the last toast are over', async () => {
+      await refuse('GET', 'CONFLICT');
+      now += 7_999;
+      // Left out, so it does not hold the next one back either.
+      await refuse('GET', 'CONFLICT');
+      expect(messages.add).toHaveBeenCalledTimes(1);
+
+      now += 1;
+      await refuse('GET', 'CONFLICT');
+      expect(messages.add).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not count a refusal the caller worded itself as told', async () => {
+      await refuse('GET', 'CONFLICT', ['CONFLICT']);
+      await refuse('GET', 'CONFLICT');
+
+      expect(messages.add).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('expires the session instead of sending a request without a token', async () => {
     auth.getIdToken.and.resolveTo(null);
     let error: unknown;

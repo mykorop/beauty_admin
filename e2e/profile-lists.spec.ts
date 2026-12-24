@@ -70,9 +70,6 @@ for (const list of [
       );
       await expect(total).toHaveCount(0);
 
-      // The refusal's toast lies over «Оновити» until it is closed.
-      await page.getByTestId('toast').getByRole('button', { name: 'Закрити', exact: true }).click();
-      await expect(page.locator('.p-toast-message')).toHaveCount(0);
       await page.getByTestId(`${list.testId}-refresh`).click();
       await expect(total).toHaveText('Знайдено: 2');
     });

@@ -1,4 +1,4 @@
-import { apiError, apiOk } from './fixtures/api-mock';
+import { apiError, apiOk, holdResponse } from './fixtures/api-mock';
 import {
   ADMIN,
   EMPTY_STATS,
@@ -129,6 +129,84 @@ test.describe('backend refusals', () => {
     await page.getByTestId('sidebar').getByRole('link', { name: 'Дашборд' }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
     await expect(page.getByTestId('admin-email')).toHaveText(ADMIN.email);
+  });
+});
+
+test.describe('the toast of a refusal', () => {
+  for (const width of [1440, 1280]) {
+    test(`leaves «Оновити» and «Вийти» free to press at ${width}px`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/stats/basic': EMPTY_STATS,
+        'GET /admin/stats/detailed': NO_DETAILED_STATS,
+      });
+      await signIn(page, ADMIN);
+      await expect(page.getByTestId('tile-salons-total')).toBeVisible();
+      const refresh = page.getByTestId('dashboard-refresh').getByRole('button');
+      const signOut = page.getByTestId('sign-out').getByRole('button');
+      let refused = 0;
+      await page.route('**/admin/stats/basic**', (route) => {
+        refused++;
+        return route.abort('internetdisconnected');
+      });
+
+      await refresh.click();
+      await expect(page.getByTestId('toast')).toContainText('Немає зв’язку із сервером.');
+
+      // Measured, not only pressed: a press waits for a toast in its way to go, and then lands.
+      const toast = (await page.locator('.p-toast').boundingBox())!;
+      for (const button of [refresh, signOut]) {
+        const { y, height } = (await button.boundingBox())!;
+        expect(y + height).toBeLessThan(toast.y);
+      }
+      await refresh.click();
+      await expect.poll(() => refused).toBe(2);
+      await signOut.click();
+      await expect(page).toHaveURL(/\/login$/);
+    });
+  }
+
+  test('tells reads that fail for one reason once, and again after it has gone', async ({
+    page,
+    mockBackend,
+  }) => {
+    await page.clock.install();
+    const day = holdResponse(apiError(500, 'INTERNAL_SERVER_ERROR'));
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/stats/basic': EMPTY_STATS,
+      'GET /admin/stats/detailed': NO_DETAILED_STATS,
+      'GET /admin/appointments/day': day.respond,
+    });
+    await signIn(page, ADMIN);
+    await expect(page.getByTestId('tile-salons-total')).toBeVisible();
+    let unanswered = 0;
+    await page.route(/\/admin\/(salons|masters|clients)(\?|$)/, async (route) => {
+      await route.abort('internetdisconnected');
+      unanswered++;
+    });
+    const messages = page.locator('.p-toast-message');
+    const noConnection = messages.filter({ hasText: 'Немає зв’язку із сервером.' });
+    const sections = page.getByTestId('sidebar');
+
+    // «Записи» asks for the day and for the three lists of its pickers at once. The day is refused
+    // last: once the page says so, it has heard of the three lists too.
+    await sections.getByRole('link', { name: 'Записи' }).click();
+    await expect.poll(() => unanswered).toBe(3);
+    await day.release();
+    await expect(page.getByTestId('appointments-day-load-failed')).toBeVisible();
+    await expect(messages.filter({ hasText: 'Помилка на сервері.' })).toHaveCount(1);
+    await expect(noConnection).toHaveCount(1);
+
+    await page.clock.fastForward(8_000);
+    await expect(messages).toHaveCount(0);
+
+    await sections.getByRole('link', { name: 'Клієнти' }).click();
+    await expect(noConnection).toHaveCount(1);
   });
 });
 
