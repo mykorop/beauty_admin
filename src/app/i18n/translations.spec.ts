@@ -35,4 +35,22 @@ describe('translation dictionaries', () => {
       expect(mismatched).toEqual([]);
     });
   }
+
+  it('ro puts no noun right after a number, since many numbers need «de» between the two', () => {
+    // «30 de zile» (30 days), as after every number that ends in 00 or 20–99, but «19 zile» and
+    // «101 zile». `t` holds one form for all of them, so the noun goes in front: «Zile: {{count}}».
+    // A new param that carries a number is added to this pattern; `length` is left out, because the
+    // cycle of a Ротація ends at 14 days.
+    const wordAfterNumber =
+      /\{\{\s*(?:count|scanned|estimated|cancelled|remaining)\s*\}\}\s+(\p{L}+)/gu;
+    // «12 din 40» (12 of 40) and «10 min»: a preposition and an abbreviation take no «de».
+    const needNoDe = ['din', 'min'];
+    const ungrammatical = Object.entries(dictionaries['ro'])
+      .filter(([, value]) =>
+        [...value.matchAll(wordAfterNumber)].some(([, word]) => !needNoDe.includes(word)),
+      )
+      .map(([key]) => key);
+
+    expect(ungrammatical).toEqual([]);
+  });
 });

@@ -66,8 +66,8 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'stats.detailed.run': 'Calculează',
   'stats.detailed.never':
     'Statistica detaliată nu a fost calculată încă. „Calculează” citește întregul tabel cu datele reale — poate dura câteva minute.',
-  'stats.detailed.progress': 'Citite {{scanned}} din ≈ {{estimated}} rânduri ale tabelului…',
-  'stats.detailed.progressCount': 'Citite {{scanned}} rânduri ale tabelului…',
+  'stats.detailed.progress': 'Rânduri citite din tabel: {{scanned}} din ≈ {{estimated}}…',
+  'stats.detailed.progressCount': 'Rânduri citite din tabel: {{scanned}}…',
   'stats.detailed.builtAt': 'Construită la {{time}}',
   'stats.detailed.rates': 'Curs valutar din {{date}}',
   'stats.detailed.ratesDefault': 'Curs valutar implicit: nu există un curs salvat',
@@ -235,7 +235,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'salon.field.locationLongitude': 'Longitudine',
   'salon.field.locationAccuracy': 'Precizia coordonatelor',
   'salon.value.minutes': '{{count}} min',
-  'salon.value.days': '{{count}} zile',
+  'salon.value.days': 'Zile: {{count}}',
   'salon.value.reviews': 'recenzii: {{count}}',
   'salon.datesInVenueZone': 'Data și ora sunt afișate în fusul orar al localului ({{timezone}}).',
   'salon.edit.open': 'Editează',
@@ -1206,9 +1206,8 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'platformAppointments.day.rerun': 'Adună din nou',
   'platformAppointments.day.never': 'Programările acestei zile nu au fost adunate încă.',
   'platformAppointments.day.builtAt': 'Adunate la {{time}}',
-  'platformAppointments.day.progress':
-    'Citite {{scanned}} din ≈ {{estimated}} rânduri ale tabelului…',
-  'platformAppointments.day.progressCount': 'Citite {{scanned}} rânduri ale tabelului…',
+  'platformAppointments.day.progress': 'Rânduri citite din tabel: {{scanned}} din ≈ {{estimated}}…',
+  'platformAppointments.day.progressCount': 'Rânduri citite din tabel: {{scanned}}…',
   'platformAppointments.day.failed.TIMED_OUT':
     'Ultima adunare nu s-a încadrat în 15 minute. Încercați din nou.',
   'platformAppointments.day.failed.FAILED': 'Ultima adunare a eșuat. Încercați din nou.',
