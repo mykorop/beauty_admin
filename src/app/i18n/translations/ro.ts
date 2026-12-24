@@ -439,6 +439,8 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'salonMaster.notFound': 'Acest Maestru nu este în Lista maeștrilor acestui Salon.',
   'salonMaster.salonDeletedBanner':
     'Salonul este șters — datele Maestrului salonului sunt doar pentru vizualizare; el poate fi doar exclus din Lista maeștrilor.',
+  'salonMaster.salonDeletedBannerNoRemoval':
+    'Salonul este șters — datele Maestrului salonului sunt doar pentru vizualizare.',
   'salonMaster.edit.statusHint':
     'Starea legăturii nu se schimbă aici: colaborarea începe cu o Invitație și se încheie cu excluderea din Lista maeștrilor.',
   'salonMaster.remove.open': 'Exclude din Lista maeștrilor',

@@ -17,6 +17,13 @@ import { salonScope } from '../salon-card/salon-card';
 export type SalonMasterIds = { salonId: string; masterId: string };
 
 /**
+ * Whether he can be taken off the Ростер. The backend refuses the others as well: the
+ * Власник-майстер with `OWNER_MASTER_PROTECTED`, an ended collaboration with `NOT_FOUND`.
+ */
+export const canRemoveFromRoster = (master: Pick<SalonMaster, 'isOwner' | 'status'>): boolean =>
+  !master.isOwner && master.status !== 'INACTIVE';
+
+/**
  * How a Майстер салону's card reads and describes him — always inside his Салон: opened from the
  * Ростер and leading back to it. The Салон is read with him, and both land or the card fails: its
  * clock dates the card, and a Видалений Салон makes the card read-only.
@@ -48,7 +55,7 @@ export class SalonMasterCardAdapter implements CardAdapter<SalonMasterIds, Salon
       active: profile.status === 'ACTIVE',
       owner: profile.isOwner,
       context: { kind: 'salon', salonId: context.salonId, name: context.name },
-      deleted: context.status === 'deleted' ? { at: null } : null,
+      deleted: context.status === 'deleted' ? this.inDeletedSalon(profile) : null,
       blocked: null,
     };
   }
@@ -76,6 +83,13 @@ export class SalonMasterCardAdapter implements CardAdapter<SalonMasterIds, Salon
       // What he did; his Салон's Місце is the Салон card's to show.
       activity: { subjects: [{ kind: 'account', id: profile.masterId }], owner: null },
     };
+  }
+
+  /** The card's own banner offers the removal, so a Майстер who cannot be removed gets another. */
+  private inDeletedSalon(master: SalonMaster): CardHeader['deleted'] {
+    return canRemoveFromRoster(master)
+      ? { at: null }
+      : { at: null, bannerKey: 'salonMaster.salonDeletedBannerNoRemoval' };
   }
 }
 

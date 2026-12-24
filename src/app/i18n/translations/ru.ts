@@ -435,6 +435,8 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'salonMaster.notFound': 'Такого Мастера в Списке мастеров этого Салона нет.',
   'salonMaster.salonDeletedBanner':
     'Салон удалён — данные Мастера салона доступны только для просмотра; его можно только исключить из Списка мастеров.',
+  'salonMaster.salonDeletedBannerNoRemoval':
+    'Салон удалён — данные Мастера салона доступны только для просмотра.',
   'salonMaster.edit.statusHint':
     'Статус линка здесь не меняется: сотрудничество начинается с Инвайта и заканчивается исключением из Списка мастеров.',
   'salonMaster.remove.open': 'Исключить из Списка мастеров',

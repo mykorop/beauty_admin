@@ -124,9 +124,9 @@ const TAB_MATCH: IsActiveMatchOptions = {
         data-testid="card-deleted-banner"
       >
         {{
-          deleted.at
-            ? (kind().copy.deletedBanner | t: { date: dates.dateTime(deleted.at) })
-            : (kind().copy.deletedBannerNoDate | t)
+          deleted.bannerKey ??
+            (deleted.at ? kind().copy.deletedBanner : kind().copy.deletedBannerNoDate)
+            | t: { date: dates.dateTime(deleted.at) }
         }}
       </p-message>
     }

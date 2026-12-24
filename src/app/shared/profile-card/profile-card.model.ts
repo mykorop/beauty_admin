@@ -33,8 +33,11 @@ export type CardHeader = {
   /** A Власник-майстер: always on the Ростер, never removable from it. */
   owner: boolean;
   context: CardContext | null;
-  /** Read-only for good: the profile is Видалений — or, for a Майстер салону, his Салон is. */
-  deleted: { at: string | null } | null;
+  /**
+   * Read-only for good: the profile is Видалений — or, for a Майстер салону, his Салон is.
+   * `bannerKey` words the banner where the kind's own copy would be untrue of this profile.
+   */
+  deleted: { at: string | null; bannerKey?: TranslationKey } | null;
   blocked: { at: string | null; reason: string | null } | null;
 };
 

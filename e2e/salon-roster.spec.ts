@@ -1,5 +1,5 @@
 import { apiError, apiOk } from './fixtures/api-mock';
-import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { ADMIN, expect, LANGUAGES, signIn, test } from './fixtures/app.fixture';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 const MASTER_PATH = '/admin/salons/s1/masters/m2';
@@ -64,6 +64,25 @@ const OWNER = master({
   reviewCount: 0,
   rating: 0,
 });
+
+/** The banner on a Майстер's card in a Видалений Салон: with a removal to offer, and without. */
+const DELETED_SALON_BANNERS = {
+  uk: {
+    removable:
+      'Салон видалено — дані Майстра салону доступні лише для перегляду; його можна тільки вилучити зі Списку майстрів.',
+    readOnly: 'Салон видалено — дані Майстра салону доступні лише для перегляду.',
+  },
+  ru: {
+    removable:
+      'Салон удалён — данные Мастера салона доступны только для просмотра; его можно только исключить из Списка мастеров.',
+    readOnly: 'Салон удалён — данные Мастера салона доступны только для просмотра.',
+  },
+  ro: {
+    removable:
+      'Salonul este șters — datele Maestrului salonului sunt doar pentru vizualizare; el poate fi doar exclus din Lista maeștrilor.',
+    readOnly: 'Salonul este șters — datele Maestrului salonului sunt doar pentru vizualizare.',
+  },
+} as const;
 
 const invite = (overrides: Record<string, unknown> = {}) => ({
   inviteId: 'i1',
@@ -377,13 +396,57 @@ test.describe('removal from the Ростер', () => {
     });
     await signIn(page, ADMIN, '/salons/s1/masters/m2/profile');
 
+    const banner = page.getByTestId('card-deleted-banner');
+    await expect(banner).toHaveText(DELETED_SALON_BANNERS.uk.removable);
+    await expect(page.getByTestId('master-remove')).toBeVisible();
     await expect(page.getByTestId('master-edit')).toHaveCount(0);
     await page.getByTestId('master-remove').click();
     await page.getByTestId('reason-input').fill('Stranded in a deleted salon');
     await page.getByTestId('reason-confirm').click();
 
     await expect(page.getByTestId('card-status')).toHaveText('Співпрацю завершено');
+    await expect(page.getByTestId('master-remove')).toHaveCount(0);
+    // The collaboration has ended, so the banner has no removal left to offer.
+    await expect(banner).toHaveText(DELETED_SALON_BANNERS.uk.readOnly);
   });
+
+  for (const { code, name } of LANGUAGES) {
+    test(`the banner of a Видалений salon offers the removal only where there is one, in ${name}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const { removable, readOnly } = DELETED_SALON_BANNERS[code];
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/salons/s1': apiOk(
+          salon({ status: 'deleted', deletedAt: '2026-08-01T12:00:00.000Z' }),
+        ),
+        'GET /admin/salons/s1/appointments/upcoming-count': apiOk({ count: 0 }),
+        'GET /admin/salons/s1/masters': apiOk({ items: [] }),
+        'GET /admin/salons/s1/masters/s1': apiOk(OWNER),
+        [`GET ${MASTER_PATH}`]: apiOk(master()),
+        'GET /admin/salons/s1/masters/m3': apiOk(master({ masterId: 'm3', status: 'INACTIVE' })),
+      });
+      await page.addInitScript(
+        (language) => localStorage.setItem('bookme.admin.language', language),
+        code,
+      );
+      await signIn(page, ADMIN, '/salons/s1/roster');
+      // Signed in for good: the session is kept, and the cards below open by their addresses.
+      await expect(page.getByTestId('card-title')).toBeVisible();
+
+      for (const { masterId, banner, buttons } of [
+        { masterId: 's1', banner: readOnly, buttons: 0 },
+        { masterId: 'm3', banner: readOnly, buttons: 0 },
+        { masterId: 'm2', banner: removable, buttons: 1 },
+      ]) {
+        await page.goto(`/salons/s1/masters/${masterId}/profile`);
+        await expect(page.getByTestId('field-commission')).toBeVisible();
+        await expect(page.getByTestId('card-deleted-banner')).toHaveText(banner);
+        await expect(page.getByTestId('master-remove')).toHaveCount(buttons);
+      }
+    });
+  }
 
   test('keeps the dialog and the reason when the backend refuses', async ({
     page,

@@ -11,7 +11,7 @@ import { formatRating } from '../../shared/rating';
 import { reasonAction } from '../../shared/reason-dialog/reason-action';
 import { ReasonDialog } from '../../shared/reason-dialog/reason-dialog';
 import { specializationLabel } from '../../shared/specialization';
-import { SALON_MASTER_CARD } from './salon-master-card';
+import { canRemoveFromRoster, SALON_MASTER_CARD } from './salon-master-card';
 import { SalonMasterForm } from './salon-master.form';
 
 /**
@@ -136,11 +136,7 @@ export class SalonMasterProfileTab {
     toast: 'salonMaster.remove.done',
   });
 
-  /** The backend refuses both as well: `OWNER_MASTER_PROTECTED`, and `NOT_FOUND` for an ended link. */
-  protected readonly canRemove = computed(() => {
-    const master = this.profile();
-    return !master.isOwner && master.status !== 'INACTIVE';
-  });
+  protected readonly canRemove = computed(() => canRemoveFromRoster(this.profile()));
 
   /**
    * Видимість: his Салон's while he is on its Ростер — read from the Салон's card, shown and never
