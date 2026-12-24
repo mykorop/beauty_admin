@@ -260,6 +260,9 @@ body {
     overflow-wrap: anywhere;
   }
   .shell-workspace {
+    /* Holds the `sr-only` texts, which are placed absolutely: without it they stretch the document,
+       and the whole panel scrolls away. */
+    position: relative;
     min-width: 0;
     min-height: 0;
     overflow: auto;

@@ -776,3 +776,131 @@ test.describe('Детальна статистика: топи, якість, «
     await expect(page.getByTestId('attention-filters')).toContainText('Без послуг · 0');
   });
 });
+
+test.describe('Детальна статистика: what scrolls', () => {
+  /** The five charts, each of which can be shown as a table. */
+  const CHARTS = [
+    'chart-growth-salons',
+    'chart-growth-masters',
+    'chart-growth-clients',
+    'chart-appointments',
+    'chart-value',
+  ];
+
+  const openResult = async (
+    page: Page,
+    mockBackend: (account: typeof ADMIN, routes: MockRoutes) => Promise<unknown>,
+  ) => {
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/stats/basic': EMPTY_STATS,
+      'GET /admin/stats/detailed': detailed({
+        run: run({ status: 'succeeded' }),
+        result: result(),
+      }),
+    });
+    await signIn(page, ADMIN);
+    await expect(page.getByTestId('detailed-stats-tops')).toBeVisible();
+  };
+
+  const openTables = async (page: Page) => {
+    for (const chart of CHARTS) {
+      await page.getByTestId(`${chart}-table-toggle`).click();
+      await expect(page.getByTestId(`${chart}-table`)).toBeVisible();
+    }
+  };
+
+  const headerTop = (page: Page) =>
+    page.getByRole('banner').evaluate((header) => header.getBoundingClientRect().top);
+
+  /** Turns the wheel at a point of the window: `hover()` would first scroll its target into view. */
+  const turnWheel = async (page: Page, [x, y]: readonly [number, number], by: number) => {
+    await page.mouse.move(x, y);
+    await page.mouse.wheel(0, by);
+  };
+
+  for (const { width, height } of [
+    { width: 1440, height: 900 },
+    { width: 1024, height: 768 },
+  ]) {
+    test(`from 1024 px only the content scrolls, ${width}x${height}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await openResult(page, mockBackend);
+
+      const overHeader = [width / 2, 20] as const;
+      const overSidebar = [20, height / 2] as const;
+      // The left margin of the content: a chart table under the pointer would take the turn itself.
+      const overContent = [250, height / 2] as const;
+      const main = page.locator('main');
+      /** Turns the wheel over the content and waits until it stands where the turn takes it. */
+      const moveContent = async (by: number) => {
+        const target = await main.evaluate(
+          (node, by) =>
+            Math.max(0, Math.min(node.scrollTop + by, node.scrollHeight - node.clientHeight)),
+          by,
+        );
+        await turnWheel(page, overContent, by);
+        await expect
+          .poll(() => main.evaluate((node, target) => Math.abs(node.scrollTop - target), target))
+          .toBeLessThanOrEqual(1);
+      };
+
+      // Nothing shows that a key or a turn was taken and moved nothing, so each case ends with a turn
+      // the content does take: by then the ones before it are done.
+      await page.keyboard.press('End');
+      await moveContent(300);
+      expect(await headerTop(page), 'End on a page just opened').toBe(0);
+
+      await turnWheel(page, overHeader, 300);
+      await turnWheel(page, overSidebar, 300);
+      await moveContent(300);
+      expect(await headerTop(page), 'the wheel over the header and the sidebar').toBe(0);
+
+      await openTables(page);
+      expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBe(
+        0,
+      );
+
+      await moveContent(100_000);
+      // Off the content and back: while the pointer rests, the browser keeps sending the turns to the
+      // scroller of the first one, even at its end.
+      await turnWheel(page, overHeader, 300);
+      await turnWheel(page, overContent, 1000);
+      await moveContent(-300);
+      expect(await headerTop(page), 'the wheel past the end of the content').toBe(0);
+    });
+  }
+
+  test('below 1024 px the page scrolls as one', async ({ page, mockBackend }) => {
+    await page.setViewportSize({ width: 1023, height: 768 });
+    await openResult(page, mockBackend);
+
+    const before = await headerTop(page);
+
+    // The left margin of the content.
+    await turnWheel(page, [8, 600], 300);
+
+    await expect.poll(() => headerTop(page)).toBeCloseTo(before - 300, 0);
+    expect(await page.locator('main').evaluate((main) => main.scrollTop)).toBe(0);
+  });
+
+  test('the texts hidden from sight still name the tables for a screen reader', async ({
+    page,
+    mockBackend,
+  }) => {
+    await openResult(page, mockBackend);
+    await page.getByTestId('chart-value-table-toggle').click();
+
+    await expect(page.getByTestId('top-salons').getByRole('columnheader')).toHaveText([
+      '#',
+      'Салони',
+      'Записів',
+    ]);
+    await expect(
+      page.getByTestId('chart-value').getByRole('table', { name: 'Вартість Записів' }),
+    ).toBeVisible();
+  });
+});
