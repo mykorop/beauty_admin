@@ -288,7 +288,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'schedule.calendar.cancelled': 'Отменено: {{count}}',
   'rotation.title': 'Ротация',
   'rotation.none': 'Ротации нет — Мастер работает по обычной неделе.',
-  'rotation.summary': 'Цикл {{length}} дн., рабочие дни цикла: {{days}}. Отсчёт от {{date}}.',
+  'rotation.summary': 'Цикл {{length}} дн., рабочие дни цикла: {{days}}. Отсчёт от {{date}}',
   'rotation.set': 'Задать',
   'rotation.change': 'Изменить',
   'rotation.remove': 'Убрать Ротацию',

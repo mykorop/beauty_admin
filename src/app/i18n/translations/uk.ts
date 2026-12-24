@@ -285,7 +285,7 @@ export const UK_TRANSLATIONS = {
   'schedule.calendar.cancelled': 'Скасовано: {{count}}',
   'rotation.title': 'Ротація',
   'rotation.none': 'Ротації немає — Майстер працює за звичайним тижнем.',
-  'rotation.summary': 'Цикл {{length}} дн., робочі дні циклу: {{days}}. Відлік від {{date}}.',
+  'rotation.summary': 'Цикл {{length}} дн., робочі дні циклу: {{days}}. Відлік від {{date}}',
   'rotation.set': 'Задати',
   'rotation.change': 'Змінити',
   'rotation.remove': 'Прибрати Ротацію',

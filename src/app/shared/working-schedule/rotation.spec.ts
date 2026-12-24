@@ -1,4 +1,8 @@
+import { provideZonelessChangeDetection } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { I18nService, LANGUAGE_STORAGE_KEY } from '../../i18n/i18n.service';
 import { buildRotation, toRotationForm } from './rotation';
+import { formatCalendarDate } from './time-off';
 
 describe('Ротація form', () => {
   it('opens a master without a Ротація on «2 через 2» counted from today', () => {
@@ -47,6 +51,34 @@ describe('Ротація form', () => {
   ].forEach(([label, value]) => {
     it(`builds nothing from ${label as string}`, () => {
       expect(buildRotation(value as typeof valid)).toBeNull();
+    });
+  });
+});
+
+describe('Ротація sentence', () => {
+  afterEach(() => localStorage.removeItem(LANGUAGE_STORAGE_KEY));
+
+  // The date brings its own full stop in uk and ru («р.», «г.»), and none in ro.
+  (
+    [
+      ['uk', 'Цикл 4 дн., робочі дні циклу: 1, 2. Відлік від 27 груд. 2026 р.'],
+      ['ru', 'Цикл 4 дн., рабочие дни цикла: 1, 2. Отсчёт от 27 дек. 2026 г.'],
+      ['ro', 'Ciclu de 4 zile, zile lucrătoare ale ciclului: 1, 2. Numărat de la 27 dec. 2026.'],
+    ] as const
+  ).forEach(([language, sentence]) => {
+    it(`ends with one full stop in ${language}`, () => {
+      TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] });
+      const i18n = TestBed.inject(I18nService);
+      i18n.setLanguage(language);
+
+      const worded = i18n.t('rotation.summary', {
+        length: 4,
+        days: '1, 2',
+        date: formatCalendarDate('2026-12-27', i18n.locale()),
+      });
+
+      // `Intl` may join the year and its «р.» with a no-break space.
+      expect(worded.replace(/\s/g, ' ')).toBe(sentence);
     });
   });
 });
