@@ -73,7 +73,7 @@ const TOOLTIP_WIDTH = 240;
         {{ 'chart.empty' | t }}
       </p>
     } @else if (showTable()) {
-      <div class="max-h-80 overflow-auto rounded border border-divider">
+      <div class="scroll-cue max-h-80 overflow-auto rounded border border-divider">
         <table
           class="w-full text-left text-xs tabular-nums"
           [attr.data-testid]="testId() + '-table'"

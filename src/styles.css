@@ -10,6 +10,7 @@
 @import './schedules.css';
 @import './appointments.css';
 @import './moderation.css';
+@import './scroll-cue.css';
 
 @theme inline {
   --color-canvas: var(--bm-bg);

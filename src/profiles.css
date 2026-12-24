@@ -90,6 +90,7 @@
   .reason-dialog .p-button-label {
     white-space: normal;
   }
+  /* Holds one element: scroll-cue.css lays the shade of a cut table over it. */
   .profile-table-scroll {
     max-width: 100%;
     overflow-x: auto;

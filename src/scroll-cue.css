@@ -1,0 +1,45 @@
+/* A region wider than its frame shades its right edge while there is more to scroll to: overlay
+   scroll bars say nothing until one scrolls. The shade is a layer of its own over the content, for
+   rows paint over a shadow of the region itself, and a mask would cut the region's focus ring.
+   Without overflow the timeline is inactive and the shade stays transparent; a browser without
+   scroll-driven animations never shows it. A new region joins by the class `scroll-cue`; its
+   content is one element. */
+@layer components {
+  @supports (animation-timeline: scroll()) {
+    .profile-table-scroll,
+    .profile-table .p-datatable-table-container,
+    .audit-changes-scroll,
+    .scroll-cue {
+      display: grid;
+      /* As wide as the content: a sticky layer stops at the end of its cell. */
+      grid-template-columns: minmax(min-content, 1fr);
+
+      > *,
+      &::after {
+        grid-area: 1 / 1;
+      }
+      &::after {
+        content: '';
+        position: sticky;
+        right: 0;
+        justify-self: end;
+        width: 3rem;
+        background: linear-gradient(to right, transparent, #000b);
+        pointer-events: none;
+        opacity: 0;
+        animation: scroll-cue linear both;
+        animation-timeline: scroll(inline);
+        /* Whole at the start, however little is cut, and gone by the end. */
+        animation-range: max(0%, 100% - 3rem) 100%;
+      }
+    }
+  }
+  @keyframes scroll-cue {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+}
