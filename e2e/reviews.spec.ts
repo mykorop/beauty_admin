@@ -110,6 +110,35 @@ test.describe('стрічка модерації відгуків', () => {
     await expect(page.getByTestId('reviews-table')).toHaveCount(0);
   });
 
+  test('says in everyday words that відгуки are shown for one profile at a time', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons': SALONS,
+      'GET /admin/masters': MASTERS,
+    });
+    await signIn(page, ADMIN, '/reviews');
+    const hint = page.getByTestId('reviews-scope-hint');
+
+    await expect(hint).toContainText('оберіть Салон або Незалежного майстра');
+    await expect(hint).toContainText('Списку всіх відгуків платформи немає.');
+    await expect(hint).not.toContainText(/таблиц|індекс|scan/i);
+
+    await page.getByTestId('language-switcher').click();
+    await page.getByRole('option', { name: 'Русский' }).click();
+    await expect(hint).toContainText('выберите Салон или Независимого мастера');
+    await expect(hint).toContainText('Списка всех отзывов платформы нет.');
+    await expect(hint).not.toContainText(/таблиц|индекс|scan/i);
+
+    await page.getByTestId('language-switcher').click();
+    await page.getByRole('option', { name: 'Română' }).click();
+    await expect(hint).toContainText('alegeți un Salon sau un Maestru independent');
+    await expect(hint).toContainText('Nu există o listă a tuturor recenziilor platformei.');
+    await expect(hint).not.toContainText(/tabel|index|scan/i);
+  });
+
   test('reads the chosen Салон, on the platform’s clock, and keeps it in the address', async ({
     page,
     mockBackend,

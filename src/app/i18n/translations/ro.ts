@@ -843,7 +843,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'block.upcomingCancel': 'Anulează-le printr-o acțiune separată',
 
   'reviews.scope.hint':
-    'Fluxul de recenzii se citește pentru un singur profil: alegeți un Salon sau un Maestru independent. Nu există o vedere „toate recenziile platformei” — tabelul nu are un index după timp pentru recenzii, iar Scan este interzis pe această cale.',
+    'Fluxul de recenzii se citește pentru un singur profil: alegeți un Salon sau un Maestru independent. Nu există o listă a tuturor recenziilor platformei.',
   'reviews.scope.salon': 'Salon',
   'reviews.scope.salonPlaceholder': 'Alegeți un Salon',
   'reviews.scope.master': 'Maestru independent',
