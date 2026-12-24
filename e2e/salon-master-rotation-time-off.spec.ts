@@ -333,9 +333,11 @@ test.describe('salon master Відсутності', () => {
     await expect(page.getByTestId('time-off-empty')).toBeVisible();
     await page.getByTestId('time-off-add').click();
     await expect(page.getByTestId('time-off-save')).toBeDisabled();
+    // Only choices that differ in effect: a Заблокований проміжок would close whole days like the first.
+    await expect(page.getByTestId('time-off-form').getByRole('radio')).toHaveCount(2);
     await expect(page.getByLabel('Вихідний або відпустка')).toBeChecked();
+    await expect(page.getByLabel('Особливі години')).not.toBeChecked();
 
-    await page.getByTestId('time-off-type-BLOCKED').check();
     await page.getByTestId('time-off-from').fill(day(9));
     await page.getByTestId('time-off-to').fill(day(8));
     await expect(page.getByTestId('time-off-issue')).toHaveText('Початок періоду має бути не пізніше за кінець.');
@@ -350,15 +352,15 @@ test.describe('salon master Відсутності', () => {
     // The reason of the Відсутність travels with it; the top-level one is the Журнал's.
     expect(mock.bodies[TIME_OFF]).toEqual([
       {
-        timeOff: { type: 'BLOCKED', fromDate: day(9), toDate: day(10), reason: 'Training' },
+        timeOff: { type: 'DAY_OFF', fromDate: day(9), toDate: day(10), reason: 'Training' },
         reason: 'Owner asked by phone',
       },
     ]);
     await expect(page.getByTestId('time-off-row')).toHaveCount(1);
-    await expect(row(page, 0).getByTestId('time-off-type')).toHaveText('Заблокований проміжок');
+    await expect(row(page, 0).getByTestId('time-off-type')).toHaveText('Відпустка');
     await expect(row(page, 0).getByTestId('time-off-row-reason')).toHaveText('Training');
-    await expect(cell(page, 9)).toHaveAttribute('data-status', 'BLOCKED');
-    await expect(cell(page, 10)).toHaveAttribute('data-status', 'BLOCKED');
+    await expect(cell(page, 9)).toHaveAttribute('data-status', 'DAY_OFF');
+    await expect(cell(page, 10)).toHaveAttribute('data-status', 'DAY_OFF');
     await expect(cell(page, 11)).toHaveAttribute('data-status', 'OPEN');
   });
 
@@ -505,6 +507,51 @@ test.describe('salon master Відсутності', () => {
     expect(mock.bodies[REMOVE]).toEqual([{ reason: 'Filed by mistake' }]);
     await expect(row(page, 0).getByTestId('time-off-type')).toContainText('Особливі години');
     // Both dates of the group are worked again.
+    await expect(cell(page, 8)).toHaveAttribute('data-status', 'OPEN');
+    await expect(cell(page, 9)).toHaveAttribute('data-status', 'OPEN');
+  });
+
+  test('still lists, draws and removes a Заблокований проміжок filed before the form stopped offering it', async ({
+    page,
+    mockBackend,
+  }) => {
+    const { state, routes } = backend({
+      timeOff: (day) => [
+        {
+          groupId: 'g1',
+          type: 'BLOCKED',
+          fromDate: day(8),
+          toDate: day(9),
+          slots: [],
+          reason: 'Training',
+          createdAt: '2026-09-01T08:00:00.000Z',
+        },
+      ],
+    });
+    const REMOVE = 'DELETE /admin/salons/s1/masters/m2/time-off/g1';
+    const mock = await mockBackend(
+      ADMIN,
+      routes({
+        [REMOVE]: () => {
+          state.timeOff = [];
+          return apiOk({ removed: true, groupId: 'g1' });
+        },
+      }),
+    );
+    await signIn(page, ADMIN, TAB);
+
+    await expect(page.getByTestId('time-off-row')).toHaveCount(1);
+    await expect(row(page, 0).getByTestId('time-off-type')).toHaveText('Заблокований проміжок');
+    await expect(row(page, 0).getByTestId('time-off-row-reason')).toHaveText('Training');
+    await expect(cell(page, 8)).toHaveAttribute('data-status', 'BLOCKED');
+    await expect(cell(page, 8)).toContainText('Відсутність: заблоковано');
+    await expect(cell(page, 9)).toHaveAttribute('data-status', 'BLOCKED');
+
+    await row(page, 0).getByTestId('time-off-remove').click();
+    await row(page, 0).getByTestId('time-off-remove-confirm').click();
+
+    await expect(page.getByTestId('time-off-empty')).toBeVisible();
+    expect(mock.bodies[REMOVE]).toHaveLength(1);
     await expect(cell(page, 8)).toHaveAttribute('data-status', 'OPEN');
     await expect(cell(page, 9)).toHaveAttribute('data-status', 'OPEN');
   });

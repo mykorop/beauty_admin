@@ -358,6 +358,24 @@ describe('auditChangeLinesOf', () => {
     ).toEqual([`Відсутність | ${text('')} | ${text(' · крім: 23 січ. 2027 р.')}`]);
   });
 
+  it('names a Заблокований проміжок of several days by its own name, not as a Відпустка', () => {
+    const blocked = {
+      type: 'BLOCKED',
+      fromDate: '2027-01-18',
+      toDate: '2027-01-19',
+      slots: [],
+      reason: 'Training',
+    };
+
+    expect(
+      read({ action: 'master.time-off.remove', targetType: 'master' }, [
+        { field: 'timeOff.0b0e7c4e-1111-4222-8333-444455556666', before: blocked, after: null },
+      ]),
+    ).toEqual([
+      'Відсутність | Заблокований проміжок · 18 січ. 2027 р. – 19 січ. 2027 р. · Training | —',
+    ]);
+  });
+
   it('names a deleted certificate by its title and the address its file had', () => {
     const field = 'media.certificate';
     const entry: Entry = { action: 'salon.certificate.remove', targetType: 'salon' };

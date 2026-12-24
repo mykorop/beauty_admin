@@ -8,7 +8,16 @@ import type { TranslationKey } from '../../i18n/translations';
 /** The domain's ceiling of one Відсутність, in dates covered (`MAX_TIME_OFF_DAYS`). */
 export const MAX_TIME_OFF_DAYS = 90;
 
-export const TIME_OFF_TYPES: readonly TimeOffType[] = ['DAY_OFF', 'CUSTOM_HOURS', 'BLOCKED'];
+/**
+ * What the form offers: only choices that differ in effect. A `BLOCKED` closes whole days exactly
+ * like a `DAY_OFF`, so it is shown wherever one is stored but never filed.
+ */
+export const OFFERED_TIME_OFF_TYPES = [
+  'DAY_OFF',
+  'CUSTOM_HOURS',
+] as const satisfies readonly TimeOffType[];
+
+export type OfferedTimeOffType = (typeof OFFERED_TIME_OFF_TYPES)[number];
 
 export const TIME_OFF_TYPE_KEYS: Record<TimeOffType, TranslationKey> = {
   DAY_OFF: 'timeOff.type.DAY_OFF',
@@ -32,7 +41,7 @@ export function timeOffTypeKey(
 
 /** `start` / `end` — the window still worked; they only count for особливі години. */
 export type TimeOffFormValue = {
-  type: TimeOffType;
+  type: OfferedTimeOffType;
   fromDate: string;
   toDate: string;
   start: string;

@@ -16,11 +16,7 @@ import { Message } from 'primeng/message';
 import { finalize, type Observable } from 'rxjs';
 import { withAllowedAppointments } from '../../core/api/allow-existing-appointments';
 import { ApiError, MASTER_HOURS_OUTSIDE_SALON_HOURS_CODE } from '../../core/api/api-error';
-import type {
-  TimeOffGroup,
-  TimeOffRequest,
-  TimeOffType,
-} from '../../core/api/master-schedule.model';
+import type { TimeOffGroup, TimeOffRequest } from '../../core/api/master-schedule.model';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { appointmentsConflict } from './appointments-conflict';
@@ -30,8 +26,9 @@ import {
   buildTimeOff,
   formatCalendarDate,
   formatPeriod,
+  OFFERED_TIME_OFF_TYPES,
+  type OfferedTimeOffType,
   TIME_OFF_TYPE_KEYS,
-  TIME_OFF_TYPES,
   timeOffIssue,
   timeOffTypeKey,
 } from './time-off';
@@ -316,13 +313,13 @@ export class TimeOffSection {
   readonly changed = output<string | null>();
 
   /** A DAY_OFF filed for several days in a row is listed as a Відпустка, so its choice says both. */
-  protected readonly types = TIME_OFF_TYPES.map((value) => ({
+  protected readonly types = OFFERED_TIME_OFF_TYPES.map((value) => ({
     value,
     key: value === 'DAY_OFF' ? ('timeOff.type.DAY_OFF.choice' as const) : TIME_OFF_TYPE_KEYS[value],
   }));
 
   protected readonly form = new FormGroup({
-    type: new FormControl<TimeOffType>('DAY_OFF', { nonNullable: true }),
+    type: new FormControl<OfferedTimeOffType>('DAY_OFF', { nonNullable: true }),
     fromDate: new FormControl('', { nonNullable: true }),
     toDate: new FormControl('', { nonNullable: true }),
     start: new FormControl('09:00', { nonNullable: true }),
