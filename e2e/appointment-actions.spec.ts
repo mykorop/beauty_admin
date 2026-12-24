@@ -253,6 +253,32 @@ test.describe('closing a visit that happened', () => {
     expect(mock.bodies[STATUS]).toEqual([{ status: 'NO_SHOW', updatedAt: SEEN }]);
     await expect(page.getByTestId('appointment-row-status')).toHaveText('Не з’явився');
   });
+
+  test('words «Завершено» and its dialog in Russian to fit «Запись»', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, routes());
+    await openTheAppointment(page);
+
+    const switcher = page.getByTestId('language-switcher');
+    await expect(async () => {
+      await switcher.click({ timeout: 2_000 });
+      await page.getByRole('option', { name: 'Русский' }).click({ timeout: 2_000 });
+      await expect(switcher).toContainText('Русский', { timeout: 2_000 });
+    }).toPass();
+
+    // Waits for the redraw: «Завершено» is the Ukrainian label too, «Не пришёл» is only Russian.
+    await expect(page.getByTestId('appointment-action-NO_SHOW')).toHaveText('Не пришёл');
+    const complete = page.getByTestId('appointment-action-COMPLETED');
+    await expect(complete).toHaveText('Завершено');
+    await complete.click();
+
+    await expect(
+      page.getByRole('dialog', { name: 'Отметить как завершённую', exact: true }),
+    ).toBeVisible();
+    await expect(page.getByTestId('reason-confirm')).toHaveText('Отметить завершённой');
+  });
 });
 
 test.describe('moving a Запис', () => {

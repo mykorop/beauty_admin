@@ -1001,11 +1001,11 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'appointments.action.cancel.message':
     'Запись будет отменена, слот освободится, а Клиент ({{client}}) получит обычное уведомление об отмене.',
   'appointments.action.cancel.confirm': 'Отменить Запись',
-  'appointments.action.complete': 'Завершён',
-  'appointments.action.complete.title': 'Отметить как завершённый',
+  'appointments.action.complete': 'Завершено',
+  'appointments.action.complete.title': 'Отметить как завершённую',
   'appointments.action.complete.message':
     'Визит Клиента {{client}} будет закрыт как завершённый. Отменить это действие нельзя, а слот останется занятым.',
-  'appointments.action.complete.confirm': 'Отметить завершённым',
+  'appointments.action.complete.confirm': 'Отметить завершённой',
   'appointments.action.noShow': 'Не пришёл',
   'appointments.action.noShow.title': 'Отметить «не пришёл»',
   'appointments.action.noShow.message':
