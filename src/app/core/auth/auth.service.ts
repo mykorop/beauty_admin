@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { Amplify } from 'aws-amplify';
 import { confirmSignIn, fetchAuthSession, signIn, signOut } from 'aws-amplify/auth';
+import { cognitoUserPoolsTokenProvider } from 'aws-amplify/auth/cognito';
 import { environment } from '../../../environments/environment';
 import { forgetAdmin, identifyAdmin } from '../monitoring/sentry';
 import { AuthFailure, toAuthFailure } from './auth-failure';
@@ -113,5 +114,15 @@ export class AuthService {
     } catch {
       return false;
     }
+  }
+
+  /**
+   * What the ID token kept in this browser says of whoever is signed in, or `null` when none is
+   * kept. It is read as it is stored, an expired one too: `fetchAuthSession` would ask Cognito to
+   * renew that, and fail when Cognito cannot be reached.
+   */
+  async storedIdTokenClaims(): Promise<Record<string, unknown> | null> {
+    const tokens = await cognitoUserPoolsTokenProvider.authTokenStore.loadTokens();
+    return tokens?.idToken?.payload ?? null;
   }
 }

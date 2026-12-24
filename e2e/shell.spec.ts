@@ -104,6 +104,32 @@ test.describe('backend refusals', () => {
 
     await expect(page.getByTestId('toast')).toContainText('SOME_NEW_DOMAIN_LAW');
   });
+
+  test('the header names the administrator after a profile check that failed', async ({
+    page,
+    mockBackend,
+  }) => {
+    let checkFails = false;
+    await mockBackend(ADMIN, {
+      'GET /admin/me': () => (checkFails ? apiError(500, 'INTERNAL_SERVER_ERROR', 'boom') : ME),
+      'GET /admin/audit': apiOk({ items: [], nextCursor: null }),
+      'GET /admin/stats/basic': EMPTY_STATS,
+      'GET /admin/stats/detailed': NO_DETAILED_STATS,
+    });
+    await signIn(page, ADMIN, '/audit-log');
+    await expect(page.getByTestId('admin-email')).toHaveText(ADMIN.email);
+
+    checkFails = true;
+    await page.reload();
+    await expect(page.getByTestId('toast')).toContainText('Помилка на сервері. Спробуйте пізніше.');
+    await expect(page.getByTestId('admin-email')).toHaveText(ADMIN.email);
+
+    // The backend is well again, but moving inside the shell does not ask it who is signed in.
+    checkFails = false;
+    await page.getByTestId('sidebar').getByRole('link', { name: 'Дашборд' }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page.getByTestId('admin-email')).toHaveText(ADMIN.email);
+  });
 });
 
 test.describe('session', () => {

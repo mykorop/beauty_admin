@@ -48,8 +48,8 @@
     </span>
     <div class="shell-account">
       <app-language-switcher />
-      @if (admin(); as admin) {
-        <span class="shell-email" data-testid="admin-email">{{ admin.email }}</span>
+      @if (adminEmail(); as email) {
+        <span class="shell-email" data-testid="admin-email">{{ email }}</span>
       }
       <p-button
         data-testid="sign-out"

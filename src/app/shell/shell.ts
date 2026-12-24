@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   ElementRef,
   inject,
   signal,
@@ -32,10 +33,17 @@ export class Shell {
   protected readonly sections = NAV_SECTIONS;
   protected readonly stage = environment.stage;
   protected readonly stageLabelKey: TranslationKey = `env.${environment.stage}`;
-  protected readonly admin = this.session.admin;
+  /** Read once, as the shell opens: whoever signs in next gets a shell of their own. */
+  private readonly tokenEmail = signal<string | null>(null);
+  /** The guard opens the shell also when `GET /admin/me` fails; the ID token then names the admin. */
+  protected readonly adminEmail = computed(() => this.session.admin()?.email ?? this.tokenEmail());
   protected readonly signingOut = signal(false);
   protected readonly navigationOpen = signal(false);
   private readonly menuToggle = viewChild<ElementRef<HTMLButtonElement>>('menuToggle');
+
+  constructor() {
+    void this.readTokenEmail();
+  }
 
   protected closeNavigation(): void {
     if (!this.navigationOpen()) return;
@@ -48,5 +56,10 @@ export class Shell {
     await this.auth.signOut();
     this.session.clear();
     await this.router.navigateByUrl(LOGIN_PATH);
+  }
+
+  private async readTokenEmail(): Promise<void> {
+    const email = (await this.auth.storedIdTokenClaims())?.['email'];
+    this.tokenEmail.set(typeof email === 'string' ? email : null);
   }
 }
