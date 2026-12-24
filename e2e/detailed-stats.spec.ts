@@ -538,6 +538,44 @@ test.describe('Детальна статистика: топи, якість, «
     await expect(rows).toHaveCount(3);
   });
 
+  test('the filters of «Потребують уваги» stand as far apart as the «Період» buttons', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/stats/basic': EMPTY_STATS,
+      'GET /admin/stats/detailed': succeeded(),
+    });
+    await signIn(page, ADMIN);
+
+    /** The distinct gaps in px between neighbours in a row, and between a row and the next one. */
+    const gaps = (testId: string) =>
+      page
+        .getByTestId(testId)
+        .locator('.p-togglebutton')
+        .evaluateAll((buttons) => {
+          const beside = new Set<number>();
+          const below = new Set<number>();
+          const boxes = buttons.map((button) => button.getBoundingClientRect());
+          boxes.slice(1).forEach((box, i) => {
+            const previous = boxes[i];
+            if (box.left > previous.left) beside.add(Math.round(box.left - previous.right));
+            else below.add(Math.round(box.top - previous.bottom));
+          });
+          return { beside: [...beside], below: [...below] };
+        });
+
+    await expect(page.getByTestId('attention-filters').locator('.p-togglebutton')).toHaveCount(5);
+    // 6 px is the 0.375rem that styles.css gives every button group of the dashboard.
+    await expect.poll(() => gaps('detailed-stats-period')).toEqual({ beside: [6], below: [] });
+    await expect.poll(() => gaps('attention-filters')).toMatchObject({ beside: [6] });
+
+    // Too narrow for one row: the rows keep the same distance.
+    await page.setViewportSize({ width: 768, height: 800 });
+    await expect.poll(() => gaps('attention-filters')).toEqual({ beside: [6], below: [6] });
+  });
+
   test('a Майстер stuck in a Видалений Салон opens where he can be taken off its Ростер', async ({
     page,
     mockBackend,
