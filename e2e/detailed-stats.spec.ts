@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { listenTo } from './fixtures/announcements';
 import { detailedStatsResult as result } from './fixtures/detailed-stats';
 import {
   apiError,
@@ -276,6 +277,87 @@ test.describe('Детальна статистика', () => {
     await expect(page.getByTestId('detailed-stats-progress')).toHaveCount(0, FOLLOW);
     expect(polls).toBeGreaterThan(1);
     expect(mock.bodies['POST /admin/stats/detailed']).toBeUndefined();
+  });
+
+  test('a screen reader hears that a run started and succeeded, once each, and can ask how far it is', async ({
+    page,
+    mockBackend,
+  }) => {
+    let answer: MockResponse = NO_DETAILED_STATS;
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/stats/basic': EMPTY_STATS,
+      'GET /admin/stats/detailed': () => answer,
+      'POST /admin/stats/detailed': () => {
+        answer = detailed({
+          run: run({ scannedItems: 1250, estimatedItems: 5000 }),
+          result: null,
+        });
+        return { status: 202, ...apiOk(run()) };
+      },
+    });
+    await signIn(page, ADMIN);
+    await expect(page.getByTestId('detailed-stats-never')).toBeVisible();
+    const section = page.getByTestId('detailed-stats');
+    const announced = await listenTo(section.getByRole('status'));
+
+    await page.getByTestId('detailed-stats-run').click();
+
+    const bar = section.getByRole('progressbar', { name: 'Обчислення детальної статистики' });
+    await expect(bar).toHaveAttribute(
+      'aria-valuetext',
+      /^Прочитано 1\s?250 з ≈ 5\s?000 рядків таблиці…$/,
+      FOLLOW,
+    );
+    await expect(bar).toHaveAttribute('aria-valuenow', '25');
+    // One more poll moves the bar and says nothing.
+    answer = detailed({ run: run({ scannedItems: 2500, estimatedItems: 5000 }), result: null });
+    await expect(bar).toHaveAttribute('aria-valuenow', '50', FOLLOW);
+    expect(await announced()).toEqual(['Обчислення детальної статистики триває.']);
+
+    answer = detailed({ run: run({ status: 'succeeded' }), result: result() });
+    await expect(page.getByTestId('detailed-stats-result')).toBeVisible(FOLLOW);
+    await expect(bar).toHaveCount(0);
+    expect(await announced()).toEqual([
+      'Обчислення детальної статистики триває.',
+      'Детальна статистика готова.',
+    ]);
+  });
+
+  test('a run found under way is announced, and has no share while there is no estimate', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/stats/basic': EMPTY_STATS,
+      'GET /admin/stats/detailed': detailed({ run: run({ scannedItems: 400 }), result: result() }),
+    });
+    await signIn(page, ADMIN);
+
+    const section = page.getByTestId('detailed-stats');
+    await expect(section.getByRole('status')).toHaveText('Обчислення детальної статистики триває.');
+    const bar = section.getByRole('progressbar', { name: 'Обчислення детальної статистики' });
+    await expect(bar).toHaveAttribute('aria-valuetext', 'Прочитано 400 рядків таблиці…');
+    await expect(bar).not.toHaveAttribute('aria-valuenow');
+  });
+
+  test('a result that was there before the dashboard opened is not announced', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/stats/basic': EMPTY_STATS,
+      'GET /admin/stats/detailed': detailed({
+        run: run({ status: 'succeeded' }),
+        result: result(),
+      }),
+    });
+    await signIn(page, ADMIN);
+
+    await expect(page.getByTestId('detailed-stats-result')).toBeVisible();
+    await expect(page.getByTestId('detailed-stats').getByRole('status')).toHaveText('');
   });
 
   test('a run that ran out of time says so, and the previous result stays', async ({

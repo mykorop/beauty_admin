@@ -3,7 +3,6 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Button } from 'primeng/button';
 import { Message } from 'primeng/message';
-import { ProgressBar } from 'primeng/progressbar';
 import { SelectButton } from 'primeng/selectbutton';
 import { Tag } from 'primeng/tag';
 import {
@@ -25,6 +24,7 @@ import { PLATFORM_TIME_ZONE } from '../../shared/platform-clock';
 import { profileCardLink } from '../../shared/profile-card-link';
 import { formatRating } from '../../shared/rating';
 import { TableRunFollower } from '../../shared/table-run';
+import { TableRunProgress } from '../../shared/table-run-progress';
 import { TableRunRecheck } from '../../shared/table-run-recheck';
 import { formatVenueDate } from '../../shared/venue-date';
 import {
@@ -87,9 +87,9 @@ type GrowthStep = 'day' | 'week';
     ColumnChart,
     FormsModule,
     Message,
-    ProgressBar,
     RouterLink,
     SelectButton,
+    TableRunProgress,
     TableRunRecheck,
     Tag,
     TranslatePipe,
@@ -116,20 +116,6 @@ export class DetailedStatsSection {
   protected readonly neverRun = computed(
     () => this.runs.state() !== null && !this.runs.run() && !this.result(),
   );
-
-  protected readonly progressText = computed(() => {
-    const run = this.runs.run();
-    if (!run) {
-      return '';
-    }
-    const count = this.formats().count;
-    return run.estimatedItems
-      ? this.i18n.t('stats.detailed.progress', {
-          scanned: count(run.scannedItems),
-          estimated: count(run.estimatedItems),
-        })
-      : this.i18n.t('stats.detailed.progressCount', { scanned: count(run.scannedItems) });
-  });
 
   protected readonly failureKey = computed(() => {
     const run = this.runs.run();

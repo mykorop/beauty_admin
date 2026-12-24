@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Button } from 'primeng/button';
 import { Message } from 'primeng/message';
-import { ProgressBar } from 'primeng/progressbar';
 import { distinctUntilChanged } from 'rxjs';
 import {
   type AppointmentsDay,
@@ -15,6 +14,7 @@ import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
 import { formatBuiltAt } from '../../shared/built-at';
 import { TableRunFollower } from '../../shared/table-run';
+import { TableRunProgress } from '../../shared/table-run-progress';
 import { TableRunRecheck } from '../../shared/table-run-recheck';
 import { PlatformAppointmentsTable } from './platform-appointments.table';
 
@@ -37,7 +37,7 @@ import { PlatformAppointmentsTable } from './platform-appointments.table';
     Button,
     Message,
     PlatformAppointmentsTable,
-    ProgressBar,
+    TableRunProgress,
     TableRunRecheck,
     TranslatePipe,
   ],
@@ -69,17 +69,11 @@ import { PlatformAppointmentsTable } from './platform-appointments.table';
         />
       </div>
 
-      @if (runs.running()) {
-        <div class="mb-4 max-w-xl" data-testid="appointments-day-progress">
-          <p-progressbar
-            styleClass="h-2"
-            [mode]="runs.progress() === null ? 'indeterminate' : 'determinate'"
-            [value]="runs.progress() ?? 0"
-            [showValue]="false"
-          />
-          <p class="mt-1 text-sm text-muted">{{ progressText() }}</p>
-        </div>
-      }
+      <app-table-run-progress
+        testId="appointments-day"
+        wording="platformAppointments.day"
+        [runs]="runs"
+      />
 
       @if (failureKey(); as failureKey) {
         <p-message class="mb-4 block" severity="warn" data-testid="appointments-day-failed">
@@ -146,22 +140,6 @@ export class AppointmentsDaySection {
     const result = this.result();
     const status = this.status();
     return result ? result.items.filter((item) => !status || item.status === status) : null;
-  });
-
-  protected readonly progressText = computed(() => {
-    const run = this.runs.run();
-    if (!run) {
-      return '';
-    }
-    const count = new Intl.NumberFormat(this.i18n.locale());
-    return run.estimatedItems
-      ? this.i18n.t('platformAppointments.day.progress', {
-          scanned: count.format(run.scannedItems),
-          estimated: count.format(run.estimatedItems),
-        })
-      : this.i18n.t('platformAppointments.day.progressCount', {
-          scanned: count.format(run.scannedItems),
-        });
   });
 
   protected readonly failureKey = computed(() => {

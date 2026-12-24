@@ -391,6 +391,47 @@ test.describe('Записи всієї платформи за день', () => 
     expect(mock.bodies[DAY_START]).toBeUndefined();
   });
 
+  test('tell a screen reader that a gathering runs, how far it is and that it succeeded', async ({
+    page,
+    mockBackend,
+  }) => {
+    let answer = dayState({
+      run: run({ runId: 'run-2', scannedItems: 1250, estimatedItems: 5000 }),
+      result: gathered([appointment()]),
+    });
+    await mockBackend(ADMIN, routes({ [DAY_STATE]: () => answer }));
+    await signIn(page, ADMIN, `/appointments?date=${DAY}`);
+
+    const section = page.getByTestId('appointments-day');
+    const status = section.getByRole('status');
+    await expect(status).toHaveText('Збирання Записів за день триває.');
+    const bar = section.getByRole('progressbar', { name: 'Збирання Записів за день' });
+    await expect(bar).toHaveAttribute('aria-valuenow', '25');
+    await expect(bar).toHaveAttribute(
+      'aria-valuetext',
+      /^Прочитано 1\s?250 з ≈ 5\s?000 рядків таблиці…$/,
+    );
+
+    // A failed status check speaks for itself: whether the gathering still runs is not known.
+    answer = apiError(500, 'INTERNAL_SERVER_ERROR');
+    await expect(section.getByRole('alert')).toContainText('Можливо, воно вже завершилося', FOLLOW);
+    await expect(status).toHaveText('');
+
+    answer = dayState({
+      run: run({ runId: 'run-2', scannedItems: 2500, estimatedItems: 5000 }),
+      result: gathered([appointment()]),
+    });
+    await page.getByRole('button', { name: 'Перевірити ще раз' }).click();
+    await expect(status).toHaveText('Збирання Записів за день триває.');
+
+    answer = dayState({
+      run: run({ runId: 'run-2', status: 'succeeded' }),
+      result: gathered([appointment(), independent], { runId: 'run-2' }),
+    });
+    await expect(status).toHaveText('Записи за день зібрано.', FOLLOW);
+    await expect(bar).toHaveCount(0);
+  });
+
   test('repeat a first load that failed, and open the day gathered before', async ({
     page,
     mockBackend,

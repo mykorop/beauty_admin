@@ -31,7 +31,7 @@ describe('runProgress', () => {
   });
 });
 
-describe('TableRunFollower after a failed read', () => {
+describe('TableRunFollower', () => {
   type State = { run: TableRun | null; result: string | null };
 
   /** Every read of the state so far, in order; a spec answers or refuses each itself. */
@@ -197,5 +197,59 @@ describe('TableRunFollower after a failed read', () => {
 
     expect(runs.followFailed()).toBeFalse();
     expect(runs.state()).toEqual({ ...reading, run: run({ runId: 'run-2' }) });
+  });
+
+  it('has news of a success only once a run it followed has ended well', () => {
+    runs.load();
+    answer(reading);
+    expect(runs.justSucceeded()).toBeFalse();
+
+    jasmine.clock().tick(TABLE_RUN_POLL_MS);
+    answer(ended);
+    expect(runs.justSucceeded()).toBeTrue();
+
+    // The next run takes the news of the last one back, and a failure is no success.
+    runs.start();
+    starts[0].next(run({ runId: 'run-2' }));
+    expect(runs.justSucceeded()).toBeFalse();
+    jasmine.clock().tick(TABLE_RUN_POLL_MS);
+    answer({ run: run({ runId: 'run-2', status: 'failed' }), result: 'after' });
+    expect(runs.justSucceeded()).toBeFalse();
+  });
+
+  it('has the news too when a check after a failed poll finds that the run has succeeded', () => {
+    failPoll();
+
+    runs.checkAgain();
+    jasmine.clock().tick(0);
+    answer(ended);
+
+    expect(runs.justSucceeded()).toBeTrue();
+  });
+
+  it('has no news of a run that had ended before the screen first read it', () => {
+    runs.load();
+    answer(ended);
+    expect(runs.justSucceeded()).toBeFalse();
+
+    // Nor when the first read failed and a check found it.
+    runs.load();
+    refuse();
+    runs.checkAgain();
+    jasmine.clock().tick(0);
+    answer(ended);
+    expect(runs.justSucceeded()).toBeFalse();
+  });
+
+  it('drops the news of one day with the next load', () => {
+    runs.load();
+    answer(reading);
+    jasmine.clock().tick(TABLE_RUN_POLL_MS);
+    answer(ended);
+
+    runs.load();
+    expect(runs.justSucceeded()).toBeFalse();
+    answer({ run: run({ runId: 'run-2', status: 'succeeded' }), result: 'another day' });
+    expect(runs.justSucceeded()).toBeFalse();
   });
 });
