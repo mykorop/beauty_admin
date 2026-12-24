@@ -1,0 +1,102 @@
+import { apiError, apiOk, holdResponse } from './fixtures/api-mock';
+import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+
+/**
+ * What Салони, Незалежні майстри and Клієнти say while their list has not arrived, and once a
+ * refused «Оновити» has left them the list they had. The three are one table (`ProfileTablePage`),
+ * each with a template of its own, so every case runs on all three.
+ */
+
+const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
+const REFUSED = apiError(500, 'INTERNAL_SERVER_ERROR');
+
+const profile = (id: string, name: string) => ({
+  // Each list identifies its rows by an id of its own and ignores the other two.
+  salonId: id,
+  masterId: id,
+  clientId: id,
+  name,
+  city: 'Chișinău',
+  cityCode: '0100000',
+  ownerName: 'Ana Rusu',
+  specialization: 'barber',
+  email: `${id}@bookme.md`,
+  phone: '+37360000000',
+  rating: 4.5,
+  reviewCount: 3,
+  status: 'active',
+  createdAt: '2026-01-01T00:00:00.000Z',
+});
+
+const LISTING = apiOk({
+  builtAt: '2026-09-20T10:00:00.000Z',
+  items: [profile('p1', 'Beauty Lab'), profile('p2', 'Maria Rusu')],
+});
+
+for (const list of [
+  { path: '/salons', call: 'GET /admin/salons', testId: 'salons' },
+  { path: '/independent-masters', call: 'GET /admin/masters', testId: 'masters' },
+  { path: '/clients', call: 'GET /admin/clients', testId: 'clients' },
+]) {
+  test.describe(`the list of ${list.path}`, () => {
+    test('names no total until it has arrived', async ({ page, mockBackend }) => {
+      const held = holdResponse(LISTING);
+      await mockBackend(ADMIN, { 'GET /admin/me': ME, [list.call]: held.respond });
+      await signIn(page, ADMIN, list.path);
+      const total = page.getByTestId(`${list.testId}-total`);
+
+      await held.requested;
+      await expect(page.getByTestId(`${list.testId}-search`)).toBeVisible();
+      await expect(total).toHaveCount(0);
+
+      await held.release();
+      await expect(total).toHaveText('Знайдено: 2');
+    });
+
+    test('names no total when it was refused, and one once «Оновити» brings it', async ({
+      page,
+      mockBackend,
+    }) => {
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        [list.call]: (url) => (url.searchParams.get('refresh') === 'true' ? LISTING : REFUSED),
+      });
+      await signIn(page, ADMIN, list.path);
+      const total = page.getByTestId(`${list.testId}-total`);
+
+      await expect(page.getByTestId(`${list.testId}-empty`)).toHaveText(
+        'Не вдалося завантажити список. Натисніть «Оновити».',
+      );
+      await expect(total).toHaveCount(0);
+
+      // The refusal's toast lies over «Оновити» until it is closed.
+      await page.getByTestId('toast').getByRole('button', { name: 'Закрити', exact: true }).click();
+      await expect(page.locator('.p-toast-message')).toHaveCount(0);
+      await page.getByTestId(`${list.testId}-refresh`).click();
+      await expect(total).toHaveText('Знайдено: 2');
+    });
+
+    test('stays searchable after a refused «Оновити»: a search without a match says so', async ({
+      page,
+      mockBackend,
+    }) => {
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        [list.call]: (url) => (url.searchParams.get('refresh') === 'true' ? REFUSED : LISTING),
+      });
+      await signIn(page, ADMIN, list.path);
+      const total = page.getByTestId(`${list.testId}-total`);
+      await expect(total).toHaveText('Знайдено: 2');
+
+      await page.getByTestId(`${list.testId}-refresh`).click();
+      await expect(page.getByTestId('toast')).toContainText(
+        'Помилка на сервері. Спробуйте пізніше.',
+      );
+      await expect(total).toHaveText('Знайдено: 2');
+
+      await page.getByTestId(`${list.testId}-search`).fill('zzzz');
+      await expect(page.getByTestId(`${list.testId}-empty`)).toHaveText('Нічого не знайдено.');
+      await expect(total).toHaveText('Знайдено: 0');
+    });
+  });
+}

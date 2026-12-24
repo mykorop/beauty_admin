@@ -69,7 +69,10 @@ export abstract class ProfileTablePage<Row extends ProfileRow, Sort extends keyo
   protected readonly pageSizes = [...PAGE_SIZES];
 
   private readonly list = signal<ProfileList<Row> | null>(null);
+  /** A list has arrived, so there is something to count; it stays through a refused «Оновити». */
+  protected readonly loaded = computed(() => this.list() !== null);
   protected readonly loading = signal(false);
+  /** A load was refused with no list to show, as in `feed()`. */
   protected readonly failed = signal(false);
 
   protected readonly state = computed(() => this.addressState());
@@ -221,7 +224,7 @@ export abstract class ProfileTablePage<Row extends ProfileRow, Sort extends keyo
         },
         // The interceptor has already worded the refusal as a toast; a stale list stays on screen.
         error: () => {
-          this.failed.set(true);
+          this.failed.set(!this.loaded());
           this.loading.set(false);
         },
       });

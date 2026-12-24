@@ -56,9 +56,11 @@
     [ngModel]="state().city"
     (ngModelChange)="onCity($event)"
   />
-  <span class="text-sm text-muted" data-testid="salons-total">{{
-    'list.total' | t: { count: view().total }
-  }}</span>
+  @if (loaded()) {
+    <span class="text-sm text-muted" data-testid="salons-total">{{
+      'list.total' | t: { count: view().total }
+    }}</span>
+  }
 </div>
 
 <p-table
