@@ -75,8 +75,9 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'stats.detailed.failed.FAILED': 'Ultimul calcul a eșuat. Încercați din nou.',
   'stats.detailed.previousResult': 'Mai jos este rezultatul calculului anterior.',
   'stats.detailed.followFailed':
-    'Nu s-a putut afla cum decurge calculul. Apăsați „Calculează” pentru a-l urmări din nou.',
+    'Nu s-a putut afla cum decurge calculul. Este posibil să se fi încheiat deja.',
   'stats.detailed.loadFailed': 'Statistica detaliată nu a putut fi încărcată.',
+  'tableRun.checkAgain': 'Verifică din nou',
   'stats.period.label': 'Perioadă',
   'stats.period.30': '30 de zile',
   'stats.period.90': '90 de zile',
@@ -1223,7 +1224,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'platformAppointments.day.failed.FAILED': 'Ultima adunare a eșuat. Încercați din nou.',
   'platformAppointments.day.previousResult': 'Mai jos sunt programările adunării anterioare.',
   'platformAppointments.day.followFailed':
-    'Nu s-a putut afla cum decurge adunarea. Apăsați butonul din nou pentru a o urmări.',
+    'Nu s-a putut afla cum decurge adunarea. Este posibil să se fi încheiat deja.',
   'platformAppointments.day.loadFailed': 'Programările acestei zile nu au putut fi încărcate.',
   'platformAppointments.day.empty': 'În această zi nu sunt programări.',
   // ── Setările platformei ────────────────────────────────────────────────────────────────────

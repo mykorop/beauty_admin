@@ -25,6 +25,7 @@ import { PLATFORM_TIME_ZONE } from '../../shared/platform-clock';
 import { profileCardLink } from '../../shared/profile-card-link';
 import { formatRating } from '../../shared/rating';
 import { TableRunFollower } from '../../shared/table-run';
+import { TableRunRecheck } from '../../shared/table-run-recheck';
 import { formatVenueDate } from '../../shared/venue-date';
 import {
   CHART_SERIES_COLORS,
@@ -89,6 +90,7 @@ type GrowthStep = 'day' | 'week';
     ProgressBar,
     RouterLink,
     SelectButton,
+    TableRunRecheck,
     Tag,
     TranslatePipe,
   ],

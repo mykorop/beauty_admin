@@ -1,6 +1,12 @@
 import type { Page } from '@playwright/test';
 import { detailedStatsResult as result } from './fixtures/detailed-stats';
-import { apiOk, type MockResponse, type MockRoutes } from './fixtures/api-mock';
+import {
+  apiError,
+  apiOk,
+  holdResponse,
+  type MockResponse,
+  type MockRoutes,
+} from './fixtures/api-mock';
 import {
   ADMIN,
   EMPTY_STATS,
@@ -300,6 +306,80 @@ test.describe('Детальна статистика', () => {
     );
     await expect(page.getByTestId('appointments-total')).toHaveText('16');
     await expect(page.getByTestId('detailed-stats-run').locator('button')).toBeEnabled();
+  });
+
+  test('a failed status check is repeated from the keyboard and starts no new run', async ({
+    page,
+    mockBackend,
+  }) => {
+    const refused = apiError(500, 'INTERNAL_SERVER_ERROR');
+    const refusedAgain = holdResponse(refused);
+    const ended = holdResponse(
+      detailed({
+        run: run({ runId: 'run-2', status: 'succeeded', scannedItems: 5200 }),
+        result: result({ runId: 'run-2', ratesUpdatedAt: null }),
+      }),
+    );
+    let answer: () => MockResponse | Promise<MockResponse> = () =>
+      detailed({ run: run({ runId: 'run-2', scannedItems: 400 }), result: result() });
+    const mock = await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/stats/basic': EMPTY_STATS,
+      'GET /admin/stats/detailed': () => answer(),
+    });
+    await signIn(page, ADMIN);
+    await expect(page.getByTestId('detailed-stats-progress')).toBeVisible();
+
+    answer = () => refused;
+    const failure = page.getByTestId('detailed-stats-follow-failed');
+    await expect(failure).toContainText('Можливо, воно вже завершилося', FOLLOW);
+    await expect(failure).not.toContainText('Порахувати');
+
+    // Refused once more: the message, its button and the focus stay where they are.
+    const checkAgain = page.getByRole('button', { name: 'Перевірити ще раз' });
+    answer = refusedAgain.respond;
+    await checkAgain.press('Enter');
+    await refusedAgain.requested;
+    await expect(checkAgain).toHaveClass(/p-button-loading/);
+    await refusedAgain.release();
+    await expect(checkAgain).not.toHaveClass(/p-button-loading/);
+    await expect(failure).toBeVisible();
+    await expect(checkAgain).toBeFocused();
+
+    answer = ended.respond;
+    await checkAgain.press('Enter');
+    await ended.requested;
+    // The previous result stays on screen until the answer is here.
+    await expect(checkAgain).toHaveClass(/p-button-loading/);
+    await expect(page.getByTestId('detailed-stats-rates')).toContainText('Курс валют від');
+    await ended.release();
+
+    await expect(page.getByTestId('detailed-stats-rates')).toContainText('типовий');
+    await expect(failure).toHaveCount(0);
+    await expect(page.getByTestId('detailed-stats-progress')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Детальна статистика' })).toBeFocused();
+    expect(mock.bodies['POST /admin/stats/detailed']).toBeUndefined();
+  });
+
+  test('a first load that failed is repeated without a new run and shows the stored result', async ({
+    page,
+    mockBackend,
+  }) => {
+    let answer = apiError(500, 'INTERNAL_SERVER_ERROR');
+    const mock = await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/stats/basic': EMPTY_STATS,
+      'GET /admin/stats/detailed': () => answer,
+    });
+    await signIn(page, ADMIN);
+    await expect(page.getByTestId('detailed-stats-load-failed')).toBeVisible();
+
+    answer = detailed({ run: run({ status: 'succeeded' }), result: result() });
+    await page.getByTestId('detailed-stats-check-again').click();
+
+    await expect(page.getByTestId('appointments-total')).toHaveText('16');
+    await expect(page.getByTestId('detailed-stats-load-failed')).toHaveCount(0);
+    expect(mock.bodies['POST /admin/stats/detailed']).toBeUndefined();
   });
 
   test('the period and the growth step re-cut what is here without asking the backend', async ({

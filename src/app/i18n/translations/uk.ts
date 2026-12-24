@@ -73,8 +73,9 @@ export const UK_TRANSLATIONS = {
   'stats.detailed.failed.FAILED': 'Останнє обчислення не вдалося. Спробуйте ще раз.',
   'stats.detailed.previousResult': 'Нижче — результат попереднього обчислення.',
   'stats.detailed.followFailed':
-    'Не вдалося дізнатися, як іде обчислення. Натисніть «Порахувати», щоб стежити за ним знову.',
+    'Не вдалося дізнатися, як іде обчислення. Можливо, воно вже завершилося.',
   'stats.detailed.loadFailed': 'Не вдалося завантажити детальну статистику.',
+  'tableRun.checkAgain': 'Перевірити ще раз',
   'stats.period.label': 'Період',
   'stats.period.30': '30 днів',
   'stats.period.90': '90 днів',
@@ -1184,7 +1185,7 @@ export const UK_TRANSLATIONS = {
   'platformAppointments.day.failed.FAILED': 'Останнє збирання не вдалося. Спробуйте ще раз.',
   'platformAppointments.day.previousResult': 'Нижче — Записи попереднього збирання.',
   'platformAppointments.day.followFailed':
-    'Не вдалося дізнатися, як іде збирання. Натисніть кнопку ще раз, щоб стежити за ним знову.',
+    'Не вдалося дізнатися, як іде збирання. Можливо, воно вже завершилося.',
   'platformAppointments.day.loadFailed': 'Не вдалося завантажити Записи за цей день.',
   'platformAppointments.day.empty': 'Цього дня Записів немає.',
   // ── Налаштування платформи ─────────────────────────────────────────────────────────────────

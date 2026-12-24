@@ -1,4 +1,4 @@
-import { apiOk, type MockResponse, type MockRoutes } from './fixtures/api-mock';
+import { apiError, apiOk, type MockResponse, type MockRoutes } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
 import { expectEveryAction, expectOnlyCancellation } from './fixtures/appointment-offers';
 
@@ -351,6 +351,53 @@ test.describe('Записи всієї платформи за день', () => 
 
     await expect(page.getByTestId('appointments-day-failed')).toContainText('не встигло');
     await expect(page.getByTestId('appointment-row')).toHaveCount(1);
+  });
+
+  test('repeat a failed status check from the keyboard without gathering the day again', async ({
+    page,
+    mockBackend,
+  }) => {
+    let answer = dayState({
+      run: run({ runId: 'run-2', scannedItems: 400 }),
+      result: gathered([appointment()]),
+    });
+    const mock = await mockBackend(ADMIN, routes({ [DAY_STATE]: () => answer }));
+    await signIn(page, ADMIN, `/appointments?date=${DAY}`);
+    await expect(page.getByTestId('appointments-day-progress')).toBeVisible();
+
+    answer = apiError(500, 'INTERNAL_SERVER_ERROR');
+    const failure = page.getByTestId('appointments-day-follow-failed');
+    await expect(failure).toContainText('Можливо, воно вже завершилося', FOLLOW);
+    await expect(page.getByTestId('appointment-row')).toHaveCount(1);
+
+    answer = dayState({
+      run: run({ runId: 'run-2', status: 'succeeded' }),
+      result: gathered([appointment(), independent], { runId: 'run-2' }),
+    });
+    await page.getByRole('button', { name: 'Перевірити ще раз' }).press('Enter');
+
+    await expect(page.getByTestId('appointment-row')).toHaveCount(2);
+    await expect(failure).toHaveCount(0);
+    await expect(page.getByTestId('appointments-day-progress')).toHaveCount(0);
+    await expect(page.getByTestId('appointments-day')).toBeFocused();
+    expect(mock.bodies[DAY_START]).toBeUndefined();
+  });
+
+  test('repeat a first load that failed, and open the day gathered before', async ({
+    page,
+    mockBackend,
+  }) => {
+    let answer = apiError(500, 'INTERNAL_SERVER_ERROR');
+    const mock = await mockBackend(ADMIN, routes({ [DAY_STATE]: () => answer }));
+    await signIn(page, ADMIN, `/appointments?date=${DAY}`);
+    await expect(page.getByTestId('appointments-day-load-failed')).toBeVisible();
+
+    answer = dayState({ run: run({ status: 'succeeded' }), result: gathered([appointment()]) });
+    await page.getByTestId('appointments-day-check-again').click();
+
+    await expect(page.getByTestId('appointment-row')).toHaveCount(1);
+    await expect(page.getByTestId('appointments-day-load-failed')).toHaveCount(0);
+    expect(mock.bodies[DAY_START]).toBeUndefined();
   });
 });
 

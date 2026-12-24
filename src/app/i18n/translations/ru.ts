@@ -75,8 +75,9 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'stats.detailed.failed.FAILED': 'Последний расчёт не удался. Попробуйте ещё раз.',
   'stats.detailed.previousResult': 'Ниже — результат предыдущего расчёта.',
   'stats.detailed.followFailed':
-    'Не удалось узнать, как идёт расчёт. Нажмите «Посчитать», чтобы снова следить за ним.',
+    'Не удалось узнать, как идёт расчёт. Возможно, он уже завершился.',
   'stats.detailed.loadFailed': 'Не удалось загрузить детальную статистику.',
+  'tableRun.checkAgain': 'Проверить ещё раз',
   'stats.period.label': 'Период',
   'stats.period.30': '30 дней',
   'stats.period.90': '90 дней',
@@ -1188,7 +1189,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'platformAppointments.day.failed.FAILED': 'Последний сбор не удался. Попробуйте ещё раз.',
   'platformAppointments.day.previousResult': 'Ниже — Записи предыдущего сбора.',
   'platformAppointments.day.followFailed':
-    'Не удалось узнать, как идёт сбор. Нажмите кнопку ещё раз, чтобы снова следить за ним.',
+    'Не удалось узнать, как идёт сбор. Возможно, он уже завершился.',
   'platformAppointments.day.loadFailed': 'Не удалось загрузить Записи за этот день.',
   'platformAppointments.day.empty': 'В этот день Записей нет.',
   // ── Настройки платформы ────────────────────────────────────────────────────────────────────

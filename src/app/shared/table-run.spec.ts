@@ -1,5 +1,8 @@
+import { provideZonelessChangeDetection } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Subject } from 'rxjs';
 import type { TableRun } from '../core/api/table-run.model';
-import { runProgress } from './table-run';
+import { runProgress, TABLE_RUN_POLL_MS, TableRunFollower } from './table-run';
 
 const run = (overrides: Partial<TableRun> = {}): TableRun => ({
   runId: 'run-1',
@@ -25,5 +28,174 @@ describe('runProgress', () => {
   it('has no share without an estimate', () => {
     expect(runProgress(run({ scannedItems: 1250, estimatedItems: null }))).toBeNull();
     expect(runProgress(run({ scannedItems: 0, estimatedItems: 0 }))).toBeNull();
+  });
+});
+
+describe('TableRunFollower after a failed read', () => {
+  type State = { run: TableRun | null; result: string | null };
+
+  /** Every read of the state so far, in order; a spec answers or refuses each itself. */
+  let reads: Subject<State>[];
+  let starts: Subject<TableRun>[];
+  let runs: TableRunFollower<State>;
+
+  const answer = (state: State) => {
+    const read = reads.at(-1)!;
+    read.next(state);
+    read.complete();
+  };
+  const refuse = () => reads.at(-1)!.error(new Error('Network error'));
+
+  const reading: State = { run: run({ scannedItems: 400 }), result: 'before' };
+  const ended: State = { run: run({ status: 'succeeded' }), result: 'after' };
+
+  beforeEach(() => {
+    jasmine.clock().install();
+    reads = [];
+    starts = [];
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] });
+    runs = TestBed.runInInjectionContext(
+      () =>
+        new TableRunFollower<State>({
+          read: () => {
+            const read = new Subject<State>();
+            reads.push(read);
+            return read;
+          },
+          start: () => {
+            const start = new Subject<TableRun>();
+            starts.push(start);
+            return start;
+          },
+        }),
+    );
+  });
+
+  afterEach(() => jasmine.clock().uninstall());
+
+  /** A run found under way on landing, whose first poll is refused. */
+  const failPoll = () => {
+    runs.load();
+    answer(reading);
+    jasmine.clock().tick(TABLE_RUN_POLL_MS);
+    refuse();
+  };
+
+  it('stops polling on the first refusal, the state it last read still there', () => {
+    failPoll();
+    jasmine.clock().tick(5 * TABLE_RUN_POLL_MS);
+
+    expect(reads.length).toBe(2);
+    expect(runs.followFailed()).toBeTrue();
+    expect(runs.checking()).toBeFalse();
+    expect(runs.state()).toEqual(reading);
+  });
+
+  it('checks again at once, and shows what a run that ended meanwhile has left', () => {
+    failPoll();
+
+    runs.checkAgain();
+    jasmine.clock().tick(0);
+
+    // The question is out: the message, its action and the last result wait for the answer.
+    expect(reads.length).toBe(3);
+    expect(runs.checking()).toBeTrue();
+    expect(runs.followFailed()).toBeTrue();
+    expect(runs.busy()).toBeTrue();
+    expect(runs.state()).toEqual(reading);
+
+    answer(ended);
+    jasmine.clock().tick(5 * TABLE_RUN_POLL_MS);
+
+    expect(runs.state()).toEqual(ended);
+    expect(runs.followFailed()).toBeFalse();
+    expect(runs.checking()).toBeFalse();
+    expect(runs.busy()).toBeFalse();
+    expect(reads.length).toBe(3);
+    expect(starts.length).toBe(0);
+  });
+
+  it('checks again and goes on polling a run that still reads', () => {
+    failPoll();
+
+    runs.checkAgain();
+    jasmine.clock().tick(0);
+    answer({ ...reading, run: run({ scannedItems: 900 }) });
+
+    expect(runs.followFailed()).toBeFalse();
+    expect(runs.checking()).toBeFalse();
+    expect(runs.busy()).toBeTrue();
+    expect(runs.run()?.scannedItems).toBe(900);
+
+    jasmine.clock().tick(TABLE_RUN_POLL_MS);
+    expect(reads.length).toBe(4);
+    answer(ended);
+
+    expect(runs.state()).toEqual(ended);
+    expect(starts.length).toBe(0);
+  });
+
+  it('leaves everything where it was when the check is refused too', () => {
+    failPoll();
+
+    runs.checkAgain();
+    jasmine.clock().tick(0);
+    refuse();
+    jasmine.clock().tick(5 * TABLE_RUN_POLL_MS);
+
+    expect(runs.followFailed()).toBeTrue();
+    expect(runs.loadFailed()).toBeFalse();
+    expect(runs.checking()).toBeFalse();
+    expect(runs.state()).toEqual(reading);
+    expect(reads.length).toBe(3);
+  });
+
+  it('asks once, however often it is pressed while the answer is on its way', () => {
+    failPoll();
+
+    runs.checkAgain();
+    jasmine.clock().tick(0);
+    runs.checkAgain();
+    jasmine.clock().tick(0);
+
+    expect(reads.length).toBe(3);
+  });
+
+  it('checks again after a first load that failed, and finds the result stored before', () => {
+    runs.load();
+    refuse();
+    expect(runs.loadFailed()).toBeTrue();
+
+    runs.checkAgain();
+    jasmine.clock().tick(0);
+    expect(runs.loadFailed()).toBeTrue();
+    expect(runs.checking()).toBeTrue();
+    // Nothing is known of a run yet: starting one has to wait for the answer.
+    expect(runs.busy()).toBeTrue();
+    refuse();
+    expect(runs.loadFailed()).toBeTrue();
+    expect(runs.followFailed()).toBeFalse();
+
+    runs.checkAgain();
+    jasmine.clock().tick(0);
+    answer(ended);
+    jasmine.clock().tick(5 * TABLE_RUN_POLL_MS);
+
+    expect(runs.loadFailed()).toBeFalse();
+    expect(runs.busy()).toBeFalse();
+    expect(runs.state()).toEqual(ended);
+    expect(reads.length).toBe(3);
+    expect(starts.length).toBe(0);
+  });
+
+  it('drops the message of the failed poll once a start is answered', () => {
+    failPoll();
+
+    runs.start();
+    expect(runs.followFailed()).toBeTrue();
+    starts[0].next(run({ runId: 'run-2' }));
+
+    expect(runs.followFailed()).toBeFalse();
+    expect(runs.state()).toEqual({ ...reading, run: run({ runId: 'run-2' }) });
   });
 });

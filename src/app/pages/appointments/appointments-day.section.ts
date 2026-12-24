@@ -15,6 +15,7 @@ import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
 import { formatBuiltAt } from '../../shared/built-at';
 import { TableRunFollower } from '../../shared/table-run';
+import { TableRunRecheck } from '../../shared/table-run-recheck';
 import { PlatformAppointmentsTable } from './platform-appointments.table';
 
 /**
@@ -32,10 +33,22 @@ import { PlatformAppointmentsTable } from './platform-appointments.table';
  */
 @Component({
   selector: 'app-appointments-day',
-  imports: [Button, Message, PlatformAppointmentsTable, ProgressBar, TranslatePipe],
+  imports: [
+    Button,
+    Message,
+    PlatformAppointmentsTable,
+    ProgressBar,
+    TableRunRecheck,
+    TranslatePipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section data-testid="appointments-day">
+    <section
+      #section
+      tabindex="-1"
+      [attr.aria-label]="'platformAppointments.filter.day' | t"
+      data-testid="appointments-day"
+    >
       <div class="mb-3 flex flex-wrap items-center gap-3">
         <p class="max-w-3xl text-sm text-muted">{{ 'platformAppointments.day.hint' | t }}</p>
         <span class="flex-1"></span>
@@ -77,17 +90,13 @@ import { PlatformAppointmentsTable } from './platform-appointments.table';
         </p-message>
       }
 
-      @if (runs.followFailed()) {
-        <p-message class="mb-4 block" severity="warn" data-testid="appointments-day-follow-failed">
-          {{ 'platformAppointments.day.followFailed' | t }}
-        </p-message>
-      }
-
-      @if (runs.loadFailed() && !result()) {
-        <p class="text-muted" data-testid="appointments-day-load-failed">
-          {{ 'platformAppointments.day.loadFailed' | t }}
-        </p>
-      }
+      <app-table-run-recheck
+        testId="appointments-day"
+        loadFailedKey="platformAppointments.day.loadFailed"
+        followFailedKey="platformAppointments.day.followFailed"
+        [runs]="runs"
+        [focusAfter]="section"
+      />
 
       @if (neverGathered()) {
         <p class="text-muted" data-testid="appointments-day-never">

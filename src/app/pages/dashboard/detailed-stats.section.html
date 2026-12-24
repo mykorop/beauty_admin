@@ -1,6 +1,6 @@
 <section class="mt-10" data-testid="detailed-stats">
   <div class="mb-3 flex flex-wrap items-center gap-3">
-    <h2 class="text-xl font-semibold">{{ 'stats.detailed.title' | t }}</h2>
+    <h2 #title tabindex="-1" class="text-xl font-semibold">{{ 'stats.detailed.title' | t }}</h2>
     <span class="flex-1"></span>
     @if (builtAt(); as builtAt) {
       <span class="text-sm text-muted" data-testid="detailed-stats-built-at">{{
@@ -40,17 +40,13 @@
     </p-message>
   }
 
-  @if (runs.followFailed()) {
-    <p-message class="mb-4 block" severity="warn" data-testid="detailed-stats-follow-failed">
-      {{ 'stats.detailed.followFailed' | t }}
-    </p-message>
-  }
-
-  @if (runs.loadFailed() && !result()) {
-    <p class="text-muted" data-testid="detailed-stats-load-failed">
-      {{ 'stats.detailed.loadFailed' | t }}
-    </p>
-  }
+  <app-table-run-recheck
+    testId="detailed-stats"
+    loadFailedKey="stats.detailed.loadFailed"
+    followFailedKey="stats.detailed.followFailed"
+    [runs]="runs"
+    [focusAfter]="title"
+  />
 
   @if (neverRun()) {
     <p class="max-w-2xl text-muted" data-testid="detailed-stats-never">
