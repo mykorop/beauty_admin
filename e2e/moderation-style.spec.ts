@@ -1,6 +1,6 @@
 import type { Page, TestInfo } from '@playwright/test';
 import { apiError, apiOk } from './fixtures/api-mock';
-import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { ADMIN, expect, LANGUAGES, signIn, test } from './fixtures/app.fixture';
 
 const DATE = '2026-09-23T09:00:00.000Z';
 const NAME = 'Олександра Константинопольська — Îngrijire și înfrumusețare';
@@ -342,6 +342,46 @@ for (const sample of samples) {
         );
       }
     });
+  });
+}
+
+for (const language of LANGUAGES) {
+  test(`every column title of the «Відгуки» table reads whole on one line, ${language.code}`, async ({
+    page,
+    mockBackend,
+  }) => {
+    await page.addInitScript(
+      (code) => localStorage.setItem('bookme.admin.language', code),
+      language.code,
+    );
+    await mockBackend(ADMIN, routes);
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await signIn(page, ADMIN, '/reviews?salonId=s1');
+    await expect(page.locator('html')).toHaveAttribute('lang', language.code);
+    await expect(page.getByTestId('review-row')).toHaveCount(2);
+    await page.evaluate(() => document.fonts.ready);
+    const table = page.getByTestId('reviews-table');
+    const titles = table.getByRole('columnheader').filter({ hasText: /\S/ });
+    // The table at its minimum width of 68rem, then as wide as the page gives it.
+    for (const viewport of [1024, 1440]) {
+      await page.setViewportSize({ width: viewport, height: 800 });
+      const { tableWidth, roomWidth } = await table.evaluate((node) => ({
+        tableWidth: node.clientWidth,
+        roomWidth: node.parentElement!.clientWidth,
+      }));
+      expect(tableWidth).toBe(Math.max(1088, roomWidth));
+      await expect(titles).toHaveCount(6);
+      const broken = await titles.evaluateAll((cells) =>
+        cells
+          .filter((cell) => {
+            const text = document.createRange();
+            text.selectNodeContents(cell);
+            return new Set([...text.getClientRects()].map((line) => line.top)).size > 1;
+          })
+          .map((cell) => cell.textContent),
+      );
+      expect(broken, `titles cut into lines at ${viewport}px`).toEqual([]);
+    }
   });
 }
 
