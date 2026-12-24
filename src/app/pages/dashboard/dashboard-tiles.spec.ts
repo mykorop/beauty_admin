@@ -1,4 +1,5 @@
 import type { BasicStats } from '../../core/api/stats.client';
+import { TRANSLATIONS } from '../../i18n/translations';
 import { applyProfileTableState, type ProfileStatusFilter } from '../../shared/profile-table/profile-table-state';
 import { DEFAULT_TABLE_STATE } from '../salons/salons-table-state';
 import { dashboardGroups, STATS_COUNTERS, type StatsGroupKey } from './dashboard-tiles';
@@ -57,6 +58,16 @@ describe('dashboard tiles', () => {
   it('labels every group and every figure', () => {
     expect(groupOf('independentMasters').labelKey).toBe('dashboard.group.independentMasters');
     expect(tileOf('clients', 'blocked').labelKey).toBe('dashboard.counter.blocked');
+  });
+
+  it('words the states of the Салони on their own: Romanian «saloane» are feminine', () => {
+    const inRomanian = (key: StatsGroupKey) =>
+      groupOf(key).tiles.map((tile) => TRANSLATIONS.ro[tile.labelKey]);
+
+    expect(inRomanian('salons')).toEqual(['Total', 'Active', 'Blocate', 'Șterse']);
+    for (const key of ['independentMasters', 'salonMasters', 'clients'] as const) {
+      expect(inRomanian(key)).withContext(key).toEqual(['Total', 'Activi', 'Blocați', 'Șterși']);
+    }
   });
 
   /**

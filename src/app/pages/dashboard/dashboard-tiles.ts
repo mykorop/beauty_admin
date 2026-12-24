@@ -67,16 +67,26 @@ export function dashboardGroups(stats: BasicStats): DashboardGroup[] {
     key,
     labelKey: `dashboard.group.${key}` as TranslationKey,
     hintKey: DESTINATION[key].hintKey,
-    tiles: tilesOf(stats[key], DESTINATION[key].path),
+    tiles: tilesOf(key, stats[key]),
   }));
 }
 
-function tilesOf(counts: ProfileCounts, path: string | null): DashboardTile[] {
+function tilesOf(group: StatsGroupKey, counts: ProfileCounts): DashboardTile[] {
   return STATS_COUNTERS.map((counter) => ({
     counter,
     count: counts[counter],
-    labelKey: `dashboard.counter.${counter}` as TranslationKey,
-    path,
+    labelKey: counterLabelKey(group, counter),
+    path: DESTINATION[group].path,
     queryParams: { status: COUNTER_FILTER[counter] },
   }));
+}
+
+/**
+ * The Салони have counter words of their own: a state agrees with what it counts, and Romanian
+ * «saloane» are feminine where «maeștri» and «clienți» are masculine.
+ */
+function counterLabelKey(group: StatsGroupKey, counter: StatsCounter): TranslationKey {
+  return group === 'salons'
+    ? `dashboard.counter.salons.${counter}`
+    : `dashboard.counter.${counter}`;
 }

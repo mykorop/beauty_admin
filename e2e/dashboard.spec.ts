@@ -80,6 +80,27 @@ test.describe('dashboard', () => {
     await expect(page.getByTestId('dashboard-built-at')).toContainText('Оновлено о');
   });
 
+  test('in Romanian each group words its states for what it counts: saloane, but clienți', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/stats/basic': STATS,
+      'GET /admin/stats/detailed': NO_DETAILED_STATS,
+    });
+    await signIn(page, ADMIN);
+    await expect(page.getByTestId('tile-salons-total')).toContainText('4');
+
+    await page.getByTestId('language-switcher').click();
+    await page.getByRole('option', { name: 'Română' }).click();
+
+    await expect(page.getByTestId('tile-salons-active')).toContainText('Active');
+    await expect(page.getByTestId('tile-salons-blocked')).toContainText('Blocate');
+    await expect(page.getByTestId('tile-salons-deleted')).toContainText('Șterse');
+    await expect(page.getByTestId('tile-clients-blocked')).toContainText('Blocați');
+  });
+
   test('a tile opens its list filtered to exactly what it counted', async ({ page, mockBackend }) => {
     await mockBackend(ADMIN, {
       'GET /admin/me': ME,

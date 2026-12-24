@@ -49,6 +49,10 @@ export const UK_TRANSLATIONS = {
   'dashboard.counter.active': 'Активних',
   'dashboard.counter.blocked': 'Заблокованих',
   'dashboard.counter.deleted': 'Видалених',
+  'dashboard.counter.salons.total': 'Усього',
+  'dashboard.counter.salons.active': 'Активних',
+  'dashboard.counter.salons.blocked': 'Заблокованих',
+  'dashboard.counter.salons.deleted': 'Видалених',
   'dashboard.salonMastersHint':
     'Майстра салону видно у Списку майстрів його Салону — окремого списку платформи немає. Власники-майстри тут не рахуються: вони враховані як свої Салони.',
   'dashboard.failed': 'Не вдалося завантажити показники. Натисніть «Оновити».',

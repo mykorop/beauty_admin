@@ -51,6 +51,10 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'dashboard.counter.active': 'Активных',
   'dashboard.counter.blocked': 'Заблокированных',
   'dashboard.counter.deleted': 'Удалённых',
+  'dashboard.counter.salons.total': 'Всего',
+  'dashboard.counter.salons.active': 'Активных',
+  'dashboard.counter.salons.blocked': 'Заблокированных',
+  'dashboard.counter.salons.deleted': 'Удалённых',
   'dashboard.salonMastersHint':
     'Мастера салона видно в Списке мастеров его Салона — отдельного списка платформы нет. Владельцы-мастера здесь не считаются: они учтены как свои Салоны.',
   'dashboard.failed': 'Не удалось загрузить показатели. Нажмите «Обновить».',

@@ -144,6 +144,24 @@ test.describe('clients list', () => {
     await expect(rowNames(page)).toHaveText(['Vasile Ciobanu']);
   });
 
+  test('in Romanian the state filter offers an «all» that fits Clienți', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, { 'GET /admin/me': ME, 'GET /admin/clients': CLIENTS });
+    await signIn(page, ADMIN, '/clients');
+    await expect(rowNames(page)).toHaveCount(3);
+
+    await page.getByTestId('language-switcher').click();
+    await page.getByRole('option', { name: 'Română' }).click();
+    await expect(page.getByRole('listbox')).toBeHidden();
+
+    // «Toate» are the states: the same words serve Saloane, Maeștri and Clienți.
+    await pick(page, 'clients-status-filter', 'Toate, inclusiv starea „Șters”');
+
+    await expect(rowNames(page)).toHaveCount(4);
+  });
+
   test('ignores a ?city= it draws no control for, instead of emptying itself', async ({ page, mockBackend }) => {
     await mockBackend(ADMIN, { 'GET /admin/me': ME, 'GET /admin/clients': CLIENTS });
 
