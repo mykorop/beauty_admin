@@ -138,7 +138,6 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'stats.quality.kind.salon': 'Салон',
   'stats.quality.kind.master': 'Мастер',
   'stats.quality.none': 'Ни одного отзыва с оценкой ≤ 2 за эти дни.',
-  'stats.quality.openFeed': 'Открыть ленту модерации',
   'stats.attention.title': 'Требуют внимания',
   'stats.attention.hint':
     'Активные Салоны и Независимые мастера, с которыми что-то не так, и Мастера салона, застрявшие в Удалённом Салоне. Показаны профили с любым из выбранных признаков; без выбора — все.',

@@ -136,7 +136,6 @@ export const UK_TRANSLATIONS = {
   'stats.quality.kind.salon': 'Салон',
   'stats.quality.kind.master': 'Майстер',
   'stats.quality.none': 'Жодного відгуку з оцінкою ≤ 2 за ці дні.',
-  'stats.quality.openFeed': 'Відкрити стрічку модерації',
   'stats.attention.title': 'Потребують уваги',
   'stats.attention.hint':
     'Активні Салони й Незалежні майстри, з якими щось не так, і Майстри салону, що застрягли у Видаленому Салоні. Показано профілі з будь-якою з вибраних ознак; без вибору — усі.',

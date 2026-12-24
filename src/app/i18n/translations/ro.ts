@@ -138,7 +138,6 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'stats.quality.kind.salon': 'Salon',
   'stats.quality.kind.master': 'Maestru',
   'stats.quality.none': 'Nicio recenzie cu nota ≤ 2 în aceste zile.',
-  'stats.quality.openFeed': 'Deschide fluxul de moderare',
   'stats.attention.title': 'Necesită atenție',
   'stats.attention.hint':
     'Saloanele și Maeștrii independenți activi cu care ceva nu e în regulă și Maeștrii de salon blocați într-un Salon Șters. Sunt afișate profilurile cu oricare dintre semnele alese; fără alegere — toate.',

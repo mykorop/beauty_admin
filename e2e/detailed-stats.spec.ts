@@ -775,6 +775,11 @@ test.describe('Детальна статистика: топи, якість, «
     await expect(profiles.first()).toContainText('Nails & Co');
     await expect(profiles.first()).toContainText('Салон');
     await expect(profiles.nth(1)).toContainText('Майстер');
+    // The names are the only links of the block: `/reviews` without a profile lists no reviews.
+    await expect(page.getByTestId('detailed-stats-quality').getByRole('link')).toHaveText([
+      'Nails & Co',
+      'Ana Rusu',
+    ]);
 
     await profiles.first().getByRole('link', { name: 'Nails & Co' }).click();
 
@@ -1008,6 +1013,7 @@ test.describe('Детальна статистика: топи, якість, «
     await expect(page.getByTestId('top-salons')).toContainText('Жодного Запису за ці дні.');
     await expect(page.getByTestId('quality-average')).toHaveText('—');
     await expect(page.getByTestId('quality-none')).toBeVisible();
+    await expect(page.getByTestId('detailed-stats-quality').getByRole('link')).toHaveCount(0);
     await expect(page.getByTestId('attention-empty')).toContainText('Нікого');
     await expect(page.getByTestId('attention-filters')).toContainText('Без послуг · 0');
   });
