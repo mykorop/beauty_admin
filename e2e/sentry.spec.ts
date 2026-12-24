@@ -14,6 +14,7 @@ import {
   installSentryIngest,
   mechanismOf,
   SENTRY_E2E_URL,
+  type SentryIngest,
 } from './fixtures/sentry-ingest';
 
 /** The `sub` of the mocked pool's ID token, which `GET /admin/me` answers as `adminId` too. */
@@ -44,6 +45,15 @@ const isEnvelope = (request: Request): boolean => /\/api\/\d+\/envelope\//.test(
 /** «Оновити» on the dashboard, by keyboard: the toasts of earlier refusals lie over the button. */
 async function refreshDashboard(page: Page): Promise<void> {
   await page.getByTestId('dashboard-refresh').getByRole('button').press('Enter');
+}
+
+/** An error of the page itself: its event carries everything the admin did since the page loaded. */
+async function throwInPage(page: Page, message: string): Promise<void> {
+  await page.evaluate((text) => {
+    setTimeout(() => {
+      throw new Error(text);
+    });
+  }, message);
 }
 
 test.describe('without a DSN', () => {
@@ -185,16 +195,211 @@ test.describe('with a DSN', () => {
     await expect(page).toHaveURL(/\/login$/);
     await expect.poll(() => ingest.transactions).toContain('/dashboard/');
     const seen = ingest.events.length;
-    await page.evaluate(() => {
-      setTimeout(() => {
-        throw new Error('thrown after signing out');
-      });
-    });
+    await throwInPage(page, 'thrown after signing out');
 
     await expect
       .poll(() => ingest.events.slice(seen).map(exceptionOf))
       .toEqual(['Error: thrown after signing out']);
     expect(ingest.events[seen]?.user?.id).toBeUndefined();
+  });
+});
+
+/** A Клієнт an administrator looks for. */
+const PERSON = { name: 'Maria Rusu', email: 'maria.rusu@example.com', phone: '+37360024008' };
+const CLIENTS = apiOk({
+  builtAt: '2026-09-20T10:00:00.000Z',
+  items: [
+    { clientId: 'c1', ...PERSON, status: 'active', createdAt: '2026-01-01T00:00:00.000Z' },
+    {
+      clientId: 'c2',
+      name: 'Ion Popa',
+      email: 'ion@example.com',
+      phone: '+37369555000',
+      status: 'active',
+      createdAt: '2026-01-02T00:00:00.000Z',
+    },
+  ],
+});
+
+/**
+ * Where the bodies name `PERSON`, with the text around it. It looks for the runs of letters and
+ * digits in the name, the email and the phone: they read the same however an address encodes them.
+ */
+function mentionsOfPerson(ingest: SentryIngest): string[] {
+  const { name, email, phone } = PERSON;
+  const parts = `${name} ${email.split('@')[0]} ${phone}`.match(/[a-z0-9]+/gi) ?? [];
+  const mention = new RegExp(`.{0,80}(?:${parts.join('|')}).{0,40}`, 'gi');
+  return ingest.bodies.flatMap((body) => body.match(mention) ?? []);
+}
+
+/** What an expired refresh token leaves behind: no usable tokens in the browser. */
+async function forgetTokens(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    Object.keys(localStorage)
+      .filter((key) => key.startsWith('CognitoIdentityServiceProvider.'))
+      .forEach((key) => localStorage.removeItem(key));
+  });
+}
+
+test.describe('what the admin looks for', () => {
+  test.use({ baseURL: SENTRY_E2E_URL });
+
+  test('a phone, a name and an email in the address reach no event and no trace', async ({
+    page,
+    context,
+    mockBackend,
+  }) => {
+    const ingest = await installSentryIngest(context);
+    // API Gateway's own 503 has no envelope, so its error is worded with the whole address.
+    const gatewayError: MockResponse = { status: 503, body: { message: 'Service Unavailable' } };
+    let gatewayDown = false;
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/clients': CLIENTS,
+      'GET /admin/activity': () =>
+        gatewayDown ? gatewayError : apiOk({ items: [], nextCursor: null }),
+    });
+
+    await signIn(page, ADMIN, '/clients');
+    await expect(page.getByTestId('client-name')).toHaveText(['Ion Popa', PERSON.name]);
+    await expect.poll(() => ingest.transactions).toContain('/login/');
+
+    await page.getByTestId('clients-search').fill(PERSON.phone);
+    await expect(page).toHaveURL(/\/clients\?q=%2B37360024008$/);
+    await page.getByTestId('clients-search').fill('Rusu');
+    await expect(page).toHaveURL(/\/clients\?q=Rusu$/);
+    await expect(page.getByTestId('client-name')).toHaveText([PERSON.name]);
+
+    await page.getByTestId('sidebar').getByRole('link', { name: 'Журнал активності' }).click();
+    const byEmail = page.waitForRequest((request) => /\?account=maria\.rusu/.test(request.url()));
+    await page.getByTestId('activity-filter-account').fill(PERSON.email);
+    await page.getByTestId('activity-filter-account').press('Enter');
+    await byEmail;
+    await expect(page).toHaveURL(/\/activity-log\?account=maria\.rusu@example\.com$/);
+    await expect.poll(() => ingest.transactions).toContain('/activity-log/');
+
+    gatewayDown = true;
+    await page.getByTestId('activity-refresh').getByRole('button').click();
+    await expect
+      .poll(() => ingest.events.map(exceptionOf))
+      .toEqual([
+        `ApiError: Http failure response for ${environment.adminApiUrl}/admin/activity: 503 Service Unavailable`,
+      ]);
+    // The event still says which screen, which request, which status and whose session it was.
+    const [failure] = ingest.events;
+    expect(failure.transaction).toMatch(/^\/activity-log\/?$/);
+    expect(failure.request?.url).toBe(`${SENTRY_E2E_URL}/activity-log`);
+    expect(failure.contexts?.http).toEqual({
+      method: 'GET',
+      url: `${environment.adminApiUrl}/admin/activity`,
+    });
+    expect(failure.tags).toEqual(
+      expect.objectContaining({ 'http.method': 'GET', 'http.status_code': '503' }),
+    );
+    expect(failure.user?.id).toBe(ADMIN_SUB);
+    // So do the steps that led to it, the searches among them.
+    expect(failure.breadcrumbs?.map(({ data }) => data)).toEqual(
+      expect.arrayContaining([
+        { from: '/clients', to: '/clients' },
+        { from: '/activity-log', to: '/activity-log' },
+        expect.objectContaining({ url: `${environment.adminApiUrl}/admin/activity` }),
+      ]),
+    );
+
+    expect(mentionsOfPerson(ingest)).toEqual([]);
+  });
+
+  test('nor does a search the login page keeps to return to once the session expired', async ({
+    page,
+    context,
+    mockBackend,
+  }) => {
+    const ingest = await installSentryIngest(context);
+    await mockBackend(ADMIN, { 'GET /admin/me': ME, 'GET /admin/clients': CLIENTS });
+    await signIn(page, ADMIN, '/clients');
+    await page.getByTestId('clients-search').fill(PERSON.email);
+    await expect(page).toHaveURL(/\/clients\?q=maria\.rusu@example\.com$/);
+    await expect.poll(() => ingest.transactions).toContain('/login/');
+
+    await forgetTokens(page);
+    const beforeExpiry = ingest.transactions.length;
+    // Followed as a link rather than typed, so the page left, search included, is the referrer.
+    await page.evaluate(() => location.assign('/clients?q=Rusu'));
+    await expect(page).toHaveURL(/\/login\?returnUrl=%2Fclients%3Fq%3DRusu/);
+    expect(await page.evaluate(() => document.referrer)).toContain('?q=maria.rusu');
+    await expect.poll(() => ingest.transactions.slice(beforeExpiry)).toContain('/login/');
+    await throwInPage(page, 'thrown on the login page');
+    await expect
+      .poll(() => ingest.events.map(exceptionOf))
+      .toEqual(['Error: thrown on the login page']);
+    expect(ingest.events[0].request?.url).toBe(`${SENTRY_E2E_URL}/login`);
+
+    expect(mentionsOfPerson(ingest)).toEqual([]);
+  });
+
+  test('a Клієнт chosen in the picker of Записи is named by no click and no interaction', async ({
+    page,
+    context,
+    mockBackend,
+  }) => {
+    const ingest = await installSentryIngest(context);
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons': apiOk({ builtAt: '2026-09-20T10:00:00.000Z', items: [] }),
+      'GET /admin/masters': apiOk({ builtAt: '2026-09-20T10:00:00.000Z', items: [] }),
+      'GET /admin/clients': CLIENTS,
+      'GET /admin/appointments/day': apiOk({ run: null, result: null }),
+      'GET /admin/appointments': apiOk({ items: [] }),
+    });
+
+    await signIn(page, ADMIN, '/appointments');
+    await expect(page.getByTestId('appointments-day-never')).toBeVisible();
+    await expect.poll(() => ingest.transactions).toContain('/login/');
+    // The SDK reports the slowest interaction of a page. Holding the click on an option for a second
+    // makes it that one, however busy the machine was while signing in.
+    await page.evaluate(() =>
+      addEventListener(
+        'click',
+        ({ target }) => {
+          if ((target as Element).closest('[role="option"]')) {
+            const until = performance.now() + 1_000;
+            while (performance.now() < until);
+          }
+        },
+        { capture: true },
+      ),
+    );
+
+    const beforeChoice = ingest.transactions.length;
+    const picker = page.getByTestId('appointments-scope-client');
+    const option = page.getByRole('option', { name: PERSON.email });
+    await expect(async () => {
+      await picker.click({ timeout: 2_000 });
+      // Beside the text: the click is then the option's own, and the option is labelled.
+      await option.click({ position: { x: 3, y: 3 }, timeout: 5_000 });
+      await expect(picker).toContainText(PERSON.name, { timeout: 2_000 });
+    }).toPass();
+    await expect(page).toHaveURL(/clientId=c1/);
+    await expect.poll(() => ingest.transactions.length).toBeGreaterThan(beforeChoice);
+
+    const optionClicked = /li[^ ]*\.p-select-option[^ ]*\[aria-label\]$/;
+    await throwInPage(page, 'thrown after the choice');
+    await expect
+      .poll(() => ingest.events.map(exceptionOf))
+      .toEqual(['Error: thrown after the choice']);
+    const clicks = ingest.events[0].breadcrumbs?.filter(({ category }) => category === 'ui.click');
+    expect(clicks?.map(({ message }) => message)).toContainEqual(
+      expect.stringMatching(optionClicked),
+    );
+
+    // Interactions are reported once the tab is hidden, which a headless one never is.
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+      document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+    });
+    await expect.poll(() => ingest.spans).toContainEqual(expect.stringMatching(optionClicked));
+
+    expect(mentionsOfPerson(ingest)).toEqual([]);
   });
 });
 

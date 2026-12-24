@@ -11,6 +11,7 @@ import { tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import type { Environment } from '../../../environments/environment.model';
 import { ApiError } from '../api/api-error';
+import { scrubEvent, scrubSpan } from './sentry-scrub';
 
 /** The status a failed request ended with — 0 if no answer came — or `null` for any other error. */
 function statusOf(error: unknown): number | null {
@@ -32,6 +33,7 @@ export function isReportable(error: unknown): boolean {
  * The environment is the stage, as on the backend and in the mobile apps, so one Sentry
  * organisation tells dev, staging and prod apart the same way everywhere. Traces go out to
  * `admin-api` only, whose CORS lets `sentry-trace` and `baggage` through — Cognito's does not.
+ * Everything sent goes through `sentry-scrub.ts` first: no address leaves with its query.
  */
 export function sentryOptions(env: Environment): Sentry.BrowserOptions | null {
   if (!env.sentry.dsn) {
@@ -41,7 +43,12 @@ export function sentryOptions(env: Environment): Sentry.BrowserOptions | null {
     dsn: env.sentry.dsn,
     environment: env.stage,
     sendDefaultPii: false,
-    integrations: [Sentry.browserTracingIntegration()],
+    integrations: [
+      Sentry.browserTracingIntegration(),
+      // Error events and transactions alike, once the SDK has filled them in.
+      { name: 'Scrub', processEvent: scrubEvent },
+    ],
+    beforeSendSpan: scrubSpan,
     tracesSampleRate: env.production ? 0.2 : 1,
     tracePropagationTargets: [env.adminApiUrl],
     // A refusal nobody caught still reaches the global handlers; it stays a refusal.

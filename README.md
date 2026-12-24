@@ -81,6 +81,11 @@ apps report to, so a trace runs from the panel into `admin-api`. The set-up is
   included. A 4xx is the backend refusing on purpose and is not reported.
 - **Who** — `user.id` is the admin's Cognito `sub`, read from the ID token once an admin session is
   found; signing out, by hand or by an expired session, clears it. No email or name of his is sent.
+- **What is left out** — addresses are sent without their query and fragment, where a search keeps
+  a phone, a name or an email. Elements clicked are sent without the text of their labels
+  (`aria-label`, `title`, `alt`), and what is written to the console only as text.
+  `src/app/core/monitoring/sentry-scrub.ts` does this to every event, transaction and span, and
+  `e2e/sentry.spec.ts` reads the request bodies that leave.
 - **Traces** — `sentry-trace` and `baggage` go only to `adminApiUrl`, whose CORS allows them.
 - **Links** — `sentry.orgUrl` in each `environment*.ts` is the organisation's address
   (`https://<org>.sentry.io`), independent of the DSN. With it, a Журнал активності entry's details
@@ -110,7 +115,7 @@ wins); never in a tracked file:
 ```
 src/app/core/auth/   Cognito sign-in (password → TOTP → role check), guard, session expiry
 src/app/core/api/    the one interceptor for /admin/* (token, envelope, error codes) + typed clients
-src/app/core/monitoring/  Sentry: options, error handler, failed-request reporting, admin id
+src/app/core/monitoring/  Sentry: options, error handler, failed-request reporting, admin id, scrubbing
 src/app/i18n/        translation service, `t` pipe, uk / ru / ro dictionaries (key parity is tested)
                      and PrimeNG's own strings worded from them
 src/app/shell/       sidebar + header; `nav-sections.ts` drives both the menu and the routes

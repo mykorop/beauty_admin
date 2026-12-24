@@ -22,8 +22,12 @@ export async function answerSentryPages(context: BrowserContext): Promise<void> 
 /** The part of a Sentry error event the specs read. */
 export type SentryEvent = {
   environment?: string;
+  transaction?: string;
+  request?: { url?: string };
   user?: { id?: string };
   tags?: Record<string, string>;
+  contexts?: { http?: { method?: string; url?: string } };
+  breadcrumbs?: { category?: string; message?: string; data?: Record<string, unknown> }[];
   exception?: { values?: { type?: string; value?: string; mechanism?: { type?: string } }[] };
 };
 
@@ -35,6 +39,10 @@ export type SentryIngest = {
    * sent when the next navigation starts or the page falls idle.
    */
   readonly transactions: string[];
+  /** Descriptions of the spans that arrived on their own: an interaction names its element. */
+  readonly spans: string[];
+  /** Every request body as it came, whatever the SDK put into it and in whatever shape. */
+  readonly bodies: string[];
 };
 
 type EnvelopeItem = { type?: string; payload: unknown };
@@ -63,15 +71,19 @@ function itemsOf(envelope: string): EnvelopeItem[] {
  * waits for that navigation's transaction to arrive.
  */
 export async function installSentryIngest(context: BrowserContext): Promise<SentryIngest> {
-  const ingest: SentryIngest = { events: [], transactions: [] };
+  const ingest: SentryIngest = { events: [], transactions: [], spans: [], bodies: [] };
   const { origin } = new URL(environment.sentry.dsn);
 
   await context.route(`${origin}/**`, async (route: Route): Promise<void> => {
-    for (const item of itemsOf(route.request().postData() ?? '')) {
+    const body = route.request().postData() ?? '';
+    ingest.bodies.push(body);
+    for (const item of itemsOf(body)) {
       if (item.type === 'event') {
         ingest.events.push(item.payload as SentryEvent);
       } else if (item.type === 'transaction') {
         ingest.transactions.push((item.payload as { transaction?: string }).transaction ?? '');
+      } else if (item.type === 'span') {
+        ingest.spans.push((item.payload as { description?: string }).description ?? '');
       }
     }
     await route.fulfill({
