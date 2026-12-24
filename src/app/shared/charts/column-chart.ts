@@ -10,7 +10,14 @@ import {
   signal,
 } from '@angular/core';
 import { TranslatePipe } from '../../i18n/translate.pipe';
-import { labelledIndexes, layoutColumns, niceScale, segmentPath } from './column-chart.layout';
+import {
+  clamp,
+  labelledIndexes,
+  layoutColumns,
+  niceScale,
+  placeTooltip,
+  segmentPath,
+} from './column-chart.layout';
 
 /** One position on the x axis: its key, its axis label and the fuller name its tooltip gives it. */
 export type ChartPoint = { key: string; label: string; title: string };
@@ -37,8 +44,6 @@ const MARGIN = { top: 8, right: 8, bottom: 24, left: 52 };
 /** Room an x-axis label needs, so a narrow chart gets fewer of them rather than a crowd. */
 const X_LABEL_SPACING = 80;
 const MAX_X_LABELS = 10;
-/** Preferred gap from the column; on narrow charts the tooltip stays inside the plot's width. */
-const TOOLTIP_OFFSET = 12;
 const TOOLTIP_WIDTH = 240;
 
 /**
@@ -113,8 +118,10 @@ const TOOLTIP_WIDTH = 240;
       </div>
     } @else {
       <div class="relative">
+        <!-- The scroll margin is the room of the tallest tooltip under the chart, five states and
+             their total, so that focus scrolls it into view as well. -->
         <svg
-          class="block max-w-full select-none rounded"
+          class="block max-w-full scroll-mb-48 select-none rounded"
           role="img"
           tabindex="0"
           [attr.width]="width()"
@@ -188,8 +195,9 @@ const TOOLTIP_WIDTH = 240;
         @if (tooltip(); as tip) {
           <div
             role="status"
-            class="chart-tooltip pointer-events-none absolute top-0 z-10 rounded-md border border-control bg-raised px-3 py-2 text-xs shadow-md"
+            class="chart-tooltip pointer-events-none absolute z-10 rounded-md border border-control bg-raised px-3 py-2 text-xs shadow-md"
             [style.left.px]="tip.left"
+            [style.top.px]="tip.top"
             [style.width.px]="tooltipWidth"
             [attr.data-testid]="testId() + '-tooltip'"
           >
@@ -316,11 +324,6 @@ export class ColumnChart {
     }
     const format = this.formatValue();
     const { band } = this.layout();
-    const center = MARGIN.left + (index + 0.5) * band;
-    // Beside the column, on whichever side has the room: to its right on the left half of the chart,
-    // to its left on the right half.
-    const flipped = center > this.width() / 2;
-    const offset = band / 2 + TOOLTIP_OFFSET;
     return {
       title: point.title,
       // Top of the stack first, the way the column reads.
@@ -333,10 +336,10 @@ export class ColumnChart {
         }))
         .reverse(),
       total: this.stacked() ? format(this.totals()[index]) : null,
-      left: clamp(
-        flipped ? center - offset - TOOLTIP_WIDTH : center + offset,
-        0,
-        this.width() - TOOLTIP_WIDTH,
+      ...placeTooltip(
+        { center: MARGIN.left + (index + 0.5) * band, width: band },
+        { width: this.width(), height: this.svgHeight() },
+        TOOLTIP_WIDTH,
       ),
     };
   });
@@ -381,8 +384,4 @@ export class ColumnChart {
     event.preventDefault();
     this.hovered.set(clamp(next, 0, last));
   }
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), Math.max(min, max));
 }

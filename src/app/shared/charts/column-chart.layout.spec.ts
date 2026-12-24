@@ -1,4 +1,10 @@
-import { labelledIndexes, layoutColumns, niceScale, segmentPath } from './column-chart.layout';
+import {
+  labelledIndexes,
+  layoutColumns,
+  niceScale,
+  placeTooltip,
+  segmentPath,
+} from './column-chart.layout';
 
 describe('column chart layout', () => {
   describe('niceScale', () => {
@@ -82,6 +88,30 @@ describe('column chart layout', () => {
       expect(labelledIndexes(11, 4)).toEqual([1, 4, 7, 10]);
       expect(labelledIndexes(3, 8)).toEqual([0, 1, 2]);
       expect(labelledIndexes(0, 8)).toEqual([]);
+    });
+  });
+
+  describe('placeTooltip', () => {
+    const wide = { width: 900, height: 192 };
+    const narrow = { width: 339, height: 142 };
+
+    it('stands beside the column, on the side with more room', () => {
+      expect(placeTooltip({ center: 100, width: 20 }, wide, 240)).toEqual({ left: 122, top: 0 });
+      expect(placeTooltip({ center: 800, width: 20 }, wide, 240)).toEqual({ left: 538, top: 0 });
+    });
+
+    it('goes under the chart, centred on the column, when neither side holds it', () => {
+      expect(placeTooltip({ center: 170, width: 10 }, narrow, 240)).toEqual({ left: 50, top: 154 });
+    });
+
+    it('stays inside the width of the chart when it is under it', () => {
+      expect(placeTooltip({ center: 90, width: 10 }, narrow, 240)).toEqual({ left: 0, top: 154 });
+      expect(placeTooltip({ center: 245, width: 10 }, narrow, 240)).toEqual({ left: 99, top: 154 });
+      // A chart narrower than the tooltip: from its left edge, whichever column is read.
+      expect(placeTooltip({ center: 180, width: 5 }, { width: 201, height: 142 }, 240)).toEqual({
+        left: 0,
+        top: 154,
+      });
     });
   });
 });

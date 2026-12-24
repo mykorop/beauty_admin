@@ -11,6 +11,8 @@ const MAX_BAR_WIDTH = 24;
 const BAR_FILL = 0.72;
 const SEGMENT_GAP = 2;
 const CORNER_RADIUS = 4;
+/** The air between a tooltip and the column, or the chart, it stands clear of. */
+const TOOLTIP_OFFSET = 12;
 
 /**
  * A y scale from zero to a clean number just above `max`, and the ticks along it. A count never
@@ -115,6 +117,33 @@ export function labelledIndexes(count: number, max: number): number[] {
     indexes.push(index);
   }
   return indexes;
+}
+
+/**
+ * Where the tooltip of a column goes, so that it never lies over that column: beside its slot, on
+ * the side with more room, or, when even that side cannot hold it, under the chart and within its
+ * width. `chart` is the whole drawing, axes included.
+ */
+export function placeTooltip(
+  slot: { center: number; width: number },
+  chart: { width: number; height: number },
+  tooltipWidth: number,
+): { left: number; top: number } {
+  const offset = slot.width / 2 + TOOLTIP_OFFSET;
+  const left =
+    slot.center > chart.width / 2 ? slot.center - offset - tooltipWidth : slot.center + offset;
+  if (left >= 0 && left + tooltipWidth <= chart.width) {
+    return { left, top: 0 };
+  }
+  return {
+    left: clamp(slot.center - tooltipWidth / 2, 0, chart.width - tooltipWidth),
+    top: chart.height + TOOLTIP_OFFSET,
+  };
+}
+
+/** `value` kept between `min` and `max`; where there is no room between them, `min`. */
+export function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), Math.max(min, max));
 }
 
 function round(value: number, digits: number): number {

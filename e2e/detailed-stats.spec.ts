@@ -1,5 +1,6 @@
+import type { Page } from '@playwright/test';
 import { detailedStatsResult as result } from './fixtures/detailed-stats';
-import { apiOk, type MockResponse } from './fixtures/api-mock';
+import { apiOk, type MockResponse, type MockRoutes } from './fixtures/api-mock';
 import {
   ADMIN,
   EMPTY_STATS,
@@ -78,7 +79,75 @@ const stuckMaster = {
   updatedAt: null,
 };
 
+/** A result whose every column of the 30-day charts is as tall as the plot. */
+const allTall = () => {
+  const days = Array.from({ length: 30 }, (_, index) =>
+    new Date(Date.UTC(2026, 7, 25 + index)).toISOString().slice(0, 10),
+  );
+  const state = { upcoming: 0, pastBooked: 0, completed: 4, cancelled: 0, noShow: 0 };
+  return result({
+    growth: {
+      daily: days.map((day) => ({ day, salons: 4, masters: 4, clients: 4 })),
+      weekly: [],
+      undated: 0,
+    },
+    appointments: { daily: days.map((day) => ({ day, ...state })), undated: 0 },
+    value: {
+      currency: 'MDL',
+      daily: days.map((day) => ({ day, past: 400, ahead: 0 })),
+      unconverted: 0,
+    },
+  });
+};
+
+/** Which column the chart has marked as read, and whether its tooltip lies over any part of it. */
+const readColumn = (page: Page, chart: string) =>
+  page.getByTestId(chart).evaluate((host, tooltipId) => {
+    const tooltip = host.querySelector(`[data-testid="${tooltipId}"]`)?.getBoundingClientRect();
+    const slot = host.querySelector('svg rect')?.getBoundingClientRect();
+    if (!tooltip || !slot) {
+      return null;
+    }
+    const columns = [...host.querySelectorAll('svg path')].map((path) =>
+      path.getBoundingClientRect(),
+    );
+    const index = columns.findIndex(({ left, right }) => {
+      const center = (left + right) / 2;
+      return center > slot.left && center < slot.right;
+    });
+    const column = columns[index];
+    if (!column) {
+      return null;
+    }
+    return {
+      index,
+      covered:
+        tooltip.left < column.right &&
+        tooltip.right > column.left &&
+        tooltip.top < column.bottom &&
+        tooltip.bottom > column.top,
+    };
+  }, `${chart}-tooltip`);
+
 test.describe('Детальна статистика', () => {
+  /** The dashboard cut to 30 days, every column of its charts as tall as the plot. */
+  const openTallCharts = async (
+    page: Page,
+    mockBackend: (account: typeof ADMIN, routes: MockRoutes) => Promise<unknown>,
+  ) => {
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/stats/basic': EMPTY_STATS,
+      'GET /admin/stats/detailed': detailed({
+        run: run({ status: 'succeeded' }),
+        result: allTall(),
+      }),
+    });
+    await signIn(page, ADMIN);
+    await page.getByTestId('detailed-stats-period').getByText('30 днів').click();
+    await expect(page.getByTestId('chart-value').locator('svg path')).toHaveCount(30);
+  };
+
   test('before the first run the dashboard says so and offers to count', async ({
     page,
     mockBackend,
@@ -285,6 +354,52 @@ test.describe('Детальна статистика', () => {
     await expect(tooltip).toContainText('25 вересня 2026');
     await expect(tooltip).toContainText('Заброньовано наперед');
     await expect(tooltip).toContainText('Усього: 3');
+  });
+
+  for (const width of [390, 1024, 1440]) {
+    test(`the tooltip of a chart never covers the column it describes, ${width} px`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await openTallCharts(page, mockBackend);
+
+      for (const chart of ['chart-growth-clients', 'chart-appointments', 'chart-value']) {
+        const columns = page.getByTestId(chart).locator('svg path');
+        for (const index of [0, 5, 10, 15, 20, 25, 29]) {
+          // Hovered anew on every try: the page may still scroll or grow under the pointer.
+          await expect(async () => {
+            await columns.nth(index).hover();
+            expect(await readColumn(page, chart), chart).toEqual({ index, covered: false });
+          }).toPass({ timeout: 30_000 });
+        }
+      }
+    });
+  }
+
+  test('a chart focused at the bottom edge of the window has its tooltip in view', async ({
+    page,
+    mockBackend,
+  }) => {
+    // The narrowest window and the chart with the tallest tooltip.
+    await page.setViewportSize({ width: 390, height: 700 });
+    await openTallCharts(page, mockBackend);
+    // Off the charts: one that scrolls from under the pointer drops its tooltip.
+    await page.mouse.move(0, 0);
+    const plot = page.getByTestId('chart-appointments').locator('svg');
+
+    await plot.evaluate((svg) =>
+      window.scrollBy(0, svg.getBoundingClientRect().bottom - window.innerHeight),
+    );
+    await plot.focus();
+    // To the middle of the chart, where neither side has room for the tooltip.
+    for (let step = 0; step < 14; step += 1) {
+      await page.keyboard.press('ArrowLeft');
+    }
+
+    const tooltip = page.getByTestId('chart-appointments-tooltip');
+    await expect(tooltip).toContainText(', 9 вересня 2026');
+    await expect(tooltip).toBeInViewport({ ratio: 1 });
   });
 });
 
