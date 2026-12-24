@@ -5,12 +5,13 @@ import {
   EMPTY_STATS,
   NO_DETAILED_STATS,
   expect,
+  goBackTo,
   signIn,
   submitPassword,
   submitTotp,
   test,
 } from './fixtures/app.fixture';
-import { answerRevokeToken } from './fixtures/cognito-mock';
+import { answerRevokeToken, type CognitoAccount } from './fixtures/cognito-mock';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 /** What the landing screen asks for. */
@@ -521,6 +522,121 @@ test.describe('sign-in', () => {
     await expect(page.getByTestId('login-error')).toContainText('не має доступу');
     await expect(page).toHaveURL(/\/login/);
   });
+
+  for (const { address, testId, message } of [
+    { address: '/login?reason=notAdmin', testId: 'login-error', message: 'не має доступу' },
+    {
+      address: '/login?returnUrl=%2Fclients&reason=sessionExpired',
+      testId: 'login-info',
+      message: 'Сесія спливла',
+    },
+  ]) {
+    test(`the message ${address} opened with is gone once an attempt to sign in starts`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const account: CognitoAccount = { ...ADMIN };
+      await mockBackend(account, {});
+      const messages = page.locator('p-message');
+      await page.goto(address);
+      await expect(page.getByTestId(testId)).toContainText(message);
+
+      await submitPassword(page, ADMIN.email);
+      await expect(codeField(page)).toBeFocused();
+      await expect(codeField(page)).toHaveAttribute('aria-invalid', 'false');
+      await expect(messages).toHaveCount(0);
+
+      await page.getByRole('button', { name: 'Назад', exact: true }).click();
+      await expect(page.getByTestId('login-password').locator('input')).toBeFocused();
+      await expect(messages).toHaveCount(0);
+
+      // The next attempt clears a failure, and the old message does not come back in its place.
+      account.refuses = 'wrongPassword';
+      await submitPassword(page, ADMIN.email);
+      await expect(messages).toHaveText('Невірний email або пароль.');
+      delete account.refuses;
+      await submitPassword(page, ADMIN.email);
+      await expect(codeField(page)).toBeFocused();
+      await expect(messages).toHaveCount(0);
+    });
+  }
+
+  test('the browser’s Back to an old address does not put its message on the code step', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {});
+    await page.goto('/login');
+    await submitPassword(page, ADMIN.email);
+    await expect(codeField(page)).toBeFocused();
+
+    await goBackTo(page, '/login?reason=notAdmin');
+    await expect(page).toHaveURL(/\/login\?reason=notAdmin$/);
+    // The address changes first; the router marks the entry once it has followed.
+    await expect.poll(() => page.evaluate(() => history.state?.navigationId)).toBeDefined();
+    await expect(codeField(page)).toBeFocused();
+    await expect(page.locator('p-message')).toHaveCount(0);
+
+    // The step is still open, and the one message it shows is its own.
+    await page.keyboard.type('000000');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('p-message')).toContainText('Невірний код');
+    await expect(codeField(page)).toBeFocused();
+    await page.getByRole('button', { name: 'Назад', exact: true }).click();
+    await expect(page.getByTestId('login-email')).toBeVisible();
+    await expect(page.locator('p-message')).toHaveCount(0);
+  });
+
+  for (const { backend, status, code, addresses, endsAt, testId, message } of [
+    {
+      backend: 'refuses the administrator',
+      status: 403,
+      code: 'FORBIDDEN',
+      // The second is the address the refusal leads to: the router has nowhere to go.
+      addresses: ['/login?returnUrl=%2Fclients&reason=sessionExpired', '/login?reason=notAdmin'],
+      endsAt: /\/login\?reason=notAdmin$/,
+      testId: 'login-error',
+      message: 'не має доступу',
+    },
+    {
+      backend: 'no longer takes the session',
+      status: 401,
+      code: 'UNAUTHORIZED',
+      addresses: [
+        '/login?returnUrl=%2Fclients&reason=notAdmin',
+        '/login?returnUrl=%2Fclients&reason=sessionExpired',
+      ],
+      endsAt: /\/login\?returnUrl=%2Fclients&reason=sessionExpired$/,
+      testId: 'login-info',
+      message: 'Сесія спливла',
+    },
+  ]) {
+    for (const address of addresses) {
+      test(`a backend that ${backend} after the right code asks for the password again (${address})`, async ({
+        page,
+        mockBackend,
+      }) => {
+        await mockBackend(ADMIN, { 'GET /admin/me': apiError(status, code) });
+        const password = page.getByTestId('login-password').locator('input');
+        await page.goto(address);
+        await submitPassword(page, ADMIN.email);
+        await submitTotp(page, '123456');
+
+        await expect(password).toBeFocused();
+        await expect(password).toHaveValue('');
+        await expect(page.getByTestId('login-email')).toHaveValue(ADMIN.email);
+        await expect(page.locator('p-message')).toHaveCount(1);
+        await expect(page.getByTestId(testId)).toContainText(message);
+        await expect(page).toHaveURL(endsAt);
+
+        // The next attempt starts from an empty code step.
+        await submitPassword(page, ADMIN.email);
+        await expect(codeField(page)).toBeFocused();
+        await expect(codeField(page)).toHaveValue('');
+        await expect(page.locator('p-message')).toHaveCount(0);
+      });
+    }
+  }
 
   test('an account that gets in without TOTP is refused', async ({ page, mockBackend }) => {
     await mockBackend({ ...ADMIN, totp: false }, {});

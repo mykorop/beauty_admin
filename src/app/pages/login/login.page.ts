@@ -9,13 +9,13 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, NavigationEnd, NavigationSkipped, Router } from '@angular/router';
 import { Button } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
-import { filter, fromEvent, map, merge } from 'rxjs';
+import { filter, fromEvent, merge } from 'rxjs';
 import { AuthFailure, type AuthFailureReason } from '../../core/auth/auth-failure';
 import { AuthService } from '../../core/auth/auth.service';
 import { I18nService } from '../../i18n/i18n.service';
@@ -66,10 +66,8 @@ export class LoginPage {
     );
   });
 
-  private readonly redirectReason = toSignal(
-    this.route.queryParamMap.pipe(map((params) => params.get('reason') as RedirectReason | null)),
-    { initialValue: null },
-  );
+  /** The reason tells of an earlier session, so the first attempt to sign in takes it away. */
+  private readonly redirectReason = signal(this.reasonInAddress());
 
   /** A failure of the current attempt outranks the reason the screen was opened with. */
   protected readonly errorMessage = computed<string | null>(() => {
@@ -106,6 +104,16 @@ export class LoginPage {
         takeUntilDestroyed(),
       )
       .subscribe(() => void this.giveWayToLiveSession());
+
+    // The app can send somebody here while the page is open: the router keeps the page, and skips
+    // the navigation when the address is the same. Back and Forward only return to an old address.
+    this.router.events
+      .pipe(
+        filter((event) => event instanceof NavigationEnd || event instanceof NavigationSkipped),
+        filter(() => this.router.currentNavigation()?.trigger === 'imperative'),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => this.startOverWithReason());
   }
 
   protected async submitPassword(): Promise<void> {
@@ -216,6 +224,25 @@ export class LoginPage {
     await this.router.navigateByUrl(safeReturnUrl(returnUrl), { replaceUrl: true });
   }
 
+  private reasonInAddress(): RedirectReason | null {
+    return this.route.snapshot.queryParamMap.get('reason') as RedirectReason | null;
+  }
+
+  /**
+   * A reason that comes while the page is open is news: the session that was to open the panel has
+   * just ended. Whatever step the form was on, the next session starts from the password.
+   */
+  private startOverWithReason(): void {
+    const reason = this.reasonInAddress();
+    this.redirectReason.set(reason);
+    if (reason) {
+      this.failure.set(null);
+      if (this.step() === 'totp') {
+        this.backToPassword();
+      }
+    }
+  }
+
   /** Shows the step, also one already on screen, with the focus in the field it waits for. */
   private openStep(step: 'password' | 'totp'): void {
     this.step.set(step);
@@ -230,6 +257,7 @@ export class LoginPage {
   private async attempt(action: () => Promise<void>): Promise<void> {
     this.busy.set(true);
     this.failure.set(null);
+    this.redirectReason.set(null);
     try {
       await action();
     } catch (error) {
