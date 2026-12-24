@@ -145,6 +145,25 @@ const linesOf = (elements: Element[]) =>
     ),
   );
 
+/** How many lines the text of each cell takes: the cell itself is as tall as its row. */
+const textLinesOf = (cells: Element[]) =>
+  cells.map((cell) => {
+    const text = document.createRange();
+    text.selectNodeContents(cell);
+    return Math.round(
+      text.getBoundingClientRect().height / parseFloat(getComputedStyle(cell).lineHeight),
+    );
+  });
+
+/** The names that reach past the right edge of their table cell. */
+const pastTheirCells = (names: Element[]) =>
+  names
+    .filter(
+      (name) =>
+        name.getBoundingClientRect().right > name.closest('td')!.getBoundingClientRect().right,
+    )
+    .map((name) => name.textContent);
+
 test.describe('Детальна статистика', () => {
   /** The dashboard cut to 30 days, every column of its charts as tall as the plot. */
   const openTallCharts = async (
@@ -799,6 +818,79 @@ test.describe('Детальна статистика: топи, якість, «
     await page.setViewportSize({ width: 768, height: 800 });
     await expect.poll(() => gaps('attention-filters')).toEqual({ beside: [6], below: [6] });
   });
+
+  for (const { code, name } of LANGUAGES) {
+    test(`names of 100 letters break no city of «Потребують уваги» and no count of the tops, ${name}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await page.addInitScript(
+        (language) => localStorage.setItem('bookme.admin.language', language),
+        code,
+      );
+      const longName = 'Abcdefghij'.repeat(10);
+      const cities = ['Chișinău', 'Чернівці', 'Bălți'];
+      const { tops, attention } = result();
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/stats/basic': EMPTY_STATS,
+        'GET /admin/stats/detailed': detailed({
+          run: run({ status: 'succeeded' }),
+          result: result({
+            tops: {
+              ...tops,
+              salons: tops.salons.map((top) => ({ ...top, name: longName, appointments: 123456 })),
+            },
+            attention: {
+              ...attention,
+              items: attention.items.map((item, index) => ({
+                ...item,
+                name: longName,
+                city: cities[index],
+              })),
+            },
+          }),
+        }),
+      });
+      await page.setViewportSize({ width: 1024, height: 768 });
+      await signIn(page, ADMIN);
+      await expect(page.locator('html')).toHaveAttribute('lang', code);
+      const cityCells = page.getByTestId('attention-row').locator('td:nth-child(2)');
+      await expect(cityCells).toHaveText(cities);
+      const countCells = page.getByTestId('top-salons-row').locator('td:last-child');
+      await expect(countCells).toHaveText([/123[\s.]456/, /123[\s.]456/]);
+      const names = page
+        .getByTestId('attention-link')
+        .or(page.getByTestId('top-salons').getByRole('link'));
+      await expect(names).toHaveCount(5);
+      const attentionTable = page.getByTestId('detailed-stats-attention').getByRole('table');
+      await page.evaluate(() => document.fonts.ready);
+
+      for (const width of [1024, 1100]) {
+        await page.setViewportSize({ width, height: 768 });
+        expect(await cityCells.evaluateAll(textLinesOf), `cities, ${width} px`).toEqual([1, 1, 1]);
+        expect(await countCells.evaluateAll(textLinesOf), `counts, ${width} px`).toEqual([1, 1]);
+        expect(await names.evaluateAll(pastTheirCells), `names, ${width} px`).toEqual([]);
+
+        // A cell that grew with its name would still hold it: the frames must not have grown either.
+        expect(
+          await page
+            .getByTestId('top-salons')
+            .evaluate((card) => card.scrollWidth - card.clientWidth),
+          `the card of the top Салони, ${width} px`,
+        ).toBe(0);
+        expect(
+          await attentionTable.evaluate(
+            // 768 px is the 48rem below which styles.css lets the table scroll.
+            (table) =>
+              Math.round(table.getBoundingClientRect().width) -
+              Math.max(768, table.parentElement!.clientWidth),
+          ),
+          `the table of «Потребують уваги», ${width} px`,
+        ).toBe(0);
+      }
+    });
+  }
 
   test('a Майстер stuck in a Видалений Салон opens where he can be taken off its Ростер', async ({
     page,

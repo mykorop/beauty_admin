@@ -237,7 +237,9 @@
                               <div class="text-xs text-muted">{{ row.city }}</div>
                             }
                           </td>
-                          <td class="py-1.5 text-right align-top font-semibold tabular-nums">
+                          <td
+                            class="py-1.5 text-right align-top font-semibold whitespace-nowrap tabular-nums"
+                          >
                             {{ row.appointments }}
                           </td>
                         </tr>
@@ -380,7 +382,7 @@
                           }
                         </div>
                       </td>
-                      <td class="px-4 py-2">{{ row.city }}</td>
+                      <td class="px-4 py-2 break-words">{{ row.city }}</td>
                       <td class="px-4 py-2 whitespace-nowrap">{{ row.registered }}</td>
                       <td class="px-4 py-2 whitespace-nowrap">
                         {{ row.lastAppointment ?? ('stats.attention.never' | t) }}
