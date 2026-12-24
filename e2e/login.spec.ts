@@ -1,3 +1,4 @@
+import type { Locator, Page } from '@playwright/test';
 import { apiError, apiOk } from './fixtures/api-mock';
 import {
   ADMIN,
@@ -11,6 +12,33 @@ import {
 } from './fixtures/app.fixture';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
+
+/** The one field drawn over the six boxes of the code. */
+function codeField(page: Page): Locator {
+  return page.getByTestId('login-totp').locator('input');
+}
+
+/** The codes the page sends to Cognito from here on, in order. */
+function sentCodes(page: Page): string[] {
+  const codes: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() !== 'POST' || !request.url().includes('cognito-idp')) return;
+    const code = request.postDataJSON()?.ChallengeResponses?.SOFTWARE_TOKEN_MFA_CODE;
+    if (code !== undefined) codes.push(code);
+  });
+  return codes;
+}
+
+/** Pastes `text` into the field. A made-up event pastes nothing by itself: the panel has to. */
+async function paste(field: Locator, text: string): Promise<void> {
+  const takenOver = await field.evaluate((input, data) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', data);
+    const event = new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true });
+    return !input.dispatchEvent(event);
+  }, text);
+  expect(takenOver, 'the panel takes the paste over from the browser').toBe(true);
+}
 
 test.describe('sign-in', () => {
   test('password, then TOTP, then the shell with the email from /admin/me', async ({
@@ -80,10 +108,242 @@ test.describe('sign-in', () => {
 
     await expect(page.getByTestId('login-error')).toContainText('Невірний код');
     await expect(page).toHaveURL(/\/login/);
+    await expect(codeField(page)).toBeFocused();
+    await expect(codeField(page)).toHaveValue('');
+    await expect(codeField(page)).toHaveAttribute('aria-invalid', 'true');
 
     // The challenge is still open: the right code goes through without the password again.
-    await submitTotp(page, '123456');
+    await page.keyboard.type('123456');
+    await page.getByTestId('login-totp-submit').click();
     await expect(page.getByTestId('admin-email')).toBeVisible();
+  });
+
+  test('after a wrong code sent with Enter the next one is typed at once', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/stats/basic': EMPTY_STATS,
+      'GET /admin/stats/detailed': NO_DETAILED_STATS,
+    });
+    await page.goto('/login');
+    await submitPassword(page, ADMIN.email);
+    await expect(codeField(page)).toBeFocused();
+    await expect(codeField(page)).toHaveAttribute('aria-invalid', 'false');
+
+    await page.keyboard.type('000000');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('login-error')).toContainText('Невірний код');
+    await expect(codeField(page)).toBeFocused();
+    await expect(codeField(page)).toHaveValue('');
+
+    await page.keyboard.type('123456');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('admin-email')).toBeVisible();
+  });
+
+  test('the whole sign-in works from the keyboard', async ({ page, mockBackend }) => {
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/stats/basic': EMPTY_STATS,
+      'GET /admin/stats/detailed': NO_DETAILED_STATS,
+    });
+    const codes = sentCodes(page);
+    const languages = page.getByTestId('language-switcher').getByRole('combobox');
+    const confirm = page.getByRole('button', { name: 'Підтвердити', exact: true });
+    const back = page.getByRole('button', { name: 'Назад', exact: true });
+
+    await page.goto('/login');
+    await expect(page.getByTestId('login-email')).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(languages).toBeFocused();
+    await page.keyboard.press('Tab');
+    await page.keyboard.type(ADMIN.email);
+    await page.keyboard.press('Tab');
+    await page.keyboard.type('correct-horse-battery');
+    await expect(page.getByTestId('login-submit').locator('button')).toBeEnabled();
+    await page.keyboard.press('Enter');
+    await expect(codeField(page)).toBeFocused();
+
+    // A code that is not full is not sent, and Tab skips «Підтвердити», disabled until it is.
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('123');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    await expect(back).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(codeField(page)).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(languages).toBeFocused();
+
+    await page.keyboard.press('Tab');
+    await page.keyboard.type('123456');
+    await expect(confirm).toBeEnabled();
+    await page.keyboard.press('Tab');
+    await expect(confirm).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(back).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Shift+Tab');
+    await expect(codeField(page)).toBeFocused();
+    await page.keyboard.press('Enter');
+
+    await expect(page.getByTestId('admin-email')).toBeVisible();
+    expect(codes).toEqual(['123456']);
+  });
+
+  test('the code is edited at the caret, like any other field', async ({ page, mockBackend }) => {
+    await mockBackend(ADMIN, {});
+    await page.goto('/login');
+    await submitPassword(page, ADMIN.email);
+    const code = codeField(page);
+    await expect(code).toBeFocused();
+
+    await page.keyboard.type('129');
+    await page.keyboard.press('Backspace');
+    await page.keyboard.type('3');
+    await expect(code).toHaveValue('123');
+
+    await page.keyboard.type('459');
+    await page.keyboard.press('Backspace');
+    await page.keyboard.type('6');
+    await expect(code).toHaveValue('123456');
+
+    // Full: one more digit changes nothing, at the end and in the middle.
+    await page.keyboard.type('7');
+    await expect(code).toHaveValue('123456');
+    for (let step = 0; step < 3; step++) await page.keyboard.press('ArrowLeft');
+    await page.keyboard.type('7');
+    await expect(code).toHaveValue('123456');
+
+    await page.keyboard.press('Delete');
+    await expect(code).toHaveValue('12356');
+    // What is not a digit leaves both the digits and the caret where they are.
+    await page.keyboard.type('x 4');
+    await expect(code).toHaveValue('123456');
+    await page.keyboard.press('Backspace');
+    await expect(code).toHaveValue('12356');
+  });
+
+  test('an accent begun by mistake does not lock the code', async ({ page, mockBackend }) => {
+    await mockBackend(ADMIN, {});
+    await page.goto('/login');
+    await submitPassword(page, ADMIN.email);
+    const code = codeField(page);
+    await expect(code).toBeFocused();
+    // What a dead key does: a character on trial, which the next key commits or takes back.
+    const keyboard = await page.context().newCDPSession(page);
+    const accent = (text: string) =>
+      keyboard.send('Input.imeSetComposition', { text, selectionStart: 1, selectionEnd: 1 });
+
+    await page.keyboard.type('12');
+    await accent('´');
+    await keyboard.send('Input.insertText', { text: '´' });
+    await expect(code).toHaveValue('12');
+    await page.keyboard.type('3');
+    await accent('´');
+    await accent('');
+    await page.keyboard.type('459');
+    await page.keyboard.press('Backspace');
+    await page.keyboard.type('6');
+    await expect(code).toHaveValue('123456');
+    await expect(page.getByTestId('login-totp-submit').locator('button')).toBeEnabled();
+  });
+
+  test('a pasted code lands whole, whatever it was copied with', async ({ page, mockBackend }) => {
+    await mockBackend(ADMIN, {});
+    await page.goto('/login');
+    await submitPassword(page, ADMIN.email);
+    const code = codeField(page);
+    const confirm = page.getByTestId('login-totp-submit').locator('button');
+
+    for (const text of ['123456', '123 456', '123-456', ' 123456', '123456 ', '1234567']) {
+      await paste(code, text);
+      await expect(code, `pasted «${text}»`).toHaveValue('123456');
+      await expect(confirm).toBeEnabled();
+      // The next paste replaces a field that is full.
+      await code.fill('999999');
+    }
+
+    await paste(code, 'код');
+    await expect(code).toHaveValue('999999');
+  });
+
+  test('the code sent is the code on screen, also after a paste that was too long', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {});
+    const codes = sentCodes(page);
+    await page.goto('/login');
+    await submitPassword(page, ADMIN.email);
+    const code = codeField(page);
+
+    await paste(code, '1234567');
+    await expect(code).toHaveValue('123456');
+    // A click on the last box: the caret goes after its digit, so every digit can be taken back.
+    const boxes = (await page.getByTestId('login-totp').boundingBox())!;
+    await page.mouse.click(boxes.x + boxes.width - 10, boxes.y + boxes.height / 2);
+    for (let digit = 0; digit < 6; digit++) await page.keyboard.press('Backspace');
+    await expect(code).toHaveValue('');
+
+    await page.keyboard.type('112233');
+    await expect(code).toHaveValue('112233');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('login-error')).toContainText('Невірний код');
+    expect(codes).toEqual(['112233']);
+  });
+
+  for (const { language, name, hint } of [
+    { language: 'uk', name: 'Код', hint: 'Введіть 6-значний код із застосунку-автентифікатора.' },
+    { language: 'ru', name: 'Код', hint: 'Введите 6-значный код из приложения-аутентификатора.' },
+    {
+      language: 'ro',
+      name: 'Cod',
+      hint: 'Introduceți codul din 6 cifre din aplicația de autentificare.',
+    },
+  ]) {
+    test(`the code is one text field with a name and a hint in ${language}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await page.addInitScript(
+        (code) => localStorage.setItem('bookme.admin.language', code),
+        language,
+      );
+      await mockBackend(ADMIN, {});
+      await page.goto('/login');
+      await submitPassword(page, ADMIN.email);
+
+      const field = page.getByRole('textbox');
+      await expect(field).toHaveCount(1);
+      await expect(field).toHaveAccessibleName(name);
+      await expect(field).toHaveAccessibleDescription(hint);
+    });
+  }
+
+  test('when the password is asked again, its field is empty and has the focus', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend({ ...ADMIN, refuses: 'lateCode' }, {});
+    await page.goto('/login');
+    const email = page.getByTestId('login-email');
+    const password = page.getByTestId('login-password').locator('input');
+
+    await submitPassword(page, ADMIN.email);
+    await page.getByRole('button', { name: 'Назад', exact: true }).click();
+    await expect(password).toBeFocused();
+    await expect(password).toHaveValue('');
+    await expect(email).toHaveValue(ADMIN.email);
+
+    await submitPassword(page, ADMIN.email);
+    await submitTotp(page, '123456');
+    await expect(page.getByTestId('login-error')).toContainText('Час на введення коду сплив');
+    await expect(password).toBeFocused();
+    await expect(password).toHaveValue('');
+    await expect(email).toHaveValue(ADMIN.email);
   });
 
   for (const { language, show, hide } of [
@@ -160,6 +420,9 @@ test.describe('sign-in', () => {
 
     await expect(page.getByTestId('login-error')).toContainText('не має доступу');
     await expect(page).toHaveURL(/\/login/);
+    await expect(page.getByTestId('login-password').locator('input')).toBeFocused();
+    await expect(page.getByTestId('login-password').locator('input')).toHaveValue('');
+    await expect(page.getByTestId('login-email')).toHaveValue('owner@salon.md');
     expect(api.authorizations).toEqual([]);
 
     // Signed out for real, not merely shown a message: the shell still asks for a sign-in.

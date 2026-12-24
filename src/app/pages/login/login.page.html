@@ -40,6 +40,7 @@
           <label for="login-password">{{ 'login.password' | t }}</label>
           <div class="relative" data-testid="login-password">
             <input
+              #awaitedField
               pInputText
               id="login-password"
               class="w-full pr-11"
@@ -69,27 +70,32 @@
       </form>
     } @else {
       <h1 class="mb-2 text-xl font-semibold text-ink">{{ 'login.totp.title' | t }}</h1>
-      <p class="mb-4 text-sm text-muted">{{ 'login.totp.hint' | t }}</p>
+      <p id="login-totp-hint" class="mb-4 text-sm text-muted">{{ 'login.totp.hint' | t }}</p>
       <form class="flex flex-col gap-4" [formGroup]="totpForm" (ngSubmit)="submitTotp()">
-        <p-inputotp
-          role="group"
-          formControlName="code"
-          [length]="totpLength"
-          [invalid]="!!errorMessage()"
-          [integerOnly]="true"
-          [autofocus]="true"
-          [attr.aria-label]="'login.totp.code' | t"
-          [pt]="{
-            pcInputText: {
-              root: {
-                'aria-label': ('login.totp.code' | t),
-                'aria-invalid': !!errorMessage(),
-                autocomplete: 'one-time-code',
-              },
-            },
-          }"
-          data-testid="login-totp"
-        />
+        <!-- The digits are the text of the one field; the boxes under it only look like fields. -->
+        <div class="login-code" data-testid="login-totp">
+          <div #boxes class="login-code-boxes" aria-hidden="true">
+            @for (box of codeBoxes; track box) {
+              <span class="p-inputtext" [class.p-invalid]="codeRefused()"></span>
+            }
+          </div>
+          <input
+            #awaitedField
+            type="text"
+            formControlName="code"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            [attr.maxlength]="totpLength"
+            [attr.aria-label]="'login.totp.code' | t"
+            [attr.aria-invalid]="codeRefused()"
+            aria-describedby="login-totp-hint"
+            (input)="keepDigits($event)"
+            (compositionend)="keepDigits($event)"
+            (paste)="pasteCode($event)"
+            (click)="caretPastClickedDigit($event, boxes)"
+            (keydown.enter)="sendWithEnter($event)"
+          />
+        </div>
         <p-button
           type="submit"
           styleClass="w-full"

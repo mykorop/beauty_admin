@@ -168,12 +168,83 @@ test('password, TOTP and refusal retain the brand and visible input states', asy
   await capture(page, info, 'login-totp-390');
   await submitTotp(page, '000000');
   await expect(page.getByTestId('login-error')).toBeVisible();
+  const boxes = page.getByTestId('login-totp').locator('[aria-hidden="true"] > *');
+  await expect(boxes).toHaveCount(6);
+  for (const box of await boxes.all()) {
+    await expect(box).toHaveCSS('border', '1px solid rgb(252, 165, 165)');
+  }
   await capture(page, info, 'login-error-390');
   await fitsViewport(page);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/login');
   await capture(page, info, 'login-password-1440');
 });
+
+/**
+ * How far the digit in each box of the code is from the middle of the box, in pixels. Read off a
+ * screenshot, because the text of a field has no rectangle of its own; a box without a digit is NaN.
+ */
+async function digitsOffCentre(code: Locator): Promise<number[]> {
+  const png = (await code.screenshot()).toString('base64');
+  return code.evaluate(async (row, data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(image, 0, 0);
+
+    const { left } = row.getBoundingClientRect();
+    return Array.from(row.querySelectorAll('[aria-hidden="true"] > *'), (element) => {
+      const box = element.getBoundingClientRect();
+      const lit: number[] = [];
+      // Well inside the border, which is as light as a digit.
+      const inset = 6;
+      for (let x = Math.ceil(box.left - left) + inset; x < box.right - left - inset; x++) {
+        const column = context.getImageData(x, inset, 1, canvas.height - 2 * inset).data;
+        if (column.some((value, index) => index % 4 === 0 && value > 128)) lit.push(x);
+      }
+      return (lit[0] + lit[lit.length - 1] + 1) / 2 - (box.left - left + box.width / 2);
+    });
+  }, png);
+}
+
+for (const language of ['uk', 'ru', 'ro']) {
+  test(`the sign-in code sits in its six boxes in ${language}`, async ({
+    page,
+    mockBackend,
+  }, info) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.addInitScript(
+      (code) => localStorage.setItem('bookme.admin.language', code),
+      language,
+    );
+    await mockBackend(ADMIN, {});
+    await page.goto('/login');
+    await submitPassword(page, ADMIN.email);
+    const code = page.getByTestId('login-totp');
+    // «1» is the narrow digit of a font whose digits differ in width.
+    await code.locator('input').fill('181118');
+
+    for (const { box, ...size } of [
+      { width: 1440, height: 1000, box: 44 },
+      { width: 390, height: 844, box: 42.9 },
+    ]) {
+      await page.setViewportSize(size);
+      await page.evaluate(() => document.fonts.ready);
+      // Six boxes of one width with 8px between them.
+      expect((await code.boundingBox())!.width).toBeCloseTo(6 * box + 5 * 8, 0);
+      const offCentre = await digitsOffCentre(code);
+      expect(offCentre).toHaveLength(6);
+      for (const distance of offCentre) expect(Math.abs(distance)).toBeLessThan(3);
+      await expect(code).toHaveCSS('outline', 'rgb(245, 158, 12) solid 3px');
+      await fitsViewport(page);
+      await capture(page, info, `login-totp-${language}-${size.width}`);
+    }
+  });
+}
 
 /** One 3px accent frame: around the whole control, not around its text part as well. */
 async function hasOneFocusFrame(select: Locator) {

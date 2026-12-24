@@ -65,7 +65,6 @@ export async function submitPassword(page: Page, email: string): Promise<void> {
 }
 
 export async function submitTotp(page: Page, code: string): Promise<void> {
-  // PrimeNG's OTP field is one input per digit; typing into the first one walks through the rest.
   await page.getByTestId('login-totp').locator('input').first().click();
   await page.keyboard.type(code);
   await page.getByTestId('login-totp-submit').click();

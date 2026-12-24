@@ -1,9 +1,18 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Button } from 'primeng/button';
-import { InputOtp } from 'primeng/inputotp';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { map } from 'rxjs';
@@ -16,12 +25,17 @@ import { safeReturnUrl } from './return-url';
 
 const TOTP_LENGTH = 6;
 
+/** The code in a text, without the spaces, dashes or further digits it was copied with. */
+function totpDigits(text: string): string {
+  return text.replace(/\D/g, '').slice(0, TOTP_LENGTH);
+}
+
 /** Why the login screen was opened by the app itself rather than by the user. */
 type RedirectReason = 'notAdmin' | 'sessionExpired';
 
 @Component({
   selector: 'app-login-page',
-  imports: [ReactiveFormsModule, Button, InputOtp, InputText, Message, TranslatePipe, LanguageSwitcher],
+  imports: [ReactiveFormsModule, Button, InputText, Message, TranslatePipe, LanguageSwitcher],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './login.page.html',
 })
@@ -30,12 +44,18 @@ export class LoginPage {
   private readonly i18n = inject(I18nService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly injector = inject(Injector);
+
+  /** The field the step waits for: the password on one step, the code on the other. */
+  private readonly awaitedField = viewChild<ElementRef<HTMLInputElement>>('awaitedField');
 
   protected readonly totpLength = TOTP_LENGTH;
+  protected readonly codeBoxes = Array.from({ length: TOTP_LENGTH }, (_, index) => index);
   protected readonly step = signal<'password' | 'totp'>('password');
   protected readonly busy = signal(false);
   protected readonly passwordShown = signal(false);
   private readonly failure = signal<AuthFailure | null>(null);
+  protected readonly codeRefused = computed(() => this.failure()?.reason === 'totpInvalid');
 
   private readonly redirectReason = toSignal(
     this.route.queryParamMap.pipe(map((params) => params.get('reason') as RedirectReason | null)),
@@ -77,7 +97,7 @@ export class LoginPage {
       await this.auth.signInWithPassword(email.trim(), password);
       // Whatever brings the password step back, it opens masked.
       this.passwordShown.set(false);
-      this.step.set('totp');
+      this.openStep('totp');
     });
   }
 
@@ -92,11 +112,70 @@ export class LoginPage {
     });
   }
 
+  /**
+   * Enter right after the sixth digit: the browser would ask «Підтвердити», which is enabled only
+   * once the page has rendered that digit, and a disabled button swallows the key.
+   */
+  protected sendWithEnter(event: Event): void {
+    event.preventDefault();
+    void this.submitTotp();
+  }
+
   protected backToPassword(): void {
     this.failure.set(null);
     this.totpForm.reset();
+    this.askPasswordAgain();
+  }
+
+  /**
+   * Drops what is not a digit and leaves the caret between the same digits. An accent still being
+   * composed waits for its end: a value set under it cuts the form off from what is typed next.
+   */
+  protected keepDigits(event: Event): void {
+    if (event instanceof InputEvent && event.isComposing) {
+      return;
+    }
+
+    const field = event.target as HTMLInputElement;
+    const digits = totpDigits(field.value);
+    if (digits !== field.value) {
+      const caret = totpDigits(field.value.slice(0, field.selectionStart ?? undefined)).length;
+      this.totpForm.controls.code.setValue(digits);
+      field.setSelectionRange(caret, caret);
+    }
+  }
+
+  /** The browser would cut the text to six characters first, and the spaces among them count. */
+  protected pasteCode(event: ClipboardEvent): void {
+    event.preventDefault();
+    const digits = totpDigits(event.clipboardData?.getData('text') ?? '');
+    if (digits) {
+      this.totpForm.controls.code.setValue(digits);
+    }
+  }
+
+  /**
+   * To the browser the gap after a digit is a part of the digit, so it puts the caret before the
+   * digit wherever its box is clicked. A click past the middle of the box means after the digit.
+   */
+  protected caretPastClickedDigit(event: MouseEvent, boxes: HTMLElement): void {
+    const field = event.target as HTMLInputElement;
+    const caret = field.selectionStart ?? 0;
+    const box = boxes.children[caret]?.getBoundingClientRect();
+    if (box && caret === field.selectionEnd && event.clientX >= box.left + box.width / 2) {
+      field.setSelectionRange(caret + 1, caret + 1);
+    }
+  }
+
+  /** Shows the step, also one already on screen, with the focus in the field it waits for. */
+  private openStep(step: 'password' | 'totp'): void {
+    this.step.set(step);
+    afterNextRender(() => this.awaitedField()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  private askPasswordAgain(): void {
     this.passwordForm.controls.password.reset();
-    this.step.set('password');
+    this.openStep('password');
   }
 
   private async attempt(action: () => Promise<void>): Promise<void> {
@@ -110,9 +189,10 @@ export class LoginPage {
       this.totpForm.reset();
       // A wrong code can be retried on the spot; every other TOTP failure ended the challenge (or
       // the session), so the only way forward is the password again.
-      if (this.step() === 'totp' && failure.reason !== 'totpInvalid') {
-        this.passwordForm.controls.password.reset();
-        this.step.set('password');
+      if (failure.reason === 'totpInvalid') {
+        this.openStep('totp');
+      } else if (this.step() === 'totp') {
+        this.askPasswordAgain();
       }
     } finally {
       this.busy.set(false);
