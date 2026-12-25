@@ -62,7 +62,7 @@
             [options]="periodOptions()"
             [allowEmpty]="false"
             [ngModel]="period()"
-            (ngModelChange)="period.set($event)"
+            (ngModelChange)="choose({ period: $event })"
           />
         </label>
         <label class="flex flex-col gap-1 text-xs text-muted">
@@ -75,7 +75,7 @@
             [options]="stepOptions()"
             [allowEmpty]="false"
             [ngModel]="growthStep()"
-            (ngModelChange)="growthStep.set($event)"
+            (ngModelChange)="choose({ step: $event })"
           />
         </label>
         @if (ratesNote(); as ratesNote) {
@@ -332,7 +332,7 @@
             [multiple]="true"
             [options]="standing.attention.filters"
             [ngModel]="attentionChosen()"
-            (ngModelChange)="attentionChosen.set($event ?? [])"
+            (ngModelChange)="choose({ attention: $event ?? [] })"
           />
           @if (standing.attention.rows.length === 0) {
             <p class="text-sm text-muted" data-testid="attention-empty">

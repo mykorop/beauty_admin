@@ -1,14 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Button } from 'primeng/button';
 import { Message } from 'primeng/message';
 import { SelectButton } from 'primeng/selectbutton';
 import { Tag } from 'primeng/tag';
+import { map } from 'rxjs';
 import {
   ATTENTION_FLAGS,
   type AppointmentsDay,
-  type AttentionFlag,
   type DetailedStats,
   type DetailedStatsState,
   type GrowthDay,
@@ -34,6 +35,12 @@ import {
   ColumnChart,
 } from '../../shared/charts/column-chart';
 import {
+  GROWTH_STEPS,
+  parseStatsChoice,
+  type StatsChoice,
+  toQueryParams,
+} from './detailed-stats-choice';
+import {
   appointmentTotals,
   attentionCounts,
   attentionFiltered,
@@ -45,7 +52,6 @@ import {
   growthTotals,
   periodStart,
   STATS_PERIODS,
-  type StatsPeriod,
   valueTotals,
 } from './detailed-stats-view';
 
@@ -69,8 +75,6 @@ const APPOINTMENT_SERIES = [
 
 const VALUE_SERIES = ['past', 'ahead'] as const;
 
-type GrowthStep = 'day' | 'week';
-
 /**
  * «Детальна статистика» — the lower half of the dashboard: a button that has the backend read the
  * whole table (ADR-0003), a bar that follows it, and the last result — the three charts of growth,
@@ -78,8 +82,10 @@ type GrowthStep = 'day' | 'week';
  *
  * The backend works in the background and one run at a time, so this polls until the run ends; a
  * dashboard opened while one is under way picks it up and follows it too. The last result stays on
- * screen at full contrast while a new one is read, and stays for good if the new one fails. The period and
- * the growth step only slice the result already here — neither asks the backend anything.
+ * screen at full contrast while a new one is read, and stays for good if the new one fails. The
+ * period, the growth step and the filters of «Потребують уваги» live in the address, so Back, a
+ * reload and a link bring them back; they only slice the result already here and ask the backend
+ * nothing.
  */
 @Component({
   selector: 'app-detailed-stats',
@@ -101,6 +107,8 @@ type GrowthStep = 'day' | 'week';
 export class DetailedStatsSection {
   private readonly client = inject(StatsClient);
   private readonly i18n = inject(I18nService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   /** The last run and the last result, read on landing and followed while a run reads. */
   protected readonly runs = new TableRunFollower<DetailedStatsState>({
@@ -108,10 +116,13 @@ export class DetailedStatsSection {
     start: () => this.client.startDetailed(),
   });
 
-  protected readonly period = signal<StatsPeriod>('90');
-  protected readonly growthStep = signal<GrowthStep>('day');
+  private readonly choice = toSignal(this.route.queryParamMap.pipe(map(parseStatsChoice)), {
+    initialValue: parseStatsChoice(this.route.snapshot.queryParamMap),
+  });
+  protected readonly period = computed(() => this.choice().period);
+  protected readonly growthStep = computed(() => this.choice().step);
   /** The «Потребують уваги» filters chosen; none chosen shows everyone. */
-  protected readonly attentionChosen = signal<AttentionFlag[]>([]);
+  protected readonly attentionChosen = computed(() => this.choice().attention);
 
   protected readonly result = computed(() => this.runs.state()?.result ?? null);
   protected readonly neverRun = computed(
@@ -151,7 +162,7 @@ export class DetailedStatsSection {
   );
 
   protected readonly stepOptions = computed(() =>
-    (['day', 'week'] as const).map((value) => ({
+    GROWTH_STEPS.map((value) => ({
       value,
       label: this.i18n.t(`stats.step.${value}` as TranslationKey),
     })),
@@ -229,6 +240,13 @@ export class DetailedStatsSection {
 
   constructor() {
     this.runs.load();
+  }
+
+  protected choose(change: Partial<StatsChoice>): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: toQueryParams({ ...this.choice(), ...change }),
+    });
   }
 
   /** The series of a stacked chart: one per key, in its fixed order, each on the next colour slot. */

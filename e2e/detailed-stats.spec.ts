@@ -510,21 +510,22 @@ test.describe('Детальна статистика', () => {
     expect(mock.bodies['POST /admin/stats/detailed']).toBeUndefined();
   });
 
-  test('the period and the growth step re-cut what is here without asking the backend', async ({
+  test('the period, the growth step and the filters re-cut what is here without asking the backend', async ({
     page,
     mockBackend,
   }) => {
-    let reads = 0;
-    await mockBackend(ADMIN, {
+    const mock = await mockBackend(ADMIN, {
       'GET /admin/me': ME,
       'GET /admin/stats/basic': EMPTY_STATS,
-      'GET /admin/stats/detailed': () => {
-        reads += 1;
-        return detailed({ run: run({ status: 'succeeded' }), result: result() });
-      },
+      'GET /admin/stats/detailed': detailed({
+        run: run({ status: 'succeeded' }),
+        result: result(),
+      }),
     });
     await signIn(page, ADMIN);
     await expect(page.getByTestId('appointments-total')).toHaveText('16');
+    await expect(page.getByTestId('dashboard-built-at')).toBeVisible();
+    const askedOnLanding = mock.authorizations.length;
 
     await page.getByTestId('detailed-stats-period').getByText('30 днів').click();
 
@@ -544,7 +545,17 @@ test.describe('Детальна статистика', () => {
     await expect(weeks).toContainText('Тиждень з 24 серпня');
     // The period's figure, not the sum of the weeks drawn: it must not move with the step.
     await expect(page.getByTestId('growth-total-clients')).toHaveText('+8');
-    expect(reads).toBe(1);
+
+    await page
+      .getByTestId('attention-filters')
+      .getByText(/^Без послуг/)
+      .click();
+    await expect(page.getByTestId('attention-row')).toHaveCount(1);
+
+    // «Оновити» asks once; a request of the choices above would have reached the mock before it.
+    await page.getByTestId('dashboard-refresh').click();
+    await expect.poll(() => mock.bodies['GET /admin/stats/basic']).toHaveLength(2);
+    expect(mock.authorizations).toHaveLength(askedOnLanding + 1);
   });
 
   /** For 30 and for 90 days: the Monday of the first week drawn, then the first day of the period. */
@@ -1045,6 +1056,143 @@ test.describe('Детальна статистика: топи, якість, «
     await expect(page.getByTestId('detailed-stats-quality').getByRole('link')).toHaveCount(0);
     await expect(page.getByTestId('attention-empty')).toContainText('Нікого');
     await expect(page.getByTestId('attention-filters')).toContainText('Без послуг · 0');
+  });
+});
+
+test.describe('Детальна статистика: the choice in the address', () => {
+  const ROUTES: MockRoutes = {
+    'GET /admin/me': ME,
+    'GET /admin/stats/basic': EMPTY_STATS,
+    'GET /admin/stats/detailed': detailed({ run: run({ status: 'succeeded' }), result: result() }),
+    'GET /admin/salons/s1': apiOk({
+      ...deletedSalon,
+      salonId: 's1',
+      name: 'Beauty Lab',
+      status: 'active',
+      deletedAt: null,
+    }),
+    'GET /admin/salons/dead': apiOk(deletedSalon),
+    'GET /admin/salons/dead/masters/m9': apiOk(stuckMaster),
+  };
+
+  const choosePeriod = (page: Page, label: string) =>
+    page.getByTestId('detailed-stats-period').getByText(label).click();
+  const chooseStep = (page: Page, label: string) =>
+    page.getByTestId('detailed-stats-step').getByText(label).click();
+  const pressFilter = (page: Page, label: RegExp) =>
+    page.getByTestId('attention-filters').getByText(label).click();
+
+  /** Which buttons of the three groups are pressed, and whom «Потребують уваги» lists for it. */
+  const expectChosen = async (
+    page: Page,
+    chosen: { period: string; step: string; filters: string[]; profiles: string[] },
+  ) => {
+    const pressed = (testId: string) =>
+      page.getByTestId(testId).locator('.p-togglebutton[aria-pressed="true"]');
+    await expect(pressed('detailed-stats-period')).toHaveText([chosen.period]);
+    await expect(pressed('detailed-stats-step')).toHaveText([chosen.step]);
+    await expect(pressed('attention-filters')).toHaveText(chosen.filters);
+    await expect(page.getByTestId('attention-link')).toHaveText(chosen.profiles);
+  };
+
+  const EVERYONE = ['Quiet Studio', 'Vera Lungu', 'Ion Rusu'];
+  const DEFAULTS = { period: '90 днів', step: 'По днях', filters: [], profiles: EVERYONE };
+
+  test('Back from a card and a reload bring back the period, the step and the filters', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, ROUTES);
+    await signIn(page, ADMIN);
+    await expectChosen(page, DEFAULTS);
+
+    await choosePeriod(page, '30 днів');
+    await chooseStep(page, 'По тижнях');
+    await pressFilter(page, /^Без послуг/);
+    await pressFilter(page, /^У Видаленому Салоні/);
+
+    const expectAsLeft = async () => {
+      await expect(page).toHaveURL(
+        /\/dashboard\?period=30&step=week&attention=noServices,inDeletedSalon$/,
+      );
+      await expectChosen(page, {
+        period: '30 днів',
+        step: 'По тижнях',
+        filters: ['Без послуг · 1', 'У Видаленому Салоні · 1'],
+        profiles: ['Vera Lungu', 'Ion Rusu'],
+      });
+      await expect(page.getByTestId('appointments-total')).toHaveText('11');
+    };
+    await expectAsLeft();
+
+    await page.getByTestId('top-salons').getByRole('link', { name: 'Beauty Lab' }).click();
+    await expect(page.getByTestId('card-title')).toHaveText('Beauty Lab');
+    await page.goBack();
+    await expectAsLeft();
+
+    await page.getByTestId('attention-link').filter({ hasText: 'Ion Rusu' }).click();
+    await expect(page.getByTestId('card-title')).toHaveText('Ion Rusu');
+    await page.goBack();
+    await expectAsLeft();
+
+    await page.reload();
+    await expectAsLeft();
+  });
+
+  test('Back undoes the last choice, and the sidebar opens the dashboard with none', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, ROUTES);
+    await signIn(page, ADMIN);
+
+    await choosePeriod(page, 'Рік');
+    await expect(page).toHaveURL(/\/dashboard\?period=365$/);
+    await pressFilter(page, /^Незавершений профіль/);
+    await expect(page).toHaveURL(/\/dashboard\?period=365&attention=incompleteProfile$/);
+    await page.goBack();
+    await expectChosen(page, { ...DEFAULTS, period: 'Рік' });
+
+    await page.getByTestId('sidebar').getByRole('link', { name: 'Дашборд' }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await expectChosen(page, DEFAULTS);
+
+    // The defaults chosen by hand leave the address as bare as the sidebar does.
+    await chooseStep(page, 'По тижнях');
+    await expect(page).toHaveURL(/\/dashboard\?step=week$/);
+    await chooseStep(page, 'По днях');
+    await expect(page).toHaveURL(/\/dashboard$/);
+  });
+
+  test('a link with values nobody can choose opens the defaults', async ({ page, mockBackend }) => {
+    await mockBackend(ADMIN, ROUTES);
+    await signIn(page, ADMIN, '/dashboard?period=31&step=month&attention=asleep');
+
+    await expectChosen(page, DEFAULTS);
+
+    // The next choice writes the address without them.
+    await choosePeriod(page, '30 днів');
+    await expect(page).toHaveURL(/\/dashboard\?period=30$/);
+  });
+
+  test('the same filters pressed in another order give the same address', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, ROUTES);
+    await signIn(page, ADMIN);
+
+    for (const labels of [
+      [/^Без послуг/, /^Незавершений профіль/],
+      [/^Незавершений профіль/, /^Без послуг/],
+    ]) {
+      for (const label of labels) {
+        await pressFilter(page, label);
+      }
+      await expect(page).toHaveURL(/\/dashboard\?attention=noServices,incompleteProfile$/);
+      await page.getByTestId('sidebar').getByRole('link', { name: 'Дашборд' }).click();
+      await expectChosen(page, DEFAULTS);
+    }
   });
 });
 
