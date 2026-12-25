@@ -64,6 +64,39 @@ test.describe('salons list', () => {
     await expect(page.getByTestId('salons-built-at')).toHaveText(/^Оновлено \d/);
   });
 
+  test('the phone stands with its Салон, the email with the Власник', async ({
+    page,
+    mockBackend,
+  }) => {
+    // Two Салони of one Власник: his email is on both, the phone is each one's own.
+    const ofOneOwner = { ownerName: 'Ana Rusu', email: 'ana@bookme.md' };
+    const items = [
+      salon('n1', { ...ofOneOwner, name: 'Atelier Centru', phone: '+37360024025' }),
+      salon('n2', { ...ofOneOwner, name: 'Atelier Nord', phone: '+37360024026' }),
+      salon('n3', { ...ofOneOwner, name: 'Atelier Sud', phone: '' }),
+      salon('n4', { name: 'Closed Doors', status: 'deleted', ownerName: '', email: '', phone: '' }),
+    ];
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons': apiOk({ builtAt: '2026-09-20T10:00:00.000Z', items }),
+    });
+
+    await signIn(page, ADMIN, '/salons?status=all&sort=name&dir=asc');
+
+    const rows = page.getByTestId('salon-row');
+    await expect(rows.locator('td:nth-child(1)')).toHaveText(
+      ['Atelier Centru +37360024025', 'Atelier Nord +37360024026', 'Atelier Sud', 'Closed Doors'],
+      { useInnerText: true },
+    );
+    await expect(rows.locator('td:nth-child(3)')).toHaveText(
+      ['Ana Rusu ana@bookme.md', 'Ana Rusu ana@bookme.md', 'Ana Rusu ana@bookme.md', '—'],
+      { useInnerText: true },
+    );
+    // A row with nothing under either name is one line high: no empty one is kept for it.
+    const heightOf = async (index: number) => (await rows.nth(index).boundingBox())!.height;
+    expect(await heightOf(3)).toBeLessThan(await heightOf(2));
+  });
+
   test('searches by name, email and phone, keeping the query in the address', async ({ page, mockBackend }) => {
     await mockBackend(ADMIN, { 'GET /admin/me': ME, 'GET /admin/salons': SALONS });
     await signIn(page, ADMIN, '/salons');
@@ -203,7 +236,8 @@ test.describe('salons list', () => {
         salon(`m${i}`, { name: `Salon ${String(i).padStart(2, '0')}` }),
       );
       const NARROWED = '/salons?q=salon&sort=name&dir=asc&page=2';
-      /** The 14th of page 2: on the screen with the list scrolled to 900, and off it at the top. */
+      const LEFT_AT = 700;
+      /** The 14th of page 2: on the screen with the list scrolled to LEFT_AT, off it at the top. */
       const OPENED = MANY[38];
 
       test.beforeEach(async ({ page, mockBackend }) => {
@@ -225,7 +259,7 @@ test.describe('salons list', () => {
         await signIn(page, ADMIN, NARROWED);
         const row = page.getByTestId('salon-row').filter({ hasText: OPENED.name });
         await expect(row).toBeVisible();
-        await scrollPageTo(page, 900);
+        await scrollPageTo(page, LEFT_AT);
         await pressInPlace(row.getByText('Chișinău'));
         await expect(page.getByTestId('card-title')).toHaveText(OPENED.name);
         return row;
@@ -236,7 +270,7 @@ test.describe('salons list', () => {
 
         await page.goBack();
 
-        await expect.poll(() => scrollOf(page)).toBe(900);
+        await expect.poll(() => scrollOf(page)).toBe(LEFT_AT);
         await expect(row).toBeInViewport();
       });
 
@@ -250,7 +284,7 @@ test.describe('salons list', () => {
 
         await page.getByTestId('card-back').click();
 
-        await expect.poll(() => scrollOf(page)).toBe(900);
+        await expect.poll(() => scrollOf(page)).toBe(LEFT_AT);
         await expect(row).toBeInViewport();
         expect(new URL(page.url()).search).toBe(new URL(NARROWED, page.url()).search);
       });
@@ -262,7 +296,7 @@ test.describe('salons list', () => {
         const second = page.getByRole('button', { name: '2', exact: true });
         await second.scrollIntoViewIfNeeded();
         const left = await scrollOf(page);
-        expect(left).toBeGreaterThan(900);
+        expect(left).toBeGreaterThan(LEFT_AT);
 
         await pressInPlace(second);
 

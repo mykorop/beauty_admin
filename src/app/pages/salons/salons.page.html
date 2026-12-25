@@ -119,12 +119,12 @@
           [routerLink]="['/salons', salon.salonId]"
           >{{ salon.name || '—' }}</a
         >
+        <div class="text-xs text-muted">{{ salon.phone }}</div>
       </td>
       <td>{{ salon.city || '—' }}</td>
       <td>
         <div>{{ salon.ownerName || '—' }}</div>
         <div class="text-xs text-muted">{{ salon.email }}</div>
-        <div class="text-xs text-muted">{{ salon.phone }}</div>
       </td>
       <td>{{ salon.reviewCount > 0 ? formatRating(salon.rating) : '—' }}</td>
       <td>{{ salon.reviewCount }}</td>

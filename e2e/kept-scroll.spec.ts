@@ -27,7 +27,7 @@ import type { CognitoAccount } from './fixtures/cognito-mock';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 const NO_ENTRIES = apiOk({ items: [], nextCursor: null });
-const LEFT_AT = 900;
+const LEFT_AT = 700;
 
 /** A profile of any kind: each list and card reads the fields of its own and ignores the rest. */
 const profile = (id: string, name: string) => ({
