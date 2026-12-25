@@ -99,7 +99,10 @@ export const ATTENTION_FLAGS = [
 ] as const;
 export type AttentionFlag = (typeof ATTENTION_FLAGS)[number];
 
-/** What an incomplete profile lacks: `specialization` and `avatar` are asked only of a Майстер. */
+/**
+ * What an incomplete profile lacks: `specialization` is asked only of a Незалежний майстер. `avatar`
+ * is no longer asked of anybody, but a result stored earlier can still name it.
+ */
 export type ProfileGap = 'description' | 'photos' | 'specialization' | 'avatar';
 
 /**

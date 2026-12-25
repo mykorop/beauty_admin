@@ -10,8 +10,9 @@ export type ActivityOutcome = 'ok' | 'rejected' | 'failed';
 export type ActivityError = { code: string; message: string; details?: unknown };
 
 /**
- * Who acted, named as his profile reads now — a Видалений one too. `name` is `null` for an account
- * with no profile (the Адміністратор платформи) or a profile that names nobody.
+ * Who acted, named as his profile reads now — a Видалений one too. An Адміністратор платформи has no
+ * profile and is named by email. `name` is `null` for any other account with no profile, a profile
+ * that names nobody, and an Адміністратор платформи `admin-api` found no email for.
  *
  * `role` is what his token said then: `client` until a registration ended. `profile` is the profile
  * the account has now (`client`, `salon`, `master`, `salon_admin`) — `null` for none, absent when it

@@ -180,7 +180,7 @@ test.describe('activity log screen', () => {
         }),
         entry({
           activityId: 'act-5',
-          actor: { id: 'admin-sub', role: 'admin', name: null },
+          actor: { id: 'admin-sub', role: 'admin', name: ADMIN.email },
           salonId: 'salon-404',
           place: { type: 'salon', id: 'salon-404', name: null },
         }),
@@ -225,10 +225,12 @@ test.describe('activity log screen', () => {
     await expect(placeLink(3)).toHaveAttribute('href', '/independent-masters/nina');
     await expect(place(3)).toContainText('Майстер');
 
-    // Nobody named: the id stands in, and a Місце whose profile is gone still leads to its card.
-    await expect(rows.nth(4).getByTestId('activity-actor')).toContainText('admin-sub');
-    await expect(rows.nth(4).getByTestId('activity-actor')).toContainText('Адміністратор платформи');
+    // An Адміністратор платформи has no card: the email stands there, not a link and not the id.
+    await expect(rows.nth(4).getByTestId('activity-actor')).toHaveText(
+      new RegExp(`^\\s*${ADMIN.email}\\s*Адміністратор платформи\\s*$`),
+    );
     await expect(actorLink(4)).toHaveCount(0);
+    // A Місце whose profile is gone: the id stands in, and still leads to its card.
     await expect(placeLink(4)).toHaveText('salon-404');
     await expect(placeLink(4)).toHaveAttribute('href', '/salons/salon-404');
 
@@ -1381,7 +1383,7 @@ test.describe('activity log screen', () => {
         service: 'admin-api',
         route: 'PATCH /admin/salons/{salonId}/masters/{masterId}',
         pathParams: { masterId, salonId: SALON },
-        actor: { id: 'admin-sub', role: 'admin', name: null },
+        actor: { id: 'admin-sub', role: 'admin', name: ADMIN.email },
         salonId: SALON,
         masterId,
         place: { type: 'salon', id: SALON, name: 'Beauty Lab' },
@@ -1658,7 +1660,7 @@ test.describe('activity log screen', () => {
           service: 'admin-api',
           route: 'POST /admin/salons/{salonId}/block',
           pathParams: { salonId: 'salon-1' },
-          actor: { id: 'admin-sub', role: 'admin', name: null },
+          actor: { id: 'admin-sub', role: 'admin', name: ADMIN.email },
           effects: [
             {
               kind: 'audit',
@@ -1676,7 +1678,7 @@ test.describe('activity log screen', () => {
           service: 'admin-api',
           route: 'PATCH /admin/salons/{salonId}/masters/{masterId}',
           pathParams: { salonId: 'salon-1', masterId: 'iryna' },
-          actor: { id: 'admin-sub', role: 'admin', name: null },
+          actor: { id: 'admin-sub', role: 'admin', name: ADMIN.email },
           effects: [
             {
               kind: 'audit',
@@ -1693,7 +1695,7 @@ test.describe('activity log screen', () => {
           service: 'admin-api',
           route: 'PUT /admin/settings/ukrainian-phones',
           pathParams: {},
-          actor: { id: 'admin-sub', role: 'admin', name: null },
+          actor: { id: 'admin-sub', role: 'admin', name: ADMIN.email },
           effects: [
             {
               kind: 'audit',

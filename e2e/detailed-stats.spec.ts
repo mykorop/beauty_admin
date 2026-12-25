@@ -1089,6 +1089,44 @@ test.describe('Детальна статистика: топи, якість, «
     await expect(rows).toHaveCount(3);
   });
 
+  test('opens a result stored before an avatar stopped being asked for, and words that gap in every language', async ({
+    page,
+    mockBackend,
+  }) => {
+    const missing = {
+      uk: 'Бракує: спеціалізації, аватара',
+      ru: 'Не хватает: специализации, аватара',
+      ro: 'Lipsește: specializarea, avatarul',
+    };
+    const { attention } = result();
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/stats/basic': EMPTY_STATS,
+      'GET /admin/stats/detailed': detailed({
+        run: run({ status: 'succeeded' }),
+        result: result({
+          attention: {
+            ...attention,
+            items: attention.items
+              .filter(({ kind }) => kind === 'independentMaster')
+              .map((master) => ({
+                ...master,
+                flags: ['incompleteProfile'],
+                gaps: ['specialization', 'avatar'],
+              })),
+          },
+        }),
+      }),
+    });
+    await signIn(page, ADMIN);
+
+    await expect(page.getByTestId('attention-link')).toHaveText('Vera Lungu');
+    for (const { code, name } of LANGUAGES) {
+      await switchLanguage(page, name);
+      await expect(page.getByTestId('attention-missing')).toHaveText(missing[code]);
+    }
+  });
+
   test('the filters of «Потребують уваги» stand as far apart as the «Період» buttons', async ({
     page,
     mockBackend,
