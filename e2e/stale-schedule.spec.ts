@@ -350,6 +350,38 @@ for (const place of [SALON, ...MASTERS]) {
       await expect(page.getByTestId('hours-save')).toBeDisabled();
     });
 
+    test('has the focus on «Перезавантажити», and then on the first field', async ({
+      page,
+      mockBackend,
+    }) => {
+      const { stored, routes, holdNextRead } = backend(place, { asksAboutAppointments: true });
+      await mockBackend(ADMIN, routes);
+      await signIn(page, ADMIN, place.path);
+      await page.getByTestId('hours-edit').click();
+      await endOf(page, THURSDAY).fill('17:00');
+      await expect(page.getByTestId('hours-save')).toBeEnabled();
+      await page.getByTestId('hours-save').press('Enter');
+      await expect(page.getByTestId('hours-conflict')).toBeVisible();
+      const reload = page.getByTestId('hours-reload');
+
+      // By the button of a question that goes as it is pressed.
+      stored.week = week({ friday: '19:00' });
+      await page.getByTestId('hours-confirm').press('Enter');
+      await expect(reload).toBeFocused();
+
+      const failed = holdNextRead(apiError(500, 'INTERNAL_SERVER_ERROR'));
+      await reload.press('Enter');
+      await failed.requested;
+      await failed.release();
+      await expect(page.locator('.p-toast-message')).toHaveCount(1);
+      await expect(reload).toBeEnabled();
+      await expect(reload).toBeFocused();
+
+      await reload.press('Enter');
+      await expect(endOf(page, FRIDAY)).toHaveValue('19:00');
+      await expect(page.getByTestId('hours-open').first()).toBeFocused();
+    });
+
     test('is noticed too when it changes under the question about the Записи', async ({
       page,
       mockBackend,
@@ -532,6 +564,23 @@ for (const place of MASTERS) {
           ]);
       });
     }
+
+    test('has the focus on «Перезавантажити», and then on the first field', async ({
+      page,
+      mockBackend,
+    }) => {
+      const { stored, routes } = backend(place, { pattern: TWO_OF_FOUR });
+      await mockBackend(ADMIN, routes);
+      await signIn(page, ADMIN, place.path);
+      await page.getByTestId('rotation-edit').click();
+      stored.pattern = THREE_OF_FIVE;
+      await page.getByTestId('rotation-remove').press('Enter');
+      await expect(page.getByTestId('rotation-reload')).toBeFocused();
+
+      await page.keyboard.press('Enter');
+      await expect(page.getByTestId('rotation-length')).toHaveValue('5');
+      await expect(page.getByTestId('rotation-anchor')).toBeFocused();
+    });
 
     test('is not removed either, and stays in question when the reload fails', async ({
       page,

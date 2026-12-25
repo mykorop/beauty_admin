@@ -6,6 +6,7 @@ import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { ButtonDirective } from 'primeng/button';
 import { announceLoads } from '../../shared/announcer';
+import { EditFocus } from '../../shared/edit-focus';
 import { loadedCard } from '../../shared/profile-card/loaded-card';
 import { masterCardLink } from '../../shared/profile-card-link';
 import { LoadFailed, retriedOn } from '../../shared/load-failed';
@@ -16,11 +17,12 @@ import { WeekHoursEditor, type WeekHoursSaveRequest } from '../../shared/working
 /** Години роботи of the Салон by day of week: read first, edited on demand — never a Видалений one. */
 @Component({
   selector: 'app-salon-hours-tab',
-  imports: [ButtonDirective, LoadFailed, WeekHoursEditor, TranslatePipe],
+  imports: [ButtonDirective, EditFocus, LoadFailed, WeekHoursEditor, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (editing() && days(); as stored) {
       <app-week-hours-editor
+        appEditFocus="hours-edit"
         [stored]="stored"
         [save]="save"
         [reload]="reload"
@@ -36,6 +38,7 @@ import { WeekHoursEditor, type WeekHoursSaveRequest } from '../../shared/working
             type="button"
             size="small"
             icon="pi pi-pencil"
+            id="hours-edit"
             data-testid="hours-edit"
             [label]="'hours.edit.open' | t"
             (click)="editing.set(true)"

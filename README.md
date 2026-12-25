@@ -209,6 +209,12 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
   `returnedFocus` (`src/app/shared/returned-focus.ts`). Where a success takes that button away, mark the
   element round it that stays with `data-focus-region` and `tabindex="-1"`: it gets the focus instead of
   the page, and Tab goes on from there, as in the details of a Запис.
+- An edit form that takes the place of the button that opens it carries `appEditFocus` with the `id` of
+  that button (`src/app/shared/edit-focus.ts`): it opens on its first field, and the focus is back on
+  the button once it closes. On a row that `id` holds the id of the record, since test ids repeat. The
+  «Перезавантажити» of a form under `concurrentEdit` has the `id` `edit-reload`, which gets the focus
+  when a save is refused with `EDIT_CONFLICT`. New code that moves the focus after a press does it with
+  `moveFocus` of the same file: an Enter still held down then presses nothing where the focus lands.
 - A screen that loads tells a screen reader how each load has ended: `announceLoads`
   (`src/app/shared/announcer.ts`), or `Announcer.say` for a text of its own, as the total of a list.
   Both speak through one hidden `role="status"` in `App`, which is always there: a region that comes

@@ -291,6 +291,7 @@ const withStored = (values: readonly string[], stored: string | undefined): read
               type="button"
               size="small"
               severity="warn"
+              id="edit-reload"
               data-testid="edit-reload"
               [label]="'salon.edit.reload' | t"
               [loading]="edit.busy()"

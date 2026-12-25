@@ -12,6 +12,7 @@ import { activityLogLink } from '../../shared/activity/activity-subject';
 import { addressLines } from '../../shared/address';
 import { ownClientVisibility } from '../../shared/client-visibility/client-visibility';
 import { ClientVisibilityFields } from '../../shared/client-visibility/client-visibility.fields';
+import { EditFocus } from '../../shared/edit-focus';
 import { isLocalityCentre } from '../../shared/map-point';
 import { cardDates, loadedCard } from '../../shared/profile-card/loaded-card';
 import { profileCardLink } from '../../shared/profile-card-link';
@@ -73,6 +74,7 @@ const smsCopyOf = (enabled: boolean): SmsCopy => (enabled ? SMS_ENABLE_COPY : SM
     ButtonDirective,
     Checkbox,
     ClientVisibilityFields,
+    EditFocus,
     FormsModule,
     ReasonDialog,
     RouterLink,

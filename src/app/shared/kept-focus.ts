@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { DestroyRef, inject, Injectable } from '@angular/core';
+import { focusIsFree } from './edit-focus';
 
 /**
  * Gives the focus back to the element that lost it by being disabled, once it is enabled again.
@@ -15,7 +16,7 @@ import { DestroyRef, inject, Injectable } from '@angular/core';
 @Injectable({ providedIn: 'root' })
 export class KeptFocus {
   private readonly document = inject(DOCUMENT);
-  /** Was disabled while it had the focus, and is to get it back. */
+  /** Is to get the focus once it is enabled: it was disabled while it had it, or see `waitFor`. */
   private waiting: HTMLElement | null = null;
 
   constructor() {
@@ -35,14 +36,24 @@ export class KeptFocus {
     });
   }
 
+  /**
+   * Has `button` get the focus once it is enabled, as if it had lost it: for a control that leaves
+   * the page while the request it has sent keeps the button disabled.
+   */
+  waitFor(button: HTMLButtonElement): void {
+    if (button.isConnected && button.disabled && focusIsFree(this.document)) {
+      this.waiting = button;
+    }
+  }
+
   private onDisabledChange(): void {
-    const { activeElement, body } = this.document;
+    const { activeElement } = this.document;
     if (activeElement instanceof HTMLElement && activeElement.matches(':disabled')) {
       this.waiting = activeElement;
     } else if (this.waiting && !this.waiting.matches(':disabled')) {
       const enabled = this.waiting;
       this.waiting = null;
-      if (activeElement === body) {
+      if (focusIsFree(this.document)) {
         enabled.focus({ preventScroll: true });
       }
     }

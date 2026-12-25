@@ -20,6 +20,7 @@ import { reportUnsaved } from '../../core/navigation/unsaved-changes';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { Announcer } from '../announcer';
+import { EditFocus } from '../edit-focus';
 import { FieldError } from '../field-error';
 import { MAX_CYCLE_LENGTH, MIN_CYCLE_LENGTH, REASON_MAX_LENGTH } from '../field-limits';
 import { reasonControl } from '../field-rules';
@@ -67,6 +68,7 @@ export type RotationSaveRequest = {
     AppointmentsConflictView,
     ButtonDirective,
     EditConflictView,
+    EditFocus,
     FieldError,
     HeldChoice,
     InputText,
@@ -79,6 +81,7 @@ export type RotationSaveRequest = {
       <form
         class="schedule-form max-w-xl text-sm"
         data-testid="rotation-form"
+        appEditFocus="rotation-edit"
         [formGroup]="form"
         (ngSubmit)="submit()"
       >
@@ -251,6 +254,7 @@ export type RotationSaveRequest = {
             type="button"
             size="small"
             icon="pi pi-pencil"
+            id="rotation-edit"
             data-testid="rotation-edit"
             [label]="(pattern() ? 'rotation.change' : 'rotation.set') | t"
             (click)="open()"

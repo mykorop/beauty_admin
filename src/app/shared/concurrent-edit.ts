@@ -14,6 +14,7 @@ import { ApiError, EDIT_CONFLICT_CODE } from '../core/api/api-error';
 import { reportUnsaved } from '../core/navigation/unsaved-changes';
 import type { TranslationKey } from '../i18n/translations';
 import { type DoneToast, doneToasts, SAVED_TOAST } from './done-toast';
+import { focusFirstField, focusReload } from './edit-focus';
 import { reasonControl } from './field-rules';
 import { focusFirstMarked, markedIn } from './marked-field';
 import { holdsNoNumber } from './number-field';
@@ -100,9 +101,10 @@ export type ConcurrentEdit<P, F = unknown> = {
  * Only what changed is sent, under the `updatedAt` the form is open on, so a save made in between
  * is refused with `EDIT_CONFLICT` instead of being overwritten: the form then says so, and saves
  * nothing more until it is reloaded — the reload drops what was typed and opens it on the fresh
- * record. Any other refusal leaves everything as typed; the interceptor has already worded it, and
- * the fields it names are marked (`markRefused`), with the focus in the first. A save that lands is
- * told, and the form is done with it.
+ * record. The focus goes to that reload, and from it to the first field. Any other refusal leaves
+ * everything as typed; the interceptor has already worded it, and the fields it names are marked
+ * (`markRefused`), with the focus in the first. A save that lands is told, and the form is done with
+ * it.
  *
  * On a new record a press over a wrong or an empty field sends nothing: it marks every such field
  * and moves the focus to the first.
@@ -208,6 +210,13 @@ export function concurrentEdit<V, F, P extends object>(
     }
   };
 
+  /** Once the banner of the conflict has come or gone, unless the form has been left by then. */
+  const onceDrawn = (move: (form: HTMLElement) => void): void => {
+    if (host && !destroyRef.destroyed) {
+      afterNextRender(() => move(host.nativeElement), { injector });
+    }
+  };
+
   return {
     reason,
     reasonMarked,
@@ -244,6 +253,9 @@ export function concurrentEdit<V, F, P extends object>(
           }
           refused.set(refusedWith(error, EDIT_CONFLICT_CODE));
           showRefusedFields(error);
+          if (refused()) {
+            onceDrawn(focusReload);
+          }
         },
         done: () => busy.set(false),
       });
@@ -262,6 +274,7 @@ export function concurrentEdit<V, F, P extends object>(
           }
           source.fill(fresh);
           refused.set(false);
+          onceDrawn(focusFirstField);
         },
         done: () => busy.set(false),
       });

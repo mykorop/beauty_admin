@@ -177,6 +177,7 @@ import { hasLeftSalon, SALON_MASTER_CARD } from './salon-master-card';
               type="button"
               size="small"
               severity="warn"
+              id="edit-reload"
               data-testid="edit-reload"
               [label]="'salon.edit.reload' | t"
               [loading]="edit.busy()"

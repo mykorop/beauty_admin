@@ -1,8 +1,12 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
+  ElementRef,
   inject,
+  Injector,
   input,
   output,
   signal,
@@ -25,6 +29,7 @@ import { reportUnsaved } from '../../core/navigation/unsaved-changes';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
+import { EditFocus, focusFirstField, returnFocus } from '../edit-focus';
 import { FieldError } from '../field-error';
 import { REASON_MAX_LENGTH, TIME_OFF_REASON_MAX_LENGTH } from '../field-limits';
 import { reasonControl } from '../field-rules';
@@ -71,6 +76,7 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
     ReactiveFormsModule,
     AppointmentsConflictView,
     ButtonDirective,
+    EditFocus,
     FieldError,
     HeldChoice,
     InputText,
@@ -83,6 +89,7 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
       <form
         class="schedule-form mb-4 max-w-xl text-sm"
         data-testid="time-off-form"
+        appEditFocus="time-off-add"
         [formGroup]="form"
         (ngSubmit)="submit()"
       >
@@ -298,6 +305,7 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
           type="button"
           size="small"
           icon="pi pi-plus"
+          id="time-off-add"
           data-testid="time-off-add"
           [label]="'timeOff.add' | t"
           [disabled]="busy()"
@@ -307,7 +315,7 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
     }
 
     @if (rows().length > 0) {
-      <div class="profile-table-scroll max-w-4xl" tabindex="0" role="region" [attr.aria-label]="'timeOff.title' | t"><table class="profile-data-table time-off-table">
+      <div id="time-off-list" class="profile-table-scroll max-w-4xl" tabindex="0" role="region" [attr.aria-label]="'timeOff.title' | t"><table class="profile-data-table time-off-table">
         <thead class="text-xs text-muted">
           <tr class="border-b border-divider">
             <th class="px-6 py-3 font-normal">{{ 'timeOff.period' | t }}</th>
@@ -354,6 +362,7 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
                     id="time-off-remove-reason"
                     class="w-full"
                     data-testid="time-off-remove-reason"
+                    [appEditFocus]="'time-off-remove-' + row.groupId"
                     aria-describedby="time-off-remove-reason-error"
                     [formControl]="removeReason"
                     [readonly]="dropping() === row.groupId"
@@ -397,6 +406,7 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
                     severity="danger"
                     icon="pi pi-trash"
                     data-testid="time-off-remove"
+                    [id]="'time-off-remove-' + row.groupId"
                     [text]="true"
                     [label]="'timeOff.remove' | t"
                     [disabled]="busy()"
@@ -536,6 +546,7 @@ export class TimeOffSection {
   });
 
   constructor() {
+    this.keepFocusOnRemoval();
     // What was refused was another Відсутність: once it changes, the refusal no longer describes it,
     // and what was agreed to was agreed for that one. Neither reason has a part in what is refused.
     const { reason, auditReason, ...absence } = this.form.controls;
@@ -549,6 +560,31 @@ export class TimeOffSection {
         return this.adding() && !this.filing() && isTimeOffTyped(this.form.getRawValue());
       }),
     );
+  }
+
+  /**
+   * Once a Відсутність is removed, its row stays, and has the focus again, until the list is read
+   * anew: then the focus goes from the row to the list. Without one it goes to «Додати Відсутність»,
+   * or to the form open in its place.
+   */
+  private keepFocusOnRemoval(): void {
+    const section = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    const injector = inject(Injector);
+    effect(() => {
+      const listed = this.rows().length > 0;
+      // The rows are drawn after this effect: the one that goes is still there.
+      if (section.contains(section.ownerDocument.activeElement)) {
+        const move = () => {
+          const form = listed ? null : section.querySelector('form');
+          if (form) {
+            focusFirstField(form);
+          } else {
+            returnFocus(section, listed ? 'time-off-list' : 'time-off-add');
+          }
+        };
+        afterNextRender(move, { injector });
+      }
+    });
   }
 
   /** With one of the dates missing, only that one is marked. */

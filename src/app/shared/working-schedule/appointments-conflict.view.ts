@@ -1,9 +1,20 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  input,
+  output,
+} from '@angular/core';
 import { ButtonDirective } from 'primeng/button';
 import { Message } from 'primeng/message';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
+import { onceGone } from '../edit-focus';
+import { KeptFocus } from '../kept-focus';
 import type { AppointmentsConflict } from './appointments-conflict';
 import { formatCalendarDate } from './time-off';
 import { nameAbsences, type TimeOffOverlap } from './time-off-overlap';
@@ -14,6 +25,9 @@ import { nameAbsences, type TimeOffOverlap } from './time-off-overlap';
  * period — and the button that sends the same change again over them. The host says which
  * change it is — in its own sentence and button — and sends it: this only asks. No Запис is
  * cancelled on either answer, and no Клієнт is told.
+ *
+ * It goes with the press on its button, which sends the change again. If that is refused too, the
+ * focus is on «Зберегти» of the form, or on what else the form then moves it to.
  */
 @Component({
   selector: 'app-appointments-conflict',
@@ -55,6 +69,18 @@ export class AppointmentsConflictView {
 
   /** The administrator has seen what is named, and makes the change: Записи stay where they are. */
   readonly confirm = output<void>();
+
+  constructor() {
+    const view = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    const keptFocus = inject(KeptFocus);
+    let save: HTMLButtonElement | null = null;
+
+    afterNextRender(() => {
+      save =
+        view.closest('form')?.querySelector<HTMLButtonElement>('button[type="submit"]') ?? null;
+    });
+    onceGone(() => save && keptFocus.waitFor(save));
+  }
 
   protected readonly dates = computed(() => {
     const locale = this.i18n.locale();

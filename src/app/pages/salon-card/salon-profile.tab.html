@@ -1,5 +1,5 @@
 @if (editing()) {
-  <app-salon-profile-form (closed)="editing.set(false)" />
+  <app-salon-profile-form appEditFocus="profile-edit" (closed)="editing.set(false)" />
 } @else {
   @let salon = profile();
   @if (scope().writable) {
@@ -9,6 +9,7 @@
         type="button"
         size="small"
         icon="pi pi-pencil"
+        id="profile-edit"
         data-testid="profile-edit"
         [label]="'salon.edit.open' | t"
         (click)="editing.set(true)"

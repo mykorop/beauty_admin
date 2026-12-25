@@ -272,6 +272,7 @@ export const copyGoneToast = (copy: MasterService): DoneToast => ({
               type="button"
               size="small"
               severity="warn"
+              id="edit-reload"
               data-testid="edit-reload"
               [label]="'salon.edit.reload' | t"
               [loading]="edit.busy()"

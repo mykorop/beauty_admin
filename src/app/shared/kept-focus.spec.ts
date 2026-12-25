@@ -84,6 +84,29 @@ describe('KeptFocus', () => {
     expect(document.activeElement).toBe(document.body);
   });
 
+  it('gives the focus to a button that is to have it next, once it is enabled', async () => {
+    button.disabled = true;
+    TestBed.inject(KeptFocus).waitFor(button);
+
+    await setDisabled(button, false);
+
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('waits for no button that could have the focus already, nor against another focus', async () => {
+    const keptFocus = TestBed.inject(KeptFocus);
+    keptFocus.waitFor(button);
+    await setDisabled(other, true);
+    expect(document.activeElement).toBe(document.body);
+
+    await setDisabled(other, false);
+    other.focus();
+    button.disabled = true;
+    keptFocus.waitFor(button);
+    await setDisabled(button, false);
+    expect(document.activeElement).toBe(other);
+  });
+
   it('gives nothing to a button that was disabled after it had lost the focus', async () => {
     button.focus();
     button.blur();

@@ -6,6 +6,7 @@ import type { TranslationKey } from '../../i18n/translations';
 import { SalonMastersClient } from '../../core/api/salon-masters.client';
 import { salonMasterClientVisibility } from '../../shared/client-visibility/client-visibility';
 import { ClientVisibilityFields } from '../../shared/client-visibility/client-visibility.fields';
+import { EditFocus } from '../../shared/edit-focus';
 import { formatPercent } from '../../shared/percent';
 import { PersonAvatar } from '../../shared/person-avatar';
 import { cardDates, loadedCard } from '../../shared/profile-card/loaded-card';
@@ -32,6 +33,7 @@ import { SalonMasterForm } from './salon-master.form';
     ButtonDirective,
     ClientVisibilityFields,
     CommissionProposalLine,
+    EditFocus,
     PersonAvatar,
     ReasonDialog,
     SalonMasterForm,
@@ -41,7 +43,7 @@ import { SalonMasterForm } from './salon-master.form';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (editing()) {
-      <app-salon-master-form (closed)="editing.set(false)" />
+      <app-salon-master-form appEditFocus="master-edit" (closed)="editing.set(false)" />
     } @else {
       @let master = profile();
       <div class="mb-3 flex flex-wrap max-w-4xl justify-end gap-2">
@@ -64,6 +66,7 @@ import { SalonMasterForm } from './salon-master.form';
             type="button"
             size="small"
             icon="pi pi-pencil"
+            id="master-edit"
             data-testid="master-edit"
             [label]="'salon.edit.open' | t"
             (click)="editing.set(true)"

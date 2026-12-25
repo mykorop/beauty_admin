@@ -19,6 +19,7 @@ import { WorkingScheduleClient } from '../../core/api/working-schedule.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { announceLoads } from '../announcer';
+import { EditFocus } from '../edit-focus';
 import { cardScope } from '../profile-card/loaded-card';
 import { LoadFailed, retriedOn } from '../load-failed';
 import { WEEK_ORDER, weekdayName } from '../weekday';
@@ -46,13 +47,14 @@ import { WeekHoursEditor, type WeekHoursSaveRequest } from './week-hours.editor'
  */
 @Component({
   selector: 'app-working-schedule',
-  imports: [ButtonDirective, LoadFailed, RotationSection, ScheduleCalendar, TimeOffSection, TranslatePipe, WeekHoursEditor],
+  imports: [ButtonDirective, EditFocus, LoadFailed, RotationSection, ScheduleCalendar, TimeOffSection, TranslatePipe, WeekHoursEditor],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (schedule(); as schedule) {
       <h2 class="mb-3 font-medium">{{ 'schedule.week.title' | t }}</h2>
       @if (editing()) {
         <app-week-hours-editor
+          appEditFocus="hours-edit"
           savedMessage="schedule.week.saved"
           [stored]="schedule.weeklyHours"
           [bounds]="bounds()"
@@ -69,6 +71,7 @@ import { WeekHoursEditor, type WeekHoursSaveRequest } from './week-hours.editor'
               type="button"
               size="small"
               icon="pi pi-pencil"
+              id="hours-edit"
               data-testid="hours-edit"
               [label]="'hours.edit.open' | t"
               (click)="editing.set(true)"

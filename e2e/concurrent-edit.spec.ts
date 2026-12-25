@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import {
   apiError,
   apiOk,
@@ -173,7 +173,8 @@ const conflictThenSaved = (saved: unknown): MockRoutes[string] => {
 type FormCase = {
   name: string;
   path: string;
-  routes: MockRoutes;
+  /** Made for each test: what they answer depends on what was asked before. */
+  routes: () => MockRoutes;
   /** The route of the save. */
   save: string;
   open: (page: Page) => Promise<void>;
@@ -181,6 +182,9 @@ type FormCase = {
   form: string;
   field: string;
   saveButton: string;
+  /** The first field of the form, and the route its reload reads. */
+  first: (page: Page) => Locator;
+  reload: string;
   /** The field's value as the form opens, and as it reads after the reload. */
   opened: string;
   fresh: string;
@@ -193,7 +197,7 @@ const FORMS: FormCase[] = [
   {
     name: 'профіль Салону',
     path: '/salons/s1/profile',
-    routes: {
+    routes: () => ({
       'GET /admin/me': ME,
       'GET /admin/salons/s1': readThenFresh(
         salon(),
@@ -202,12 +206,14 @@ const FORMS: FormCase[] = [
       'PATCH /admin/salons/s1/profile': conflictThenSaved(
         salon({ bufferMinutes: 20, updatedAt: '2026-09-21T10:00:00.000Z' }),
       ),
-    },
+    }),
     save: 'PATCH /admin/salons/s1/profile',
     open: (page) => page.getByTestId('profile-edit').click(),
     form: 'profile-form',
     field: 'edit-bufferMinutes',
     saveButton: 'edit-save',
+    first: (page) => page.getByTestId('edit-name'),
+    reload: 'GET /admin/salons/s1',
     opened: '10',
     fresh: '15',
     retyped: '20',
@@ -216,7 +222,7 @@ const FORMS: FormCase[] = [
   {
     name: 'профіль Незалежного майстра',
     path: '/independent-masters/m1/profile',
-    routes: {
+    routes: () => ({
       'GET /admin/me': ME,
       'GET /admin/masters/m1': readThenFresh(
         master(),
@@ -225,12 +231,14 @@ const FORMS: FormCase[] = [
       'PATCH /admin/masters/m1': conflictThenSaved(
         master({ bufferMinutes: 20, updatedAt: '2026-09-21T10:00:00.000Z' }),
       ),
-    },
+    }),
     save: 'PATCH /admin/masters/m1',
     open: (page) => page.getByTestId('profile-edit').click(),
     form: 'profile-form',
     field: 'edit-bufferMinutes',
     saveButton: 'edit-save',
+    first: (page) => page.getByTestId('edit-name'),
+    reload: 'GET /admin/masters/m1',
     opened: '10',
     fresh: '15',
     retyped: '20',
@@ -239,7 +247,7 @@ const FORMS: FormCase[] = [
   {
     name: 'Майстер салону',
     path: '/salons/s1/masters/m2/profile',
-    routes: {
+    routes: () => ({
       'GET /admin/me': ME,
       'GET /admin/salons/s1': apiOk(salon()),
       'GET /admin/salons/s1/masters/m2': readThenFresh(
@@ -249,12 +257,14 @@ const FORMS: FormCase[] = [
       'PATCH /admin/salons/s1/masters/m2': conflictThenSaved(
         salonMaster({ commissionPercent: 50, updatedAt: '2026-09-21T10:00:00.000Z' }),
       ),
-    },
+    }),
     save: 'PATCH /admin/salons/s1/masters/m2',
     open: (page) => page.getByTestId('master-edit').click(),
     form: 'master-form',
     field: 'edit-commissionPercent',
     saveButton: 'edit-save',
+    first: (page) => page.getByTestId('edit-specialization').getByRole('combobox'),
+    reload: 'GET /admin/salons/s1/masters/m2',
     opened: '40',
     fresh: '45',
     retyped: '50',
@@ -263,7 +273,7 @@ const FORMS: FormCase[] = [
   {
     name: 'позиція Каталогу послуг',
     path: '/salons/s1/services',
-    routes: {
+    routes: () => ({
       'GET /admin/me': ME,
       'GET /admin/salons/s1': apiOk(salon()),
       'GET /admin/dictionaries': DICTIONARIES,
@@ -272,12 +282,14 @@ const FORMS: FormCase[] = [
       'PATCH /admin/salons/s1/services/svc1': conflictThenSaved(
         service({ price: 600, updatedAt: '2026-09-21T10:00:00.000Z' }),
       ),
-    },
+    }),
     save: 'PATCH /admin/salons/s1/services/svc1',
     open: (page) => page.getByTestId('service-edit').click(),
     form: 'service-form',
     field: 'service-price',
     saveButton: 'service-save',
+    first: (page) => page.getByTestId('service-name'),
+    reload: 'GET /admin/salons/s1/services/svc1',
     opened: '500',
     fresh: '550',
     retyped: '600',
@@ -286,7 +298,7 @@ const FORMS: FormCase[] = [
   {
     name: 'Копія майстра',
     path: '/salons/s1/masters/m2/services',
-    routes: {
+    routes: () => ({
       'GET /admin/me': ME,
       'GET /admin/salons/s1': apiOk(salon()),
       'GET /admin/salons/s1/masters/m2': apiOk(salonMaster()),
@@ -298,12 +310,14 @@ const FORMS: FormCase[] = [
       'PATCH /admin/salons/s1/masters/m2/services/svc1': conflictThenSaved(
         copy({ price: 800, updatedAt: '2026-09-21T10:00:00.000Z' }),
       ),
-    },
+    }),
     save: 'PATCH /admin/salons/s1/masters/m2/services/svc1',
     open: (page) => page.getByTestId('copy-edit').click(),
     form: 'copy-form',
     field: 'copy-price',
     saveButton: 'copy-save',
+    first: (page) => page.getByTestId('copy-duration'),
+    reload: 'GET /admin/salons/s1/masters/m2/services',
     opened: '700',
     fresh: '750',
     retyped: '800',
@@ -317,7 +331,7 @@ test.describe('конкурентна правка', () => {
       page,
       mockBackend,
     }) => {
-      const mock = await mockBackend(ADMIN, form.routes);
+      const mock = await mockBackend(ADMIN, form.routes());
       await signIn(page, ADMIN, form.path);
       const field = page.getByTestId(form.field);
       const save = page.getByTestId(form.saveButton);
@@ -347,6 +361,51 @@ test.describe('конкурентна правка', () => {
       await expect(page.getByTestId(form.form)).toHaveCount(0);
       await expect(page.getByText(SAVED)).toBeVisible();
       expect(mock.bodies[form.save]?.[1]).toEqual(form.resent);
+    });
+
+    test(`${form.name}: the focus goes to «Перезавантажити», and from there to the first field`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const routes = form.routes();
+      const read = routes[form.reload]!;
+      let readable = true;
+      const mock = await mockBackend(ADMIN, {
+        ...routes,
+        [form.reload]: (url, body) => {
+          if (!readable) {
+            return apiError(500, 'INTERNAL_SERVER_ERROR');
+          }
+          return typeof read === 'function' ? read(url, body) : read;
+        },
+      });
+      await signIn(page, ADMIN, form.path);
+      await form.open(page);
+      await page.getByTestId(form.field).fill('90');
+      const reload = page.getByTestId('edit-reload');
+
+      // Refused while Enter is still held down: what was typed is not dropped by its repeats.
+      await expect(page.getByTestId(form.saveButton)).toBeEnabled();
+      await page.getByTestId(form.saveButton).focus();
+      await page.keyboard.down('Enter');
+      await expect(reload).toBeFocused();
+      await page.keyboard.down('Enter');
+      await page.keyboard.up('Enter');
+      await expect(page.getByTestId(form.field)).toHaveValue('90');
+      await expect(reload).toBeEnabled();
+
+      // Told by a toast, unlike the read the card makes for itself after a refused save.
+      readable = false;
+      await reload.press('Enter');
+      await expect(page.locator('.p-toast-message')).toHaveCount(1);
+      await expect(reload).toBeEnabled();
+      await expect(reload).toBeFocused();
+
+      readable = true;
+      await page.keyboard.press('Enter');
+      await expect(page.getByTestId(form.field)).toHaveValue(form.fresh);
+      await expect(form.first(page)).toBeFocused();
+      expect(mock.bodies[form.save]).toHaveLength(1);
     });
   }
 });
@@ -461,6 +520,8 @@ test.describe('own Блокування under the open form of a Профіль'
         await expect(page.getByTestId('edit-conflict')).toBeVisible();
         await expect(page.getByTestId('edit-bufferMinutes')).toHaveValue('25');
         await expect(page.getByTestId('edit-save')).toBeDisabled();
+        // Nobody pressed «Зберегти»: the focus stays where the dialog has left it.
+        await expect(page.getByTestId('block-open')).toBeFocused();
       }
       // Typing more does not open it again: only the reload does.
       await page.getByTestId('edit-bufferMinutes').fill('30');

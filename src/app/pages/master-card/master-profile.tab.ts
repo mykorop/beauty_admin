@@ -8,6 +8,7 @@ import type { TranslationKey } from '../../i18n/translations';
 import { addressLines } from '../../shared/address';
 import { masterClientVisibility } from '../../shared/client-visibility/client-visibility';
 import { ClientVisibilityFields } from '../../shared/client-visibility/client-visibility.fields';
+import { EditFocus } from '../../shared/edit-focus';
 import { isLocalityCentre } from '../../shared/map-point';
 import { cardDates, loadedCard } from '../../shared/profile-card/loaded-card';
 import { formatRating } from '../../shared/rating';
@@ -25,6 +26,7 @@ import { MasterProfileForm } from './master-profile.form';
   imports: [
     ButtonDirective,
     ClientVisibilityFields,
+    EditFocus,
     MasterProfileForm,
     RouterLink,
     ShownNamePipe,

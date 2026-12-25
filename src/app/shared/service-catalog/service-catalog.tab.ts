@@ -20,6 +20,7 @@ import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
 import { announceLoads } from '../announcer';
+import { EditFocus } from '../edit-focus';
 import { type NameListItem, NameList } from '../name-list/name-list';
 import { LoadFailed, retriedOn } from '../load-failed';
 import { actionLevel } from '../profile-card/card-lifetime';
@@ -52,6 +53,7 @@ type ToggleOutcome = {
   selector: 'app-service-catalog',
   imports: [
     ButtonDirective,
+    EditFocus,
     LoadFailed,
     NameList,
     ServiceCatalogForm,
@@ -64,6 +66,9 @@ type ToggleOutcome = {
     @if (editing(); as editing) {
       @if (dictionaries(); as dictionaries) {
         <app-service-catalog-form
+          [appEditFocus]="
+            editing.service ? 'service-edit-' + editing.service.serviceId : 'service-new'
+          "
           [service]="editing.service"
           [dictionaries]="dictionaries"
           (closed)="close($event)"
@@ -79,6 +84,7 @@ type ToggleOutcome = {
             type="button"
             size="small"
             icon="pi pi-plus"
+            id="service-new"
             data-testid="service-new"
             [label]="'services.new' | t"
             (click)="editing.set({ service: null })"
@@ -165,6 +171,7 @@ type ToggleOutcome = {
                       size="small"
                       icon="pi pi-pencil"
                       data-testid="service-edit"
+                      [id]="'service-edit-' + row.service.serviceId"
                       [text]="true"
                       [label]="'salon.edit.open' | t"
                       [disabled]="busy()"

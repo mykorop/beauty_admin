@@ -14,6 +14,7 @@ import { ServiceCatalogClient } from '../../core/api/service-catalog.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { announceLoads } from '../../shared/announcer';
+import { EditFocus } from '../../shared/edit-focus';
 import { loadedCard } from '../../shared/profile-card/loaded-card';
 import { LoadFailed, retriedOn } from '../../shared/load-failed';
 import { reasonAction } from '../../shared/reason-dialog/reason-action';
@@ -36,6 +37,7 @@ import { SALON_MASTER_CARD } from './salon-master-card';
   selector: 'app-salon-master-services-tab',
   imports: [
     ButtonDirective,
+    EditFocus,
     LoadFailed,
     MasterServiceForm,
     ReasonDialog,
@@ -47,6 +49,7 @@ import { SALON_MASTER_CARD } from './salon-master-card';
   template: `
     @if (editing(); as editing) {
       <app-master-service-form
+        [appEditFocus]="editing.copy ? 'copy-edit-' + editing.copy.serviceId : 'copy-new'"
         [salonId]="salonId"
         [masterId]="masterId"
         [copy]="editing.copy"
@@ -69,6 +72,7 @@ import { SALON_MASTER_CARD } from './salon-master-card';
             type="button"
             size="small"
             icon="pi pi-plus"
+            id="copy-new"
             data-testid="copy-new"
             [label]="'copies.new' | t"
             [disabled]="available().length === 0"
@@ -164,6 +168,7 @@ import { SALON_MASTER_CARD } from './salon-master-card';
                       size="small"
                       icon="pi pi-pencil"
                       data-testid="copy-edit"
+                      [id]="'copy-edit-' + row.copy.serviceId"
                       [text]="true"
                       [label]="'salon.edit.open' | t"
                       [disabled]="removal.busy()"
