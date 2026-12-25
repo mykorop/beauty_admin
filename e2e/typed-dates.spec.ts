@@ -1,11 +1,12 @@
 import type { Page } from '@playwright/test';
 import { apiOk, type MockRoutes } from './fixtures/api-mock';
-import { ADMIN, expect, goBackTo, signIn, test } from './fixtures/app.fixture';
+import { ADMIN, expect, goBackTo, signIn, switchLanguage, test } from './fixtures/app.fixture';
+import { calendarOf, fillDay, focusedDay, openCalendar } from './fixtures/date-field';
 
 /**
- * A date typed by hand into the period and day filters, key by key: `fill` sets the value in one
- * step, as the calendar does, and cannot see what a half-typed date does. The browser is `en-US`,
- * so a date is typed month, day, year.
+ * The date field, in the period and day filters: a date typed by hand, key by key, for `fill` sets
+ * the value in one step and cannot see what a half-typed date does; one pasted; and the calendar. The
+ * browser is `en-US`, where a date field of its own would begin with the month.
  */
 
 type MockBackend = (account: typeof ADMIN, routes: MockRoutes) => Promise<unknown>;
@@ -55,11 +56,11 @@ const FROM = 'appointments-filter-from';
 const TO = 'appointments-filter-to';
 
 /**
- * Puts the cursor into the first part of the date and types it at the pace of a person: a burst of
- * keys is over before the screen has redrawn once, and hides what each of them does.
+ * Types over what the field holds, at the pace of a person: a burst of keys is over before the screen
+ * has redrawn once, and hides what each of them does.
  */
 const typeInto = async (page: Page, field: string, keys: string): Promise<void> => {
-  await page.getByTestId(field).focus();
+  await page.getByTestId(field).selectText();
   await page.keyboard.type(keys, { delay: 40 });
 };
 
@@ -79,16 +80,16 @@ test.describe('a date typed by hand', () => {
   }) => {
     const asked = await openWindow(page, mockBackend);
 
-    await typeInto(page, FROM, '12282026');
-    await expect(page.getByTestId(FROM)).toHaveValue('2026-12-28');
+    await typeInto(page, FROM, '28.12.2026');
+    await expect(page.getByTestId(FROM)).toHaveValue('28.12.2026');
     // The field's own calendar button stands between the two.
     await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
     await expect(page.getByTestId(TO)).toBeFocused();
 
     await expect(page).toHaveURL(/from=2026-12-28&to=2027-01-05/);
-    await expect(page.getByTestId(FROM)).toHaveValue('2026-12-28');
-    await expect(page.getByTestId(TO)).toHaveValue('2027-01-05');
+    await expect(page.getByTestId(FROM)).toHaveValue('28.12.2026');
+    await expect(page.getByTestId(TO)).toHaveValue('05.01.2027');
     await expect.poll(() => asked).toEqual(['2026-12-21..2027-01-05', '2026-12-28..2027-01-05']);
   });
 
@@ -98,16 +99,14 @@ test.describe('a date typed by hand', () => {
   }) => {
     const asked = await openWindow(page, mockBackend);
 
-    await typeInto(page, TO, '12302026');
+    await typeInto(page, TO, '30.12.2026');
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/from=2026-12-21&to=2026-12-30/);
     await expect.poll(() => asked).toEqual(['2026-12-21..2027-01-05', '2026-12-21..2026-12-30']);
     await expect(page.getByTestId(TO)).toBeFocused();
 
-    // From the year, where the cursor still stands, back to the month.
-    await page.keyboard.press('ArrowLeft');
-    await page.keyboard.press('ArrowLeft');
-    await page.keyboard.type('12312026');
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('31.12.2026');
     await page.keyboard.press('Enter');
 
     await expect(page).toHaveURL(/from=2026-12-21&to=2026-12-31/);
@@ -119,33 +118,34 @@ test.describe('a date typed by hand', () => {
   test('is dropped when the field is left before it is finished', async ({ page, mockBackend }) => {
     const asked = await openWindow(page, mockBackend);
 
-    // The year is only begun: the browser takes it for the year 20.
-    await typeInto(page, FROM, '122820');
-    await expect(page.getByTestId(FROM)).toHaveValue('0020-12-28');
+    // The year is only begun.
+    await typeInto(page, FROM, '28.12.20');
+    await expect(page.getByTestId(FROM)).toHaveValue('28.12.20');
     await page.getByTestId(TO).focus();
-    await expect(page.getByTestId(FROM)).toHaveValue('2026-12-21');
+    await expect(page.getByTestId(FROM)).toHaveValue('21.12.2026');
 
-    // The month is taken out and never put back.
+    // A digit is taken out and never put back.
+    await page.keyboard.press('End');
     await page.keyboard.press('Backspace');
-    await expect(page.getByTestId(TO)).toHaveValue('');
+    await expect(page.getByTestId(TO)).toHaveValue('05.01.202');
     await page.getByTestId(FROM).focus();
-    await expect(page.getByTestId(TO)).toHaveValue('2027-01-05');
+    await expect(page.getByTestId(TO)).toHaveValue('05.01.2027');
 
     await expect(page).toHaveURL(/from=2026-12-21&to=2027-01-05/);
     // A finished date is asked for: the first question since the page was opened.
-    await page.getByTestId(TO).fill('2027-01-06');
+    await fillDay(page.getByTestId(TO), '2027-01-06');
     await expect.poll(() => asked).toEqual(['2026-12-21..2027-01-05', '2026-12-21..2027-01-06']);
   });
 
   test('is not written over by a period that changes meanwhile', async ({ page, mockBackend }) => {
     const asked = await openWindow(page, mockBackend);
 
-    await typeInto(page, TO, '12302026');
+    await typeInto(page, TO, '30.12.2026');
     await goBackTo(page, '/salons/s1/appointments?from=2026-12-01&to=2026-12-15');
 
-    await expect(page.getByTestId(FROM)).toHaveValue('2026-12-01');
+    await expect(page.getByTestId(FROM)).toHaveValue('01.12.2026');
     await expect.poll(() => asked).toEqual(['2026-12-21..2027-01-05', '2026-12-01..2026-12-15']);
-    await expect(page.getByTestId(TO)).toHaveValue('2026-12-30');
+    await expect(page.getByTestId(TO)).toHaveValue('30.12.2026');
     await page.getByTestId(FROM).focus();
 
     await expect(page).toHaveURL(/from=2026-12-01&to=2026-12-30/);
@@ -160,20 +160,143 @@ test.describe('a date typed by hand', () => {
   }) => {
     const asked = await openWindow(page, mockBackend);
 
-    // The calendar is a window of the browser's own, so its keys are all there is to press; a try
-    // that came too early for it picks nothing, and the next one starts over.
-    await page.getByTestId(FROM).focus();
-    await expect(async () => {
-      await page.keyboard.press('Alt+ArrowDown');
-      await expect(page.locator('input:open')).toHaveCount(1, { timeout: 2_000 });
-      await page.keyboard.press('ArrowRight');
-      await page.keyboard.press('Enter');
-      await expect(page).toHaveURL(/from=2026-12-22&to=2027-01-05/, { timeout: 10_000 });
-    }).toPass();
+    await openCalendar(page.getByTestId(FROM));
+    await expect(focusedDay(page)).toHaveText('понеділок, 21 грудня 2026 р.');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
 
+    await expect(page).toHaveURL(/from=2026-12-22&to=2027-01-05/);
+    await expect(calendarOf(page)).toHaveCount(0);
     await expect(page.getByTestId(FROM)).toBeFocused();
-    await expect(page.getByTestId(FROM)).toHaveValue('2026-12-22');
+    await expect(page.getByTestId(FROM)).toHaveValue('22.12.2026');
     await expect.poll(() => asked).toEqual(['2026-12-21..2027-01-05', '2026-12-22..2027-01-05']);
+  });
+
+  test('can be pasted, by the mouse too, in any form that begins with the day', async ({
+    page,
+    mockBackend,
+  }) => {
+    const asked = await openWindow(page, mockBackend);
+
+    // No key is pressed on the field itself.
+    await page.getByTestId(FROM).selectText();
+    await page.keyboard.insertText(' 3/12/2026 ');
+    await page.getByTestId(TO).focus();
+
+    await expect(page).toHaveURL(/from=2026-12-03&to=2027-01-05/);
+    await expect(page.getByTestId(FROM)).toHaveValue('03.12.2026');
+    await expect.poll(() => asked).toEqual(['2026-12-21..2027-01-05', '2026-12-03..2027-01-05']);
+  });
+});
+
+test.describe('the calendar of a date field', () => {
+  for (const { language, label, placeholder, button, month, week, day } of [
+    {
+      language: 'Українська',
+      label: 'Від',
+      placeholder: 'дд.мм.рррр',
+      button: 'Календар: Від',
+      month: 'Грудень',
+      week: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'],
+      day: 'четвер, 3 грудня 2026 р.',
+    },
+    {
+      language: 'Русский',
+      label: 'От',
+      placeholder: 'дд.мм.гггг',
+      button: 'Календарь: От',
+      month: 'Декабрь',
+      week: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'],
+      day: 'четверг, 3 декабря 2026 г.',
+    },
+    {
+      language: 'Română',
+      label: 'De la',
+      placeholder: 'zz.ll.aaaa',
+      button: 'Calendar: De la',
+      month: 'Decembrie',
+      week: ['Lun.', 'Mar.', 'Mie.', 'Joi', 'Vin.', 'Sâm.', 'Dum.'],
+      day: 'joi, 3 decembrie 2026',
+    },
+  ]) {
+    test(`speaks the language of the panel, as the field does, not the browser’s: ${language}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await mockBackend(ADMIN, { ...PLATFORM, 'GET /admin/audit': NO_ENTRIES });
+      await signIn(page, ADMIN, '/audit-log?from=2026-12-03');
+      await switchLanguage(page, language);
+      const from = page.getByTestId('audit-filter-from');
+
+      await expect(from).toHaveValue('03.12.2026');
+      await expect(from).toHaveAccessibleName(label);
+      await expect(from).toHaveAttribute('placeholder', placeholder);
+      await expect(page.getByRole('button', { name: button, exact: true })).toBeVisible();
+
+      await from.focus();
+      await expect(calendarOf(page)).toHaveCount(0);
+      await page.keyboard.press('ArrowDown');
+
+      await expect(focusedDay(page)).toHaveText(day);
+      await expect(calendarOf(page).locator('.p-datepicker-select-month')).toHaveText(month);
+      await expect(calendarOf(page).getByRole('columnheader')).toHaveText(week);
+    });
+  }
+
+  test('offers no day outside the other end of the period, by a key or by a click', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, { ...PLATFORM, 'GET /admin/audit': NO_ENTRIES });
+    await signIn(page, ADMIN, '/audit-log?from=2026-12-21&to=2027-01-05');
+    const from = page.getByTestId('audit-filter-from');
+    await expect(from).toHaveValue('21.12.2026');
+
+    await openCalendar(from);
+    for (const [key, day] of [
+      ['PageUp', 'субота, 21 листопада 2026 р.'],
+      ['End', 'понеділок, 30 листопада 2026 р.'],
+      ['PageDown', 'середа, 30 грудня 2026 р.'],
+      ['ArrowDown', 'вівторок, 5 січня 2027 р.'],
+      ['End', 'вівторок, 5 січня 2027 р.'],
+      ['PageDown', 'вівторок, 5 січня 2027 р.'],
+      ['Home', 'пʼятниця, 1 січня 2027 р.'],
+      ['ArrowLeft', 'четвер, 31 грудня 2026 р.'],
+      ['PageDown', 'вівторок, 5 січня 2027 р.'],
+    ]) {
+      await page.keyboard.press(key);
+      await expect(focusedDay(page), key).toHaveText(day);
+    }
+    const cell = (day: string) => calendarOf(page).getByRole('gridcell').filter({ hasText: day });
+    await cell('середа, 6 січня 2027').click();
+    await cell('понеділок, 4 січня 2027').click();
+
+    await expect(page).toHaveURL(/from=2027-01-04&to=2027-01-05/);
+    await expect(from).toHaveValue('04.01.2027');
+  });
+
+  test('opens on the day being typed, which is applied once the calendar is left too', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, { ...PLATFORM, 'GET /admin/audit': NO_ENTRIES });
+    await signIn(page, ADMIN, '/audit-log?from=2026-12-21');
+    await expect(page.getByTestId('audit-empty')).toBeVisible();
+    const from = page.getByTestId('audit-filter-from');
+
+    await typeInto(page, 'audit-filter-from', '28.11.2026');
+    await openCalendar(from);
+    await expect(focusedDay(page)).toHaveText('субота, 28 листопада 2026 р.');
+    await page.keyboard.press('PageUp');
+    await expect(focusedDay(page)).toHaveText('середа, 28 жовтня 2026 р.');
+    await expect(from).toHaveValue('28.11.2026');
+    await expect(page).toHaveURL(/from=2026-12-21$/);
+
+    await page.getByTestId('section-title').click();
+
+    await expect(calendarOf(page)).toHaveCount(0);
+    await expect(page).toHaveURL(/from=2026-11-28$/);
+    await expect(from).toHaveValue('28.11.2026');
   });
 });
 
@@ -231,15 +354,15 @@ for (const { screen, path, route, field, opened, typed } of PERIODS) {
       },
     });
     await signIn(page, ADMIN, `${path}from=2026-12-21&to=2027-01-05`);
-    await expect(page.getByTestId(`${field}-to`)).toHaveValue('2027-01-05');
+    await expect(page.getByTestId(`${field}-to`)).toHaveValue('05.01.2027');
     await expect.poll(() => asked).toEqual([opened]);
 
-    await typeInto(page, `${field}-to`, '12312026');
+    await typeInto(page, `${field}-to`, '31.12.2026');
     await page.getByTestId(`${field}-from`).focus();
 
     await expect(page).toHaveURL(/from=2026-12-21&to=2026-12-31/);
-    await expect(page.getByTestId(`${field}-from`)).toHaveValue('2026-12-21');
-    await expect(page.getByTestId(`${field}-to`)).toHaveValue('2026-12-31');
+    await expect(page.getByTestId(`${field}-from`)).toHaveValue('21.12.2026');
+    await expect(page.getByTestId(`${field}-to`)).toHaveValue('31.12.2026');
     await expect.poll(() => asked).toEqual([opened, typed]);
   });
 }
@@ -265,45 +388,27 @@ test.describe('the day of the Записи of the platform', () => {
   test('typed by hand is asked for once', async ({ page, mockBackend }) => {
     const asked = await openDay(page, mockBackend);
 
-    await typeInto(page, DAY, '12282026');
+    await typeInto(page, DAY, '28.12.2026');
     await page.keyboard.press('Enter');
 
     await expect(page).toHaveURL(/date=2026-12-28/);
-    await expect(page.getByTestId(DAY)).toHaveValue('2026-12-28');
+    await expect(page.getByTestId(DAY)).toHaveValue('28.12.2026');
     await expect.poll(() => asked).toEqual(['2026-12-21', '2026-12-28']);
   });
 
-  test('is not asked for when the browser completes a part of it', async ({
-    page,
-    mockBackend,
-  }) => {
+  test('is not asked for while one of its digits is typed anew', async ({ page, mockBackend }) => {
     const asked = await openDay(page, mockBackend);
 
-    // A lone 0 becomes 01 as the month is left.
-    await typeInto(page, DAY, '0');
-    await page.keyboard.press('Tab');
-    await expect(page.getByTestId(DAY)).toHaveValue('2026-01-21');
-    await page.keyboard.type('282026', { delay: 40 });
+    await page.getByTestId(DAY).focus();
+    await page.keyboard.press('Home');
+    await page.keyboard.press('Delete');
+    // The first of December, on the way to the eleventh.
+    await expect(page.getByTestId(DAY)).toHaveValue('1.12.2026');
+    await page.keyboard.type('1');
     await page.keyboard.press('Enter');
 
-    await expect(page).toHaveURL(/date=2026-01-28/);
-    await expect.poll(() => asked).toEqual(['2026-12-21', '2026-01-28']);
-  });
-
-  test('is applied with Enter on the field’s calendar button, and the calendar stays shut', async ({
-    page,
-    mockBackend,
-  }) => {
-    const asked = await openDay(page, mockBackend);
-
-    await typeInto(page, DAY, '12282026');
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Enter');
-
-    await expect(page).toHaveURL(/date=2026-12-28/);
-    // Open, it would stand on the day before this one, and one more Enter would pick that.
-    await expect(page.locator('input:open')).toHaveCount(0);
-    await expect.poll(() => asked).toEqual(['2026-12-21', '2026-12-28']);
+    await expect(page).toHaveURL(/date=2026-12-11/);
+    await expect.poll(() => asked).toEqual(['2026-12-21', '2026-12-11']);
   });
 });
 
@@ -321,7 +426,7 @@ test('Back leaves a screen with a date half-way typed in it', async ({ page, moc
   await expect(page.getByTestId('audit-empty')).toBeVisible();
 
   // The field goes with its screen while the cursor is in it, which the browser may report as left.
-  await typeInto(page, 'audit-filter-from', '12282026');
+  await typeInto(page, 'audit-filter-from', '28.12.2026');
   await page.goBack();
 
   await page.getByTestId('salons-search').fill('beauty');
@@ -337,12 +442,12 @@ test('a typed end before the start leaves the field at once, a reset empties bot
   await signIn(page, ADMIN, '/audit-log?from=2026-12-24');
   await expect(page.getByTestId('audit-empty')).toBeVisible();
 
-  await typeInto(page, 'audit-filter-to', '12232026');
-  await expect(page.getByTestId('audit-filter-to')).toHaveValue('2026-12-23');
+  await typeInto(page, 'audit-filter-to', '23.12.2026');
+  await expect(page.getByTestId('audit-filter-to')).toHaveValue('23.12.2026');
   await page.keyboard.press('Enter');
 
   await expect(page.getByTestId('audit-filter-to')).toHaveValue('');
-  await expect(page.getByTestId('audit-filter-from')).toHaveValue('2026-12-24');
+  await expect(page.getByTestId('audit-filter-from')).toHaveValue('24.12.2026');
 
   await page.getByTestId('audit-filter-reset').click();
 
@@ -356,10 +461,8 @@ test('a date emptied by hand takes its filter off', async ({ page, mockBackend }
   await signIn(page, ADMIN, '/audit-log?from=2026-12-24');
   await expect(page.getByTestId('audit-empty')).toBeVisible();
 
-  await page.getByTestId('audit-filter-from').focus();
-  for (const key of ['Backspace', 'ArrowRight', 'Backspace', 'ArrowRight', 'Backspace']) {
-    await page.keyboard.press(key);
-  }
+  await page.getByTestId('audit-filter-from').selectText();
+  await page.keyboard.press('Backspace');
   await page.getByTestId('audit-filter-to').focus();
 
   await expect(page).toHaveURL(/\/audit-log$/);

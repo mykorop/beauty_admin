@@ -9,6 +9,7 @@ import {
 } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, switchLanguage, test } from './fixtures/app.fixture';
 import { expectEveryAction, expectOnlyCancellation } from './fixtures/appointment-offers';
+import { fillDay } from './fixtures/date-field';
 import {
   choose,
   closeList,
@@ -580,7 +581,7 @@ test.describe('Записи всієї платформи за день', () => 
     await expect(loading).toHaveCount(0);
     await expect(gatherButton).toBeEnabled();
 
-    await page.getByTestId('appointments-filter-date').fill(shiftDay(DAY, 1));
+    await fillDay(page.getByTestId('appointments-filter-date'), shiftDay(DAY, 1));
     await next.requested;
     await expect(loading).toHaveText('Завантаження…');
     await expect(gatherButton).toBeDisabled();
@@ -689,8 +690,8 @@ test.describe('Записи одного Салону, Майстра чи Кл�
     });
     await expect(page.getByTestId('appointments-scope-client')).toContainText('Maria Client');
     await expect(page.getByTestId('appointments-filter-status')).toContainText('Скасовано');
-    await expect(page.getByTestId('appointments-filter-from')).toHaveValue('2026-09-01');
-    await expect(page.getByTestId('appointments-filter-to')).toHaveValue('2026-09-30');
+    await expect(page.getByTestId('appointments-filter-from')).toHaveValue('01.09.2026');
+    await expect(page.getByTestId('appointments-filter-to')).toHaveValue('30.09.2026');
   });
 
   test('say the list is loading until its answer comes', async ({ page, mockBackend }) => {

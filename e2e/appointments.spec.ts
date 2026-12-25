@@ -8,6 +8,7 @@ import {
 } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
 import { MARIA_ROUTES } from './fixtures/client';
+import { fillDay } from './fixtures/date-field';
 import { pressInPlace, scrollOf, scrollPageTo } from './fixtures/scroll';
 import {
   activeOptionOf,
@@ -288,8 +289,8 @@ test.describe('appointments in a salon card', () => {
     await signIn(page, ADMIN, '/salons/s1/appointments');
     await expect(page.getByTestId('appointment-row')).toHaveCount(1);
 
-    await page.getByTestId('appointments-filter-from').fill('2026-09-01');
-    await page.getByTestId('appointments-filter-to').fill('2026-09-30');
+    await fillDay(page.getByTestId('appointments-filter-from'), '2026-09-01');
+    await fillDay(page.getByTestId('appointments-filter-to'), '2026-09-30');
     await choose(page.getByTestId('appointments-filter-status'), 'Скасовано');
 
     await expect(page.getByTestId('appointments-empty')).toHaveText(
@@ -519,7 +520,7 @@ test.describe('appointments in a salon card', () => {
     await expect(page).toHaveURL(/to=2026-04-02/);
     expect(asked).toHaveLength(1);
     expect([asked[0].get('from'), asked[0].get('to')]).toEqual(['2026-01-01', '2026-04-02']);
-    await expect(page.getByTestId('appointments-filter-to')).toHaveValue('2026-04-02');
+    await expect(page.getByTestId('appointments-filter-to')).toHaveValue('02.04.2026');
   });
 
   test('says there is no way to create a Запис from the panel', async ({ page, mockBackend }) => {

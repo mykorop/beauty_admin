@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { apiError, apiOk, holdResponse, type MockRoutes } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { fillDay } from './fixtures/date-field';
 import { expectMarked, expectUnmarked, paste } from './fixtures/field';
 
 /**
@@ -257,8 +258,8 @@ const FORMS: FormCase[] = [
       const today = await page.getByTestId('calendar-day').first().getAttribute('data-date');
       await page.getByTestId('time-off-add').click();
       await page.getByTestId('time-off-type-CUSTOM_HOURS').check();
-      await page.getByTestId('time-off-from').fill(today!);
-      await page.getByTestId('time-off-to').fill(today!);
+      await fillDay(page.getByTestId('time-off-from'), today!);
+      await fillDay(page.getByTestId('time-off-to'), today!);
     },
     form: 'time-off-form',
     reason: 'time-off-audit-reason',
@@ -268,7 +269,11 @@ const FORMS: FormCase[] = [
 
 const openToChange = (locator: Locator): Locator => locator.and(locator.page().locator(':enabled'));
 const textsOf = (form: Locator): Locator =>
-  openToChange(form.locator('input:not([type="checkbox"], [type="radio"], [role]), textarea'));
+  openToChange(
+    form.locator(
+      'input:not([type="checkbox"], [type="radio"], [role]), app-date-field input, textarea',
+    ),
+  );
 const choicesOf = (form: Locator): Locator =>
   openToChange(form.locator('input[type="checkbox"], input[type="radio"]'));
 const listsOf = (form: Locator): Locator =>
@@ -338,6 +343,11 @@ test.describe('поля форм', () => {
       const [texts, choices, lists] = await Promise.all(
         [textsOf, choicesOf, listsOf].map((of) => of(fields).all()),
       );
+      // A date is picked as well as typed.
+      const calendars = await fields.locator('app-date-field button').all();
+      for (const calendar of calendars) {
+        await expect(calendar).toBeDisabled();
+      }
       for (const field of texts) {
         await expect(field).not.toBeEditable();
         await field.focus();
@@ -370,6 +380,9 @@ test.describe('поля форм', () => {
       await expect(reason).toBeFocused();
       for (const field of texts) {
         await expect(field).toBeEditable();
+      }
+      for (const calendar of calendars) {
+        await expect(calendar).toBeEnabled();
       }
       // One press each, as none of those made meanwhile is left to undo.
       for (const choice of choices) {

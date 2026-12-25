@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { apiError, apiOk, holdAfterFirst, holdResponse } from './fixtures/api-mock';
 import { ADMIN, expect, LANGUAGES, signIn, switchLanguage, test } from './fixtures/app.fixture';
+import { fillDay } from './fixtures/date-field';
 import {
   activeOptionOf,
   choose,
@@ -337,8 +338,8 @@ test.describe('стрічка модерації відгуків', () => {
     await signIn(page, ADMIN, '/reviews?salonId=s1');
     await expect(page.getByTestId('reviews-empty')).toBeVisible();
 
-    await page.getByTestId('reviews-filter-from').fill('2026-09-01');
-    await page.getByTestId('reviews-filter-to').fill('2026-09-21');
+    await fillDay(page.getByTestId('reviews-filter-from'), '2026-09-01');
+    await fillDay(page.getByTestId('reviews-filter-to'), '2026-09-21');
     await choose(page.getByTestId('reviews-filter-rating'), '1');
     await choose(page.getByTestId('reviews-filter-state'), 'Видимий');
 
@@ -1320,7 +1321,7 @@ test.describe('вкладка «Відгуки» картки', () => {
     });
 
     await signIn(page, ADMIN, '/salons/s1/reviews');
-    await page.getByTestId('reviews-filter-from').fill('2026-09-01');
+    await fillDay(page.getByTestId('reviews-filter-from'), '2026-09-01');
 
     await expect
       .poll(() => seen.at(-1)?.get('from'))

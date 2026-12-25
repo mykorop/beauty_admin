@@ -3,7 +3,6 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Button, ButtonDirective } from 'primeng/button';
-import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { Tag } from 'primeng/tag';
 import { catchError, defer, map, type Observable, throwError } from 'rxjs';
@@ -19,8 +18,8 @@ import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
 import { announceLoads } from '../announcer';
 import { clientName } from '../client-name';
+import { DateField } from '../date-field';
 import { feed } from '../feed';
-import { FilterDay } from '../filter-day';
 import { FocusAddedRow } from '../focus-added-row';
 import { readPeriodNote } from '../period';
 import { PeriodNoteLine } from '../period-note';
@@ -55,10 +54,9 @@ type ModerationOutcome = { review: Review; alreadyDone: boolean };
   imports: [
     Button,
     ButtonDirective,
-    FilterDay,
+    DateField,
     FocusAddedRow,
     FormsModule,
-    InputText,
     PeriodNoteLine,
     ReasonDialog,
     RouterLink,

@@ -1,5 +1,6 @@
 import { apiError, apiOk, holdResponse, type MockResponse } from './fixtures/api-mock';
 import { ADMIN, expect, LANGUAGES, signIn, switchLanguage, test } from './fixtures/app.fixture';
+import { fillDay } from './fixtures/date-field';
 import { choose, expectSteadyFilter } from './fixtures/select';
 import { answerSentryPages, SENTRY_ORG } from './fixtures/sentry-ingest';
 
@@ -431,8 +432,8 @@ test.describe('activity log screen', () => {
     await signIn(page, ADMIN, '/activity-log');
     await expect(page.getByTestId('activity-empty')).toBeVisible();
 
-    await page.getByTestId('activity-filter-from').fill('2026-09-01');
-    await page.getByTestId('activity-filter-to').fill('2026-09-21');
+    await fillDay(page.getByTestId('activity-filter-from'), '2026-09-01');
+    await fillDay(page.getByTestId('activity-filter-to'), '2026-09-21');
 
     await expect(page.getByTestId('activity-row')).toHaveCount(1);
     await expect(page).toHaveURL(/from=2026-09-01/);
@@ -445,11 +446,11 @@ test.describe('activity log screen', () => {
     });
 
     // An end typed before the start wins; the address never holds a period that reads as none.
-    await page.getByTestId('activity-filter-to').fill('2026-08-15');
+    await fillDay(page.getByTestId('activity-filter-to'), '2026-08-15');
 
     await expect(page).toHaveURL(/\/activity-log\?to=2026-08-15$/);
     await expect(page.getByTestId('activity-filter-from')).toHaveValue('');
-    await expect(page.getByTestId('activity-filter-to')).toHaveValue('2026-08-15');
+    await expect(page.getByTestId('activity-filter-to')).toHaveValue('15.08.2026');
     await expect(page.getByTestId('activity-empty')).toBeVisible();
     expect(Object.fromEntries(seen.at(-1)!)).toEqual({ to: '2026-08-15T21:00:00.000Z' });
 
@@ -474,8 +475,8 @@ test.describe('activity log screen', () => {
     await signIn(page, ADMIN, '/activity-log?from=2026-09-21&to=2026-09-21');
 
     await expect(page.getByTestId('activity-row')).toHaveCount(1);
-    await expect(page.getByTestId('activity-filter-from')).toHaveValue('2026-09-21');
-    await expect(page.getByTestId('activity-filter-to')).toHaveValue('2026-09-21');
+    await expect(page.getByTestId('activity-filter-from')).toHaveValue('21.09.2026');
+    await expect(page.getByTestId('activity-filter-to')).toHaveValue('21.09.2026');
     expect(Object.fromEntries(seen.at(-1)!)).toEqual({
       from: '2026-09-20T21:00:00.000Z',
       to: '2026-09-21T21:00:00.000Z',
@@ -839,15 +840,15 @@ test.describe('activity log screen', () => {
     // A week older than a month, its start set first.
     await page.getByTestId('activity-filter-reset').click();
     await expect(rows).toHaveCount(1);
-    await from.fill('2026-11-01');
+    await fillDay(from, '2026-11-01');
     await expect(tooLong).toBeVisible();
     await expect(rows).toHaveCount(0);
-    await to.fill('2026-11-07');
+    await fillDay(to, '2026-11-07');
     await expect(rows).toHaveCount(1);
     await expect(tooLong).toHaveCount(0);
 
     // Both ends set, and too far apart.
-    await to.fill('2026-12-20');
+    await fillDay(to, '2026-12-20');
     await expect(tooLong).toBeVisible();
     await expect(rows).toHaveCount(0);
 
@@ -855,9 +856,9 @@ test.describe('activity log screen', () => {
     await page.getByTestId('activity-filter-reset').click();
     await expect(page.getByTestId('activity-period-today')).toBeVisible();
     await expect(rows).toHaveCount(1);
-    await to.fill('2026-11-07');
+    await fillDay(to, '2026-11-07');
     await expect(tooLong).toBeVisible();
-    await from.fill('2026-11-01');
+    await fillDay(from, '2026-11-01');
     await expect(rows).toHaveCount(1);
     await expect(tooLong).toHaveCount(0);
 
@@ -919,7 +920,7 @@ test.describe('activity log screen', () => {
     await expect(tooLong).toBeVisible();
     await expect(rows).toHaveCount(0);
 
-    await page.getByTestId('activity-filter-from').fill('2026-11-25');
+    await fillDay(page.getByTestId('activity-filter-from'), '2026-11-25');
     await expect(rows).toHaveCount(1);
     await expect
       .poll(() => seen)
@@ -1096,7 +1097,7 @@ test.describe('activity log screen', () => {
 
     await page.getByTestId('activity-more').click();
     await late.requested;
-    await page.getByTestId('activity-filter-from').fill('2026-09-01');
+    await fillDay(page.getByTestId('activity-filter-from'), '2026-09-01');
     await expect(rows).toHaveCount(1);
     await expect(rows.nth(0)).toContainText('POST /client/first-route');
 

@@ -1,31 +1,23 @@
 <div class="content-filters mb-4 flex flex-wrap items-end gap-3">
   @if (shows('from')) {
-    <label class="flex flex-col gap-1 text-xs text-muted">
-      {{ 'reviews.filter.from' | t }}
-      <input
-        pInputText
-        appFilterDay
-        type="date"
-        data-testid="reviews-filter-from"
-        [max]="filters().to ?? ''"
-        [day]="filters().from"
-        (dayChange)="setFilter({ from: $event })"
-      />
-    </label>
+    <app-date-field
+      class="text-xs"
+      fieldId="reviews-filter-from"
+      [label]="'reviews.filter.from' | t"
+      [max]="filters().to"
+      [day]="filters().from"
+      (dayChange)="setFilter({ from: $event })"
+    />
   }
   @if (shows('to')) {
-    <label class="flex flex-col gap-1 text-xs text-muted">
-      {{ 'reviews.filter.to' | t }}
-      <input
-        pInputText
-        appFilterDay
-        type="date"
-        data-testid="reviews-filter-to"
-        [min]="filters().from ?? ''"
-        [day]="filters().to"
-        (dayChange)="setFilter({ to: $event })"
-      />
-    </label>
+    <app-date-field
+      class="text-xs"
+      fieldId="reviews-filter-to"
+      [label]="'reviews.filter.to' | t"
+      [min]="filters().from"
+      [day]="filters().to"
+      (dayChange)="setFilter({ to: $event })"
+    />
   }
   @if (shows('rating') && feed().ratingLabelKey; as labelKey) {
     <label class="flex flex-col gap-1 text-xs text-muted">

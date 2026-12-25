@@ -30,6 +30,7 @@ import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
 import { AnswerInView } from '../answer-in-view';
+import { DateField, holdsNoDate } from '../date-field';
 import { EditFocus, focusFirstField, returnFocus } from '../edit-focus';
 import { FieldError } from '../field-error';
 import { REASON_MAX_LENGTH, TIME_OFF_REASON_MAX_LENGTH } from '../field-limits';
@@ -80,6 +81,7 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
     AnswerInView,
     AppointmentsConflictView,
     ButtonDirective,
+    DateField,
     EditFocus,
     FieldError,
     HeldChoice,
@@ -119,32 +121,22 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
           </div>
           <div>
             <div class="flex flex-wrap gap-6">
-              <label class="flex flex-col gap-1 text-muted">
-                {{ 'timeOff.from' | t }}
-                <input
-                  pInputText
-                  type="date"
-                  data-testid="time-off-from"
-                  formControlName="fromDate"
-                  aria-describedby="time-off-dates-error"
-                  [readonly]="filing()"
-                  [invalid]="dateMarked('fromDate')"
-                  [attr.aria-invalid]="dateMarked('fromDate')"
-                />
-              </label>
-              <label class="flex flex-col gap-1 text-muted">
-                {{ 'timeOff.to' | t }}
-                <input
-                  pInputText
-                  type="date"
-                  data-testid="time-off-to"
-                  formControlName="toDate"
-                  aria-describedby="time-off-dates-error"
-                  [readonly]="filing()"
-                  [invalid]="dateMarked('toDate')"
-                  [attr.aria-invalid]="dateMarked('toDate')"
-                />
-              </label>
+              <app-date-field
+                fieldId="time-off-from"
+                formControlName="fromDate"
+                describedBy="time-off-dates-error"
+                [label]="'timeOff.from' | t"
+                [readonly]="filing()"
+                [marked]="dateMarked('fromDate')"
+              />
+              <app-date-field
+                fieldId="time-off-to"
+                formControlName="toDate"
+                describedBy="time-off-dates-error"
+                [label]="'timeOff.to' | t"
+                [readonly]="filing()"
+                [marked]="dateMarked('toDate')"
+              />
             </div>
             @if (datesIssue(); as issue) {
               <app-field-error
@@ -531,7 +523,14 @@ export class TimeOffSection {
     const issue = this.toldIssue();
     return issue && WINDOW_ISSUES.includes(issue) ? issue : null;
   });
-  protected readonly datesIssue = computed(() => (this.windowIssue() ? null : this.toldIssue()));
+  protected readonly datesIssue = computed(() => {
+    this.value();
+    return holdsNoDate(this.form)
+      ? 'field.error.date'
+      : this.windowIssue()
+        ? null
+        : this.toldIssue();
+  });
 
   protected readonly canSave = computed(
     () =>
@@ -588,10 +587,19 @@ export class TimeOffSection {
     });
   }
 
-  /** With one of the dates missing, only that one is marked. */
+  /** With one of the dates missing, or no date at all, only that one is marked. */
   protected dateMarked(date: 'fromDate' | 'toDate'): boolean {
-    const issue = this.datesIssue();
-    return issue !== null && (issue !== 'timeOff.issue.dates' || !this.form.controls[date].value);
+    const control = this.form.controls[date];
+    switch (this.datesIssue()) {
+      case null:
+        return false;
+      case 'field.error.date':
+        return control.hasError('date');
+      case 'timeOff.issue.dates':
+        return !control.value;
+      default:
+        return true;
+    }
   }
 
   protected open(): void {

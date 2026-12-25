@@ -9,6 +9,7 @@ import {
 } from './fixtures/api-mock';
 import { listenTo } from './fixtures/announcements';
 import { ADMIN, expect, signIn, switchLanguage, test } from './fixtures/app.fixture';
+import { dayFirst, fillDay, openCalendar } from './fixtures/date-field';
 import { expectMarked, expectUnmarked, paste } from './fixtures/field';
 import { expectTimeOffFieldsNamed, TIME_OFF_WINDOW_HINT } from './fixtures/schedule-fields';
 
@@ -245,7 +246,7 @@ test.describe('salon master Ротація', () => {
     await page.getByTestId('rotation-edit').click();
 
     // Opens on «2 через 2» from the venue's today.
-    await expect(page.getByTestId('rotation-anchor')).toHaveValue(day(7));
+    await expect(page.getByTestId('rotation-anchor')).toHaveValue(dayFirst(day(7)));
     await expect(page.getByTestId('rotation-length')).toHaveValue('4');
     await expect(page.getByTestId('rotation-day')).toHaveCount(4);
     await expect(rotationDay(page, 1)).toBeChecked();
@@ -349,12 +350,17 @@ test.describe('salon master Ротація', () => {
     await expectUnmarked(anchor);
     await expectUnmarked(rotationDay(page, 0));
 
-    await anchor.fill('');
+    await fillDay(anchor, '');
     await expectMarked(anchor, says);
     await expect(anchor).toHaveAccessibleName('Дата відліку');
     await expectUnmarked(rotationDay(page, 0));
     await expect(save).toBeDisabled();
-    await anchor.fill(day(7));
+    // There is no such day: the text stays, to be put right.
+    await fillDay(anchor, '2026-02-31');
+    await expectMarked(anchor, 'Вкажіть наявну дату у вигляді 28.12.2026.');
+    await expect(anchor).toHaveValue('31.02.2026');
+    await expect(save).toBeDisabled();
+    await fillDay(anchor, day(7));
     await expectUnmarked(anchor);
 
     // No day worked, then no day off.
@@ -412,7 +418,7 @@ test.describe('salon master Ротація', () => {
     await expect(announcements).toHaveText('Дані завантажено.');
     const announced = await listenTo(announcements);
 
-    await page.getByTestId('rotation-anchor').fill('2026-12-26');
+    await fillDay(page.getByTestId('rotation-anchor'), '2026-12-26');
     await page.getByTestId('rotation-length').fill('7');
     await expect(warning).toHaveText(leavesNoDay);
     await expect(save).toBeEnabled();
@@ -729,7 +735,7 @@ test.describe('salon master Ротація', () => {
     const changes: [string, () => Promise<void>][] = [
       ['a day', () => rotationDay(page, 2).check()],
       ['the length', () => page.getByTestId('rotation-length').fill('5')],
-      ['the date', () => page.getByTestId('rotation-anchor').fill(day(8))],
+      ['the date', () => fillDay(page.getByTestId('rotation-anchor'), day(8))],
     ];
     for (const [what, change] of changes) {
       await page.getByTestId('rotation-save').click();
@@ -814,11 +820,11 @@ test.describe('salon master Відсутності', () => {
     await expect(page.getByLabel('Вихідний або відпустка')).toBeChecked();
     await expect(page.getByLabel('Особливі години')).not.toBeChecked();
 
-    await page.getByTestId('time-off-from').fill(day(9));
-    await page.getByTestId('time-off-to').fill(day(8));
+    await fillDay(page.getByTestId('time-off-from'), day(9));
+    await fillDay(page.getByTestId('time-off-to'), day(8));
     await expect(page.getByTestId('time-off-issue')).toHaveText('Початок періоду має бути не пізніше за кінець.');
     await expect(page.getByTestId('time-off-save')).toBeDisabled();
-    await page.getByTestId('time-off-to').fill(day(10));
+    await fillDay(page.getByTestId('time-off-to'), day(10));
     await expect(page.getByTestId('time-off-issue')).toHaveCount(0);
     await page.getByTestId('time-off-reason').fill('Training');
     await page.getByTestId('time-off-audit-reason').fill('Owner asked by phone');
@@ -857,13 +863,60 @@ test.describe('salon master Відсутності', () => {
       [from, to],
       [to, from],
     ]) {
-      await filled.fill(day(8));
+      await fillDay(filled, day(8));
       await expectMarked(empty, 'Вкажіть обидві дати.');
       await expect(filled).not.toHaveAttribute('aria-invalid', 'true');
       await expect(page.getByTestId('time-off-save')).toBeDisabled();
-      await filled.fill('');
+      await fillDay(filled, '');
       await expect(page.getByTestId('time-off-issue')).toHaveCount(0);
     }
+  });
+
+  test('says under a date left half-typed that it is none, and files the one put right', async ({
+    page,
+    mockBackend,
+  }) => {
+    const { day, routes } = backend();
+    const mock = await mockBackend(
+      ADMIN,
+      routes({ [TIME_OFF]: { status: 201, body: apiOk({ groupId: 'g9', createdAt: '' }).body } }),
+    );
+    await signIn(page, ADMIN, TAB);
+    await page.getByTestId('time-off-add').click();
+    const from = page.getByTestId('time-off-from');
+    const to = page.getByTestId('time-off-to');
+    const save = page.getByTestId('time-off-save');
+    await fillDay(to, day(9));
+
+    await from.fill('12.10.20');
+    await expect(from).not.toHaveAccessibleDescription(/28\.12\.2026/);
+    await from.press('Enter');
+
+    for (const [language, text] of [
+      ['Русский', 'Укажите существующую дату в виде 28.12.2026.'],
+      ['Română', 'Indicați o dată existentă în forma 28.12.2026.'],
+      ['Українська', 'Вкажіть наявну дату у вигляді 28.12.2026.'],
+    ]) {
+      await switchLanguage(page, language);
+      await expectMarked(from, text);
+    }
+    await expect(from).toHaveAccessibleName('З дати');
+    await expect(from).toHaveValue('12.10.20');
+    await expect(to).not.toHaveAttribute('aria-invalid', 'true');
+    await expect(save).toBeDisabled();
+
+    // A day picked in the calendar takes the place of the text, and the error goes with it.
+    await openCalendar(from);
+    await page.keyboard.press('Enter');
+    await expect(from).toHaveValue(/^\d\d\.\d\d\.\d{4}$/);
+    await expect(from).not.toHaveAccessibleDescription(/28\.12\.2026/);
+    await fillDay(from, day(8));
+    await expectUnmarked(from);
+    await save.click();
+    await expect(page.getByTestId('time-off-form')).toHaveCount(0);
+    expect(mock.bodies[TIME_OFF]).toEqual([
+      { timeOff: { type: 'DAY_OFF', fromDate: day(8), toDate: day(9) } },
+    ]);
   });
 
   test('names the types and the times in the form of a Відсутність', async ({
@@ -896,8 +949,8 @@ test.describe('salon master Відсутності', () => {
     await signIn(page, ADMIN, TAB);
     await page.getByTestId('time-off-add').click();
     await page.getByTestId('time-off-type-CUSTOM_HOURS').check();
-    await page.getByTestId('time-off-from').fill(day(8));
-    await page.getByTestId('time-off-to').fill(day(8));
+    await fillDay(page.getByTestId('time-off-from'), day(8));
+    await fillDay(page.getByTestId('time-off-to'), day(8));
     await page.getByTestId('time-off-start').fill('14:00');
     await page.getByTestId('time-off-end').fill('14:30');
 
@@ -955,8 +1008,8 @@ test.describe('salon master Відсутності', () => {
     await page.getByTestId('time-off-add').click();
     await page.getByTestId('time-off-type-CUSTOM_HOURS').check();
     const [friday, saturday, sunday] = [11, 12, 13].map(day);
-    await from.fill(saturday);
-    await to.fill(sunday);
+    await fillDay(from, saturday);
+    await fillDay(to, sunday);
     for (const [language, text] of [
       [
         'Русский',
@@ -977,14 +1030,14 @@ test.describe('salon master Відсутності', () => {
     }
     await expect(save).toBeDisabled();
 
-    await from.fill(friday);
+    await fillDay(from, friday);
     await expectUnmarked(from);
     await save.click();
     await expect(page.getByTestId('time-off-form')).toHaveCount(0);
 
     await page.getByTestId('time-off-add').click();
-    await from.fill(saturday);
-    await to.fill(sunday);
+    await fillDay(from, saturday);
+    await fillDay(to, sunday);
     await save.click();
     await expect(page.getByTestId('time-off-form')).toHaveCount(0);
     expect(mock.bodies[TIME_OFF]).toEqual([
@@ -1022,8 +1075,8 @@ test.describe('salon master Відсутності', () => {
     const later = day(60);
 
     await page.getByTestId('time-off-add').click();
-    await page.getByTestId('time-off-from').fill(later);
-    await page.getByTestId('time-off-to').fill(later);
+    await fillDay(page.getByTestId('time-off-from'), later);
+    await fillDay(page.getByTestId('time-off-to'), later);
     await page.getByTestId('time-off-save').click();
 
     await expect(page.getByTestId('calendar-month')).not.toHaveText(shown ?? '');
@@ -1057,8 +1110,8 @@ test.describe('salon master Відсутності', () => {
     await signIn(page, ADMIN, TAB);
 
     await page.getByTestId('time-off-add').click();
-    await page.getByTestId('time-off-from').fill(day(8));
-    await page.getByTestId('time-off-to').fill(day(9));
+    await fillDay(page.getByTestId('time-off-from'), day(8));
+    await fillDay(page.getByTestId('time-off-to'), day(9));
     await page.getByTestId('time-off-save').click();
 
     // Nothing is cancelled and nothing is filed: the form stays, and says what is in the way.
@@ -1107,8 +1160,8 @@ test.describe('salon master Відсутності', () => {
     const question = page.getByTestId('time-off-overlap-conflict');
     const fileFifth = async () => {
       await page.getByTestId('time-off-add').click();
-      await page.getByTestId('time-off-from').fill('2027-01-05');
-      await page.getByTestId('time-off-to').fill('2027-01-05');
+      await fillDay(page.getByTestId('time-off-from'), '2027-01-05');
+      await fillDay(page.getByTestId('time-off-to'), '2027-01-05');
       await page.getByTestId('time-off-save').click();
     };
 
@@ -1167,8 +1220,8 @@ test.describe('salon master Відсутності', () => {
     const appointments = page.getByTestId('time-off-conflict');
 
     await page.getByTestId('time-off-add').click();
-    await page.getByTestId('time-off-from').fill('2027-01-15');
-    await page.getByTestId('time-off-to').fill('2027-01-15');
+    await fillDay(page.getByTestId('time-off-from'), '2027-01-15');
+    await fillDay(page.getByTestId('time-off-to'), '2027-01-15');
     await page.getByTestId('time-off-save').click();
     await expect(overlap).toContainText('Відпустка, 10 січ. 2027 р. – 20 січ. 2027 р. На спільних');
     await expect(appointments).toHaveCount(0);
@@ -1222,8 +1275,8 @@ test.describe('salon master Відсутності', () => {
     const overlap = page.getByTestId('time-off-overlap-conflict');
 
     await page.getByTestId('time-off-add').click();
-    await page.getByTestId('time-off-from').fill('2027-01-05');
-    await page.getByTestId('time-off-to').fill('2027-01-15');
+    await fillDay(page.getByTestId('time-off-from'), '2027-01-05');
+    await fillDay(page.getByTestId('time-off-to'), '2027-01-15');
     await page.getByTestId('time-off-save').click();
     await expect(overlap).toContainText('вже подано: Відпустка, 10 січ.');
     await page.getByTestId('time-off-overlap-confirm').click();
@@ -1255,31 +1308,31 @@ test.describe('salon master Відсутності', () => {
     const overlap = page.getByTestId('time-off-overlap-conflict');
 
     await page.getByTestId('time-off-add').click();
-    await page.getByTestId('time-off-from').fill('2027-01-15');
-    await page.getByTestId('time-off-to').fill('2027-01-15');
+    await fillDay(page.getByTestId('time-off-from'), '2027-01-15');
+    await fillDay(page.getByTestId('time-off-to'), '2027-01-15');
     await page.getByTestId('time-off-save').click();
     await page.getByTestId('time-off-overlap-confirm').click();
     await expect(page.getByTestId('time-off-conflict')).toBeVisible();
 
     // The Відпустка was agreed to for one day: a longer Відсутність asks about it anew.
-    await page.getByTestId('time-off-to').fill('2027-01-16');
+    await fillDay(page.getByTestId('time-off-to'), '2027-01-16');
     await expect(page.getByTestId('time-off-conflict')).toHaveCount(0);
     await page.getByTestId('time-off-save').click();
     await expect(overlap).toContainText('(15 січ. 2027 р., 16 січ. 2027 р.)');
     const timeOff = { type: 'DAY_OFF', fromDate: '2027-01-15', toDate: '2027-01-16' };
     expect(mock.bodies[TIME_OFF]?.at(-1)).toEqual({ timeOff });
-    await page.getByTestId('time-off-from').fill('2027-01-16');
+    await fillDay(page.getByTestId('time-off-from'), '2027-01-16');
     await expect(overlap).toHaveCount(0);
 
     // The same dates in a form that was left after the answer and opened again.
-    await page.getByTestId('time-off-from').fill('2027-01-15');
+    await fillDay(page.getByTestId('time-off-from'), '2027-01-15');
     await page.getByTestId('time-off-save').click();
     await page.getByTestId('time-off-overlap-confirm').click();
     await expect(page.getByTestId('time-off-conflict')).toBeVisible();
     await page.getByTestId('time-off-cancel').click();
     await page.getByTestId('time-off-add').click();
-    await page.getByTestId('time-off-from').fill('2027-01-15');
-    await page.getByTestId('time-off-to').fill('2027-01-16');
+    await fillDay(page.getByTestId('time-off-from'), '2027-01-15');
+    await fillDay(page.getByTestId('time-off-to'), '2027-01-16');
     await page.getByTestId('time-off-save').click();
     await expect(overlap).toBeVisible();
     expect(mock.bodies[TIME_OFF]?.at(-1)).toEqual({ timeOff });
@@ -1309,7 +1362,7 @@ test.describe('salon master Відсутності', () => {
     const question = page.getByTestId('time-off-conflict');
     const save = page.getByTestId('time-off-save');
     await page.getByTestId('time-off-add').click();
-    await page.getByTestId('time-off-from').fill(day(8));
+    await fillDay(page.getByTestId('time-off-from'), day(8));
 
     for (const { language, hours, dayOff } of [
       {
@@ -1338,7 +1391,7 @@ test.describe('salon master Відсутності', () => {
       // A Вихідний, then a Відпустка: both close their days.
       await page.getByTestId('time-off-type-DAY_OFF').check();
       for (const last of [day(8), day(9)]) {
-        await page.getByTestId('time-off-to').fill(last);
+        await fillDay(page.getByTestId('time-off-to'), last);
         await expect(question).toHaveCount(0);
         await save.click();
         await expect(question).toContainText(dayOff);
@@ -1380,8 +1433,8 @@ test.describe('salon master Відсутності', () => {
     const customHours = page.getByTestId('time-off-type-CUSTOM_HOURS');
 
     await page.getByTestId('time-off-add').click();
-    await page.getByTestId('time-off-from').fill(day(8));
-    await page.getByTestId('time-off-to').fill(day(8));
+    await fillDay(page.getByTestId('time-off-from'), day(8));
+    await fillDay(page.getByTestId('time-off-to'), day(8));
     await customHours.check();
     await save.click();
     await refusal.requested;
@@ -1413,12 +1466,12 @@ test.describe('salon master Відсутності', () => {
     );
     await signIn(page, ADMIN, TAB);
     await page.getByTestId('time-off-add').click();
-    await page.getByTestId('time-off-from').fill(day(8));
-    await page.getByTestId('time-off-to').fill(day(9));
+    await fillDay(page.getByTestId('time-off-from'), day(8));
+    await fillDay(page.getByTestId('time-off-to'), day(9));
 
     const changes: [string, () => Promise<void>][] = [
-      ['the first date', () => page.getByTestId('time-off-from').fill(day(9))],
-      ['the last date', () => page.getByTestId('time-off-to').fill(day(10))],
+      ['the first date', () => fillDay(page.getByTestId('time-off-from'), day(9))],
+      ['the last date', () => fillDay(page.getByTestId('time-off-to'), day(10))],
       ['the type', () => page.getByTestId('time-off-type-CUSTOM_HOURS').check()],
       ['the start', () => page.getByTestId('time-off-start').fill('10:00')],
       ['the end', () => page.getByTestId('time-off-end').fill('14:00')],
@@ -1450,8 +1503,8 @@ test.describe('salon master Відсутності', () => {
 
     await page.getByTestId('time-off-add').click();
     await page.getByTestId('time-off-type-CUSTOM_HOURS').check();
-    await page.getByTestId('time-off-from').fill(day(14));
-    await page.getByTestId('time-off-to').fill(day(14));
+    await fillDay(page.getByTestId('time-off-from'), day(14));
+    await fillDay(page.getByTestId('time-off-to'), day(14));
     await page.getByTestId('time-off-start').fill('12:00');
     await page.getByTestId('time-off-end').fill('08:00');
     await expect(page.getByTestId('time-off-issue')).toHaveText('Початок вікна має бути раніше за кінець.');
@@ -1506,8 +1559,8 @@ test.describe('salon master Відсутності', () => {
     const refusal = page.getByTestId('time-off-refusal');
 
     await page.getByTestId('time-off-add').click();
-    await page.getByTestId('time-off-from').fill('2027-12-20');
-    await page.getByTestId('time-off-to').fill('2027-12-30');
+    await fillDay(page.getByTestId('time-off-from'), '2027-12-20');
+    await fillDay(page.getByTestId('time-off-to'), '2027-12-30');
     await page.getByTestId('time-off-save').click();
 
     await expect(refusal).toHaveText('Період має закінчитися до 24 груд. 2027 р. включно.');
@@ -1524,7 +1577,7 @@ test.describe('salon master Відсутності', () => {
     await page.getByTestId('time-off-reason').fill('Training');
     await page.getByTestId('time-off-audit-reason').fill('Owner asked by phone');
     await expect(refusal).toBeVisible();
-    await page.getByTestId('time-off-to').fill('2027-12-24');
+    await fillDay(page.getByTestId('time-off-to'), '2027-12-24');
     await expect(refusal).toHaveCount(0);
     await page.getByTestId('time-off-save').click();
 
@@ -1548,8 +1601,8 @@ test.describe('salon master Відсутності', () => {
     await signIn(page, ADMIN, TAB);
 
     await page.getByTestId('time-off-add').click();
-    await page.getByTestId('time-off-from').fill('2027-12-20');
-    await page.getByTestId('time-off-to').fill('2027-12-30');
+    await fillDay(page.getByTestId('time-off-from'), '2027-12-20');
+    await fillDay(page.getByTestId('time-off-to'), '2027-12-30');
     await page.getByTestId('time-off-save').click();
 
     await expect(page.getByTestId('time-off-refusal')).toHaveText(
@@ -1559,7 +1612,7 @@ test.describe('salon master Відсутності', () => {
 
     // Dates the form refuses by itself: its sentence takes the place of the answer's.
     await expect(page.getByTestId('time-off-issue')).toHaveCount(0);
-    await page.getByTestId('time-off-to').fill('2027-12-19');
+    await fillDay(page.getByTestId('time-off-to'), '2027-12-19');
     await expect(page.getByTestId('time-off-issue')).toHaveText(
       'Початок періоду має бути не пізніше за кінець.',
     );
@@ -1649,8 +1702,8 @@ test.describe('salon master Відсутності', () => {
     const reason = page.getByTestId('time-off-reason');
 
     await page.getByTestId('time-off-add').click();
-    await page.getByTestId('time-off-from').fill(day(14));
-    await page.getByTestId('time-off-to').fill(day(14));
+    await fillDay(page.getByTestId('time-off-from'), day(14));
+    await fillDay(page.getByTestId('time-off-to'), day(14));
     await row(page, 0).getByTestId('time-off-remove').click();
     await row(page, 0).getByTestId('time-off-remove-confirm').click();
     await removal.requested;
@@ -1689,8 +1742,8 @@ test.describe('salon master Відсутності', () => {
     const reason = row(page, 0).getByTestId('time-off-remove-reason');
 
     await page.getByTestId('time-off-add').click();
-    await page.getByTestId('time-off-from').fill(day(14));
-    await page.getByTestId('time-off-to').fill(day(14));
+    await fillDay(page.getByTestId('time-off-from'), day(14));
+    await fillDay(page.getByTestId('time-off-to'), day(14));
     await row(page, 0).getByTestId('time-off-remove').click();
     await reason.fill('Filed by mistake');
     await save.click();
@@ -1757,8 +1810,8 @@ test.describe('salon master Відсутності', () => {
     await signIn(page, ADMIN, TAB);
 
     await page.getByTestId('time-off-add').click();
-    await page.getByTestId('time-off-from').fill(day(8));
-    await page.getByTestId('time-off-to').fill(day(8));
+    await fillDay(page.getByTestId('time-off-from'), day(8));
+    await fillDay(page.getByTestId('time-off-to'), day(8));
     const reason = page.getByTestId('time-off-reason');
     await paste(reason, 'a'.repeat(201));
     await expect(reason).toHaveValue('a'.repeat(201));

@@ -20,6 +20,7 @@ import {
   test,
 } from './fixtures/app.fixture';
 import { VALID_TOTP } from './fixtures/cognito-mock';
+import { fillDay } from './fixtures/date-field';
 import { fillNewService } from './fixtures/new-service';
 import { holdRenewal } from './fixtures/stored-session';
 
@@ -189,8 +190,8 @@ const saveRotation = async (page: Page): Promise<void> => {
 };
 const fileAbsence = async (page: Page): Promise<void> => {
   await page.getByTestId('time-off-add').click();
-  await page.getByTestId('time-off-from').fill('2026-12-14');
-  await page.getByTestId('time-off-to').fill('2026-12-15');
+  await fillDay(page.getByTestId('time-off-from'), '2026-12-14');
+  await fillDay(page.getByTestId('time-off-to'), '2026-12-15');
   await page.getByTestId('time-off-save').click();
 };
 

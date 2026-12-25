@@ -3,7 +3,6 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Button, ButtonDirective } from 'primeng/button';
-import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { map } from 'rxjs';
 import {
@@ -19,8 +18,8 @@ import { askedEntry } from '../../shared/audit/asked-entry';
 import { AuditEntryDetails } from '../../shared/audit/audit-entry-details';
 import { AuditTargetKind } from '../../shared/audit/audit-target-kind';
 import { chosenLabel } from '../../shared/chosen-label';
+import { DateField } from '../../shared/date-field';
 import { feed } from '../../shared/feed';
-import { FilterDay } from '../../shared/filter-day';
 import { FocusAddedRow } from '../../shared/focus-added-row';
 import { readPeriodNote } from '../../shared/period';
 import { PeriodNoteLine } from '../../shared/period-note';
@@ -61,10 +60,9 @@ const TARGET_CARD_ROUTE: Partial<Record<string, (entry: AuditEntry) => string[] 
     AuditTargetKind,
     Button,
     ButtonDirective,
-    FilterDay,
+    DateField,
     FocusAddedRow,
     FormsModule,
-    InputText,
     PeriodNoteLine,
     RouterLink,
     Select,

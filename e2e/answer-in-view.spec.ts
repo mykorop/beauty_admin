@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { apiError, apiOk, holdResponse, type MockRoutes } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, switchLanguage, test } from './fixtures/app.fixture';
+import { fillDay } from './fixtures/date-field';
 import { scrollOf, scrollPageTo } from './fixtures/scroll';
 
 /**
@@ -151,14 +152,14 @@ const typeWeek = async (page: Page): Promise<void> => {
 const openRotation = (page: Page): Promise<void> => page.getByTestId('rotation-edit').click();
 const typeTimeOff = async (page: Page): Promise<void> => {
   await page.getByTestId('time-off-add').click();
-  await page.getByTestId('time-off-from').fill('2026-12-14');
-  await page.getByTestId('time-off-to').fill('2026-12-28');
+  await fillDay(page.getByTestId('time-off-from'), '2026-12-14');
+  await fillDay(page.getByTestId('time-off-to'), '2026-12-28');
 };
 const typeHours = async (page: Page): Promise<void> => {
   await page.getByTestId('time-off-add').click();
   await page.getByTestId('time-off-type-CUSTOM_HOURS').check();
-  await page.getByTestId('time-off-from').fill('2026-12-14');
-  await page.getByTestId('time-off-to').fill('2026-12-14');
+  await fillDay(page.getByTestId('time-off-from'), '2026-12-14');
+  await fillDay(page.getByTestId('time-off-to'), '2026-12-14');
 };
 const typeInto =
   (open: string, field: string) =>

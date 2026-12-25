@@ -22,8 +22,8 @@ import {
 } from '../../shared/activity/activity-wording';
 import { announceLoads } from '../../shared/announcer';
 import { chosenLabel } from '../../shared/chosen-label';
+import { DateField } from '../../shared/date-field';
 import { FieldError } from '../../shared/field-error';
-import { FilterDay } from '../../shared/filter-day';
 import type { PeriodNote } from '../../shared/period';
 import { handedOverNote, PeriodNoteLine } from '../../shared/period-note';
 import { PLATFORM_TIME_ZONE } from '../../shared/platform-clock';
@@ -62,8 +62,8 @@ const NOTHING_REFUSED: RefusedFields = { account: null, place: null };
     ActivityTable,
     Button,
     ButtonDirective,
+    DateField,
     FieldError,
-    FilterDay,
     FormsModule,
     InputText,
     PeriodNoteLine,

@@ -1,5 +1,6 @@
 import { apiOk } from './fixtures/api-mock';
 import { ADMIN, expect, LANGUAGES, signIn, test } from './fixtures/app.fixture';
+import { fillDay } from './fixtures/date-field';
 import { choose, expectSteadyFilter } from './fixtures/select';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
@@ -67,8 +68,8 @@ test.describe('audit log screen', () => {
     await signIn(page, ADMIN, '/audit-log');
     await expect(page.getByTestId('audit-empty')).toBeVisible();
 
-    await page.getByTestId('audit-filter-from').fill('2026-09-01');
-    await page.getByTestId('audit-filter-to').fill('2026-09-21');
+    await fillDay(page.getByTestId('audit-filter-from'), '2026-09-01');
+    await fillDay(page.getByTestId('audit-filter-to'), '2026-09-21');
     await choose(page.getByTestId('audit-filter-target-type'), 'Салон');
     await choose(page.getByTestId('audit-filter-action'), 'Зміна профілю');
 
@@ -105,7 +106,7 @@ test.describe('audit log screen', () => {
     await signIn(page, ADMIN, '/audit-log?from=2026-09-21&action=salon.profile.update');
 
     await expect(page.getByTestId('audit-row')).toHaveCount(1);
-    await expect(page.getByTestId('audit-filter-from')).toHaveValue('2026-09-21');
+    await expect(page.getByTestId('audit-filter-from')).toHaveValue('21.09.2026');
     await expect(page.getByTestId('audit-filter-action')).toContainText('Зміна профілю');
     expect(Object.fromEntries(seen.at(-1)!)).toEqual({
       from: '2026-09-20T21:00:00.000Z',
@@ -146,7 +147,7 @@ test.describe('audit log screen', () => {
     await page.getByTestId('audit-more').click();
     await expect(page.getByTestId('audit-row')).toHaveCount(2);
 
-    await page.getByTestId('audit-filter-from').fill('2026-09-01');
+    await fillDay(page.getByTestId('audit-filter-from'), '2026-09-01');
 
     await expect(page.getByTestId('audit-row')).toHaveCount(1);
     await expect(page.getByTestId('audit-more')).toBeVisible();

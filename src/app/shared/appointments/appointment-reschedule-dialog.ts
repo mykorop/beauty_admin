@@ -17,7 +17,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule } from '@angular/forms';
 import { ButtonDirective } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
-import { InputText } from 'primeng/inputtext';
 import { Textarea } from 'primeng/textarea';
 import { catchError, map, type Observable, of, Subject, switchMap } from 'rxjs';
 import { BOOKING_DATE_TOO_FAR_CODE } from '../../core/api/api-error';
@@ -29,11 +28,10 @@ import {
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { I18nService } from '../../i18n/i18n.service';
 import type { TranslationKey } from '../../i18n/translations';
-import { moveFocus } from '../edit-focus';
+import { DateField } from '../date-field';
 import { FieldError } from '../field-error';
 import { REASON_MAX_LENGTH } from '../field-limits';
 import { reasonControl } from '../field-rules';
-import { finishedDay } from '../filter-day';
 import { KEPT_KEYBOARD } from '../kept-keyboard';
 import { markedIn } from '../marked-field';
 import { returnedFocus } from '../returned-focus';
@@ -76,9 +74,9 @@ const HOUR_NAME_KEYS: Partial<Record<HourState, TranslationKey>> = {
   selector: 'app-appointment-reschedule-dialog',
   imports: [
     ButtonDirective,
+    DateField,
     Dialog,
     FieldError,
-    InputText,
     ReactiveFormsModule,
     Textarea,
     TranslatePipe,
@@ -108,21 +106,17 @@ const HOUR_NAME_KEYS: Partial<Record<HourState, TranslationKey>> = {
           {{ 'appointments.reschedule.current' | t: { when: currentWhen() } }}
         </p>
 
-        <label class="flex w-48 flex-col gap-1 text-xs text-muted">
-          {{ 'appointments.reschedule.day' | t }}
-          <input
-            pInputText
-            #dayInput
-            type="date"
-            aria-describedby="reschedule-current reschedule-no-hours"
-            [disabled]="busy()"
-            data-testid="reschedule-day"
-            [min]="today()"
-            [value]="day()"
-            (change)="onDayChange(dayInput)"
-            (blur)="showDay(dayInput)"
-          />
-        </label>
+        <app-date-field
+          class="text-xs"
+          fieldId="reschedule-day"
+          describedBy="reschedule-current reschedule-no-hours"
+          [asTyped]="true"
+          [label]="'appointments.reschedule.day' | t"
+          [disabled]="busy()"
+          [min]="today()"
+          [day]="day()"
+          (dayChange)="onDayChange($event)"
+        />
 
         @if (hours(); as hours) {
           @if (hours.length) {
@@ -249,7 +243,7 @@ export class AppointmentRescheduleDialog {
   /** The chosen instant and the reason behind it — the body of the перенесення, already trimmed. */
   readonly confirmed = output<{ startDateTime: string; reason?: string }>();
 
-  private readonly dayInput = viewChild<ElementRef<HTMLInputElement>>('dayInput');
+  private readonly dayField = viewChild(DateField);
   private readonly reasonInput = viewChild<ElementRef<HTMLTextAreaElement>>('reasonInput');
   private readonly returned = returnedFocus();
   private readonly client = inject(AppointmentsClient);
@@ -357,7 +351,7 @@ export class AppointmentRescheduleDialog {
   }
 
   protected focusDay(): void {
-    this.dayInput()?.nativeElement.focus();
+    this.dayField()?.focus();
   }
 
   protected onVisibilityChange(visible: boolean): void {
@@ -382,28 +376,10 @@ export class AppointmentRescheduleDialog {
     return day && day > today ? day : today;
   }
 
-  /**
-   * A date typed by hand is reported part by part. While a part is missing, or the year is not one
-   * yet (0002), nothing is asked for, and nothing is written into the field: that would break the
-   * typing. A field that was emptied shows its day again at once.
-   */
-  protected onDayChange(field: HTMLInputElement): void {
-    const day = finishedDay(field);
+  /** A field that was emptied and left shows its day again: a move needs one. */
+  protected onDayChange(day: string): void {
     if (day) {
       this.pickDay(day);
-    } else if (day === '') {
-      this.showDay(field);
-    }
-  }
-
-  /**
-   * The field shows the day the hours are of. Left half-typed too, by a click on one of those hours
-   * as well: it is written back before the hour is picked. The binding would not do it, since the
-   * day itself has not changed.
-   */
-  protected showDay(field: HTMLInputElement): void {
-    if (field.value !== this.day()) {
-      field.value = this.day();
     }
   }
 
@@ -418,8 +394,7 @@ export class AppointmentRescheduleDialog {
 
   /** The button is about to go, so the focus moves to the day it asks for. */
   protected askAgain(): void {
-    const day = this.dayInput()?.nativeElement;
-    if (day) moveFocus(day);
+    this.focusDay();
     this.pickDay(this.day());
   }
 

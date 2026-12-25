@@ -20,6 +20,7 @@ import { reportUnsaved } from '../../core/navigation/unsaved-changes';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { Announcer } from '../announcer';
+import { DateField } from '../date-field';
 import { EditFocus } from '../edit-focus';
 import { FieldError } from '../field-error';
 import { MAX_CYCLE_LENGTH, MIN_CYCLE_LENGTH, REASON_MAX_LENGTH } from '../field-limits';
@@ -69,6 +70,7 @@ export type RotationSaveRequest = {
     ReactiveFormsModule,
     AppointmentsConflictView,
     ButtonDirective,
+    DateField,
     EditConflictView,
     EditFocus,
     FieldError,
@@ -90,24 +92,21 @@ export type RotationSaveRequest = {
         <div class="flex flex-col gap-4 rounded-lg border border-divider bg-panel px-6 py-4">
           <div class="flex flex-wrap gap-6">
             <div>
-              <label class="flex flex-col gap-1 text-muted">
-                {{ 'rotation.anchorDate' | t }}
-                <input
-                  pInputText
-                  type="date"
-                  data-testid="rotation-anchor"
-                  formControlName="anchorDate"
-                  aria-describedby="rotation-anchor-error"
-                  [readonly]="busy()"
-                  [invalid]="wrong('anchorDate')"
-                  [attr.aria-invalid]="wrong('anchorDate')"
-                />
-              </label>
+              <app-date-field
+                fieldId="rotation-anchor"
+                formControlName="anchorDate"
+                describedBy="rotation-anchor-error"
+                [label]="'rotation.anchorDate' | t"
+                [readonly]="busy()"
+                [marked]="wrong('anchorDate')"
+              />
               @if (wrong('anchorDate')) {
                 <app-field-error
                   class="mt-1 max-w-56"
                   id="rotation-anchor-error"
-                  key="rotation.issue"
+                  [key]="
+                    form.controls.anchorDate.hasError('date') ? 'field.error.date' : 'rotation.issue'
+                  "
                 />
               }
             </div>

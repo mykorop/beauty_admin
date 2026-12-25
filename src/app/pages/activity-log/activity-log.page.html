@@ -13,30 +13,22 @@
 </div>
 
 <div class="content-filters mb-3 flex flex-wrap items-end gap-3">
-  <label class="flex flex-col gap-1 text-xs text-muted">
-    {{ 'auditLog.filter.from' | t }}
-    <input
-      pInputText
-      appFilterDay
-      type="date"
-      data-testid="activity-filter-from"
-      [max]="filters().to ?? ''"
-      [day]="filters().from"
-      (dayChange)="setFilter({ from: $event })"
-    />
-  </label>
-  <label class="flex flex-col gap-1 text-xs text-muted">
-    {{ 'auditLog.filter.to' | t }}
-    <input
-      pInputText
-      appFilterDay
-      type="date"
-      data-testid="activity-filter-to"
-      [min]="filters().from ?? ''"
-      [day]="filters().to"
-      (dayChange)="setFilter({ to: $event })"
-    />
-  </label>
+  <app-date-field
+    class="text-xs"
+    fieldId="activity-filter-from"
+    [label]="'auditLog.filter.from' | t"
+    [max]="filters().to"
+    [day]="filters().from"
+    (dayChange)="setFilter({ from: $event })"
+  />
+  <app-date-field
+    class="text-xs"
+    fieldId="activity-filter-to"
+    [label]="'auditLog.filter.to' | t"
+    [min]="filters().from"
+    [day]="filters().to"
+    (dayChange)="setFilter({ to: $event })"
+  />
   <label class="flex flex-col gap-1 text-xs text-muted">
     {{ 'activityLog.filter.account' | t }}
     <input

@@ -8,6 +8,7 @@ import {
   type MockRoutes,
 } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { dayFirst, fillDay } from './fixtures/date-field';
 import { expectMarked, paste } from './fixtures/field';
 
 /**
@@ -516,7 +517,7 @@ for (const place of MASTERS) {
         // Nothing typed takes it back.
         await rotationDay(page, 1).uncheck();
         await page.getByTestId('rotation-length').fill('6');
-        await page.getByTestId('rotation-anchor').fill('2026-12-14');
+        await fillDay(page.getByTestId('rotation-anchor'), '2026-12-14');
         await page.getByTestId('rotation-reason').fill('Master asked');
         await expect(banner).toBeVisible();
         await expect(save).toBeDisabled();
@@ -531,7 +532,7 @@ for (const place of MASTERS) {
           ...TWO_OF_FOUR,
           anchorDate: '2026-12-10',
         };
-        await expect(page.getByTestId('rotation-anchor')).toHaveValue(anchorDate);
+        await expect(page.getByTestId('rotation-anchor')).toHaveValue(dayFirst(anchorDate));
         await expect(page.getByTestId('rotation-length')).toHaveValue(String(cycleLength));
         for (let offset = 0; offset < cycleLength; offset++) {
           await expect(rotationDay(page, offset)).toBeChecked({

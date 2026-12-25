@@ -7,6 +7,7 @@ import {
   NO_ANSWER,
 } from './fixtures/api-mock';
 import { ADMIN, expect, LANGUAGES, signIn, switchLanguage, test } from './fixtures/app.fixture';
+import { fillDay } from './fixtures/date-field';
 import { expectMarked } from './fixtures/field';
 import { catalogOf, fillNewService, UUID } from './fixtures/new-service';
 import {
@@ -804,7 +805,7 @@ test.describe('independent master working schedule', () => {
 
     // Sunday, the one day he has off.
     await page.getByTestId('rotation-edit').click();
-    await page.getByTestId('rotation-anchor').fill('2026-12-27');
+    await fillDay(page.getByTestId('rotation-anchor'), '2026-12-27');
     await page.getByTestId('rotation-length').fill('7');
     await expect(warning).toHaveCount(0);
     await rotationDay(page, 1).uncheck();
@@ -851,8 +852,8 @@ test.describe('independent master working schedule', () => {
     await signIn(page, ADMIN, '/independent-masters/m1/schedule');
 
     await page.getByTestId('time-off-add').click();
-    await page.getByTestId('time-off-from').fill('2027-01-05');
-    await page.getByTestId('time-off-to').fill('2027-01-05');
+    await fillDay(page.getByTestId('time-off-from'), '2027-01-05');
+    await fillDay(page.getByTestId('time-off-to'), '2027-01-05');
     await page.getByTestId('time-off-save').click();
     await expect(page.getByTestId('time-off-overlap-conflict')).toContainText(
       'На ці дні вже подано: Особливі години 06:00 – 09:00, 5 січ. 2027 р. На спільних днях (5 січ. 2027 р.) лишиться тільки нова Відсутність.',
@@ -887,8 +888,8 @@ test.describe('independent master working schedule', () => {
 
     await page.getByTestId('time-off-add').click();
     await page.getByTestId('time-off-type-CUSTOM_HOURS').check();
-    await page.getByTestId('time-off-from').fill('2026-12-14');
-    await page.getByTestId('time-off-to').fill('2026-12-14');
+    await fillDay(page.getByTestId('time-off-from'), '2026-12-14');
+    await fillDay(page.getByTestId('time-off-to'), '2026-12-14');
     await page.getByTestId('time-off-save').click();
 
     await expect(page.getByTestId('time-off-conflict')).toContainText(
@@ -981,8 +982,8 @@ test.describe('independent master working schedule', () => {
     await page.getByTestId('time-off-add').click();
     // Особливі години starting before any Салон opens: nothing bounds them here.
     await page.getByTestId('time-off-type-CUSTOM_HOURS').check();
-    await page.getByTestId('time-off-from').fill('2027-03-01');
-    await page.getByTestId('time-off-to').fill('2027-03-01');
+    await fillDay(page.getByTestId('time-off-from'), '2027-03-01');
+    await fillDay(page.getByTestId('time-off-to'), '2027-03-01');
     await page.getByTestId('time-off-start').fill('07:00');
     await page.getByTestId('time-off-end').fill('11:00');
     await page.getByTestId('time-off-save').click();
@@ -1026,8 +1027,8 @@ test.describe('independent master working schedule', () => {
     await signIn(page, ADMIN, '/independent-masters/m1/schedule');
 
     await page.getByTestId('time-off-add').click();
-    await page.getByTestId('time-off-from').fill('2027-12-20');
-    await page.getByTestId('time-off-to').fill('2027-12-30');
+    await fillDay(page.getByTestId('time-off-from'), '2027-12-20');
+    await fillDay(page.getByTestId('time-off-to'), '2027-12-30');
     await page.getByTestId('time-off-save').click();
 
     await expect(page.getByTestId('time-off-refusal')).toHaveText(
@@ -1035,7 +1036,7 @@ test.describe('independent master working schedule', () => {
     );
     await expect(page.locator('.p-toast-message')).toHaveCount(0);
 
-    await page.getByTestId('time-off-to').fill('2027-12-24');
+    await fillDay(page.getByTestId('time-off-to'), '2027-12-24');
     await expect(page.getByTestId('time-off-refusal')).toHaveCount(0);
     await page.getByTestId('time-off-save').click();
 

@@ -274,6 +274,11 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
 - A number is typed into `appNumberField` (`src/app/shared/number-field.ts`), `whole` or `decimal`,
   never into the browser's own number input: that one reads a comma and a point by the language of
   the browser and turns «7,5» into 75.
+- A date is asked for by `<app-date-field>` (`src/app/shared/date-field.ts`), never by the browser's own
+  date input: that one writes the day and the month in the order of the browser's language, and its
+  calendar speaks that language too. It takes and gives a calendar day, `YYYY-MM-DD`, in a form by
+  `formControlName`, elsewhere by `[day]` and `(dayChange)`, which comes once per finished date. In e2e
+  fill it with `fillDay` (`e2e/fixtures/date-field.ts`).
 - A field that keeps a form from being saved is marked and says why under it (`<app-field-error>`),
   and all three follow one rule, `isMarked` (`src/app/shared/marked-field.ts`): typed into, and wrong.
   So a stored value nobody touched does not hold «Зберегти» back. What is always sent whole, a week, a

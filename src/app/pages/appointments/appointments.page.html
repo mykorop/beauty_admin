@@ -60,42 +60,30 @@
 
   <div class="appointment-filters mb-4 flex flex-wrap items-end gap-3">
     @if (filters.date; as date) {
-      <label class="flex flex-col gap-1 text-xs text-muted">
-        {{ 'platformAppointments.filter.day' | t }}
-        <input
-          pInputText
-          appFilterDay
-          type="date"
-          data-testid="appointments-filter-date"
-          [day]="date"
-          (dayChange)="setFilter({ date: $event })"
-        />
-      </label>
+      <app-date-field
+        class="text-xs"
+        fieldId="appointments-filter-date"
+        [label]="'platformAppointments.filter.day' | t"
+        [day]="date"
+        (dayChange)="setFilter({ date: $event })"
+      />
     } @else {
-      <label class="flex flex-col gap-1 text-xs text-muted">
-        {{ 'appointments.filter.from' | t }}
-        <input
-          pInputText
-          appFilterDay
-          type="date"
-          data-testid="appointments-filter-from"
-          [max]="filters.to"
-          [day]="filters.from"
-          (dayChange)="setFilter({ from: $event })"
-        />
-      </label>
-      <label class="flex flex-col gap-1 text-xs text-muted">
-        {{ 'appointments.filter.to' | t }}
-        <input
-          pInputText
-          appFilterDay
-          type="date"
-          data-testid="appointments-filter-to"
-          [min]="filters.from"
-          [day]="filters.to"
-          (dayChange)="setFilter({ to: $event })"
-        />
-      </label>
+      <app-date-field
+        class="text-xs"
+        fieldId="appointments-filter-from"
+        [label]="'appointments.filter.from' | t"
+        [max]="filters.to"
+        [day]="filters.from"
+        (dayChange)="setFilter({ from: $event })"
+      />
+      <app-date-field
+        class="text-xs"
+        fieldId="appointments-filter-to"
+        [label]="'appointments.filter.to' | t"
+        [min]="filters.from"
+        [day]="filters.to"
+        (dayChange)="setFilter({ to: $event })"
+      />
     }
     <p-select
       data-testid="appointments-filter-status"

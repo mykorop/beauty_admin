@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { apiOk, type MockRoutes } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { fillDay } from './fixtures/date-field';
 import { choose } from './fixtures/select';
 
 /**
@@ -73,21 +74,21 @@ for (const { screen, path, list } of [
       await mockBackend(ADMIN, ROUTES);
       await signIn(page, ADMIN, `${path}from=2026-12-28&to=2026-12-28`);
       const to = page.getByTestId('appointments-filter-to');
-      await expect(to).toHaveValue('2026-12-28');
+      await expect(to).toHaveValue('28.12.2026');
       await expect(note(page)).toHaveRole('status');
       await expect(note(page)).toHaveText('');
 
-      await to.fill('2027-06-30');
+      await fillDay(to, '2027-06-30');
       await expect(note(page)).toHaveText(TOO_LONG);
       await expect(page).toHaveURL(/from=2026-12-28&to=2027-03-29/);
-      await expect(to).toHaveValue('2027-03-29');
+      await expect(to).toHaveValue('29.03.2027');
 
-      await to.fill('2026-12-20');
+      await fillDay(to, '2026-12-20');
       await expect(note(page)).toHaveText(REVERSED);
       await expect(page).toHaveURL(/from=2026-12-28&to=2027-01-24/);
-      await expect(to).toHaveValue('2027-01-24');
+      await expect(to).toHaveValue('24.01.2027');
 
-      await to.fill('2026-12-30');
+      await fillDay(to, '2026-12-30');
       await expect(page).toHaveURL(/from=2026-12-28&to=2026-12-30/);
       await expect(note(page)).toHaveText('');
     });
@@ -109,7 +110,7 @@ for (const { screen, path, list } of [
       await expect(note(page)).toHaveText('');
 
       // A new start past the end, as when a period is moved to later days.
-      await page.getByTestId('appointments-filter-from').fill('2027-04-05');
+      await fillDay(page.getByTestId('appointments-filter-from'), '2027-04-05');
       await expect(page).toHaveURL(/from=2027-04-05&to=2027-04-05/);
       await expect(note(page)).toHaveText(
         'Показано по 5 квіт. 2027 р.: кінець періоду був раніше за початок (5 квіт. 2027 р.).',
@@ -123,9 +124,9 @@ for (const { screen, path, list } of [
       await mockBackend(ADMIN, ROUTES);
       await signIn(page, ADMIN, `${path}from=2026-09-01&to=2026-09-30`);
       const from = page.getByTestId('appointments-filter-from');
-      await expect(from).toHaveValue('2026-09-01');
+      await expect(from).toHaveValue('01.09.2026');
 
-      await from.fill('');
+      await fillDay(from, '');
 
       await expect(page).toHaveURL(/from=2026-11-25&to=2027-01-24/);
       await expect(note(page)).toHaveText(
@@ -160,14 +161,14 @@ for (const { screen, path, route, field } of [
     await expect(note(page)).toHaveText(
       'Кінець періоду (23 груд. 2026 р.) раніше за початок, тому його не враховано.',
     );
-    await expect(from).toHaveValue('2026-12-24');
+    await expect(from).toHaveValue('24.12.2026');
     await expect(to).toHaveValue('');
 
-    await to.fill('2026-12-28');
+    await fillDay(to, '2026-12-28');
     await expect(page).toHaveURL(/from=2026-12-24&to=2026-12-28/);
     await expect(note(page)).toHaveText('');
 
-    await from.fill('2026-12-29');
+    await fillDay(from, '2026-12-29');
     await expect(note(page)).toHaveText(
       'Кінець періоду (28 груд. 2026 р.) раніше за початок, тому його не враховано.',
     );
@@ -195,18 +196,18 @@ test('Журнал активності: both dates of a link are named, then th
   );
   await expect(page.getByTestId('activity-period-today')).toBeVisible();
 
-  await from.fill('2026-12-10');
+  await fillDay(from, '2026-12-10');
   await expect(page).toHaveURL(/\?from=2026-12-10$/);
   await expect(note(page)).toHaveText('');
 
-  await to.fill('2026-12-09');
+  await fillDay(to, '2026-12-09');
   await expect(page).toHaveURL(/\?to=2026-12-09$/);
   await expect(from).toHaveValue('');
   await expect(note(page)).toHaveText(
     'Початок періоду (10 груд. 2026 р.) пізніше за кінець, тому його не враховано.',
   );
 
-  await from.fill('2026-12-11');
+  await fillDay(from, '2026-12-11');
   await expect(page).toHaveURL(/\?from=2026-12-11$/);
   await expect(to).toHaveValue('');
   await expect(note(page)).toHaveText(

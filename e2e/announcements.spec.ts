@@ -16,6 +16,7 @@ import {
   switchLanguage,
   test,
 } from './fixtures/app.fixture';
+import { fillDay } from './fixtures/date-field';
 import { choose } from './fixtures/select';
 
 /**
@@ -484,11 +485,11 @@ test('a period too long to be read is said to be so, and the rows of a shorter o
   await expect(announcements(page)).toHaveText(LOADED);
   const announced = await listenTo(announcements(page));
 
-  await page.getByTestId('activity-filter-from').fill('2026-01-01');
+  await fillDay(page.getByTestId('activity-filter-from'), '2026-01-01');
   const tooLong =
     'Без акаунта чи Місця журнал показує щонайбільше 31 день. Звузьте період або задайте акаунт чи Місце.';
   await expect.poll(announced).toEqual([tooLong]);
-  await page.getByTestId('activity-filter-from').fill('2026-12-02');
+  await fillDay(page.getByTestId('activity-filter-from'), '2026-12-02');
   await expect.poll(announced).toEqual([tooLong, LOADED]);
 });
 

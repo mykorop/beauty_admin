@@ -1,6 +1,7 @@
 import { apiError, apiOk, holdResponse, type MockResponse } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
 import { MARIA_ROUTES } from './fixtures/client';
+import { fillDay } from './fixtures/date-field';
 import { scrollOf } from './fixtures/scroll';
 
 /**
@@ -294,7 +295,7 @@ test.describe('«Оновити»', () => {
 
     await page.getByTestId('audit-refresh').click();
     await late.requested;
-    await page.getByTestId('audit-filter-from').fill('2026-09-01');
+    await fillDay(page.getByTestId('audit-filter-from'), '2026-09-01');
     await expect(rows).toHaveText([/s2/]);
 
     await late.release();
@@ -523,7 +524,7 @@ test.describe('new filters', () => {
 
     await page.getByTestId('audit-more').click();
     await late.requested;
-    await page.getByTestId('audit-filter-from').fill('2026-09-01');
+    await fillDay(page.getByTestId('audit-filter-from'), '2026-09-01');
     await expect(rows).toHaveCount(1);
     await expect(rows.nth(0)).toContainText('s2');
 

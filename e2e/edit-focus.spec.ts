@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { apiError, apiOk, type MockResponse, type MockRoutes } from './fixtures/api-mock';
 import { ADMIN, expect, goBackTo, signIn, test } from './fixtures/app.fixture';
+import { fillDay } from './fixtures/date-field';
 import { scrollOf } from './fixtures/scroll';
 import { choose } from './fixtures/select';
 
@@ -307,8 +308,8 @@ const FORMS: FormCase[] = [
     form: 'time-off-form',
     first: byTestId('time-off-type-DAY_OFF'),
     type: async (page) => {
-      await page.getByTestId('time-off-from').fill('2026-12-14');
-      await page.getByTestId('time-off-to').fill('2026-12-15');
+      await fillDay(page.getByTestId('time-off-from'), '2026-12-14');
+      await fillDay(page.getByTestId('time-off-to'), '2026-12-15');
     },
     save: 'time-off-save',
     cancel: 'time-off-cancel',

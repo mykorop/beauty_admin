@@ -10,7 +10,6 @@ import {
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { Tag } from 'primeng/tag';
 import { filter, map, skip, startWith, Subject, switchMap, tap } from 'rxjs';
@@ -24,7 +23,7 @@ import { SalonMastersClient } from '../../core/api/salon-masters.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { announceLoads } from '../announcer';
-import { FilterDay } from '../filter-day';
+import { DateField } from '../date-field';
 import { LoadFailed, retriedOn } from '../load-failed';
 import type { PeriodNote } from '../period';
 import { handedOverNote, PeriodNoteLine } from '../period-note';
@@ -70,10 +69,9 @@ import {
   imports: [
     AppointmentDetailsFailed,
     AppointmentDetailsPanel,
-    FilterDay,
+    DateField,
     FocusOnChosen,
     FormsModule,
-    InputText,
     LoadFailed,
     PeriodNoteLine,
     Select,
@@ -86,30 +84,22 @@ import {
   template: `
     @if (filters(); as filters) {
       <div class="appointment-filters mb-4 flex flex-wrap items-end gap-3">
-        <label class="flex flex-col gap-1 text-xs text-muted">
-          {{ 'appointments.filter.from' | t }}
-          <input
-            pInputText
-            appFilterDay
-            type="date"
-            data-testid="appointments-filter-from"
-            [max]="filters.to"
-            [day]="filters.from"
-            (dayChange)="setFilter({ from: $event })"
-          />
-        </label>
-        <label class="flex flex-col gap-1 text-xs text-muted">
-          {{ 'appointments.filter.to' | t }}
-          <input
-            pInputText
-            appFilterDay
-            type="date"
-            data-testid="appointments-filter-to"
-            [min]="filters.from"
-            [day]="filters.to"
-            (dayChange)="setFilter({ to: $event })"
-          />
-        </label>
+        <app-date-field
+          class="text-xs"
+          fieldId="appointments-filter-from"
+          [label]="'appointments.filter.from' | t"
+          [max]="filters.to"
+          [day]="filters.from"
+          (dayChange)="setFilter({ from: $event })"
+        />
+        <app-date-field
+          class="text-xs"
+          fieldId="appointments-filter-to"
+          [label]="'appointments.filter.to' | t"
+          [min]="filters.from"
+          [day]="filters.to"
+          (dayChange)="setFilter({ to: $event })"
+        />
         <p-select
           data-testid="appointments-filter-status"
           class="w-52"

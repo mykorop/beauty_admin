@@ -267,7 +267,7 @@ test.describe('the tabs of a card', () => {
 
     await tab(page, 'Записи').click();
     await expect.poll(() => address(page)).toBe(appointments);
-    await expect(page.getByTestId('appointments-filter-from')).toHaveValue('2026-09-01');
+    await expect(page.getByTestId('appointments-filter-from')).toHaveValue('01.09.2026');
     await expect(page.getByTestId('appointments-filter-status')).toContainText('Не з’явився');
 
     await tab(page, 'Відгуки').click();

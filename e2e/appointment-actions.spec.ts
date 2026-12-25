@@ -18,6 +18,13 @@ import {
 } from './fixtures/app.fixture';
 import { expectOnlyCancellation } from './fixtures/appointment-offers';
 import { MARIA_ROUTES } from './fixtures/client';
+import {
+  calendarOf,
+  dayFirst,
+  fillDay,
+  focusedDay,
+  openCalendar,
+} from './fixtures/date-field';
 import { expectMarked, expectUnmarked, paste } from './fixtures/field';
 import { scrollOf, scrollPageTo } from './fixtures/scroll';
 import { choose } from './fixtures/select';
@@ -359,7 +366,7 @@ test.describe('moving a Запис', () => {
     await page.getByTestId('appointment-action-reschedule').click();
 
     // The dialog opens on the day the Запис is on — on the venue's clock, not the browser's.
-    await expect(page.getByTestId('reschedule-day')).toHaveValue(DAY);
+    await expect(page.getByTestId('reschedule-day')).toHaveValue(dayFirst(DAY));
     await expect.poll(() => asked.map((params) => params.get('date'))).toEqual([DAY]);
     await expect(page.getByTestId('reschedule-current')).toContainText('09:00');
     // The focus starts on the day, past that line: a screen reader reads it with the field.
@@ -461,7 +468,7 @@ test.describe('moving a Запис', () => {
     await page.getByTestId('appointment-action-reschedule').click();
     // Another day drops the question about the last one, also one that has not left yet.
     await expect.poll(() => asked).toEqual([DAY]);
-    await page.getByTestId('reschedule-day').fill(nextDay);
+    await fillDay(page.getByTestId('reschedule-day'), nextDay);
 
     await expect.poll(() => asked).toEqual([DAY, nextDay]);
     // A new day starts the choice over: nothing picked from the last one can be confirmed.
@@ -585,7 +592,7 @@ test.describe('an hour that has gone since the grid was read', () => {
         await expect(slot(page, '14:00')).toHaveCount(0);
       }
       await expect(page.getByTestId('reschedule-confirm')).toBeDisabled();
-      await expect(page.getByTestId('reschedule-day')).toHaveValue(DAY);
+      await expect(page.getByTestId('reschedule-day')).toHaveValue(dayFirst(DAY));
       await expect(page.getByTestId('reschedule-reason')).toHaveValue('Сторони домовились');
 
       await slot(page, '15:00').click();
@@ -622,7 +629,7 @@ test.describe('an hour that has gone since the grid was read', () => {
     await expect(page.getByTestId('reschedule-confirm')).toBeDisabled();
 
     // Another day is still to be had.
-    await page.getByTestId('reschedule-day').fill('2026-09-26');
+    await fillDay(page.getByTestId('reschedule-day'), '2026-09-26');
     await expect(slot(page, '14:00')).toBeEnabled();
     await expect(page.getByTestId('reschedule-slots-failed')).toHaveCount(0);
     await expect(page.getByTestId('reschedule-confirm')).toBeDisabled();
@@ -683,12 +690,12 @@ test.describe('the day of a move', () => {
       await page.getByTestId('appointment-action-reschedule').click();
       await expect(slot(page, '14:00')).toBeEnabled();
 
-      await dayField(page).fill('2026-09-22');
+      await fillDay(dayField(page), '2026-09-22');
       await expect(noHours(page, 'passed')).toHaveText(passed);
       await expect(dayField(page)).toHaveAccessibleDescription(new RegExp(passed));
       await expect(page.getByTestId('reschedule-slot')).toHaveCount(0);
 
-      await dayField(page).fill('2027-09-24');
+      await fillDay(dayField(page), '2027-09-24');
       await expect(noHours(page, 'tooFar')).toHaveText(tooFar);
       await expect(page.getByTestId('reschedule-slot')).toHaveCount(0);
 
@@ -714,7 +721,7 @@ test.describe('the day of a move', () => {
     await page.getByTestId('appointment-action-reschedule').click();
 
     await expect(slot(page, '14:00')).toBeEnabled();
-    await expect(dayField(page)).toHaveValue(TODAY);
+    await expect(dayField(page)).toHaveValue(dayFirst(TODAY));
     await expect(page.getByTestId('reschedule-current')).toContainText('20 вер. 2026');
     expect(asked).toEqual([TODAY]);
   });
@@ -726,7 +733,7 @@ test.describe('the day of a move', () => {
     const reschedule = page.getByTestId('appointment-action-reschedule');
     await reschedule.click();
     await expect(slot(page, '14:00')).toBeEnabled();
-    await expect(dayField(page)).toHaveValue(DAY);
+    await expect(dayField(page)).toHaveValue(dayFirst(DAY));
     await page.getByTestId('reschedule-cancel').click();
     await expect(page.getByTestId('reschedule-dialog')).toHaveCount(0);
 
@@ -735,9 +742,14 @@ test.describe('the day of a move', () => {
     await reschedule.click();
 
     await expect(slot(page, '14:00')).toBeEnabled();
-    await expect(dayField(page)).toHaveValue('2026-09-26');
-    await expect(dayField(page)).toHaveAttribute('min', '2026-09-26');
+    await expect(dayField(page)).toHaveValue('26.09.2026');
     expect(asked).toEqual([DAY, '2026-09-26']);
+
+    // And the calendar offers nothing before it.
+    await openCalendar(dayField(page));
+    await expect(focusedDay(page)).toHaveText('субота, 26 вересня 2026 р.');
+    await page.keyboard.press('ArrowLeft');
+    await expect(focusedDay(page)).toHaveText('субота, 26 вересня 2026 р.');
   });
 
   test('can be asked for again after its hours were not read', async ({ page, mockBackend }) => {
@@ -781,22 +793,16 @@ test.describe('the day of a move', () => {
     await page.getByTestId('appointment-action-reschedule').click();
     await expect(slot(page, '14:00')).toBeEnabled();
     await expect(dayField(page)).toBeFocused();
-    await dayField(page).fill(other);
+    await fillDay(dayField(page), other);
     await expect.poll(() => asked).toEqual([DAY, other]);
     await slot(page, '14:00').click();
 
-    // In one step, as «Clear» of the browser's calendar does it.
     await dayField(page).fill('');
-    await expect(dayField(page)).toHaveValue(other);
-    await expect(slot(page, '14:00')).toHaveAttribute('aria-pressed', 'true');
-
-    // By a key only a part of the date goes. It may be typed anew, so the field is left alone…
-    await dayField(page).focus();
-    await page.keyboard.press('Backspace');
     await expect(dayField(page)).toHaveValue('');
-    // …until something else is pressed: the hours are of the day in sight again.
+    // Until something else is pressed: the hours are of the day in sight again.
     await slot(page, '14:00').click();
-    await expect(dayField(page)).toHaveValue(other);
+    await expect(dayField(page)).toHaveValue(dayFirst(other));
+    await expect(slot(page, '14:00')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('reschedule-confirm')).toBeEnabled();
     expect(asked, 'the day itself has not changed').toEqual([DAY, other]);
   });
@@ -810,27 +816,68 @@ test.describe('the day of a move', () => {
     // Once the dialog has opened, it puts the focus there itself. Before that a key would be lost.
     await expect(dayField(page)).toBeFocused();
 
-    // The browser is `en-US`: month, day, year. At the pace of a person: a burst of keys would be
-    // over before the screen has redrawn once.
-    await page.keyboard.press('Backspace');
-    await page.keyboard.type('10312026', { delay: 40 });
+    // At the pace of a person: a burst of keys would be over before the screen has redrawn once.
+    await page.keyboard.press('End');
+    for (let left = DAY.length; left > 0; left--) {
+      await page.keyboard.press('Backspace');
+    }
+    await page.keyboard.type('31.10.2026', { delay: 40 });
 
-    await expect(dayField(page)).toHaveValue('2026-10-31');
-    await expect.poll(() => asked.at(-1)).toBe('2026-10-31');
+    // Its hours are there without a key more: they are what the day is typed for.
+    await expect.poll(() => asked).toEqual([DAY, '2026-10-31']);
     await expect(slot(page, '14:00')).toBeEnabled();
-    // On the way the year reads 0002, 0020 and 0202: not worth a question or a toast.
-    expect(asked.filter((day) => day < TODAY)).toEqual([]);
+    await expect(dayField(page)).toHaveValue('31.10.2026');
     await expect(toasts(page)).toHaveCount(0);
 
     // Left with the year only begun, the field shows the day the hours are of again.
     await page.keyboard.press('Backspace');
-    await page.keyboard.type('20', { delay: 40 });
-    await expect(dayField(page)).toHaveValue('0020-10-31');
+    await page.keyboard.press('Backspace');
+    await expect(dayField(page)).toHaveValue('31.10.20');
     await expect(slot(page, '14:00')).toBeEnabled();
     await slot(page, '14:00').click();
-    await expect(dayField(page)).toHaveValue('2026-10-31');
+    await expect(dayField(page)).toHaveValue('31.10.2026');
     await expect(slot(page, '14:00')).toHaveAttribute('aria-pressed', 'true');
-    expect(asked.at(-1)).toBe('2026-10-31');
+    expect(asked).toEqual([DAY, '2026-10-31']);
+  });
+
+  test('is picked in a calendar that opens on demand only, and an Escape shuts the calendar alone', async ({
+    page,
+    mockBackend,
+  }) => {
+    const asked: string[] = [];
+    await mockBackend(ADMIN, routes(slotsAsked(asked)));
+    await openTheAppointment(page);
+    await page.getByTestId('appointment-action-reschedule').click();
+    const dialog = page.getByTestId('reschedule-dialog');
+    await expect(slot(page, '14:00')).toBeEnabled();
+    await expect(dayField(page)).toBeFocused();
+    await expect(calendarOf(page)).toHaveCount(0);
+
+    await openCalendar(dayField(page));
+    await page.keyboard.press('Escape');
+    await expect(calendarOf(page)).toHaveCount(0);
+    await expect(dayField(page)).toBeFocused();
+    await expect(dialog).toBeVisible();
+
+    // With the focus back in the field while the calendar is still open.
+    await openCalendar(dayField(page));
+    await dayField(page).click();
+    await page.keyboard.press('Escape');
+    await expect(calendarOf(page)).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+
+    await openCalendar(dayField(page));
+    await expect(focusedDay(page)).toHaveText('пʼятниця, 25 вересня 2026 р.');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    await expect(dayField(page)).toHaveValue('26.09.2026');
+    await expect(dayField(page)).toBeFocused();
+    await expect.poll(() => asked).toEqual([DAY, '2026-09-26']);
+
+    // With no calendar to shut, it is the dialog's.
+    await expect(calendarOf(page)).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
   });
 });
 
@@ -918,7 +965,7 @@ test.describe('the hours of a day to move to', () => {
       }
       await expect(page.getByTestId('reschedule-legend').locator('p')).toHaveText(legend);
 
-      await dayField(page).fill(free);
+      await fillDay(dayField(page), free);
       await expect(page.getByTestId('reschedule-slot')).toHaveCount(1);
       await expect(page.getByTestId('reschedule-legend')).toHaveCount(0);
       await page.getByTestId('reschedule-cancel').click();
@@ -1499,7 +1546,7 @@ test.describe('a Запис that has changed since it was opened', () => {
       await expect(page.getByTestId('appointment-row-when')).toHaveText(NOW_AT);
       // What was chosen and typed stands, on the day in sight, whose hours are read again.
       await expect.poll(() => days).toEqual([DAY, DAY]);
-      await expect(page.getByTestId('reschedule-day')).toHaveValue(DAY);
+      await expect(page.getByTestId('reschedule-day')).toHaveValue(dayFirst(DAY));
       await expect(slot(page, '14:00')).toHaveAttribute('aria-pressed', 'true');
       await expect(page.getByTestId('reschedule-reason')).toHaveValue('Салон не відповідає');
 

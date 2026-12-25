@@ -9,7 +9,6 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { EMPTY, filter, map, Subject, switchMap, tap } from 'rxjs';
 import {
@@ -24,7 +23,7 @@ import { SalonsClient } from '../../core/api/salons.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { announceLoads } from '../../shared/announcer';
-import { FilterDay } from '../../shared/filter-day';
+import { DateField } from '../../shared/date-field';
 import { LoadFailed, retriedOn } from '../../shared/load-failed';
 import type { PeriodNote } from '../../shared/period';
 import { handedOverNote, PeriodNoteLine } from '../../shared/period-note';
@@ -65,9 +64,8 @@ import { PlatformAppointmentsTable } from './platform-appointments.table';
   host: { class: 'appointments-page' },
   imports: [
     AppointmentsDaySection,
-    FilterDay,
+    DateField,
     FormsModule,
-    InputText,
     LoadFailed,
     PeriodNoteLine,
     PlatformAppointmentsTable,
