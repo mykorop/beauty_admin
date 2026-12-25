@@ -58,8 +58,14 @@ export type SalonMaster = {
   updatedAt: string | null;
 };
 
-/** A row of the Ростер: the master, and the Копії he holds in this Салон, A–Z. */
-export type RosterMaster = SalonMaster & { services: { serviceId: string; name: string }[] };
+/**
+ * A row of the Ростер: the master, and the Копії he holds in this Салон, A–Z. `isOffered` is `false`
+ * when nobody can book the послуга from him: the Копія or the послуга in the Каталог is switched off,
+ * or the Каталог has it no more. An older admin-api leaves the field out.
+ */
+export type RosterMaster = SalonMaster & {
+  services: { serviceId: string; name: string; isOffered?: boolean }[];
+};
 
 /** What the administrator may change on a roster link. Its status is not here — on purpose. */
 export type SalonMasterFields = {

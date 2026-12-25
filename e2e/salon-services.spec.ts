@@ -1,5 +1,5 @@
 import { apiError, apiOk } from './fixtures/api-mock';
-import { ADMIN, expect, signIn, switchLanguage, test } from './fixtures/app.fixture';
+import { ADMIN, expect, LANGUAGES, signIn, switchLanguage, test } from './fixtures/app.fixture';
 import { expectMarked, expectUnmarked, paste } from './fixtures/field';
 import { choose } from './fixtures/select';
 
@@ -58,6 +58,13 @@ const service = (overrides: Record<string, unknown> = {}) => ({
   updatedAt: '2026-06-01T00:00:00.000Z',
   ...overrides,
 });
+
+/** In the list behind «Майстрів із Копією»: a Майстер whose Копія is switched off. */
+const COPY_OFF = {
+  uk: 'Копію деактивовано',
+  ru: 'Копия деактивирована',
+  ro: 'Copie dezactivată',
+} as const;
 
 const DICTIONARIES = apiOk({
   serviceCategories: ['haircut', 'styling', 'beard_and_mustache'],
@@ -118,6 +125,45 @@ test.describe('salon service catalog', () => {
     await list.getByRole('link', { name: 'Ion Popa' }).click();
     await expect(page).toHaveURL(/\/salons\/s1\/masters\/m2\/profile$/);
     await expect(page.getByTestId('card-title')).toHaveText('Ion Popa');
+  });
+
+  test('marks a Майстер whose Копія is switched off, inside his link, and counts him as before', async ({
+    page,
+    mockBackend,
+  }) => {
+    const masterCopies = [
+      { masterId: 's1', masterName: 'Ana Rusu', isActive: true },
+      { masterId: 'm2', masterName: 'Ion Popa', isActive: false },
+    ];
+    await mockBackend(
+      ADMIN,
+      base([
+        service({ masterCopies }),
+        // Switched off itself: its row says so, and an active Копія of it stays unmarked.
+        service({ serviceId: 'svc2', name: 'Beard trim', isActive: false, masterCopies }),
+      ]),
+    );
+    await signIn(page, ADMIN, '/salons/s1/services');
+
+    const counts = page.getByTestId('service-row-copies-trigger');
+    const list = page.getByTestId('service-row-copies-list');
+    for (const { code, name } of LANGUAGES) {
+      await switchLanguage(page, name);
+      await expect(counts).toHaveText(['2', '2']);
+      const marked = `Ion Popa · ${COPY_OFF[code]}`;
+      for (const row of [0, 1]) {
+        await counts.nth(row).hover();
+        await expect(list.getByRole('link')).toHaveText(['Ana Rusu', marked]);
+        // A screen reader hears the mark with the name, and the link leads where it did.
+        await expect(list.getByRole('link', { name: marked, exact: true })).toHaveAttribute(
+          'href',
+          '/salons/s1/masters/m2',
+        );
+        // The open list lies over the count of the next row.
+        await page.mouse.move(0, 0);
+        await expect(list).toHaveCount(0);
+      }
+    }
   });
 
   test('opens the same list from the keyboard', async ({ page, mockBackend }) => {

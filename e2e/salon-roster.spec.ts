@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { apiError, apiOk, holdResponse, type MockRoutes } from './fixtures/api-mock';
-import { ADMIN, expect, LANGUAGES, signIn, test } from './fixtures/app.fixture';
+import { ADMIN, expect, LANGUAGES, signIn, switchLanguage, test } from './fixtures/app.fixture';
 import { mockPictures } from './fixtures/pictures';
 import { choose } from './fixtures/select';
 
@@ -101,6 +101,13 @@ const NO_RECENT_INVITES = {
     empty: 'Nicio Invitație în ultimele zile.',
     note: 'Doar vizualizare: Invitațiile le trimite și le retrage Proprietarul salonului. Rândurile rămân 7 zile de la trimitere, apoi dispar.',
   },
+} as const;
+
+/** In the list behind «Послуги»: a послуга nobody can book from this Майстер. */
+const NOT_OFFERED = {
+  uk: 'недоступна для запису',
+  ru: 'недоступна для записи',
+  ro: 'indisponibil pentru programare',
 } as const;
 
 /** Under the horizon on a Майстер салону's card: whose it is. */
@@ -341,6 +348,47 @@ test.describe('salon roster', () => {
     await list.getByRole('link', { name: 'Haircut' }).click();
     await expect(page).toHaveURL(/\/salons\/s1\/masters\/m2\/services$/);
     await expect(page.getByTestId('copies-empty')).toBeVisible();
+  });
+
+  test('marks a послуга nobody can book from the Майстер, inside its link, and counts it as before', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salon()),
+      'GET /admin/salons/s1/masters': apiOk({
+        items: [
+          {
+            ...master(),
+            services: [
+              { serviceId: 'svc2', name: 'Beard trim', isOffered: true },
+              { serviceId: 'svc3', name: 'Colouring', isOffered: false },
+              // As an older admin-api answers: nothing is known, so nothing is said.
+              { serviceId: 'svc1', name: 'Haircut' },
+            ],
+          },
+        ],
+      }),
+    });
+    await signIn(page, ADMIN, '/salons/s1/roster');
+
+    const count = page.getByTestId('roster-services-trigger');
+    const list = page.getByTestId('roster-services-list');
+    for (const { code, name } of LANGUAGES) {
+      await switchLanguage(page, name);
+      await expect(count).toHaveText('3');
+      await count.hover();
+      const marked = `Colouring · ${NOT_OFFERED[code]}`;
+      await expect(list.getByRole('link')).toHaveText(['Beard trim', marked, 'Haircut']);
+      // A screen reader hears the mark with the name, and the link leads where it did.
+      await expect(list.getByRole('link', { name: marked, exact: true })).toHaveAttribute(
+        'href',
+        '/salons/s1/masters/m2/services',
+      );
+      await page.mouse.move(0, 0);
+      await expect(list).toHaveCount(0);
+    }
   });
 
   test('an avatar whose file is gone gives way to the sign of a Майстер without one', async ({

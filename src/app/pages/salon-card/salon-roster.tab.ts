@@ -149,6 +149,7 @@ export class SalonRosterTab {
         services: (master.services ?? []).map((service): NameListItem => ({
           id: service.serviceId,
           label: shownName(service.name),
+          note: service.isOffered === false ? this.i18n.t('roster.services.notOffered') : undefined,
           link: ['/salons', this.salonId, 'masters', master.masterId, 'services'],
         })),
       })) ?? null

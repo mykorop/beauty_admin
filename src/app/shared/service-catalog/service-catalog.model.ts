@@ -17,8 +17,11 @@ export type CatalogService = {
   isActive: boolean;
   /** Майстри on the Ростер holding a Копія майстра of this service; absent for a Незалежний майстер. */
   masterCopyCount?: number;
-  /** The same Майстри by name, A–Z; absent for a Незалежний майстер. */
-  masterCopies?: { masterId: string; masterName: string }[];
+  /**
+   * The same Майстри by name, A–Z; absent for a Незалежний майстер. `isActive` is the Копія's own
+   * switch, whatever the service's says; an older admin-api leaves it out.
+   */
+  masterCopies?: { masterId: string; masterName: string; isActive?: boolean }[];
   createdAt: string;
   /** Goes back as-is with a PATCH. */
   updatedAt: string;

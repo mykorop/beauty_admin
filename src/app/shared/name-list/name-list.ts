@@ -13,7 +13,13 @@ import { RouterLink } from '@angular/router';
 import { Popover } from 'primeng/popover';
 
 /** One name behind a count, and where it leads. */
-export type NameListItem = { id: string; label: string; link: readonly unknown[] };
+export type NameListItem = {
+  id: string;
+  label: string;
+  /** What sets this one apart, muted after the name and read with it: «недоступна для запису». */
+  note?: string;
+  link: readonly unknown[];
+};
 
 /** Long enough to cross the gap between the count and its list without the list closing. */
 const LEAVE_DELAY_MS = 250;
@@ -22,11 +28,12 @@ const LEAVE_DELAY_MS = 250;
 let openList: NameList | undefined;
 
 /**
- * A count that names what it counts: hovering it lists the names, each a link to its own card. A
- * press opens the same list and moves focus into it, so the keyboard reaches the links too. It closes
- * by Escape, by Tab past either end, by a click elsewhere, when the pointer leaves, when the page
- * scrolls or the window changes size, and when another list opens. A list that closes with the focus
- * in it gives it back to its count. Nothing to name, and the count is plain text.
+ * A count that names what it counts: hovering it lists the names, each a link to its own card, with
+ * its note, if it has one, inside the link. A press opens the same list and moves focus into it, so
+ * the keyboard reaches the links too. It closes by Escape, by Tab past either end, by a click
+ * elsewhere, when the pointer leaves, when the page scrolls or the window changes size, and when
+ * another list opens. A list that closes with the focus in it gives it back to its count. Nothing to
+ * name, and the count is plain text.
  *
  * The list is a `p-popover` appended to the page, not to the cell: the tables scroll sideways, and
  * anything positioned inside them is cut off at the last row. It closes without PrimeNG's fade, so
@@ -70,9 +77,12 @@ let openList: NameList | undefined;
         >
           @for (item of items(); track item.id) {
             <li class="py-1">
-              <a class="hover:underline" [routerLink]="item.link" (click)="close()">{{
-                item.label
-              }}</a>
+              <a class="hover:underline" [routerLink]="item.link" (click)="close()">
+                {{ item.label }}
+                @if (item.note) {
+                  <span class="text-muted">· {{ item.note }}</span>
+                }
+              </a>
             </li>
           }
         </ul>

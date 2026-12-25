@@ -243,6 +243,7 @@ export class ServiceCatalogTab {
         copies: (service.masterCopies ?? []).map((holder): NameListItem => ({
           id: holder.masterId,
           label: shownName(holder.masterName),
+          note: holder.isActive === false ? this.i18n.t('services.copies.off') : undefined,
           link: ['/salons', salonId, 'masters', holder.masterId],
         })),
         // A service written since the list was read has had no Запис yet.
