@@ -117,6 +117,14 @@
             <td class="px-3 py-3 whitespace-nowrap" data-testid="review-when">{{ row.when }}</td>
             <td class="px-3 py-3">
               <span data-testid="review-client">{{ authorOf(row.review) | shownName }}</span>
+              @for (profile of row.rated; track profile.kind) {
+                <p class="mt-1 text-xs text-muted" [attr.data-testid]="'review-' + profile.kind">
+                  {{ profile.labelKey | t }}:
+                  <a class="font-medium hover:underline" [routerLink]="profile.link">{{
+                    profile.name
+                  }}</a>
+                </p>
+              }
               <p class="mt-2 text-xs text-muted" data-testid="review-appointment">
                 {{ 'appointments.auditField' | t }}: {{ row.review.appointmentId }}
               </p>

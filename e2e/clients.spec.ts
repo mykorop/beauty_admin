@@ -515,17 +515,25 @@ test.describe('client card', () => {
   });
 
   test('lists the відгуки he wrote, hidden ones included, and can hide one', async ({ page, mockBackend }) => {
+    const names = { salonName: 'Beauty Lab', masterName: 'Ion Popa' };
     const mock = await mockBackend(ADMIN, {
       'GET /admin/me': ME,
       'GET /admin/clients/c1': apiOk(client()),
-      'GET /admin/clients/c1/reviews': apiOk({ items: [review()], nextCursor: null }),
+      'GET /admin/clients/c1/reviews': apiOk({ items: [review(names)], nextCursor: null }),
       'POST /admin/reviews/r1/hide': apiOk(
-        review({ hiddenAt: '2026-09-22T08:00:00.000Z', hiddenReason: 'Abusive' }),
+        review({ ...names, hiddenAt: '2026-09-22T08:00:00.000Z', hiddenReason: 'Abusive' }),
       ),
     });
     await signIn(page, ADMIN, '/clients/c1/reviews');
+    const salon = page.getByTestId('review-salon');
+    const master = page.getByTestId('review-master');
 
     await expect(page.getByTestId('review-comment')).toHaveText('Дуже добре');
+    // They span venues, and nothing else on the card says whom the two scores are for.
+    await expect(salon).toHaveText('Салон: Beauty Lab');
+    await expect(salon.getByRole('link')).toHaveAttribute('href', '/salons/s1');
+    await expect(master).toHaveText('Майстер: Ion Popa');
+    await expect(master.getByRole('link')).toHaveAttribute('href', '/salons/s1/masters/m1');
     // The feed of one person answers to none of the entity filters, so none are drawn.
     await expect(page.getByTestId('reviews-filter-rating')).toHaveCount(0);
     await expect(page.getByTestId('reviews-filter-state')).toHaveCount(0);
@@ -536,6 +544,8 @@ test.describe('client card', () => {
     await page.getByTestId('reason-confirm').click();
 
     await expect(page.getByTestId('review-state')).toHaveText('Прихований');
+    await expect(salon).toHaveText('Салон: Beauty Lab');
+    await expect(master).toHaveText('Майстер: Ion Popa');
     expect(mock.bodies['POST /admin/reviews/r1/hide']).toEqual([{ reason: 'Abusive' }]);
   });
 

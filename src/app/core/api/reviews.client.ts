@@ -25,6 +25,12 @@ export type Review = {
   masterId: string;
   /** `null` for a visit to a Незалежний майстер: there is no Салон behind it. */
   salonId: string | null;
+  /**
+   * Whom the two scores are for. `null` where there is nothing to name them by, or the names could
+   * not be read: the id is shown then. An older admin-api sends neither.
+   */
+  salonName?: string | null;
+  masterName?: string | null;
   masterRating: number;
   salonRating: number;
   comment: string;

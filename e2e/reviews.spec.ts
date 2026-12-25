@@ -216,6 +216,66 @@ test.describe('стрічка модерації відгуків', () => {
     expect(seen.at(-1)?.get('salonId')).toBe('s1');
   });
 
+  test('a row says whose scores it holds, with a link to the card of each', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons': SALONS,
+      'GET /admin/masters': MASTERS,
+      [REVIEWS]: apiOk({
+        items: [
+          review({ masterId: 'm9', salonName: 'Beauty Lab', masterName: 'Ion Popa' }),
+          review({
+            reviewId: 'r2',
+            masterId: 'm9',
+            masterName: 'Ion Popa',
+            salonId: null,
+            salonName: null,
+          }),
+          // Nothing to name them by: the id stands in, as in the Журнал дій.
+          review({ reviewId: 'r3', masterId: 'm9', salonName: null, masterName: null }),
+          // An older admin-api names nobody.
+          review({ reviewId: 'r4', masterId: 'm9' }),
+        ],
+        nextCursor: null,
+      }),
+    });
+    await signIn(page, ADMIN, '/reviews?masterId=m9');
+    const rows = page.getByTestId('review-row');
+    await expect(rows).toHaveCount(4);
+
+    for (const [index, rated] of [
+      [
+        { text: 'Салон: Beauty Lab', href: '/salons/s1' },
+        { text: 'Майстер: Ion Popa', href: '/salons/s1/masters/m9' },
+      ],
+      [{ text: 'Майстер: Ion Popa', href: '/independent-masters/m9' }],
+      [
+        { text: 'Салон: s1', href: '/salons/s1' },
+        { text: 'Майстер: m9', href: '/salons/s1/masters/m9' },
+      ],
+      [],
+    ].entries()) {
+      const lines = rows.nth(index).getByTestId(/^review-(salon|master)$/);
+      await expect(lines).toHaveText(rated.map(({ text }) => text));
+      for (const [place, { href }] of rated.entries()) {
+        const link = lines.nth(place).getByRole('link');
+        await expect(link).toHaveAttribute('href', href);
+        // The colour of every link in a table of the panel.
+        await expect(link).toHaveCSS('color', 'rgb(245, 158, 12)');
+      }
+    }
+    // Under the author and above the Запис, in the same cell.
+    await expect(rows.first().getByRole('cell').nth(1)).toHaveText(
+      /^\s*Maria Client\s*Салон: Beauty Lab\s*Майстер: Ion Popa\s*Запис: appt-1\s*$/,
+    );
+    await expect(rows.last().getByRole('cell').nth(1)).toHaveText(
+      /^\s*Maria Client\s*Запис: appt-1\s*$/,
+    );
+  });
+
   test('sends the filters to the backend and keeps them in the address', async ({ page, mockBackend }) => {
     const seen: URLSearchParams[] = [];
     await mockBackend(ADMIN, {
@@ -439,6 +499,39 @@ test.describe('стрічка модерації відгуків', () => {
 
     await expect(page.getByTestId('review-state')).toHaveText('Видимий');
     expect(mock.bodies['POST /admin/reviews/r1/unhide']).toEqual([{}]);
+  });
+
+  test('the names stay on the row after «Приховати» and after «Повернути»', async ({
+    page,
+    mockBackend,
+  }) => {
+    const names = { salonName: 'Beauty Lab', masterName: 'Ion Popa' };
+    const hidden = { hiddenAt: '2026-09-22T09:00:00.000Z', hiddenReason: 'Образи' };
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons': SALONS,
+      'GET /admin/masters': MASTERS,
+      [REVIEWS]: apiOk({ items: [review(names)], nextCursor: null }),
+      'POST /admin/reviews/r1/hide': apiOk(review({ ...names, ...hidden })),
+      'POST /admin/reviews/r1/unhide': apiOk(review(names)),
+    });
+    await signIn(page, ADMIN, '/reviews?salonId=s1');
+    const expectNamed = async () => {
+      await expect(page.getByTestId('review-salon')).toHaveText('Салон: Beauty Lab');
+      await expect(page.getByTestId('review-master')).toHaveText('Майстер: Ion Popa');
+    };
+    await expectNamed();
+
+    await page.getByTestId('review-hide').click();
+    await page.getByTestId('reason-input').fill('Образи');
+    await page.getByTestId('reason-confirm').click();
+    await expect(page.getByTestId('review-state')).toHaveText('Прихований');
+    await expectNamed();
+
+    await page.getByTestId('review-unhide').click();
+    await page.getByTestId('reason-confirm').click();
+    await expect(page.getByTestId('review-state')).toHaveText('Видимий');
+    await expectNamed();
   });
 
   for (const { language, both, own, toSalon, toMaster, notice } of [
@@ -756,6 +849,51 @@ test.describe('вибір профілю для відгуків', () => {
     await expect(salon).toHaveText('Оберіть Салон');
   });
 
+  test('a profile no list holds is called as its own відгуки name it', async ({
+    page,
+    mockBackend,
+  }) => {
+    let left = [
+      review({ masterName: null }),
+      review({ reviewId: 'r2', salonName: 'Beauty Lab', masterName: 'Olga Left' }),
+    ];
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons': apiError(500, 'INTERNAL_SERVER_ERROR'),
+      'GET /admin/masters': MASTERS,
+      [REVIEWS]: ({ searchParams }) =>
+        apiOk({
+          items:
+            searchParams.get('masterId') === 'm9'
+              ? [review({ masterId: 'm9', masterName: 'Ion Popa' })]
+              : left,
+          nextCursor: null,
+        }),
+    });
+    const salon = page.getByTestId('reviews-scope-salon').getByRole('combobox');
+    const master = page.getByTestId('reviews-scope-master').getByRole('combobox');
+
+    await signIn(page, ADMIN, '/reviews?salonId=s1');
+    await expect(salon).toHaveText('Beauty Lab');
+    await expect(master).toHaveText('Оберіть Майстра');
+
+    await page.goto('/reviews?masterId=m1');
+    await expect(master).toHaveText('Olga Left');
+    await expect(salon).toHaveText('Оберіть Салон');
+
+    await choose(
+      page.getByTestId('reviews-scope-master'),
+      'Ion Popa · Chișinău · m9@bookme.md · +37360000002',
+    );
+    await expect(page.getByTestId('review-row')).toHaveCount(1);
+
+    // Never by the name in the rows of the one chosen before.
+    left = [];
+    await page.goBack();
+    await expect(page.getByTestId('reviews-empty')).toBeVisible();
+    await expect(master).toHaveText('Невідомий Майстер');
+  });
+
   const REFUSED = apiError(503, 'INTERNAL_SERVER_ERROR');
   const PICKERS = [
     {
@@ -957,6 +1095,78 @@ test.describe('вкладка «Відгуки» картки', () => {
     expect(seen.at(-1)?.get('masterId')).toBe('m1');
     // Of the two scores of such a visit the filter counts his own.
     await expect(ratingField(page)).toContainText(RATING_OF.uk.master);
+  });
+
+  test('the Салон’s names the Майстер of each row, a Власник-майстер too', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salonCard()),
+      'GET /admin/salons/s1/masters/s1': apiOk(
+        salonMasterCard({ masterId: 's1', masterName: 'Ana Rusu' }),
+      ),
+      [REVIEWS]: apiOk({
+        items: [
+          review({ salonName: 'Beauty Lab', masterName: 'Ion Popa' }),
+          review({
+            reviewId: 'r2',
+            masterId: 's1',
+            salonName: 'Beauty Lab',
+            masterName: 'Ana Rusu',
+          }),
+        ],
+        nextCursor: null,
+      }),
+    });
+    await signIn(page, ADMIN, '/salons/s1/reviews');
+
+    const masters = page.getByTestId('review-master');
+    await expect(masters).toHaveText(['Майстер: Ion Popa', 'Майстер: Ana Rusu']);
+    await masters.last().getByRole('link', { name: 'Ana Rusu' }).click();
+    await expect(page).toHaveURL(/\/salons\/s1\/masters\/s1\/profile$/);
+    await expect(page.getByTestId('card-title')).toHaveText('Ana Rusu');
+  });
+
+  test('a Незалежний майстер’s names the former Салон of a visit made there', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/masters/m1': apiOk({
+        ...salonCard({ name: 'Ion Popa' }),
+        masterId: 'm1',
+        specialization: 'barber',
+        salon: null,
+      }),
+      'GET /admin/salons/s7': apiOk(salonCard({ salonId: 's7', name: 'Former Studio' })),
+      [REVIEWS]: apiOk({
+        items: [
+          review({ salonId: null, salonName: null, masterName: 'Ion Popa' }),
+          review({
+            reviewId: 'r2',
+            salonId: 's7',
+            salonName: 'Former Studio',
+            masterName: 'Ion Popa',
+          }),
+        ],
+        nextCursor: null,
+      }),
+    });
+    await signIn(page, ADMIN, '/independent-masters/m1/reviews');
+
+    const rows = page.getByTestId('review-row');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first().getByTestId('review-salon')).toHaveCount(0);
+    await expect(rows.last().getByTestId('review-salon')).toHaveText('Салон: Former Studio');
+    await expect(
+      rows.last().getByTestId('review-master').getByRole('link', { name: 'Ion Popa' }),
+    ).toHaveAttribute('href', '/salons/s7/masters/m1');
+    await rows.last().getByRole('link', { name: 'Former Studio' }).click();
+    await expect(page).toHaveURL(/\/salons\/s7\/profile$/);
+    await expect(page.getByTestId('card-title')).toHaveText('Former Studio');
   });
 
   /** One card of each kind that shows a «Рейтинг». */

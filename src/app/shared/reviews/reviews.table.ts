@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Button, ButtonDirective } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
@@ -22,6 +22,7 @@ import { reasonAction } from '../reason-dialog/reason-action';
 import { ReasonDialog } from '../reason-dialog/reason-dialog';
 import { ShownNamePipe } from '../shown-name';
 import { formatVenueDateTime } from '../venue-date';
+import { ratedProfiles } from './rated-profiles';
 import type { ReviewFilterName, ReviewsFeed } from './reviews.feed';
 import { NO_REVIEW_FILTERS, parseReviewFilters, toQueryParams, type ReviewFilters } from './review-filters';
 
@@ -49,6 +50,7 @@ import { NO_REVIEW_FILTERS, parseReviewFilters, toQueryParams, type ReviewFilter
     InputText,
     PeriodNoteLine,
     ReasonDialog,
+    RouterLink,
     Select,
     ShownNamePipe,
     Tag,
@@ -102,6 +104,8 @@ export class ReviewsTable {
     query: () => ({ source: this.feed(), timezone: this.timezone(), filters: this.filters() }),
     read: ({ source, timezone, filters }, cursor) => source.list(filters, timezone, cursor),
   });
+  /** The rows read so far, for a host that takes from them the name of whom it narrowed them to. */
+  readonly items = this.reviews.items;
   /** Why the table is empty: with pages left, the filters may have emptied only the ones read. */
   protected readonly emptyKey = computed((): TranslationKey => {
     if (this.reviews.hasMore()) {
@@ -148,6 +152,7 @@ export class ReviewsTable {
         return {
           review,
           when: formatVenueDateTime(review.createdAt, locale, timezone),
+          rated: ratedProfiles(review),
           masterRating: String(review.masterRating),
           // A visit to a Незалежний майстер rates no Салон; the equal number the row carries would
           // read as one.

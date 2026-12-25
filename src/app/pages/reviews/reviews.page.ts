@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  type Signal,
+  viewChild,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { map } from 'rxjs';
@@ -7,6 +14,7 @@ import { ReviewsClient, type ReviewsScope } from '../../core/api/reviews.client'
 import { SalonsClient } from '../../core/api/salons.client';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { PLATFORM_TIME_ZONE } from '../../shared/platform-clock';
+import { nameInRows } from '../../shared/profile-picker/name-in-rows';
 import { pickerList } from '../../shared/profile-picker/picker-list';
 import { ProfilePicker } from '../../shared/profile-picker/profile-picker';
 import { entityReviewsFeed } from '../../shared/reviews/reviews.feed';
@@ -76,6 +84,10 @@ export class ReviewsPage {
       .pipe(map((list) => list.items.map((master) => ({ ...master, id: master.masterId })))),
   );
 
+  private readonly table = viewChild(ReviewsTable);
+  protected readonly salonNameInRows = this.nameInReviews('salon');
+  protected readonly masterNameInRows = this.nameInReviews('master');
+
   /**
    * One profile at a time: picking a Салон clears the Майстер and the other way round. The pair
    * together is the «Відгуки» tab of a Майстер салону, which is reached from his card — here it
@@ -89,5 +101,21 @@ export class ReviewsPage {
       relativeTo: this.route,
       queryParams: { salonId: scope.salonId || null, masterId: scope.masterId || null },
     });
+  }
+
+  /**
+   * What the відгуки of the chosen profile call it. It goes by the id of each: right after another
+   * profile is chosen the table still holds the rows of the one before.
+   */
+  private nameInReviews(kind: 'salon' | 'master'): Signal<string> {
+    const id = `${kind}Id` as const;
+    const name = `${kind}Name` as const;
+    const chosen = computed(() => this.scope()[id] ?? null);
+    return nameInRows(chosen, () =>
+      this.table()
+        ?.items()
+        ?.filter((review) => review[id] === chosen())
+        .map((review) => review[name] ?? ''),
+    );
   }
 }

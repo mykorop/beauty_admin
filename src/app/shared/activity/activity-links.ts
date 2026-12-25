@@ -8,7 +8,7 @@ import type {
 import { ENTRY_PARAM } from '../audit/asked-entry';
 import { addCalendarDays } from '../calendar-day';
 import { PLATFORM_TIME_ZONE } from '../platform-clock';
-import { profileCardLink } from '../profile-card-link';
+import { masterCardLink, profileCardLink } from '../profile-card-link';
 import { venueDate } from '../venue-date';
 
 /**
@@ -17,10 +17,6 @@ import { venueDate } from '../venue-date';
  */
 
 const clientCardLink = (id: string): string[] => ['/clients', id];
-
-/** The card of a Майстер inside `salonId` — a Власник-майстер's only one — or, without it, his own. */
-const masterCardLink = (id: string, salonId: string | null): string[] =>
-  salonId ? ['/salons', salonId, 'masters', id] : profileCardLink('independentMaster', id);
 
 /** By role. An Адміністратор has no card of his own, nor does the Адміністратор платформи. */
 const ACTOR_CARD: Partial<Record<string, (id: string) => string[]>> = {
