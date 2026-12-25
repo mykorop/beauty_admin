@@ -1,11 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
-import {
-  FormControl,
-  FormGroup,
-  ReactiveFormsModule,
-  type ValidatorFn,
-  Validators,
-} from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ButtonDirective } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
@@ -19,18 +13,11 @@ import { specializationOptions } from '../../shared/specialization';
 import { buildSalonMasterPatch, toSalonMasterFormValue } from './salon-master-patch';
 import { SALON_MASTER_CARD } from './salon-master-card';
 
-const numberValidators = (min: number, max: number, pattern: RegExp): ValidatorFn[] => [
-  Validators.required,
-  Validators.min(min),
-  Validators.max(max),
-  Validators.pattern(pattern),
-];
-
 /**
- * Editing the link of a Майстер салону: спеціалізація, комісія, горизонт бронювання — and nothing
- * else; there is no status control here. Sends only what changed, under the `updatedAt` the form
- * was opened with (`null` for a link nobody edited yet); if the Власник салону got there first,
- * offers to reload instead of overwriting.
+ * Editing the link of a Майстер салону: спеціалізація and Комісія — and nothing else; there is no
+ * status control here, and the horizon is the Салон's, changed on the Салон's card. Sends only what
+ * changed, under the `updatedAt` the form was opened with (`null` for a link nobody edited yet); if
+ * the Власник салону got there first, offers to reload instead of overwriting.
  */
 @Component({
   selector: 'app-salon-master-form',
@@ -69,22 +56,6 @@ const numberValidators = (min: number, max: number, pattern: RegExp): ValidatorF
         formControlName="commissionPercent"
         [invalid]="invalid('commissionPercent')"
         [attr.aria-invalid]="invalid('commissionPercent')"
-      />
-
-      <label class="pt-2 text-muted" for="edit-bookingForwardDays">{{
-        'master.field.bookingHorizon' | t
-      }}</label>
-      <input
-        pInputText
-        id="edit-bookingForwardDays"
-        data-testid="edit-bookingForwardDays"
-        type="number"
-        min="1"
-        max="365"
-        step="1"
-        formControlName="bookingForwardDays"
-        [invalid]="invalid('bookingForwardDays')"
-        [attr.aria-invalid]="invalid('bookingForwardDays')"
       />
 
       <label class="pt-2 text-muted" for="edit-reason">{{ 'salon.edit.reason' | t }}</label>
@@ -155,12 +126,12 @@ export class SalonMasterForm {
 
   protected readonly form = new FormGroup({
     specialization: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    commissionPercent: new FormControl<number | null>(
-      null,
-      numberValidators(0, 100, /^\d+([.,]\d+)?$/),
-    ),
-    // The backend still accepts the legacy `0` («as the salon»), but nothing should write it anew.
-    bookingForwardDays: new FormControl<number | null>(null, numberValidators(1, 365, /^\d+$/)),
+    commissionPercent: new FormControl<number | null>(null, [
+      Validators.required,
+      Validators.min(0),
+      Validators.max(100),
+      Validators.pattern(/^\d+([.,]\d+)?$/),
+    ]),
   });
 
   /** The platform's list, and a stored value outside it as stored (`specializationOptions`). */

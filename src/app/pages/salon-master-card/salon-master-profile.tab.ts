@@ -19,6 +19,7 @@ import { SalonMasterForm } from './salon-master.form';
  * never inside a Видалений salon. The link's status is shown and never edited here: a collaboration
  * starts with an Інвайт and ends with removal from the Ростер — which is offered here, in a
  * Видалений salon too (that is where masters get stranded), and never for the Власник-майстер.
+ * The horizon and the Видимість are his Салон's, and while he is on its Ростер the card says so.
  */
 @Component({
   selector: 'app-salon-master-profile-tab',
@@ -90,6 +91,11 @@ import { SalonMasterForm } from './salon-master.form';
         <dd data-testid="field-bookingHorizon">
           {{ 'salon.value.days' | t: { count: master.bookingForwardDays } }}
         </dd>
+        @if (master.status === 'ACTIVE') {
+          <dd class="field-hint text-xs text-muted" data-testid="horizon-decided-by-salon">
+            {{ 'salonMaster.horizonDecidedBySalon' | t }}
+          </dd>
+        }
 
         @if (clientVisibility(); as visibility) {
           <app-client-visibility-fields [view]="visibility" />

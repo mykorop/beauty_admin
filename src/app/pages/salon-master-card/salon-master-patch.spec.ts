@@ -36,7 +36,13 @@ describe('buildSalonMasterPatch', () => {
   });
 
   it('treats an emptied number as untouched — the form refuses to save it anyway', () => {
-    const value = { ...toSalonMasterFormValue(MASTER), bookingForwardDays: null };
+    const value = { ...toSalonMasterFormValue(MASTER), commissionPercent: null };
+
+    expect(buildSalonMasterPatch(MASTER, value)).toEqual({});
+  });
+
+  it('never carries the horizon, whatever the form value holds: it is the Салон’s', () => {
+    const value = { ...toSalonMasterFormValue(MASTER), bookingForwardDays: 60 } as never;
 
     expect(buildSalonMasterPatch(MASTER, value)).toEqual({});
   });

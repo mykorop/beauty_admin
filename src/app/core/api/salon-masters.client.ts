@@ -30,6 +30,7 @@ export type SalonMaster = {
   specialization: string;
   status: SalonMasterStatus;
   commissionPercent: number;
+  /** The Салон's: a Майстер on a Ростер has no horizon of his own, so there is none to edit. */
   bookingForwardDays: number;
   rating: number;
   reviewCount: number;
@@ -45,7 +46,6 @@ export type RosterMaster = SalonMaster & { services: { serviceId: string; name: 
 export type SalonMasterFields = {
   specialization: string;
   commissionPercent: number;
-  bookingForwardDays: number;
 };
 
 /** Only the fields that changed, never the whole form. */

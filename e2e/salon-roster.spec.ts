@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { apiError, apiOk } from './fixtures/api-mock';
 import { ADMIN, expect, LANGUAGES, signIn, test } from './fixtures/app.fixture';
+import { choose } from './fixtures/select';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 const MASTER_PATH = '/admin/salons/s1/masters/m2';
@@ -99,6 +100,13 @@ const NO_RECENT_INVITES = {
     empty: 'Nicio Invitație în ultimele zile.',
     note: 'Doar vizualizare: Invitațiile le trimite și le retrage Proprietarul salonului. Rândurile rămân 7 zile de la trimitere, apoi dispar.',
   },
+} as const;
+
+/** Under the horizon on a Майстер салону's card: whose it is. */
+const HORIZON_HINT = {
+  uk: 'Визначає Салон: у Майстра салону власного горизонту немає.',
+  ru: 'Определяет Салон: у Мастера салона нет собственного горизонта.',
+  ro: 'Îl stabilește Salonul: Maestrul salonului nu are un orizont propriu.',
 } as const;
 
 /** The line under the name on the card of a Майстер who has left, and the link to his own card. */
@@ -276,6 +284,33 @@ test.describe('salon roster', () => {
     await expect(page).toHaveURL(/\/salons\/s1\/roster$/);
   });
 
+  for (const { code, name } of LANGUAGES) {
+    test(`says that the Салон decides his horizon, in ${name}`, async ({ page, mockBackend }) => {
+      await mockBackend(ADMIN, cardOf(master({ bookingForwardDays: 30 })));
+      await page.addInitScript(
+        (language) => localStorage.setItem('bookme.admin.language', language),
+        code,
+      );
+      await signIn(page, ADMIN, '/salons/s1/masters/m2/profile');
+
+      await expect(page.getByTestId('field-bookingHorizon')).toContainText('30');
+      await expect(page.getByTestId('horizon-decided-by-salon')).toHaveText(HORIZON_HINT[code]);
+    });
+  }
+
+  for (const status of ['INACTIVE', 'PENDING']) {
+    test(`does not say who decides his horizon while his link is ${status}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await mockBackend(ADMIN, cardOf(master({ status, bookingForwardDays: 30 })));
+      await signIn(page, ADMIN, '/salons/s1/masters/m2/profile');
+
+      await expect(page.getByTestId('field-bookingHorizon')).toHaveText('30 дн.');
+      await expect(page.getByTestId('horizon-decided-by-salon')).toHaveCount(0);
+    });
+  }
+
   test('says so when the master is not on this salon’s Ростер', async ({ page, mockBackend }) => {
     await mockBackend(ADMIN, {
       'GET /admin/me': ME,
@@ -313,14 +348,51 @@ test.describe('salon master editing', () => {
 
     await page.getByTestId('edit-commissionPercent').fill('50');
     // Touched and put back: not a change.
-    await page.getByTestId('edit-bookingForwardDays').fill('21');
-    await page.getByTestId('edit-bookingForwardDays').fill('14');
+    await choose(page.getByTestId('edit-specialization'), 'Косметолог');
+    await choose(page.getByTestId('edit-specialization'), 'Барбер');
     await page.getByTestId('edit-reason').fill('Owner asked by phone');
     await page.getByTestId('edit-save').click();
 
     await expect(page.getByTestId('field-commission')).toHaveText('50%');
     expect(mock.bodies[`PATCH ${MASTER_PATH}`]).toEqual([
       { updatedAt: null, commissionPercent: 50, reason: 'Owner asked by phone' },
+    ]);
+  });
+
+  test('leaves the horizon to the Салон: no field for it, and a Салон’s 0 holds nothing back', async ({
+    page,
+    mockBackend,
+  }) => {
+    const mock = await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salon({ bookingForwardDays: 0 })),
+      [`GET ${MASTER_PATH}`]: apiOk(master({ bookingForwardDays: 0 })),
+      [`PATCH ${MASTER_PATH}`]: apiOk(
+        master({
+          bookingForwardDays: 0,
+          specialization: 'cosmetologist',
+          commissionPercent: 50,
+          updatedAt: '2026-09-21T10:00:00.000Z',
+        }),
+      ),
+    });
+    await signIn(page, ADMIN, '/salons/s1/masters/m2/profile');
+
+    await page.getByTestId('master-edit').click();
+    await expect(page.getByTestId('master-form').locator('label')).toHaveText([
+      'Спеціалізація',
+      'Комісія',
+      'Причина зміни (необов’язково)',
+    ]);
+
+    await choose(page.getByTestId('edit-specialization'), 'Косметолог');
+    await page.getByTestId('edit-commissionPercent').fill('50');
+    await page.getByTestId('edit-save').click();
+
+    await expect(page.getByTestId('field-commission')).toHaveText('50%');
+    await expect(page.getByTestId('field-bookingHorizon')).toHaveText('0 дн.');
+    expect(mock.bodies[`PATCH ${MASTER_PATH}`]).toEqual([
+      { updatedAt: null, specialization: 'cosmetologist', commissionPercent: 50 },
     ]);
   });
 
