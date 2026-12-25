@@ -1,4 +1,4 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { ElementRef, provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { ApiError, NETWORK_ERROR_CODE } from '../../core/api/api-error';
@@ -8,7 +8,11 @@ import {
   type VenueAppointment,
 } from '../../core/api/appointments.client';
 import type { SentAction } from '../sent-action';
-import { AppointmentInteraction } from './appointment-interaction';
+import {
+  AppointmentInteraction,
+  type AppointmentOrder,
+  provideAppointmentInteraction,
+} from './appointment-interaction';
 
 const details = (
   appointmentId: string,
@@ -87,7 +91,7 @@ describe('AppointmentInteraction', () => {
     interaction.rows()?.find((shown) => shown.appointmentId === appointmentId);
   const worded = () => sent.refuse.calls.allArgs().flat();
 
-  beforeEach(() => {
+  const begin = (order: AppointmentOrder): void => {
     openings = [];
     readsAnew = [];
     heard = [];
@@ -107,14 +111,17 @@ describe('AppointmentInteraction', () => {
       providers: [
         provideZonelessChangeDetection(),
         { provide: AppointmentsClient, useValue: client },
-        AppointmentInteraction,
+        { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },
+        provideAppointmentInteraction(order),
       ],
     });
     interaction = TestBed.inject(AppointmentInteraction);
     interaction.show([details('a1'), details('a2')]);
     interaction.toggle('a1');
     give(openings[0].answer, details('a1'));
-  });
+  };
+
+  beforeEach(() => begin('soonestFirst'));
 
   it('corrects the row by the details it is opened with', () => {
     interaction.toggle('a2');
@@ -307,5 +314,145 @@ describe('AppointmentInteraction', () => {
     expect(readsAnew).toEqual([]);
     expect(worded()).toEqual(['EDIT_CONFLICT']);
     expect(heard).toEqual(['EDIT_CONFLICT']);
+  });
+
+  /** A Запис by its day of September, so that the order of a list reads as the days in it. */
+  const on = (day: number, overrides: Partial<AppointmentDetails> = {}): AppointmentDetails =>
+    details(`from${day}`, { startTime: `2026-09-${day}T06:00:00Z`, ...overrides });
+  const shownIds = () => interaction.rows()?.map(({ appointmentId }) => appointmentId);
+  /** Takes in the answer of an action over the Запис that stood on `day`. */
+  const answered = (day: number, overrides: Partial<AppointmentDetails>): void => {
+    action = new Subject();
+    interaction.act(`from${day}`, action, sent).subscribe();
+    give(action, on(day, overrides));
+  };
+  const at = (day: number) => ({ startTime: `2026-09-${day}T06:00:00Z` });
+
+  describe('puts a moved Запис where its new time belongs, soonest first', () => {
+    beforeEach(() => interaction.show([on(21), on(23, { status: 'CANCELLED' }), on(25), on(27)]));
+
+    for (const { to, order } of [
+      { to: 26, order: ['from23', 'from25', 'from21', 'from27'] },
+      { to: 25, order: ['from23', 'from25', 'from21', 'from27'] },
+      { to: 30, order: ['from23', 'from25', 'from27', 'from21'] },
+      { to: 22, order: ['from21', 'from23', 'from25', 'from27'] },
+    ]) {
+      it(`later: to the ${to}th`, () => {
+        answered(21, at(to));
+
+        expect(shownIds()).toEqual(order);
+        expect(row('from21')?.startTime).toBe(at(to).startTime);
+      });
+    }
+
+    it('earlier, and before the first one shown', () => {
+      answered(27, at(24));
+      expect(shownIds()).toEqual(['from21', 'from23', 'from27', 'from25']);
+
+      answered(25, at(20));
+      expect(shownIds()).toEqual(['from25', 'from21', 'from23', 'from27']);
+    });
+
+    it('keeps it open', () => {
+      interaction.toggle('from21');
+      give(openings[1].answer, on(21));
+      answered(21, at(30));
+
+      expect(interaction.opened()?.details).toEqual(on(21, at(30)));
+    });
+
+    it('also when another has moved it, closed by now or not', () => {
+      interaction.toggle('from21');
+      give(openings[1].answer, on(21, { ...at(26), status: 'COMPLETED' }));
+
+      expect(shownIds()).toEqual(['from23', 'from25', 'from21', 'from27']);
+    });
+
+    for (const status of ['CANCELLED', 'COMPLETED', 'NO_SHOW'] as const) {
+      it(`leaves one closed as ${status} where it is`, () => {
+        answered(25, { status });
+
+        expect(shownIds()).toEqual(['from21', 'from23', 'from25', 'from27']);
+        expect(row('from25')?.status).toBe(status);
+      });
+    }
+  });
+
+  describe('puts a moved Запис where its new time belongs, newest first', () => {
+    beforeEach(() => {
+      TestBed.resetTestingModule();
+      begin('newestFirst');
+      // The cancelled one stands by the moment it was cancelled, the 19th, and the last likewise.
+      interaction.show([
+        on(29),
+        on(27),
+        on(25),
+        on(28, { status: 'CANCELLED' }),
+        on(18),
+        on(17, { status: 'COMPLETED' }),
+      ]);
+    });
+
+    for (const { day, to, order } of [
+      { day: 29, to: 26, order: ['from27', 'from29', 'from25', 'from28', 'from18', 'from17'] },
+      { day: 29, to: 25, order: ['from27', 'from25', 'from29', 'from28', 'from18', 'from17'] },
+      { day: 29, to: 20, order: ['from27', 'from25', 'from29', 'from28', 'from18', 'from17'] },
+      { day: 25, to: 30, order: ['from25', 'from29', 'from27', 'from28', 'from18', 'from17'] },
+      { day: 18, to: 28, order: ['from29', 'from18', 'from27', 'from25', 'from28', 'from17'] },
+    ]) {
+      it(`from the ${day}th to the ${to}th`, () => {
+        answered(day, at(to));
+
+        expect(shownIds()).toEqual(order);
+      });
+    }
+
+    it('leaves a closed one where it is, and goes by the open ones round it', () => {
+      answered(27, { status: 'CANCELLED' });
+      expect(shownIds()).toEqual(['from29', 'from27', 'from25', 'from28', 'from18', 'from17']);
+
+      answered(29, at(24));
+      expect(shownIds()).toEqual(['from27', 'from25', 'from29', 'from28', 'from18', 'from17']);
+    });
+
+    it('leaves one that another has moved and closed where it is: its start says nothing there', () => {
+      interaction.toggle('from27');
+      give(openings[1].answer, on(27, { ...at(30), status: 'CANCELLED' }));
+
+      expect(shownIds()).toEqual(['from29', 'from27', 'from25', 'from28', 'from18', 'from17']);
+      expect(row('from27')?.startTime).toBe(at(30).startTime);
+    });
+
+    it('shows once a Запис that an older page brings again', () => {
+      interaction.show([on(29), on(27), on(25)]);
+      answered(27, { status: 'CANCELLED' });
+      interaction.append([on(23), on(27, { status: 'CANCELLED' }), on(21)]);
+
+      expect(shownIds()).toEqual(['from29', 'from27', 'from25', 'from23', 'from21']);
+    });
+
+    it('puts a moved one below the rows of the older pages that start later, and never back up', () => {
+      interaction.show([on(29), on(28), on(27), on(25)]);
+      answered(29, at(20));
+      answered(27, { status: 'CANCELLED' });
+      answered(28, at(23));
+      answered(25, { status: 'CANCELLED' });
+      expect(shownIds()).toEqual(['from27', 'from25', 'from28', 'from29']);
+
+      interaction.append([on(24), on(28, at(23)), on(22)]);
+      expect(shownIds()).toEqual(['from27', 'from25', 'from24', 'from28', 'from22', 'from29']);
+
+      interaction.append([on(29, at(20)), on(19), on(18, { status: 'COMPLETED' })]);
+      expect(shownIds()).toEqual([
+        'from27',
+        'from25',
+        'from24',
+        'from28',
+        'from22',
+        'from29',
+        'from19',
+        'from18',
+      ]);
+    });
   });
 });

@@ -18,7 +18,10 @@ import { TranslatePipe } from '../../i18n/translate.pipe';
 import { announceLoads } from '../../shared/announcer';
 import { AppointmentDetailsPanel } from '../../shared/appointments/appointment-details';
 import { AppointmentDetailsFailed } from '../../shared/appointments/appointment-details-failed';
-import { AppointmentInteraction } from '../../shared/appointments/appointment-interaction';
+import {
+  AppointmentInteraction,
+  provideAppointmentInteraction,
+} from '../../shared/appointments/appointment-interaction';
 import { appointmentStatusLabel, formatPrice } from '../../shared/appointments/appointment-wording';
 import { isStaleBooking } from '../../shared/appointments/appointment-filters';
 import { feed } from '../../shared/feed';
@@ -65,7 +68,7 @@ const statusOf = (params: ParamMap): AppointmentStatus | null =>
     Tag,
     TranslatePipe,
   ],
-  providers: [AppointmentInteraction],
+  providers: [provideAppointmentInteraction('newestFirst')],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="appointment-filters mb-4 flex flex-wrap items-end gap-3">

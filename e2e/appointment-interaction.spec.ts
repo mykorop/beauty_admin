@@ -19,7 +19,8 @@ import { choose } from './fixtures/select';
  * it was taken in: its row takes it even when the row has been closed since, but it never fills
  * another Запис's details, never reopens a closed one and never reaches a list read since. Nor does
  * the Запис read anew after a refusal. A page appended to a list, or a poll that hands the same
- * gathered day back, is still that list.
+ * gathered day back, is still that list. A moved Запис goes to its place in the order of the list,
+ * and nothing else changes that order.
  *
  * The Салон's tab carries the whole matrix. The Незалежний майстер's and the Майстер салону's each
  * prove their own wiring with one case. A Клієнт's history and the platform's list — a gathered day
@@ -41,6 +42,8 @@ const SALON_UPCOMING = 'GET /admin/salons/s1/appointments/upcoming-count';
 const DETAILS_A1 = 'GET /admin/appointments/a1';
 const DETAILS_A2 = 'GET /admin/appointments/a2';
 const STATUS_A1 = 'PATCH /admin/appointments/a1';
+const SLOTS_A1 = 'GET /admin/appointments/a1/available-slots';
+const MOVE_A1 = 'PATCH /admin/appointments/a1/reschedule';
 
 /** Two days ahead: the day is stable while a spec runs, and «у минулому» decides nothing. */
 const DAY = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
@@ -194,6 +197,35 @@ async function cancelOpened(page: Page): Promise<void> {
   await page.getByTestId('reason-confirm').click();
 }
 
+/** The routes of the moves of `a1`: each time one free hour, and the Запис as the move leaves it. */
+const movesOfA1 = (...moved: { startTime: string }[]): MockRoutes => {
+  let moves = 0;
+  return {
+    [SLOTS_A1]: () =>
+      apiOk({
+        timezone: 'Europe/Chisinau',
+        slotOptions: moved.slice(moves, moves + 1).map(({ startTime }) => ({
+          date: DAY,
+          localTime: '12:00',
+          startAtUtc: startTime,
+          utcOffset: '+03:00',
+          status: 'available',
+        })),
+      }),
+    [MOVE_A1]: () => apiOk(details('a1', moved[moves++])),
+  };
+};
+
+/** Moves the open Запис to the one free hour, and waits until the dialog has closed. */
+async function moveOpened(page: Page): Promise<void> {
+  await page.getByTestId('appointment-action-reschedule').click();
+  await page.getByTestId('reschedule-slot').click();
+  await page.getByTestId('reschedule-confirm').click();
+  await expect(page.getByTestId('reschedule-dialog')).toHaveCount(0);
+}
+
+const clientsInOrder = (page: Page) => rows(page).getByTestId('appointment-row-client');
+
 /**
  * The card's own round trip: the Блокування dialog asks for the upcoming count and states it. A
  * late answer let go before this has been drawn by the time it is.
@@ -325,6 +357,56 @@ test.describe('Записи Салону', () => {
     await expect(rows(page)).toHaveCount(2);
     await expectOpen(page, 0);
     expect(asked.map((params) => params.get('status'))).toEqual(['BOOKED']);
+  });
+
+  test('a moved Запис stands where its new time belongs with its details open, out of the period too, and a cancelled one stays', async ({
+    page,
+    mockBackend,
+  }) => {
+    const asked: URLSearchParams[] = [];
+    await mockBackend(
+      ADMIN,
+      salonRoutes({
+        [SALON_LIST]: (url) => {
+          asked.push(url.searchParams);
+          return listOf([appointment('a1'), appointment('a2'), appointment('a3')]);
+        },
+        ...movesOfA1(
+          { startTime: `${DAY}T09:00:00Z` },
+          { startTime: '2099-01-01T09:00:00Z' },
+          { startTime: '2020-01-01T09:00:00Z' },
+        ),
+        [STATUS_A1]: apiOk(
+          details('a1', { startTime: '2020-01-01T09:00:00Z', status: 'CANCELLED' }),
+        ),
+        'PATCH /admin/appointments/a2': apiOk(details('a2', { status: 'CANCELLED' })),
+      }),
+    );
+    await signIn(page, ADMIN, SALON_TAB);
+    await rows(page).nth(0).click();
+
+    for (const [place, order] of [
+      [1, ['Elena Client', 'Maria Client', 'Olga Client']],
+      [2, ['Elena Client', 'Olga Client', 'Maria Client']],
+      [0, ['Maria Client', 'Elena Client', 'Olga Client']],
+    ] as const) {
+      await moveOpened(page);
+      await expect(clientsInOrder(page)).toHaveText(order);
+      await expectOpen(page, place);
+      await expect(opened(page).getByTestId('appointment-details-client')).toHaveText(
+        'Maria Client',
+      );
+    }
+
+    await cancelOpened(page);
+    await expect(rows(page).nth(0).getByTestId('appointment-row-status')).toHaveText('Скасовано');
+    await rows(page).nth(1).click();
+    await expect(opened(page).getByTestId('appointment-details-client')).toHaveText('Elena Client');
+    await cancelOpened(page);
+    await expect(rows(page).nth(1).getByTestId('appointment-row-status')).toHaveText('Скасовано');
+    await expect(clientsInOrder(page)).toHaveText(['Maria Client', 'Elena Client', 'Olga Client']);
+    // Put there by the panel: the list was read once.
+    expect(asked).toHaveLength(1);
   });
 
   test('an action answered after another Запис was opened redraws its own row, not the open details', async ({
@@ -826,6 +908,65 @@ test.describe('Записи Клієнта', () => {
     await expectOpen(page, 0);
   });
 
+  test('a moved Запис stands where its new time belongs, newest first, and an older page brings none a second time', async ({
+    page,
+    mockBackend,
+  }) => {
+    const by = (masterName: string) => ({ masterName });
+    // Read newest first: by 17:00, 13:00 and 11:00 UTC, then one closed long ago.
+    const a1 = { ...by('Ana Rusu'), startTime: `${DAY}T17:00:00Z` };
+    const a3 = { ...by('Ion Popa'), startTime: `${DAY}T13:00:00Z` };
+    const a2 = { ...by('Olga Lupu'), startTime: `${DAY}T11:00:00Z` };
+    const closed = venueRow('a3', {
+      ...by('Dan Moraru'),
+      appointmentId: 'a4',
+      status: 'COMPLETED',
+    });
+    const older = venueRow('a3', { ...by('Vera Balan'), appointmentId: 'a5', status: 'NO_SHOW' });
+    const moved = { ...a1, startTime: `${DAY}T09:00:00Z` };
+    const cancelled = { ...a2, status: 'CANCELLED' };
+    await mockBackend(
+      ADMIN,
+      clientRoutes({
+        // Filed anew by what was done to them, both come again behind the cursor.
+        [CLIENT_FEED]: (url) =>
+          url.searchParams.has('cursor')
+            ? feedOf([venueRow('a1', moved), venueRow('a2', cancelled), older])
+            : feedOf(
+                [venueRow('a1', a1), venueRow('a3', a3), venueRow('a2', a2), closed],
+                'next-1',
+              ),
+        [DETAILS_A1]: apiOk(details('a1', a1)),
+        [DETAILS_A2]: apiOk(details('a2', a2)),
+        ...movesOfA1(moved),
+        'PATCH /admin/appointments/a2': apiOk(details('a2', cancelled)),
+      }),
+    );
+    await signIn(page, ADMIN, CLIENT_TAB);
+    const masters = rows(page).getByTestId('appointment-row-master');
+
+    await rows(page).nth(0).click();
+    await moveOpened(page);
+    // After the open ones that start later, and still above what is closed.
+    await expect(masters).toHaveText(['Ion Popa', 'Olga Lupu', 'Ana Rusu', 'Dan Moraru']);
+    await expectOpen(page, 2);
+
+    await rows(page).nth(1).click();
+    await expect(opened(page).getByTestId('appointment-details-master')).toHaveText('Olga Lupu');
+    await cancelOpened(page);
+    await expect(rows(page).nth(1).getByTestId('appointment-row-status')).toHaveText('Скасовано');
+
+    await page.getByTestId('appointments-more').click();
+    await expect(masters).toHaveText([
+      'Ion Popa',
+      'Olga Lupu',
+      'Ana Rusu',
+      'Dan Moraru',
+      'Vera Balan',
+    ]);
+    await expectOpen(page, 1);
+  });
+
   test('an action answered after the card moved to another Клієнт and back leaves the list read since as it was read', async ({
     page,
     mockBackend,
@@ -956,6 +1097,31 @@ test.describe('Записи платформи за день', () => {
     await expect(rows(page).nth(0).getByTestId('appointment-row-status')).toHaveText('Скасовано');
     await expect(opened(page).getByTestId('appointment-details-status')).toHaveText('Скасовано');
     await expect(opened(page).getByTestId('appointment-actions-closed')).toBeVisible();
+  });
+
+  test('a moved Запис stands where its new time belongs, and stays there while the day is gathered again', async ({
+    page,
+    mockBackend,
+  }) => {
+    let polls = 0;
+    await mockBackend(
+      ADMIN,
+      platformRoutes({
+        [DAY_STATE]: () => reading(++polls),
+        ...movesOfA1({ startTime: `${DAY}T09:00:00Z` }),
+      }),
+    );
+    await signIn(page, ADMIN, DAY_VIEW);
+    await expect(clientsInOrder(page)).toHaveText(['Maria Client', 'Elena Client']);
+
+    await rows(page).nth(0).click();
+    await moveOpened(page);
+    await expect(clientsInOrder(page)).toHaveText(['Elena Client', 'Maria Client']);
+
+    await morePolls(() => polls);
+
+    await expect(clientsInOrder(page)).toHaveText(['Elena Client', 'Maria Client']);
+    await expectOpen(page, 1);
   });
 
   test('a failed gathering leaves the previous list on screen, and the Запис open in it', async ({
@@ -1126,6 +1292,27 @@ test.describe('Записи платформи для одного Салону,
     expect(asked.map((params) => [params.get('salonId'), params.get('status')])).toEqual([
       ['s1', 'BOOKED'],
     ]);
+  });
+
+  test('a moved Запис stands where its new time belongs, with its details open', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(
+      ADMIN,
+      platformRoutes({
+        [PLATFORM_LIST]: apiOk({ items: [venueRow('a1'), venueRow('a2'), venueRow('a3')] }),
+        ...movesOfA1({ startTime: `${DAY}T09:00:00Z` }),
+      }),
+    );
+    await signIn(page, ADMIN, '/appointments?salonId=s1');
+
+    await rows(page).nth(0).click();
+    await moveOpened(page);
+
+    await expect(clientsInOrder(page)).toHaveText(['Elena Client', 'Maria Client', 'Olga Client']);
+    await expectOpen(page, 1);
+    await expect(opened(page).getByTestId('appointment-details-client')).toHaveText('Maria Client');
   });
 
   test('an action answered after another Запис was opened redraws its own row, not the open details', async ({

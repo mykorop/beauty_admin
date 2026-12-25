@@ -38,7 +38,10 @@ import { formatVenueDateTime, venueToday } from '../venue-date';
 import { appointmentStatusLabel, formatPrice } from './appointment-wording';
 import { AppointmentDetailsPanel } from './appointment-details';
 import { AppointmentDetailsFailed } from './appointment-details-failed';
-import { AppointmentInteraction } from './appointment-interaction';
+import {
+  AppointmentInteraction,
+  provideAppointmentInteraction,
+} from './appointment-interaction';
 import {
   type AppointmentFilters,
   appointmentPeriodNote,
@@ -77,7 +80,7 @@ import {
     Tag,
     TranslatePipe,
   ],
-  providers: [AppointmentInteraction],
+  providers: [provideAppointmentInteraction('soonestFirst')],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (filters(); as filters) {

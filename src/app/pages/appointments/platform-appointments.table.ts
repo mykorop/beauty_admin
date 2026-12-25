@@ -18,7 +18,10 @@ import type { TranslationKey } from '../../i18n/translations';
 import { AppointmentDetailsPanel } from '../../shared/appointments/appointment-details';
 import { AppointmentDetailsFailed } from '../../shared/appointments/appointment-details-failed';
 import { isStaleBooking } from '../../shared/appointments/appointment-filters';
-import { AppointmentInteraction } from '../../shared/appointments/appointment-interaction';
+import {
+  AppointmentInteraction,
+  provideAppointmentInteraction,
+} from '../../shared/appointments/appointment-interaction';
 import { appointmentStatusLabel, formatPrice } from '../../shared/appointments/appointment-wording';
 import { ShownNamePipe, shownNames } from '../../shared/shown-name';
 import { formatVenueDateTime } from '../../shared/venue-date';
@@ -40,7 +43,7 @@ import { formatVenueDateTime } from '../../shared/venue-date';
 @Component({
   selector: 'app-platform-appointments-table',
   imports: [AppointmentDetailsFailed, AppointmentDetailsPanel, ShownNamePipe, Tag, TranslatePipe],
-  providers: [AppointmentInteraction],
+  providers: [provideAppointmentInteraction('soonestFirst')],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="profile-table-scroll" tabindex="0" role="region" [attr.aria-label]="'nav.appointments' | t">

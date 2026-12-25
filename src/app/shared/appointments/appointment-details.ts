@@ -21,7 +21,8 @@ import { appointmentStatusLabel, formatPrice } from './appointment-wording';
  */
 @Component({
   selector: 'app-appointment-details',
-  host: { class: 'appointment-details-panel' },
+  // Comes on the screen together with its row, clear of the headings of the table (`followedMove`).
+  host: { class: 'appointment-details-panel scroll-mt-40 scroll-mb-6' },
   imports: [AppointmentActions, Tag, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `

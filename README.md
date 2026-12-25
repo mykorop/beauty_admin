@@ -233,6 +233,8 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
 - A button may be disabled while its request runs: `KeptFocus` (`src/app/shared/kept-focus.ts`) gives
   it the focus back afterwards. A screen moves the focus itself only when the button goes away or
   another control is to have it, at the latest in the render that enables the button again.
+- The browser takes the focus from an element that is moved in the page, as a row put in another place
+  of its list. `followedMove` (`src/app/shared/appointments/followed-move.ts`) gives it back.
 - The dialog of an action, `ReasonDialog` too, gives the focus back to the button it was opened from, by
   `returnedFocus` (`src/app/shared/returned-focus.ts`). Where a success takes that button away, mark the
   element round it that stays with `data-focus-region` and `tabindex="-1"`: it gets the focus instead of

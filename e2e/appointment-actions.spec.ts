@@ -1028,10 +1028,15 @@ test.describe('an action the backend has agreed to', () => {
 const CLOSED = 'Запис уже закритий — діяти над ним не можна.';
 
 /** As many Записи as asked for, `a1` first, each answering for itself. */
-const several = (count: number) => {
+const several = (count: number, own: (index: number) => object = () => ({})) => {
   const ids = Array.from({ length: count }, (_, index) => `a${index + 1}`);
-  const rows = ids.map((appointmentId) =>
-    appointment({ appointmentId, venueName: 'Beauty Lab', timezone: 'Europe/Chisinau' }),
+  const rows = ids.map((appointmentId, index) =>
+    appointment({
+      appointmentId,
+      venueName: 'Beauty Lab',
+      timezone: 'Europe/Chisinau',
+      ...own(index),
+    }),
   );
   const answers: MockRoutes = {};
   for (const appointmentId of ids) {
@@ -1273,6 +1278,117 @@ test.describe('the «Історія» after an action', () => {
     ]);
     await expect(page.getByTestId('history-client').first()).toHaveAttribute('href', '/clients/c1');
   });
+});
+
+test.describe('a Запис that goes to another place of its list', () => {
+  // Wide enough for the headings of the table to stay in view over its rows.
+  test.use({ viewport: { width: 1440, height: 800 } });
+
+  /** What tells the row of `a1` from the others on every list. */
+  const ONE = { masterName: 'Ana Rusu' };
+  /** More than the window holds, five minutes apart: `a1` at 09:00, and all before 14:00. */
+  const { rows, answers } = several(30, (index) => ({
+    startTime: new Date(Date.parse(START) + index * 5 * 60_000).toISOString(),
+  }));
+
+  const openRow = (page: Page) =>
+    page.getByTestId('appointment-row').filter({ has: page.locator('[aria-expanded="true"]') });
+  /** `a1` is at `place` of the list now, and on the screen with all of its details. */
+  const expectShownAt = async (page: Page, place: number): Promise<void> => {
+    await expect(page.getByTestId('appointment-row').nth(place)).toContainText(ONE.masterName);
+    await expect(openRow(page)).toContainText(ONE.masterName);
+    await expect(page.getByTestId('appointment-actions')).toBeVisible();
+    await expect(openRow(page)).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId('appointment-details')).toBeInViewport({ ratio: 1 });
+    // Not under the headings, which stay over the rows.
+    const headings = (await page.locator('.appointments-table > thead').boundingBox())!;
+    const row = (await openRow(page).boundingBox())!;
+    expect(row.y).toBeGreaterThanOrEqual(headings.y + headings.height);
+  };
+
+  const [card, client, platform] = LISTS;
+  for (const { name, path, routesOf, from, to } of [
+    { ...card, from: 0, to: 29 },
+    { ...client, from: 29, to: 0 },
+    { ...platform, from: 0, to: 29 },
+  ]) {
+    const list = [{ ...rows[0], ...ONE }, ...rows.slice(1)];
+    const routesWith = (extra: MockRoutes): MockRoutes =>
+      routes({
+        ...routesOf(from === 0 ? list : [...list].reverse()),
+        ...answers,
+        [DETAILS]: apiOk(details(ONE)),
+        [SLOTS]: slotsPage,
+        ...extra,
+      });
+
+    test(`is on the screen there once moved, with the focus on «Перенести»: ${name}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await mockBackend(
+        ADMIN,
+        routesWith({ [RESCHEDULE]: apiOk(details({ ...ONE, startTime: MOVED })) }),
+      );
+      await signIn(page, ADMIN, path);
+      await toggles(page).nth(from).press('Enter');
+      await pressEnter(page.getByTestId('appointment-action-reschedule'));
+      await pressEnter(slot(page, '14:00'));
+      await pressEnter(page.getByTestId('reschedule-confirm'));
+
+      await expect(page.getByTestId('reschedule-dialog')).toHaveCount(0);
+      await expect(page.getByTestId('appointment-action-reschedule')).toBeFocused();
+      await expectShownAt(page, to);
+    });
+
+    test(`takes the dialog open over it along, with the focus in it: ${name}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await mockBackend(
+        ADMIN,
+        routesWith({
+          [DETAILS]: inTurn(
+            apiOk(details(ONE)),
+            apiOk(details({ ...ONE, ...MOVED_ELSEWHERE })),
+          ),
+          [STATUS]: apiError(409, 'EDIT_CONFLICT'),
+        }),
+      );
+      await signIn(page, ADMIN, path);
+      await toggles(page).nth(from).press('Enter');
+      await pressEnter(page.getByTestId('appointment-action-CANCELLED'));
+      const reason = page.getByTestId('reason-input');
+      await expect(reason).toBeFocused();
+      await page.keyboard.insertText('Салон не відповідає');
+      await pressEnter(page.getByTestId('reason-confirm'));
+
+      await expect(toasts(page)).toHaveText([`Помилка ${SHOWN_NOW}`]);
+      await expect(page.getByTestId('reason-confirm')).toBeEnabled();
+      await expect(reason).toBeFocused();
+      await expect(reason).toHaveValue('Салон не відповідає');
+      await page.keyboard.press('Escape');
+
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect(page.getByTestId('appointment-action-CANCELLED')).toBeFocused();
+      await expectShownAt(page, to);
+    });
+
+    test(`is on the screen there once unfolded, if another has moved it: ${name}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await mockBackend(
+        ADMIN,
+        routesWith({ [DETAILS]: apiOk(details({ ...ONE, ...MOVED_ELSEWHERE })) }),
+      );
+      await signIn(page, ADMIN, path);
+      await toggles(page).nth(from).press('Enter');
+
+      await expectShownAt(page, to);
+      await expect(openRow(page).getByTestId('appointment-row-toggle')).toBeFocused();
+    });
+  }
 });
 
 /** The clock of the Запис once somebody else has changed it. */

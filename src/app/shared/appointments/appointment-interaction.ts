@@ -1,4 +1,4 @@
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, InjectionToken, type Provider } from '@angular/core';
 import { catchError, map, mergeMap, type Observable, of, ReplaySubject, throwError } from 'rxjs';
 import { EDIT_CONFLICT_CODE } from '../../core/api/api-error';
 import {
@@ -11,6 +11,7 @@ import {
 import { type CardFailure, cardFailure, listLevel } from '../profile-card/card-lifetime';
 import { readAnewOn } from '../read-anew';
 import type { SentAction } from '../sent-action';
+import { followedMove } from './followed-move';
 
 /** What `EDIT_CONFLICT` is worded as once the changed Запис is shown. */
 const SHOWN_CHANGED_WORDING = 'APPOINTMENT_CHANGED';
@@ -26,6 +27,20 @@ export type OpenedAppointment = {
    */
   failure: CardFailure | null;
 };
+
+/**
+ * How a list of Записи is read. Newest first is the order of a Клієнт's own list: a Запис still
+ * «заброньовано» stands there by its start, any other by the moment it got its status.
+ */
+export type AppointmentOrder = 'soonestFirst' | 'newestFirst';
+
+const APPOINTMENT_ORDER = new InjectionToken<AppointmentOrder>('The order of a list of Записи');
+
+/** What a list of Записи provides: an `AppointmentInteraction` of its own, told the list's order. */
+export const provideAppointmentInteraction = (order: AppointmentOrder): Provider[] => [
+  AppointmentInteraction,
+  { provide: APPOINTMENT_ORDER, useValue: order },
+];
 
 /**
  * One list of Записи and the one Запис open in it: which is open, the read of its details, and
@@ -46,12 +61,15 @@ export type OpenedAppointment = {
  *   Запис is then read anew, once, and lands as an answer would.
  *
  * The row is redrawn from the Запис itself, on its opening too, and the list is never re-read:
- * under a «заброньовано» filter that would drop a Запис just cancelled from under its card.
+ * under a «заброньовано» filter that would drop a Запис just cancelled from under its card. One that
+ * has another start goes to its place among the rows shown (`inItsPlace`), also when it is out of the
+ * period now, and the focus and the page follow it. Any other change leaves the row where it is.
  *
  * Whose Записи these are, how they are fetched and how their rows are printed is the list's own — a
- * venue's window, a Клієнт's history by cursor, a platform day or window; the list only says when
- * it shows a new one. Provided by the list, so the actions under its open Запис reach it too; a
- * Запис's own reads and actions are addressed by its id alone, whichever list it was opened from.
+ * venue's window, a Клієнт's history by cursor, a platform day or window; the list only says in
+ * which order it is read (`provideAppointmentInteraction`) and when it shows a new one. Provided by the
+ * list, so the actions under its open Запис reach it too; a Запис's own reads and actions are
+ * addressed by its id alone, whichever list it was opened from.
  *
  * The binding is the request scope's (`RequestScope`): the list shown is a level inside the opening
  * of the card it sits on, and the open Запис a level inside the list.
@@ -59,6 +77,8 @@ export type OpenedAppointment = {
 @Injectable()
 export class AppointmentInteraction<R extends Appointment = Appointment> {
   private readonly client = inject(AppointmentsClient);
+  private readonly order = inject(APPOINTMENT_ORDER);
+  private readonly followMove = followedMove();
 
   /** The list shown: a new one drops whatever the last one asked, its open Запис with it. */
   private readonly listScope = listLevel();
@@ -67,6 +87,8 @@ export class AppointmentInteraction<R extends Appointment = Appointment> {
 
   private readonly shown = this.listScope.state<R[] | null>(null);
   private readonly openedNow = this.listScope.state<OpenedAppointment | null>(null);
+  /** The Записи that have got another start in this list. */
+  private readonly moved = this.listScope.state<ReadonlySet<string>>(new Set());
 
   /** The list as shown: what it was given, with every Запис read or answered in full since. */
   readonly rows = this.shown.asReadonly();
@@ -84,10 +106,25 @@ export class AppointmentInteraction<R extends Appointment = Appointment> {
 
   /**
    * The list shown, read one page further — or its first page, on a list shown as `null` while it
-   * was read. Not a new list (see above).
+   * was read. Not a new list (see above). A Запис moved or cancelled since may come again with
+   * the page: it stays as it is shown. A moved one goes below the rows of the page that stand before
+   * it.
    */
   append(rows: R[]): void {
-    this.shown.update((shown) => [...(shown ?? []), ...rows]);
+    const shown = this.shown() ?? [];
+    const known = new Set(shown.map(({ appointmentId }) => appointmentId));
+    const further = rows.filter(({ appointmentId }) => !known.has(appointmentId));
+    this.shown.set(
+      shown
+        .filter(({ appointmentId }) => this.moved().has(appointmentId))
+        .reduce(
+          (list, row) => {
+            const placed = inItsPlace(row, list, this.order);
+            return placed.indexOf(row) > list.indexOf(row) ? placed : list;
+          },
+          [...shown, ...further],
+        ),
+    );
   }
 
   /** Opens the Запис, or closes it if it is the one open. */
@@ -194,20 +231,54 @@ export class AppointmentInteraction<R extends Appointment = Appointment> {
   }
 
   private absorb(updated: AppointmentDetails): void {
-    this.shown.update(
-      (rows) =>
-        rows?.map((row) =>
-          row.appointmentId === updated.appointmentId
-            ? { ...row, ...appointmentRowPatch(updated), ...venueRowPatch(row, updated) }
-            : row,
-        ) ?? rows,
-    );
-    if (this.isOpen(updated.appointmentId)) {
+    const { appointmentId } = updated;
+    const shown = this.shown();
+    const before = shown?.find((row) => row.appointmentId === appointmentId);
+    if (shown && before) {
+      const row = { ...before, ...appointmentRowPatch(updated), ...venueRowPatch(before, updated) };
+      const redrawn = shown.map((other) => (other === before ? row : other));
+      if (row.startTime === before.startTime) {
+        this.shown.set(redrawn);
+      } else {
+        const rows = inItsPlace(row, redrawn, this.order);
+        this.shown.set(rows);
+        this.moved.update((moved) => new Set([...moved, appointmentId]));
+        if (rows.indexOf(row) !== redrawn.indexOf(row)) {
+          this.followMove({ isOpen: this.isOpen(appointmentId) });
+        }
+      }
+    }
+    if (this.isOpen(appointmentId)) {
       // The row and the details now say the same; a read still under way would part them again.
       this.openedScope.renew();
-      this.openedNow.set({ appointmentId: updated.appointmentId, details: updated, failure: null });
+      this.openedNow.set({ appointmentId, details: updated, failure: null });
     }
   }
+}
+
+const isBooked = ({ status }: Appointment): boolean => status === 'BOOKED';
+
+/**
+ * The rows with this one of them where its new start belongs: after the last that does not come
+ * later in the order of the list. Newest first, only those still «заброньовано» say where: any other
+ * stands by a moment that its row does not tell, and so does not leave its own place either.
+ */
+function inItsPlace<R extends Appointment>(moved: R, rows: R[], order: AppointmentOrder): R[] {
+  const newestFirst = order === 'newestFirst';
+  if (newestFirst && !isBooked(moved)) {
+    return rows;
+  }
+  const start = Date.parse(moved.startTime);
+  const comesBefore = (row: R): boolean =>
+    newestFirst
+      ? isBooked(row) && Date.parse(row.startTime) >= start
+      : Date.parse(row.startTime) <= start;
+  const others = rows.filter((row) => row !== moved);
+  let place = others.length;
+  while (place > 0 && !comesBefore(others[place - 1])) {
+    place--;
+  }
+  return [...others.slice(0, place), moved, ...others.slice(place)];
 }
 
 /**
