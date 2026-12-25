@@ -589,6 +589,111 @@ test.describe('audit log screen', () => {
     ]);
   });
 
+  test('names the Запис of a change by its hour, Клієнт and Майстер, and shows its id where nothing does', async ({
+    page,
+    mockBackend,
+  }) => {
+    const visit = (overrides: Record<string, unknown> = {}) => ({
+      startTime: '2026-12-31T11:00:00.000Z',
+      timezone: 'Europe/Chisinau',
+      clientId: 'c1',
+      clientName: 'Роман Пʼятко',
+      masterName: 'Ion Popa',
+      ...overrides,
+    });
+    const cancelled = {
+      action: 'appointment.cancel',
+      changes: [{ field: 'appointments.ap1.status', before: 'BOOKED', after: 'CANCELLED' }],
+      reason: null,
+    };
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      [AUDIT]: apiOk({
+        items: [
+          auditEntry({ ...cancelled, appointments: { ap1: visit() } }),
+          // A walk-in: nobody's card to lead to.
+          auditEntry({
+            ...cancelled,
+            auditId: 'a2',
+            action: 'appointment.status.update',
+            changes: [{ field: 'appointments.ap1.status', before: 'BOOKED', after: 'NO_SHOW' }],
+            appointments: { ap1: visit({ clientId: null, clientName: 'Walk-in' }) },
+          }),
+          // Moved once more since: the entry keeps the hour it moved the Запис to.
+          auditEntry({
+            ...cancelled,
+            auditId: 'a3',
+            action: 'appointment.reschedule',
+            changes: [
+              {
+                field: 'appointments.ap1.endTime',
+                before: '2026-12-31T11:45:00.000Z',
+                after: '2027-01-02T09:45:00.000Z',
+              },
+              {
+                field: 'appointments.ap1.startTime',
+                before: '2026-12-31T11:00:00.000Z',
+                after: '2027-01-02T09:00:00.000Z',
+              },
+            ],
+            appointments: { ap1: visit({ startTime: '2027-01-05T15:00:00.000Z' }) },
+          }),
+          // Of a Незалежний майстер, by a Клієнт whose name is blank.
+          auditEntry({
+            ...cancelled,
+            auditId: 'a4',
+            targetType: 'master',
+            targetId: 'm1',
+            salonId: null,
+            appointments: { ap1: visit({ clientName: '  ' }) },
+          }),
+          // A venue in another zone: its own hour, and whose it is.
+          auditEntry({
+            ...cancelled,
+            auditId: 'a5',
+            appointments: { ap1: visit({ timezone: 'Europe/London' }) },
+          }),
+          // A Запис that is gone, and a backend older than the field.
+          auditEntry({ ...cancelled, auditId: 'a6', appointments: {} }),
+          auditEntry({ ...cancelled, auditId: 'a7' }),
+        ],
+        nextCursor: null,
+      }),
+      'GET /admin/clients/c1': {
+        status: 404,
+        body: { success: false, error: { code: 'NOT_FOUND', message: 'x' } },
+      },
+    });
+    await signIn(page, ADMIN, '/audit-log');
+
+    const rows = page.getByTestId('audit-row');
+    await expect(rows).toHaveCount(7);
+    for (const row of await rows.all()) {
+      await row.getByTestId('audit-row-toggle').click();
+    }
+
+    const changes = page.getByTestId('history-change');
+    await expect(changes).toHaveText([
+      /^\s*Запис 31 груд\. 2026 р\., 13:00, Роман Пʼятко · Майстер: Ion Popa · Статус\s*Заброньовано\s*Скасовано/,
+      /^\s*Запис 31 груд\. 2026 р\., 13:00, Walk-in · Майстер: Ion Popa · Статус\s*Заброньовано\s*Не з’явився/,
+      /^\s*Запис 2 січ\. 2027 р\., 11:00, Роман Пʼятко · Майстер: Ion Popa · Початок\s*31 груд\. 2026 р\., 13:00\s*2 січ\. 2027 р\., 11:00/,
+      /^\s*Запис 2 січ\. 2027 р\., 11:00, Роман Пʼятко · Майстер: Ion Popa · Кінець\s*31 груд\. 2026 р\., 13:45\s*2 січ\. 2027 р\., 11:45/,
+      /^\s*Запис 31 груд\. 2026 р\., 13:00, — · Статус/,
+      /^\s*Запис 31 груд\. 2026 р\., 11:00 \(Europe\/London\), Роман Пʼятко · Майстер: Ion Popa · Статус/,
+      /^\s*Запис ap1 · Статус/,
+      /^\s*Запис ap1 · Статус/,
+    ]);
+
+    const client = page.getByTestId('history-client');
+    await expect(client).toHaveText(Array(4).fill('Роман Пʼятко'));
+    await expect(changes.nth(1).getByRole('link')).toHaveCount(0);
+    await expect(changes.nth(4).getByRole('link')).toHaveCount(0);
+
+    await client.first().click();
+
+    await expect(page).toHaveURL(/\/clients\/c1/);
+  });
+
   test('names a deleted certificate by its title and file, and keeps the lines of the reason', async ({
     page,
     mockBackend,

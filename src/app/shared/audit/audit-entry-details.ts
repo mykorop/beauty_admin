@@ -1,9 +1,11 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import type { AuditEntry } from '../../core/api/audit.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { ScrollRegion } from '../scroll-region';
-import { auditChangeLinesOf } from './audit-changes';
+import { auditAffectedLinesOf, auditChangeLinesOf } from './audit-changes';
 
 /**
  * What one Журнал дій entry did: the old and new value of every changed field — in full, PII
@@ -12,10 +14,24 @@ import { auditChangeLinesOf } from './audit-changes';
  */
 @Component({
   selector: 'app-audit-entry-details',
-  imports: [ScrollRegion, TranslatePipe],
+  imports: [NgTemplateOutlet, RouterLink, ScrollRegion, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'audit-entry-details' },
   template: `
+    <ng-template #labelled let-label>
+      @for (piece of label; track $index) {
+        @if (piece.link; as link) {
+          <a
+            class="font-medium text-accent hover:underline"
+            data-testid="history-client"
+            [routerLink]="link"
+            >{{ piece.text }}</a
+          >
+        } @else {
+          <span>{{ piece.text }}</span>
+        }
+      }
+    </ng-template>
     @if (changes().length > 0) {
       <div class="audit-changes-scroll" [appScrollRegion]="'auditLog.details' | t">
         <table class="audit-changes w-full table-fixed text-left">
@@ -29,7 +45,11 @@ import { auditChangeLinesOf } from './audit-changes';
           <tbody>
             @for (change of changes(); track change.field) {
               <tr class="border-t border-divider align-top" data-testid="history-change">
-                <td class="py-1 pr-3">{{ change.label }}</td>
+                <td class="py-1 pr-3">
+                  <ng-container
+                    *ngTemplateOutlet="labelled; context: { $implicit: change.label }"
+                  />
+                </td>
                 <td class="py-1 pr-3 break-words whitespace-pre-line text-muted">
                   {{ change.before }}
                 </td>
@@ -49,8 +69,10 @@ import { auditChangeLinesOf } from './audit-changes';
       <div class="mt-2" data-testid="history-affected">
         <p class="text-muted">{{ 'history.affected' | t: { count: affected().length } }}</p>
         <ul class="mt-1 list-inside list-disc">
-          @for (entity of affected(); track entity.type + ':' + entity.id) {
-            <li data-testid="history-affected-entity">{{ typeLabel(entity.type) }} {{ entity.id }}</li>
+          @for (entity of affected(); track entity.key) {
+            <li data-testid="history-affected-entity">
+              <ng-container *ngTemplateOutlet="labelled; context: { $implicit: entity.label }" />
+            </li>
           }
         </ul>
       </div>
@@ -66,9 +88,7 @@ export class AuditEntryDetails {
   protected readonly changes = computed(() =>
     auditChangeLinesOf(this.i18n, this.entry(), this.timezone()),
   );
-  protected readonly affected = computed(() => this.entry().affected ?? []);
-
-  protected typeLabel(type: string): string {
-    return this.i18n.optional(`audit.targetType.${type}`) ?? type;
-  }
+  protected readonly affected = computed(() =>
+    auditAffectedLinesOf(this.i18n, this.entry(), this.timezone()),
+  );
 }

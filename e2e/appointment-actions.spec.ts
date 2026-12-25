@@ -716,6 +716,72 @@ test.describe('the focus once the action has taken its button away', () => {
   });
 });
 
+test.describe('the «Історія» after an action', () => {
+  test('names the Запис it was taken over, as the Журнал дій does', async ({
+    page,
+    mockBackend,
+  }) => {
+    const entry = (auditId: string, action: string, changes: unknown[]) => ({
+      auditId,
+      adminId: 'e2e-user-sub',
+      adminEmail: ADMIN.email,
+      targetType: 'salon',
+      targetId: 's1',
+      salonId: 's1',
+      action,
+      createdAt: NOW,
+      changes,
+      appointments: {
+        a1: {
+          startTime: START,
+          timezone: 'Europe/Chisinau',
+          clientId: 'c1',
+          clientName: 'Maria Client',
+          masterName: 'Ion Popa',
+        },
+      },
+      reason: null,
+      affected: [],
+    });
+    const status = (after: string) => [
+      { field: 'appointments.a1.status', before: 'BOOKED', after },
+    ];
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salon),
+      'GET /admin/audit': apiOk({
+        items: [
+          entry('h3', 'appointment.cancel', status('CANCELLED')),
+          entry('h2', 'appointment.status.update', status('NO_SHOW')),
+          entry('h1', 'appointment.reschedule', [
+            {
+              field: 'appointments.a1.endTime',
+              before: `${DAY}T07:45:00Z`,
+              after: `${DAY}T08:45:00Z`,
+            },
+            {
+              field: 'appointments.a1.startTime',
+              before: `${DAY}T07:00:00Z`,
+              after: `${DAY}T08:00:00Z`,
+            },
+          ]),
+        ],
+        nextCursor: null,
+      }),
+    });
+    await signIn(page, ADMIN, '/salons/s1/history');
+
+    await expect(page.getByTestId('history-change')).toHaveText([
+      /^\s*Запис 25 вер\. 2026 р\., 09:00, Maria Client · Майстер: Ion Popa · Статус\s*Заброньовано\s*Скасовано/,
+      /^\s*Запис 25 вер\. 2026 р\., 09:00, Maria Client · Майстер: Ion Popa · Статус\s*Заброньовано\s*Не з’явився/,
+      // By the hour it was moved to, though it stands at another one now.
+      /^\s*Запис 25 вер\. 2026 р\., 11:00, Maria Client · Майстер: Ion Popa · Початок\s*25 вер\. 2026 р\., 10:00\s*25 вер\. 2026 р\., 11:00/,
+      /^\s*Запис 25 вер\. 2026 р\., 11:00, Maria Client · Майстер: Ion Popa · Кінець\s*25 вер\. 2026 р\., 10:45\s*25 вер\. 2026 р\., 11:45/,
+    ]);
+    await expect(page.getByTestId('history-client').first()).toHaveAttribute('href', '/clients/c1');
+  });
+});
+
 test.describe('a card that has gone stale', () => {
   test('is refused rather than overwriting, and says to reload', async ({ page, mockBackend }) => {
     const mock = await mockBackend(

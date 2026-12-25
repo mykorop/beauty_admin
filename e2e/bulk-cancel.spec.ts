@@ -826,4 +826,84 @@ test.describe('Журнал дій', () => {
     await expect(page.getByTestId('history-affected-entity')).toHaveCount(2);
     await expect(page.getByTestId('history-affected-entity').first()).toHaveText('Запис appt-1');
   });
+
+  for (const { screen, path } of [
+    { screen: '«Історія»', path: '/salons/s1/history' },
+    { screen: 'Журнал дій', path: '/audit-log' },
+  ]) {
+    test(`names each Запис of a bulk row, no two of them alike, in ${screen}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const visit = (overrides: Record<string, unknown> = {}) => ({
+        startTime: '2026-12-31T11:00:00.000Z',
+        timezone: 'Europe/Chisinau',
+        clientId: 'c1',
+        clientName: 'Роман Пʼятко',
+        masterName: 'Ion Popa',
+        ...overrides,
+      });
+      const walkIn = visit({ clientId: null, clientName: 'Walk-in' });
+      const ids = ['appt-1', 'appt-2', 'appt-3', 'appt-4', 'appt-5'];
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/salons/s1': apiOk(salon({ status: 'blocked', ...BLOCKED })),
+        [SALON_COUNT]: apiOk({ count: 0 }),
+        'GET /admin/audit': apiOk({
+          items: [
+            {
+              auditId: 'a1',
+              adminId: 'e2e-user-sub',
+              adminEmail: ADMIN.email,
+              targetType: 'salon',
+              targetId: 's1',
+              salonId: 's1',
+              action: 'appointment.bulk-cancel',
+              createdAt: '2026-09-22T09:00:00.000Z',
+              changes: ids.map((id) => ({
+                field: `appointments.${id}.status`,
+                before: 'BOOKED',
+                after: 'CANCELLED',
+              })),
+              appointments: {
+                'appt-1': visit(),
+                // The same hour and Клієнт: only the Майстер differs.
+                'appt-2': visit({ masterName: 'Nina Lupu' }),
+                // Two that nothing tells apart but the id.
+                'appt-3': walkIn,
+                'appt-4': walkIn,
+                // The fifth is gone.
+              },
+              reason: 'Салон заблоковано',
+              affected: ids.map((id) => ({ type: 'appointment', id })),
+            },
+          ],
+          nextCursor: null,
+        }),
+      });
+      await signIn(page, ADMIN, path);
+      if (path === '/audit-log') {
+        await page.getByTestId('audit-row-toggle').click();
+      }
+
+      const names = [
+        'Запис 31 груд. 2026 р., 13:00, Роман Пʼятко · Майстер: Ion Popa',
+        'Запис 31 груд. 2026 р., 13:00, Роман Пʼятко · Майстер: Nina Lupu',
+        'Запис 31 груд. 2026 р., 13:00, Walk-in · Майстер: Ion Popa · appt-3',
+        'Запис 31 груд. 2026 р., 13:00, Walk-in · Майстер: Ion Popa · appt-4',
+        'Запис appt-5',
+      ];
+      const changes = page.getByTestId('history-change');
+      await expect(changes.locator('td:first-child')).toHaveText(
+        names.map((name) => `${name} · Статус`),
+      );
+      const affected = page.getByTestId('history-affected-entity');
+      await expect(affected).toHaveText(names);
+      // Only a registered Клієнт has a card to lead to.
+      for (const list of [changes, affected]) {
+        await expect(list.getByRole('link')).toHaveText(['Роман Пʼятко', 'Роман Пʼятко']);
+        await expect(list.getByRole('link').first()).toHaveAttribute('href', '/clients/c1');
+      }
+    });
+  }
 });

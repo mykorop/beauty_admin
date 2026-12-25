@@ -1,4 +1,4 @@
-import type { AuditEntry, AuditFieldChange } from '../../core/api/audit.client';
+import type { AuditAppointment, AuditEntry, AuditFieldChange } from '../../core/api/audit.client';
 import type { I18nService } from '../../i18n/i18n.service';
 import { formatPercent } from '../percent';
 import { NEW_SERVICE_CURRENCY } from '../service-catalog/service-catalog-patch';
@@ -16,17 +16,23 @@ import {
 
 /**
  * The changed fields of one Журнал дій entry as `AuditEntryDetails` words them: what each is
- * called, its old value and its new one, written as the rest of the panel writes them. A field or a
- * value the panel has no words for yet stays as it was logged.
+ * called, its old value and its new one, written as the rest of the panel writes them; and what a
+ * bulk action touched. A field or a value the panel has no words for yet stays as it was logged.
  */
 
+/** What a line is of, piece by piece: a piece with a `link` names a profile and leads to its card. */
+export type AuditLabel = { text: string; link?: string[] }[];
+
 /** One changed field, worded; `field` is the path it was logged by. */
-export type AuditChangeLine = { field: string; label: string; before: string; after: string };
+export type AuditChangeLine = { field: string; label: AuditLabel; before: string; after: string };
+
+/** One thing a bulk action touched, worded. */
+export type AuditAffectedLine = { key: string; label: AuditLabel };
 
 /** What a line is worded from, besides the change itself. */
 type Reading = {
   i18n: I18nService;
-  entry: Pick<AuditEntry, 'action' | 'targetType' | 'changes' | 'serviceNames'>;
+  entry: Pick<AuditEntry, 'action' | 'targetType' | 'changes' | 'serviceNames' | 'appointments'>;
   /** The clock its moments are dated on: the venue's on a card, the platform's in the Журнал дій. */
   timeZone: string;
 };
@@ -39,11 +45,28 @@ export function auditChangeLinesOf(
   timeZone: string,
 ): AuditChangeLine[] {
   const reading: Reading = { i18n, entry, timeZone };
-  return shownChanges(entry.changes).map((change) => ({
+  const appointmentLabel = appointmentLabelsOf(reading);
+  return startBeforeEnd(shownChanges(entry.changes)).map((change) => ({
     field: change.field,
-    label: fieldLabel(reading, change.field),
+    label: changeLabel(reading, change.field, appointmentLabel),
     before: valueText(reading, change, 'before'),
     after: valueText(reading, change, 'after'),
+  }));
+}
+
+/** What a bulk action touched, a Запис called as in the changes of the same entry. */
+export function auditAffectedLinesOf(
+  i18n: I18nService,
+  entry: Reading['entry'] & Pick<AuditEntry, 'affected'>,
+  timeZone: string,
+): AuditAffectedLine[] {
+  const appointmentLabel = appointmentLabelsOf({ i18n, entry, timeZone });
+  return (entry.affected ?? []).map(({ type, id }) => ({
+    key: `${type}:${id}`,
+    label:
+      type === 'appointment'
+        ? appointmentLabel(id)
+        : [{ text: `${worded(i18n, 'audit.targetType', type)} ${id}` }],
   }));
 }
 
@@ -71,6 +94,98 @@ function shownChanges(changes: readonly AuditFieldChange[]): AuditFieldChange[] 
   });
 }
 
+/** The start of a moved Запис above its end: they come sorted by the name of the field. */
+function startBeforeEnd(changes: AuditFieldChange[]): AuditFieldChange[] {
+  const ordered = changes.flatMap((change) => {
+    const [, appointmentId, part] = APPOINTMENT_FIELD.exec(change.field) ?? [];
+    const start = part === 'endTime' && startChangeOf(changes, appointmentId);
+    return start ? [start, change] : [change];
+  });
+  // A start put above its end comes again in its own place.
+  return [...new Set(ordered)];
+}
+
+/** The change that moved the start of a Запис; `undefined` in an entry that did not move it. */
+const startChangeOf = (
+  changes: readonly AuditFieldChange[],
+  appointmentId: string,
+): AuditFieldChange | undefined =>
+  changes.find(({ field }) => field === `appointments.${appointmentId}.startTime`);
+
+/** What a change is of; a Запис is told by `appointmentLabel`, everything else by its field alone. */
+function changeLabel(
+  reading: Reading,
+  field: string,
+  appointmentLabel: (appointmentId: string) => AuditLabel,
+): AuditLabel {
+  // `appointments.<appointmentId>.<field>` — a Запис one of the panel's actions moved.
+  const appointment = APPOINTMENT_FIELD.exec(field);
+  if (!appointment) {
+    return [{ text: fieldLabel(reading, field) }];
+  }
+  const [, appointmentId, part] = appointment;
+  return [
+    ...appointmentLabel(appointmentId),
+    { text: ` · ${worded(reading.i18n, 'appointments.field', part)}` },
+  ];
+}
+
+/**
+ * What each Запис of an entry is called: by its day, hour and Клієнт, or by its id where nothing
+ * names it. A масове скасування writes one line per Запис and they must not read alike, so those the
+ * name does not tell apart have the id as well.
+ */
+function appointmentLabelsOf(reading: Reading): (appointmentId: string) => AuditLabel {
+  const kind = reading.i18n.t('appointments.auditField');
+  const named = Object.entries(reading.entry.appointments ?? {}).flatMap(([id, appointment]) => {
+    const label = appointmentName(reading, id, appointment);
+    return label ? [{ id, label, text: label.map(({ text }) => text).join('') }] : [];
+  });
+  const readAlike = new Map<string, number>();
+  for (const { text } of named) {
+    readAlike.set(text, (readAlike.get(text) ?? 0) + 1);
+  }
+  const labels = new Map(
+    named.map(({ id, label, text }) => [
+      id,
+      readAlike.get(text) === 1 ? label : [...label, { text: ` · ${id}` }],
+    ]),
+  );
+  return (id) => labels.get(id) ?? [{ text: `${kind} ${id}` }];
+}
+
+/**
+ * «Запис 31 груд. 2026 р., 13:00, Роман Пʼятко», and in an entry of a Салон its Майстер, who may be
+ * all that differs in two Записи of one hour; `null` without an hour. The names are the Запис's own,
+ * as its lists have them, and only a registered Клієнт has a card to lead to.
+ */
+function appointmentName(
+  { i18n, entry, timeZone }: Reading,
+  appointmentId: string,
+  { startTime, timezone: ownZone, clientId, clientName, masterName }: AuditAppointment,
+): AuditLabel | null {
+  // The Запис may have been moved again since: an entry that moved it tells the hour it moved it to.
+  const movedTo = startChangeOf(entry.changes, appointmentId)?.after;
+  const start = typeof movedTo === 'string' ? movedTo : startTime;
+  if (Number.isNaN(Date.parse(start))) {
+    return null;
+  }
+  // On the Запис's own clock. The moments beside it are on the screen's, so where the two read
+  // differently the label says whose hour it is.
+  const own = formatVenueDateTime(start, i18n.locale(), ownZone);
+  const onScreen = formatVenueDateTime(start, i18n.locale(), timeZone);
+  const when = own === onScreen ? own : `${own} (${ownZone})`;
+  const client = shownName(clientName);
+  const hasCard = clientId && shownName(clientName, '');
+  return [
+    { text: `${i18n.t('appointments.auditField')} ${when}, ` },
+    hasCard ? { text: client, link: ['/clients', clientId] } : { text: client },
+    ...(entry.targetType === 'salon'
+      ? [{ text: ` · ${i18n.t('appointments.details.master')}: ${shownName(masterName)}` }]
+      : []),
+  ];
+}
+
 /** A field is named as its card's own tab names it; anything else keeps its raw path. */
 function fieldLabel({ i18n, entry }: Reading, field: string): string {
   const day = HOURS_FIELD.exec(field);
@@ -84,19 +199,8 @@ function fieldLabel({ i18n, entry }: Reading, field: string): string {
       ...(part ? [i18n.optional(`salon.field.hours.${part}`) ?? part] : []),
     ].join(' · ');
   }
-  // `appointments.<appointmentId>.<field>` — a Запис one of the panel's actions moved. The id
-  // stays in the label: a масове скасування writes one row per Запис, and without it they would be
-  // a column of identical lines.
-  const appointment = APPOINTMENT_FIELD.exec(field);
-  if (appointment) {
-    const [, appointmentId, part] = appointment;
-    return [
-      `${i18n.t('appointments.auditField')} ${appointmentId}`,
-      i18n.optional(`appointments.field.${part}`) ?? part,
-    ].join(' · ');
-  }
   // `reviews.<reviewId>.<field>` — a відгук the panel hid or returned. The id stays in the
-  // label for the same reason the Запис's does: it is the only thing that tells two rows apart.
+  // label: it is the only thing that tells two rows apart.
   const review = REVIEW_FIELD.exec(field);
   if (review) {
     const [, reviewId, part] = review;

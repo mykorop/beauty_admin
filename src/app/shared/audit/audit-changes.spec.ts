@@ -1,22 +1,23 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import type { AuditEntry, AuditFieldChange } from '../../core/api/audit.client';
+import type { AuditAppointment, AuditEntry, AuditFieldChange } from '../../core/api/audit.client';
 import { I18nService, LANGUAGE_STORAGE_KEY } from '../../i18n/i18n.service';
 import { PLATFORM_TIME_ZONE } from '../platform-clock';
-import { auditChangeLinesOf } from './audit-changes';
+import { auditAffectedLinesOf, auditChangeLinesOf, type AuditLabel } from './audit-changes';
 
 describe('auditChangeLinesOf', () => {
   let i18n: I18nService;
 
-  type Entry = Pick<AuditEntry, 'action' | 'targetType' | 'serviceNames'>;
+  type Entry = Pick<AuditEntry, 'action' | 'targetType' | 'serviceNames' | 'appointments'>;
   const CLIENT_BLOCK: Entry = { action: 'client.block', targetType: 'client' };
   const SALON_UPDATE: Entry = { action: 'salon.profile.update', targetType: 'salon' };
   const ROSTER_UPDATE: Entry = { action: 'salon.master.update', targetType: 'master' };
 
+  const textOf = (label: AuditLabel) => label.map(({ text }) => text).join('');
   /** The lines as «label | before | after». */
   const read = (entry: Entry, changes: AuditFieldChange[], timeZone = PLATFORM_TIME_ZONE) =>
     auditChangeLinesOf(i18n, { ...entry, changes }, timeZone).map(
-      ({ label, before, after }) => `${label} | ${before} | ${after}`,
+      ({ label, before, after }) => `${textOf(label)} | ${before} | ${after}`,
     );
   /** One field that was not there, with its new value. */
   const added = (entry: Entry, field: string, after: unknown, timeZone?: string) =>
@@ -56,8 +57,8 @@ describe('auditChangeLinesOf', () => {
           },
         ]),
       ).toEqual([
-        'Запис a1 · Кінець | 31 груд. 2026 р., 13:45 | 2 січ. 2027 р., 11:45',
         'Запис a1 · Початок | 31 груд. 2026 р., 13:00 | 2 січ. 2027 р., 11:00',
+        'Запис a1 · Кінець | 31 груд. 2026 р., 13:45 | 2 січ. 2027 р., 11:45',
       ]);
       expect(
         read({ action: 'review.unhide', targetType: 'master' }, [
@@ -337,6 +338,197 @@ describe('auditChangeLinesOf', () => {
 
     it('is not told where the answer has no names at all, as an older backend’s', () => {
       expect(read(UPDATE, [PRICE])).toEqual(['Послуга · Ціна | 200\u00a0MDL | 220\u00a0MDL']);
+    });
+  });
+
+  describe('which Запис was changed', () => {
+    const appointment = (overrides: Partial<AuditAppointment> = {}): AuditAppointment => ({
+      startTime: '2026-12-31T11:00:00.000Z',
+      timezone: 'Europe/Chisinau',
+      clientId: 'c1',
+      clientName: 'Роман Пʼятко',
+      masterName: 'Ion Popa',
+      ...overrides,
+    });
+    const cancelled = (id: string): AuditFieldChange => ({
+      field: `appointments.${id}.status`,
+      before: 'BOOKED',
+      after: 'CANCELLED',
+    });
+    const CANCEL: Entry = { action: 'appointment.cancel', targetType: 'salon' };
+    const BULK: Entry = { action: 'appointment.bulk-cancel', targetType: 'master' };
+    /** What the lines of the Записи `appointments` call them, all of them cancelled. */
+    const labels = (
+      entry: Entry,
+      appointments: Record<string, AuditAppointment>,
+      timeZone = PLATFORM_TIME_ZONE,
+    ) =>
+      auditChangeLinesOf(
+        i18n,
+        { ...entry, appointments, changes: Object.keys(appointments).map(cancelled) },
+        timeZone,
+      ).map(({ label }) => label);
+
+    for (const [language, line] of [
+      [
+        'uk',
+        'Запис 31 груд. 2026 р., 13:00, Роман Пʼятко · Майстер: Ion Popa · Статус | Заброньовано | Скасовано',
+      ],
+      [
+        'ru',
+        'Запись 31 дек. 2026 г., 13:00, Роман Пʼятко · Мастер: Ion Popa · Статус | Забронировано | Отменено',
+      ],
+      [
+        'ro',
+        'Programare 31 dec. 2026, 13:00, Роман Пʼятко · Maestru: Ion Popa · Status | Rezervată | Anulată',
+      ],
+    ]) {
+      it(`is said by its day, hour, Клієнт and Майстер in ${language}`, () => {
+        i18n.setLanguage(language);
+
+        expect(read({ ...CANCEL, appointments: { a1: appointment() } }, [cancelled('a1')])).toEqual(
+          [line],
+        );
+      });
+    }
+
+    it('does not name the Майстер where the entry is about him', () => {
+      expect(
+        labels({ ...CANCEL, targetType: 'master' }, { a1: appointment() }).map(textOf),
+      ).toEqual(['Запис 31 груд. 2026 р., 13:00, Роман Пʼятко · Статус']);
+    });
+
+    it('leads to the card of the Клієнт by his name alone', () => {
+      const [label] = labels(CANCEL, { a1: appointment({ clientName: ' Ana ' }) });
+
+      expect(label.filter(({ link }) => link)).toEqual([{ text: 'Ana', link: ['/clients', 'c1'] }]);
+    });
+
+    it('leads nowhere from a Запис without a registered Клієнт, or from a blank name', () => {
+      for (const [client, name] of [
+        [{ clientId: null, clientName: 'Walk-in' }, 'Walk-in'],
+        [{ clientName: '  ' }, '—'],
+      ] as const) {
+        const [label] = labels(CANCEL, { a1: appointment(client) });
+
+        expect(textOf(label)).toContain(`13:00, ${name} · Майстер`);
+        expect(label.some(({ link }) => link)).toBeFalse();
+      }
+    });
+
+    it('is said by the hour this entry moved it to, the start before the end', () => {
+      expect(
+        read(
+          {
+            action: 'appointment.reschedule',
+            targetType: 'master',
+            // Moved once more since.
+            appointments: { a1: appointment({ startTime: '2027-01-05T15:00:00.000Z' }) },
+          },
+          [
+            {
+              field: 'appointments.a1.endTime',
+              before: '2026-12-31T11:45:00.000Z',
+              after: '2027-01-02T09:45:00.000Z',
+            },
+            {
+              field: 'appointments.a1.startTime',
+              before: '2026-12-31T11:00:00.000Z',
+              after: '2027-01-02T09:00:00.000Z',
+            },
+          ],
+        ),
+      ).toEqual([
+        'Запис 2 січ. 2027 р., 11:00, Роман Пʼятко · Початок | 31 груд. 2026 р., 13:00 | 2 січ. 2027 р., 11:00',
+        'Запис 2 січ. 2027 р., 11:00, Роман Пʼятко · Кінець | 31 груд. 2026 р., 13:45 | 2 січ. 2027 р., 11:45',
+      ]);
+    });
+
+    it('is on the Запис’s own clock, named where the screen’s reads otherwise', () => {
+      const inLondon = { a1: appointment({ timezone: 'Europe/London' }) };
+
+      expect(labels(BULK, inLondon).map(textOf)).toEqual([
+        'Запис 31 груд. 2026 р., 11:00 (Europe/London), Роман Пʼятко · Статус',
+      ]);
+      expect(labels(BULK, inLondon, 'Europe/London').map(textOf)).toEqual([
+        'Запис 31 груд. 2026 р., 11:00, Роман Пʼятко · Статус',
+      ]);
+      // A move too: the label on the Запис's clock, the two moments on the screen's.
+      expect(
+        read({ ...BULK, action: 'appointment.reschedule', appointments: inLondon }, [
+          {
+            field: 'appointments.a1.startTime',
+            before: '2026-12-31T11:00:00.000Z',
+            after: '2027-01-02T09:00:00.000Z',
+          },
+        ]),
+      ).toEqual([
+        'Запис 2 січ. 2027 р., 09:00 (Europe/London), Роман Пʼятко · Початок | 31 груд. 2026 р., 13:00 | 2 січ. 2027 р., 11:00',
+      ]);
+      // Another zone with the same hour.
+      expect(
+        labels(BULK, { a1: appointment({ timezone: 'Europe/Bucharest' }) }).map(textOf),
+      ).toEqual(['Запис 31 груд. 2026 р., 13:00, Роман Пʼятко · Статус']);
+    });
+
+    it('is told by its id where nothing names it, as in an older backend’s answer', () => {
+      const answers: Entry['appointments'][] = [
+        undefined,
+        {},
+        { a2: appointment() },
+        { a1: appointment({ startTime: '' }) },
+      ];
+      for (const appointments of answers) {
+        expect(read({ ...CANCEL, appointments }, [cancelled('a1')]))
+          .withContext(JSON.stringify(appointments))
+          .toEqual(['Запис a1 · Статус | Заброньовано | Скасовано']);
+      }
+    });
+
+    it('is told by its id too where two of one entry would read the same', () => {
+      const same = {
+        a1: appointment(),
+        a2: appointment({ masterName: 'Nina Lupu', clientId: 'c2' }),
+      };
+
+      expect(labels(BULK, { ...same, a3: appointment({ clientName: 'Ana' }) }).map(textOf)).toEqual(
+        [
+          'Запис 31 груд. 2026 р., 13:00, Роман Пʼятко · a1 · Статус',
+          'Запис 31 груд. 2026 р., 13:00, Роман Пʼятко · a2 · Статус',
+          'Запис 31 груд. 2026 р., 13:00, Ana · Статус',
+        ],
+      );
+      // In a Салон the Майстер tells them apart.
+      expect(labels(CANCEL, same).map(textOf)).toEqual([
+        'Запис 31 груд. 2026 р., 13:00, Роман Пʼятко · Майстер: Ion Popa · Статус',
+        'Запис 31 груд. 2026 р., 13:00, Роман Пʼятко · Майстер: Nina Lupu · Статус',
+      ]);
+    });
+
+    it('is said the same way in the list of what a масове скасування touched', () => {
+      const lines = auditAffectedLinesOf(
+        i18n,
+        {
+          ...BULK,
+          appointments: { a1: appointment() },
+          changes: [cancelled('a1'), cancelled('a2')],
+          affected: [
+            { type: 'appointment', id: 'a1' },
+            { type: 'appointment', id: 'a2' },
+            { type: 'client', id: 'c1' },
+            { type: 'invoice', id: 'i1' },
+          ],
+        },
+        PLATFORM_TIME_ZONE,
+      );
+
+      expect(lines.map(({ label }) => textOf(label))).toEqual([
+        'Запис 31 груд. 2026 р., 13:00, Роман Пʼятко',
+        'Запис a2',
+        'Клієнт c1',
+        'invoice i1',
+      ]);
+      expect(lines[0].label.some(({ link }) => link)).toBeTrue();
     });
   });
 

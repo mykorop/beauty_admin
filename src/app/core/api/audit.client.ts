@@ -69,6 +69,18 @@ export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 /** One changed field of a Журнал дій entry; an absent value is `null` on either side. */
 export type AuditFieldChange = { field: string; before: unknown; after: unknown };
 
+/** A Запис an entry is about, as it reads now, whatever the entry did to it. */
+export type AuditAppointment = {
+  /** An instant, dated on the Запис's own `timezone`; '' where the Запис has none. */
+  startTime: string;
+  timezone: string;
+  /** Whose card to open; `null` for a Запис without a registered Клієнт. */
+  clientId: string | null;
+  /** The two names as the lists of Записи answer them; '' where the Запис has none. */
+  clientName: string;
+  masterName: string;
+};
+
 export type AuditEntry = {
   auditId: string;
   adminId: string;
@@ -99,6 +111,12 @@ export type AuditEntry = {
    * key; absent from an entry that changed none, and from a backend older than this field.
    */
   serviceNames?: Record<string, string>;
+  /**
+   * The Записи of the `appointments.<appointmentId>…` changes, by id. One that is gone, could not be
+   * read or lies past the backend's bound of a page has no key; absent from an entry about none, and
+   * from a backend older than this field.
+   */
+  appointments?: Record<string, AuditAppointment>;
   reason: string | null;
   /** What a bulk action touched; empty for every other action, absent from a backend older than this field. */
   affected?: { type: string; id: string }[];
