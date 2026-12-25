@@ -1,5 +1,7 @@
+import type { Locator } from '@playwright/test';
 import { apiError, apiOk } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { choose, heightOf, openSelect, optionNames, optionsOf, searchOf } from './fixtures/select';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 const COPIES_PATH = '/admin/salons/s1/masters/m2/services';
@@ -95,6 +97,24 @@ const BEARD = catalogService({
   price: 250,
   masterCopyCount: 0,
 });
+/** What a screen reader calls it in the list a new Копія is chosen from. */
+const BEARD_OPTION = 'Beard trim · Барберинг · 20 хв · 250 MDL';
+
+const STEP = { timeout: 2_000 };
+const ALL = { timeout: 30_000 };
+
+/**
+ * These options and no others, in this order, whichever spaces they are written with; opened again
+ * when the list closed meanwhile.
+ */
+const expectOffered = (select: Locator, names: string[], typed = ''): Promise<void> =>
+  expect(async () => {
+    await openSelect(select);
+    await searchOf(select).fill(typed, STEP);
+    await expect
+      .poll(async () => (await optionNames(select)).map((name) => name.replace(/\s/g, ' ')), STEP)
+      .toEqual(names);
+  }).toPass(ALL);
 
 const base = (
   copies: unknown[],
@@ -232,9 +252,9 @@ test.describe('salon master service copies', () => {
     await expect(page.getByTestId('copy-save')).toBeDisabled();
 
     // Only what the master does not hold yet is on offer.
-    await page.getByTestId('copy-service').click();
-    await expect(page.getByRole('option')).toHaveText(['Beard trim']);
-    await page.getByRole('option', { name: 'Beard trim' }).click();
+    const service = page.getByTestId('copy-service');
+    await expectOffered(service, [BEARD_OPTION]);
+    await choose(service, BEARD_OPTION, undefined, 'Beard trim');
 
     await expect(page.getByTestId('copy-price')).toHaveValue('250');
     await expect(page.getByTestId('copy-duration')).toHaveValue('20');
@@ -252,6 +272,106 @@ test.describe('salon master service copies', () => {
     await expect(page.getByTestId('copy-new')).toBeDisabled();
     await expect(page.getByTestId('copy-new-none')).toBeVisible();
   });
+
+  test('tells two services of one name apart when a Копія is added', async ({
+    page,
+    mockBackend,
+  }) => {
+    const namesake = (serviceId: string, overrides: Record<string, unknown>) =>
+      catalogService({
+        serviceId,
+        name: 'QA Укладка',
+        durationMinutes: 45,
+        price: 250,
+        ...overrides,
+      });
+    const mock = await mockBackend(ADMIN, {
+      ...base(
+        [],
+        [
+          namesake('svc-off', { category: 'makeup', isActive: false }),
+          namesake('svc-styling', { category: 'styling' }),
+          BEARD,
+          namesake('svc-haircut', { category: 'haircut', price: 1250, priceUnit: 'PER_HOUR' }),
+        ],
+      ),
+      [`POST ${COPIES_PATH}`]: {
+        status: 201,
+        body: apiOk(copy({ serviceId: 'svc-haircut' })).body,
+      },
+    });
+    await signIn(page, ADMIN, TAB);
+    await page.getByTestId('copy-new').click();
+    const service = page.getByTestId('copy-service');
+    const styling = 'QA Укладка · Укладка · 45 хв · 250 MDL';
+    const haircut = 'QA Укладка · Стрижки · 45 хв · 1 250 MDL / год';
+    const off = 'QA Укладка · Деактивована · Макіяж · 45 хв · 250 MDL';
+
+    // Active ones first, then by name; those of one name as the Каталог has them.
+    await expectOffered(service, [BEARD_OPTION, styling, haircut, off]);
+    // Found by the name, and by the Категорія послуги, which no name here says.
+    await expectOffered(service, [styling, haircut, off], 'укладка');
+    await expectOffered(service, [haircut], 'стриж');
+
+    // The field takes the name; which one it is stays a pointer, or a screen reader, away.
+    await choose(service, haircut, 'стриж', 'QA Укладка');
+    await expect(service.getByRole('combobox')).toHaveAccessibleName(haircut);
+    await service.getByRole('combobox').hover();
+    await expect(page.getByRole('tooltip')).toHaveText(haircut);
+    await expect(page.getByTestId('copy-price')).toHaveValue('1250');
+
+    await page.getByTestId('copy-save').click();
+    await expect(page.getByTestId('copy-row')).toHaveCount(1);
+    expect(mock.bodies[`POST ${COPIES_PATH}`]).toEqual([
+      { serviceId: 'svc-haircut', price: 1250, durationMinutes: 45 },
+    ]);
+  });
+
+  for (const width of [390, 1440]) {
+    test(`cuts a long name at ${width} px, never the line under it`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const name =
+        `Комплексний догляд за волоссям ${'із професійною косметикою '.repeat(5)}`.trim();
+      const details = 'Деактивована · Воскова депіляція і шугаринг · 120 хв · 12 500 MDL / год';
+      const long = catalogService({
+        serviceId: 'svc-long',
+        name,
+        category: 'waxing',
+        durationMinutes: 120,
+        price: 12500,
+        priceUnit: 'PER_HOUR',
+        isActive: false,
+      });
+      await mockBackend(ADMIN, base([], [BEARD, long]));
+      await page.setViewportSize({ width, height: 844 });
+      await signIn(page, ADMIN, TAB);
+      await page.getByTestId('copy-new').click();
+      const service = page.getByTestId('copy-service');
+      const height = await heightOf(service);
+
+      const option = (text: string) => optionsOf(service).getByText(text, { exact: true });
+      const isCut = (text: string) =>
+        option(text).evaluate((line) => line.scrollWidth > line.clientWidth, null, STEP);
+      const sizeOf = async (locator: Locator) => (await locator.boundingBox(STEP))!;
+      // Again until the list stands still: it grows while it opens.
+      await expect(async () => {
+        await openSelect(service);
+        expect(await isCut(name)).toBe(true);
+        expect((await sizeOf(option(name))).height).toBe(
+          (await sizeOf(option('Beard trim'))).height,
+        );
+        expect(await isCut(details)).toBe(false);
+        // Nor does the name make the list wider than its field.
+        const list = await sizeOf(service.locator('.p-select-overlay'));
+        expect(list.width).toBeCloseTo((await sizeOf(service)).width, 0);
+      }).toPass(ALL);
+
+      await choose(service, `${name} · ${details}`, undefined, name);
+      expect(await heightOf(service)).toBe(height);
+    });
+  }
 
   test('removes a Копія only after a second click', async ({ page, mockBackend }) => {
     const mock = await mockBackend(ADMIN, {
@@ -401,8 +521,7 @@ test.describe('salon master service copies', () => {
     await signIn(page, ADMIN, TAB);
 
     await page.getByTestId('copy-new').click();
-    await page.getByTestId('copy-service').click();
-    await page.getByRole('option', { name: 'Beard trim' }).click();
+    await choose(page.getByTestId('copy-service'), BEARD_OPTION, undefined, 'Beard trim');
     await page.getByTestId('copy-price').fill('300');
     await page.getByTestId('copy-save').click();
 

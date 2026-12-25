@@ -84,7 +84,7 @@ const ROUTES = {
 const ANA = { typed: 'ana', option: 'Ana Rusu · Chișinău' };
 const CHISINAU = { typed: 'chisinau', option: 'Chișinău' };
 
-for (const { path, select, typed, option, opener } of [
+for (const { path, select, typed, option, shown = option, opener } of [
   { path: '/appointments', select: 'appointments-scope-salon', ...ANA },
   { path: '/appointments', select: 'appointments-scope-master', ...ANA },
   { path: '/appointments', select: 'appointments-scope-client', ...ANA },
@@ -109,10 +109,18 @@ for (const { path, select, typed, option, opener } of [
     path: '/salons/s1/masters/m1/services',
     select: 'copy-service',
     typed: 'beard',
-    option: 'Beard trim',
+    option: 'Beard trim · Стрижки · 30 хв · 500 MDL',
+    shown: 'Beard trim',
     opener: 'copy-new',
   },
-] as { path: string; select: string; typed: string; option: string; opener?: string }[]) {
+] as {
+  path: string;
+  select: string;
+  typed: string;
+  option: string;
+  shown?: string;
+  opener?: string;
+}[]) {
   test(`${select} of ${path} starts each search empty`, async ({ page, mockBackend }) => {
     await mockBackend(ADMIN, ROUTES);
     await signIn(page, ADMIN, path);
@@ -124,7 +132,7 @@ for (const { path, select, typed, option, opener } of [
     const all = await optionsOf(field).count();
     await page.keyboard.press('Escape');
 
-    await choose(field, option, typed);
+    await choose(field, option, typed, shown);
 
     for (const leave of [
       () => page.keyboard.press('Escape'),
@@ -139,7 +147,7 @@ for (const { path, select, typed, option, opener } of [
         await leave();
         await expect(page.getByRole('listbox')).toBeHidden({ timeout: 1_000 });
       }).toPass({ timeout: 30_000 });
-      await expect(field.getByRole('combobox')).toHaveText(option);
+      await expect(field.getByRole('combobox')).toHaveText(shown);
     }
     await openSelect(field);
     await expect(searchOf(field)).toHaveValue('');

@@ -23,15 +23,23 @@ export async function openSelect(select: Locator): Promise<void> {
   }).toPass(ALL);
 }
 
-/** Chooses the option of exactly this name, found by `typed` where the list has a search. */
-export async function choose(select: Locator, name: string, typed?: string): Promise<void> {
+/**
+ * Chooses the option of exactly this name, found by `typed` where the list has a search. `shown` is
+ * what the closed field then says, when that is not the whole name of the option.
+ */
+export async function choose(
+  select: Locator,
+  name: string,
+  typed?: string,
+  shown = name,
+): Promise<void> {
   await expect(async () => {
     await openSelect(select);
     if (typed !== undefined) {
       await searchOf(select).fill(typed, STEP);
     }
     await select.getByRole('option', { name, exact: true }).click(STEP);
-    await expect(select.getByRole('combobox')).toHaveText(name, STEP);
+    await expect(select.getByRole('combobox')).toHaveText(shown, STEP);
   }).toPass(ALL);
   await expect(select.getByRole('listbox')).toBeHidden();
 }

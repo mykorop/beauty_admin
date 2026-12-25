@@ -473,10 +473,10 @@ body {
     height: 48px;
     padding-block: 0;
   }
-  .profile-picker-details {
+  .option-details {
     color: var(--bm-muted);
   }
-  .p-select-option-selected .profile-picker-details {
+  .p-select-option-selected .option-details {
     color: inherit;
   }
   .p-toast {

@@ -40,7 +40,7 @@ import { type PickableProfile, profileOptions, withChosen } from './profile-opti
         <span class="flex w-full min-w-0 flex-col">
           <span class="truncate text-sm">{{ option.title }}</span>
           @if (option.details) {
-            <span class="profile-picker-details truncate text-xs">{{ option.details }}</span>
+            <span class="option-details truncate text-xs">{{ option.details }}</span>
           }
         </span>
       </ng-template>

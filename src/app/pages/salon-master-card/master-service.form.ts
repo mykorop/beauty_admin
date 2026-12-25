@@ -29,8 +29,10 @@ import {
 import type { SalonService } from '../../core/api/salon-services.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { chosenLabel } from '../../shared/chosen-label';
 import { concurrentEdit } from '../../shared/concurrent-edit';
 import { SAVED_TOAST } from '../../shared/done-toast';
+import { serviceOptions } from './master-service-options';
 import {
   buildMasterServicePatch,
   EMPTY_MASTER_SERVICE_FORM_VALUE,
@@ -79,18 +81,33 @@ const numberValidators = (min: number, max: number): ValidatorFn[] => [
       @if (current(); as copy) {
         <p class="pt-2 font-medium" data-testid="copy-service-name">{{ copy.name || '—' }}</p>
       } @else {
+        <!-- PrimeNG never makes the list narrower than the field, so «w-0» makes it exactly as wide. -->
         <p-select
           inputId="copy-service"
           data-testid="copy-service"
           formControlName="serviceId"
+          panelStyleClass="w-0"
           optionLabel="label"
           optionValue="value"
+          filterBy="name,category"
+          tooltipPosition="top"
           [filter]="true"
           [resetFilterOnHide]="true"
           [options]="serviceOptions()"
           [placeholder]="'copies.field.servicePlaceholder' | t"
+          [tooltip]="chosenLabel()"
           (onChange)="startFromCatalog($event.value)"
-        />
+        >
+          <ng-template #selectedItem let-option>
+            <span class="block truncate">{{ option.name }}</span>
+          </ng-template>
+          <ng-template #item let-option>
+            <span class="flex w-full min-w-0 flex-col">
+              <span class="truncate">{{ option.name }}</span>
+              <span class="option-details text-xs">{{ option.details }}</span>
+            </span>
+          </ng-template>
+        </p-select>
       }
 
       <label class="pt-2 text-muted" for="copy-duration">{{
@@ -243,14 +260,7 @@ export class MasterServiceForm implements OnInit {
     isActive: new FormControl(true, { nonNullable: true }),
   });
 
-  protected readonly serviceOptions = computed(() =>
-    this.available().map((service) => ({
-      value: service.serviceId,
-      label: service.isActive
-        ? service.name
-        : `${service.name} · ${this.i18n.t('services.active.no')}`,
-    })),
-  );
+  protected readonly serviceOptions = computed(() => serviceOptions(this.available(), this.i18n));
 
   private readonly value = toSignal(this.form.valueChanges, {
     initialValue: this.form.getRawValue(),
@@ -261,6 +271,9 @@ export class MasterServiceForm implements OnInit {
     const serviceId = this.value().serviceId;
     return this.available().find((service) => service.serviceId === serviceId) ?? null;
   });
+  protected readonly chosenLabel = computed(() =>
+    chosenLabel(this.serviceOptions(), this.value().serviceId ?? null),
+  );
   protected readonly catalogValues = computed(
     () => (this.current() ? this.current()?.catalog : this.chosen()) ?? null,
   );
