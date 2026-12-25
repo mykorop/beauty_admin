@@ -1,13 +1,18 @@
 import { apiError, apiOk, holdResponse, type MockResponse } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { MARIA_ROUTES } from './fixtures/client';
+import { scrollOf } from './fixtures/scroll';
 
 /**
- * Every стрічка of the panel — «Історія» of a card, «Інвайти» of a Салон, the Журнал дій, Відгуки
- * and Записи of a Клієнт — is read the same way: a page, then «Ще» for the next one. What is read
- * stays read; a refused page is a toast and «Ще» again; a press while a page is on its way asks for
- * nothing more; new filters start the list over and a page of the old list never lands in the new.
+ * Every стрічка of the panel — «Історія» of a card, «Інвайти» of a Салон, the Журнал дій, the
+ * Журнал активності, Відгуки and Записи of a Клієнт — is read the same way: a page, then «Ще» for
+ * the next one. What is read stays read; a refused page is a toast and «Ще» again; a press while a
+ * page is on its way asks for nothing more; new filters start the list over and a page of the old
+ * list never lands in the new.
  *
- * Each case sits on the feed where it was once broken, or where it is easiest to see.
+ * «Ще» pressed from the keyboard hands the focus to the first row it brought: that is tried on every
+ * list, for each has a button of its own. Any other case sits on the feed where it was once broken,
+ * or where it is easiest to see.
  */
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
@@ -74,6 +79,64 @@ const invite = (overrides: Record<string, unknown> = {}) => ({
   createdAt: '2026-09-01T10:00:00.000Z',
   expiresAt: '2026-09-08T10:00:00.000Z',
   ...overrides,
+});
+
+const activityEntry = (number: number) => ({
+  activityId: `act-${number}`,
+  createdAt: '2026-09-21T10:00:00.000Z',
+  stage: 'dev',
+  service: 'client-api',
+  route: 'PATCH /client/appointments/{appointmentId}/cancel',
+  pathParams: { appointmentId: 'appt-1' },
+  actor: { id: 'client-sub-1', role: 'client', name: null },
+  claimedActorId: null,
+  salonId: null,
+  masterId: null,
+  place: null,
+  outcome: 'ok',
+  status: 200,
+  error: null,
+  durationMs: 87,
+  requestBody: null,
+  requestBodyTruncated: false,
+  client: null,
+  requestId: `req-${number}`,
+  traceId: null,
+  sentryEventId: null,
+  effects: [],
+});
+
+const review = (number: number) => ({
+  reviewId: `r${number}`,
+  appointmentId: `appt-${number}`,
+  clientId: 'c1',
+  clientName: 'Maria Rusu',
+  masterId: 'm1',
+  salonId: 's1',
+  masterRating: 4,
+  salonRating: 5,
+  comment: 'Rude and late',
+  createdAt: '2026-09-21T10:00:00.000Z',
+  hiddenAt: null,
+  hiddenReason: null,
+});
+
+const appointment = (number: number) => ({
+  appointmentId: `appt-${number}`,
+  startTime: '2026-09-21T10:00:00.000Z',
+  endTime: '2026-09-21T11:00:00.000Z',
+  status: 'COMPLETED',
+  clientId: 'c1',
+  clientName: 'Maria Rusu',
+  masterId: 'm1',
+  masterName: 'Ion Popa',
+  salonId: 's1',
+  venueName: 'Beauty Lab',
+  timezone: 'Europe/Chisinau',
+  serviceNames: ['Tuns'],
+  totalPrice: 250,
+  currency: 'MDL',
+  isManual: false,
 });
 
 const pageOf = (items: unknown[], nextCursor: string | null = null): MockResponse =>
@@ -182,6 +245,167 @@ test.describe('«Ще» while a page is on its way', () => {
     await expect(page.getByTestId('history-entry')).toHaveCount(2);
     await expect(page.getByTestId('history-more')).toHaveCount(0);
     expect(cursors).toEqual([null, 'next-1']);
+  });
+});
+
+test.describe('the keyboard after «Ще»', () => {
+  /** What each kind of list shows; the rest of a row is made from its number. */
+  const LISTS = [
+    {
+      name: 'the Журнал дій',
+      address: '/audit-log',
+      read: AUDIT,
+      item: (number: number) => auditEntry({ auditId: `a${number}` }),
+      row: 'audit-row',
+      more: 'audit-more',
+    },
+    {
+      name: 'the Журнал активності',
+      address: '/activity-log',
+      read: 'GET /admin/activity',
+      item: activityEntry,
+      row: 'activity-row',
+      more: 'activity-more',
+    },
+    {
+      name: 'the «Історія» of a card',
+      address: '/salons/s1/history',
+      read: AUDIT,
+      item: (number: number) => auditEntry({ auditId: `a${number}` }),
+      row: 'history-entry',
+      more: 'history-more',
+    },
+    {
+      name: 'the «Відгуки» of a card',
+      address: '/salons/s1/reviews',
+      read: 'GET /admin/reviews',
+      item: review,
+      row: 'review-row',
+      more: 'reviews-more',
+    },
+    {
+      name: 'the «Записи» of a Клієнт',
+      address: '/clients/c1/appointments',
+      read: 'GET /admin/clients/c1/appointments',
+      item: appointment,
+      row: 'appointment-row',
+      more: 'appointments-more',
+    },
+    {
+      name: 'the «Інвайти» of a Салон',
+      address: '/salons/s1/invites',
+      read: INVITES,
+      item: (number: number) => invite({ inviteId: `i${number}` }),
+      row: 'invite-row',
+      more: 'invites-more',
+    },
+  ];
+
+  /** Whether the focus is on something in the row, or on something that comes after it. */
+  const isFocusFurther = (row: Element): boolean =>
+    Boolean(
+      row.compareDocumentPosition(document.activeElement!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+
+  for (const { name, address, read, item, row, more: button } of LISTS) {
+    test(`goes on from the first row that came, on the last page too: ${name}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const thirty = (from: number) => Array.from({ length: 30 }, (_, index) => item(from + index));
+      await mockBackend(ADMIN, {
+        ...MARIA_ROUTES,
+        'GET /admin/me': ME,
+        'GET /admin/salons/s1': apiOk(salon()),
+        [read]: (url) => {
+          const from = Number(url.searchParams.get('cursor') ?? 0);
+          return pageOf(thirty(from), from < 60 ? String(from + 30) : null);
+        },
+      });
+      await signIn(page, ADMIN, address);
+      const rows = page.getByTestId(row);
+      const more = page.getByTestId(button);
+
+      for (const shown of [30, 60]) {
+        await expect(rows).toHaveCount(shown);
+        await more.focus();
+        const place = await scrollOf(page);
+        expect(place).toBeGreaterThan(0);
+        await page.keyboard.press('Enter');
+
+        const added = rows.nth(shown);
+        await expect(added).toBeFocused();
+        await expect(rows).toHaveCount(shown + 30);
+        await expect(more).toHaveCount(shown === 30 ? 1 : 0);
+        await expect(added).toBeInViewport();
+        await expect(added).toHaveCSS('outline-style', 'solid');
+        // The frame of a table cuts what is drawn around a row; the cards of «Історія» have none.
+        await expect(added).toHaveCSS('outline-offset', row === 'history-entry' ? '3px' : '-3px');
+        expect(await scrollOf(page)).toBe(place);
+
+        // After the last row of some lists nothing is left on the page for Tab.
+        if (shown === 30) {
+          await page.keyboard.press('Tab');
+          expect(await added.evaluate(isFocusFurther)).toBe(true);
+        }
+      }
+    });
+  }
+
+  test('stays on the button when no rows came, and on the last row when the button went too', async ({
+    page,
+    mockBackend,
+  }) => {
+    const refused = holdResponse(REFUSED);
+    const empty = holdResponse(pageOf([], 'next-2'));
+    const emptyLast = holdResponse(pageOf([]));
+    const left = [refused, empty, emptyLast];
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      [AUDIT]: (url) =>
+        url.searchParams.has('cursor')
+          ? left.shift()!.respond()
+          : pageOf([auditEntry(), auditEntry({ auditId: 'a2' })], 'next-1'),
+    });
+    await signIn(page, ADMIN, '/audit-log');
+    const more = page.getByTestId('audit-more');
+    const spinner = more.locator('.p-button-loading-icon');
+    await more.focus();
+
+    for (const answer of [refused, empty]) {
+      await page.keyboard.press('Enter');
+      await expect(spinner).toBeVisible();
+      await answer.release();
+      await expect(spinner).toHaveCount(0);
+      await expect(more).toBeFocused();
+    }
+
+    await page.keyboard.press('Enter');
+    await emptyLast.release();
+    await expect(more).toHaveCount(0);
+    await expect(page.getByTestId('audit-row').nth(1)).toBeFocused();
+  });
+
+  test('stays where it has gone while the page was on its way', async ({ page, mockBackend }) => {
+    const older = holdResponse(pageOf([auditEntry({ auditId: 'a2' })]));
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      [AUDIT]: (url) =>
+        url.searchParams.has('cursor') ? older.respond() : pageOf([auditEntry()], 'next-1'),
+    });
+    await signIn(page, ADMIN, '/audit-log');
+    await page.getByTestId('audit-more').focus();
+    await page.keyboard.press('Enter');
+    await older.requested;
+
+    await page.keyboard.press('Shift+Tab');
+    const target = page.getByTestId('audit-target').first();
+    await expect(target).toBeFocused();
+    await older.release();
+
+    await expect(page.getByTestId('audit-row')).toHaveCount(2);
+    await expect(page.getByTestId('audit-more')).toHaveCount(0);
+    await expect(target).toBeFocused();
   });
 });
 

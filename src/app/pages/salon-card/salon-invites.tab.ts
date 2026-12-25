@@ -10,6 +10,7 @@ import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
 import { announceLoads } from '../../shared/announcer';
 import { feed } from '../../shared/feed';
+import { FocusAddedRow } from '../../shared/focus-added-row';
 import { cardDates, loadedCard } from '../../shared/profile-card/loaded-card';
 import { specializationLabel } from '../../shared/specialization';
 import { SALON_CARD } from './salon-card';
@@ -22,7 +23,7 @@ import { SALON_CARD } from './salon-card';
  */
 @Component({
   selector: 'app-salon-invites-tab',
-  imports: [ButtonDirective, Tag, TranslatePipe],
+  imports: [ButtonDirective, FocusAddedRow, Tag, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (rows(); as rows) {
@@ -43,7 +44,7 @@ import { SALON_CARD } from './salon-card';
               <th class="px-4 py-3 font-normal">{{ 'invites.column.expiresAt' | t }}</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody #list>
             @for (row of rows; track row.invite.inviteId) {
               <tr class="border-b border-divider align-top last:border-0" data-testid="invite-row">
                 <td class="px-4 py-3">{{ row.invite.email }}</td>
@@ -94,6 +95,8 @@ import { SALON_CARD } from './salon-card';
             severity="secondary"
             size="small"
             data-testid="invites-more"
+            [appFocusAddedRow]="list"
+            [feed]="invites"
             [label]="'history.more' | t"
             [loading]="invites.loading()"
             (click)="invites.loadMore()"

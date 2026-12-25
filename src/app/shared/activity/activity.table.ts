@@ -6,6 +6,7 @@ import type { ActivityEntry, ActivityOutcome, ActivityPlace } from '../../core/a
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { announceLoads } from '../announcer';
+import { FocusAddedRow } from '../focus-added-row';
 import { PLATFORM_TIME_ZONE } from '../platform-clock';
 import { formatVenueDateTime } from '../venue-date';
 import { ActivityEntryDetails } from './activity-entry-details';
@@ -29,7 +30,7 @@ const OUTCOME_SEVERITY: Record<ActivityOutcome, 'success' | 'warn' | 'danger'> =
  */
 @Component({
   selector: 'app-activity-table',
-  imports: [ActivityEntryDetails, ButtonDirective, RouterLink, Tag, TranslatePipe],
+  imports: [ActivityEntryDetails, ButtonDirective, FocusAddedRow, RouterLink, Tag, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let log = feed();
@@ -52,7 +53,7 @@ const OUTCOME_SEVERITY: Record<ActivityOutcome, 'success' | 'warn' | 'danger'> =
               <th class="px-3 py-2 font-medium">{{ 'activityLog.column.duration' | t }}</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody #list>
             @for (entry of entries; track entry.activityId) {
               <tr
                 class="cursor-pointer border-t border-divider hover:bg-raised"
@@ -160,6 +161,8 @@ const OUTCOME_SEVERITY: Record<ActivityOutcome, 'success' | 'warn' | 'danger'> =
             severity="secondary"
             size="small"
             data-testid="activity-more"
+            [appFocusAddedRow]="list"
+            [feed]="log"
             [label]="'history.more' | t"
             [loading]="log.loading()"
             (click)="log.loadMore()"

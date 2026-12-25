@@ -5,6 +5,7 @@ import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { announceLoads } from '../announcer';
 import { feed } from '../feed';
+import { FocusAddedRow } from '../focus-added-row';
 import { LOADED_CARD } from '../profile-card/loaded-card';
 import { formatVenueDateTime } from '../venue-date';
 import { askedEntry } from './asked-entry';
@@ -24,12 +25,12 @@ import { AuditEntryDetails } from './audit-entry-details';
  */
 @Component({
   selector: 'app-audit-history',
-  imports: [AuditEntryDetails, ButtonDirective, TranslatePipe],
+  imports: [AuditEntryDetails, ButtonDirective, FocusAddedRow, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'moderation-page' },
   template: `
     @if (history.items(); as entries) {
-      <div class="flex max-w-4xl flex-col gap-3">
+      <div #list class="flex max-w-4xl flex-col gap-3">
         @for (entry of entries; track entry.auditId) {
           <article
             class="audit-history-card rounded-lg border border-divider bg-panel p-4 text-sm"
@@ -54,6 +55,8 @@ import { AuditEntryDetails } from './audit-entry-details';
               severity="secondary"
               size="small"
               data-testid="history-more"
+              [appFocusAddedRow]="list"
+              [feed]="history"
               [label]="'history.more' | t"
               [loading]="history.loading()"
               (click)="history.loadMore()"

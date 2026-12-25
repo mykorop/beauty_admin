@@ -117,6 +117,10 @@
   .profile-context a {
     color: var(--bm-accent);
   }
+  /* Inside: the frame of the table cuts what is drawn around a row (`FocusAddedRow`). */
+  .profile-data-table > tbody > tr:focus-visible {
+    outline-offset: -3px;
+  }
   .profile-data-table .table-actions {
     width: 15rem;
   }

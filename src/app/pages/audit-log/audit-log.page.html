@@ -98,7 +98,7 @@
           <th class="px-3 py-2 font-medium">{{ 'auditLog.column.target' | t }}</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody #list>
         @for (entry of entries; track entry.auditId) {
           <tr
             class="cursor-pointer border-t border-divider hover:bg-raised"
@@ -178,6 +178,8 @@
         severity="secondary"
         size="small"
         data-testid="audit-more"
+        [appFocusAddedRow]="list"
+        [feed]="log"
         [label]="'history.more' | t"
         [loading]="log.loading()"
         (click)="log.loadMore()"

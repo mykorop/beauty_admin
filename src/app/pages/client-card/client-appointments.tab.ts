@@ -21,6 +21,7 @@ import { AppointmentInteraction } from '../../shared/appointments/appointment-in
 import { appointmentStatusLabel, formatPrice } from '../../shared/appointments/appointment-wording';
 import { isStaleBooking } from '../../shared/appointments/appointment-filters';
 import { feed } from '../../shared/feed';
+import { FocusAddedRow } from '../../shared/focus-added-row';
 import { oneOf } from '../../shared/one-of';
 import { loadedCard } from '../../shared/profile-card/loaded-card';
 import { ShownNamePipe, shownNames } from '../../shared/shown-name';
@@ -53,6 +54,7 @@ const statusOf = (params: ParamMap): AppointmentStatus | null =>
   imports: [
     AppointmentDetailsPanel,
     ButtonDirective,
+    FocusAddedRow,
     FormsModule,
     Select,
     ShownNamePipe,
@@ -90,7 +92,7 @@ const statusOf = (params: ParamMap): AppointmentStatus | null =>
             <th class="px-4 py-3 font-normal">{{ 'appointments.column.status' | t }}</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody #list>
           @for (row of rows; track row.appointment.appointmentId) {
             @let open = interaction.isOpen(row.appointment.appointmentId);
             <tr
@@ -183,6 +185,8 @@ const statusOf = (params: ParamMap): AppointmentStatus | null =>
             severity="secondary"
             size="small"
             data-testid="appointments-more"
+            [appFocusAddedRow]="list"
+            [feed]="appointments"
             [label]="'history.more' | t"
             [loading]="appointments.loading()"
             (click)="appointments.loadMore()"

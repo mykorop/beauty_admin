@@ -107,7 +107,7 @@
           <th class="px-3 py-2"></th>
         </tr>
       </thead>
-      <tbody>
+      <tbody #list>
         @for (row of rows; track row.review.reviewId) {
           <tr
             class="border-t border-divider align-top"
@@ -177,6 +177,8 @@
         severity="secondary"
         size="small"
         data-testid="reviews-more"
+        [appFocusAddedRow]="list"
+        [feed]="reviews"
         [label]="'history.more' | t"
         [loading]="reviews.loading()"
         (click)="reviews.loadMore()"

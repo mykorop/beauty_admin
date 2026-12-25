@@ -174,6 +174,8 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
   while the shell is open, `SessionWatch` (`src/app/core/auth/session-watch.ts`) hides a page whose
   administrator is no longer the one signed in and loads its address anew. It signs nobody out:
   somebody else may be signed in by then.
+- «Показати давніші» of every list carries `appFocusAddedRow` (`src/app/shared/focus-added-row.ts`):
+  the focus goes on to the first row that came, also when the last page takes the button away.
 - A button may be disabled while its request runs: `KeptFocus` (`src/app/shared/kept-focus.ts`) gives
   it the focus back afterwards. A screen moves the focus itself only when the button goes away or
   another control is to have it, at the latest in the render that enables the button again.

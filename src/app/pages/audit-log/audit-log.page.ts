@@ -20,6 +20,7 @@ import { AuditEntryDetails } from '../../shared/audit/audit-entry-details';
 import { chosenLabel } from '../../shared/chosen-label';
 import { feed } from '../../shared/feed';
 import { FilterDay } from '../../shared/filter-day';
+import { FocusAddedRow } from '../../shared/focus-added-row';
 import { readPeriodNote } from '../../shared/period';
 import { PeriodNoteLine } from '../../shared/period-note';
 import { PLATFORM_TIME_ZONE } from '../../shared/platform-clock';
@@ -59,6 +60,7 @@ const TARGET_CARD_ROUTE: Partial<Record<string, (entry: AuditEntry) => string[] 
     Button,
     ButtonDirective,
     FilterDay,
+    FocusAddedRow,
     FormsModule,
     InputText,
     PeriodNoteLine,

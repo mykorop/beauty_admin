@@ -14,6 +14,7 @@ import type { TranslationKey } from '../../i18n/translations';
 import { announceLoads } from '../announcer';
 import { feed } from '../feed';
 import { FilterDay } from '../filter-day';
+import { FocusAddedRow } from '../focus-added-row';
 import { readPeriodNote } from '../period';
 import { PeriodNoteLine } from '../period-note';
 import { reasonAction } from '../reason-dialog/reason-action';
@@ -42,6 +43,7 @@ import { NO_REVIEW_FILTERS, parseReviewFilters, toQueryParams, type ReviewFilter
     Button,
     ButtonDirective,
     FilterDay,
+    FocusAddedRow,
     FormsModule,
     InputText,
     PeriodNoteLine,
