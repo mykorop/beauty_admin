@@ -11,7 +11,10 @@
     min-width: 0;
     max-width: 100%;
   }
-  .hours-edit-row {
+  /* The window is one item of the row, so its two times go to the next line together. They part only
+     on a phone narrower than about 370px: a narrower field would cut «AM» and «PM» off. */
+  .hours-edit-row,
+  .hours-window {
     display: flex;
     flex-wrap: wrap;
     align-items: center;

@@ -1,5 +1,5 @@
 <form
-  class="schedule-form max-w-xl text-sm"
+  class="schedule-form max-w-2xl text-sm"
   data-testid="hours-form"
   [formGroup]="form"
   (ngSubmit)="submit()"
@@ -27,29 +27,31 @@
             }}
           </label>
           @if (week.at(row.dayOfWeek).controls.isOpen.value) {
-            <input
-              pInputText
-              type="time"
-              data-testid="hours-start"
-              formControlName="start"
-              [attr.aria-label]="'hours.edit.from' | t"
-              [attr.aria-describedby]="'hours-error-' + row.dayOfWeek"
-              [readonly]="busy()"
-              [invalid]="week.at(row.dayOfWeek).controls.start.invalid"
-              [attr.aria-invalid]="week.at(row.dayOfWeek).controls.start.invalid"
-            />
-            <span aria-hidden="true">–</span>
-            <input
-              pInputText
-              type="time"
-              data-testid="hours-end"
-              formControlName="end"
-              [attr.aria-label]="'hours.edit.to' | t"
-              [attr.aria-describedby]="'hours-error-' + row.dayOfWeek"
-              [readonly]="busy()"
-              [invalid]="week.at(row.dayOfWeek).controls.end.invalid"
-              [attr.aria-invalid]="week.at(row.dayOfWeek).controls.end.invalid"
-            />
+            <div class="hours-window">
+              <input
+                pInputText
+                type="time"
+                data-testid="hours-start"
+                formControlName="start"
+                [attr.aria-label]="'hours.edit.from' | t"
+                [attr.aria-describedby]="'hours-error-' + row.dayOfWeek"
+                [readonly]="busy()"
+                [invalid]="week.at(row.dayOfWeek).controls.start.invalid"
+                [attr.aria-invalid]="week.at(row.dayOfWeek).controls.start.invalid"
+              />
+              <span aria-hidden="true">–</span>
+              <input
+                pInputText
+                type="time"
+                data-testid="hours-end"
+                formControlName="end"
+                [attr.aria-label]="'hours.edit.to' | t"
+                [attr.aria-describedby]="'hours-error-' + row.dayOfWeek"
+                [readonly]="busy()"
+                [invalid]="week.at(row.dayOfWeek).controls.end.invalid"
+                [attr.aria-invalid]="week.at(row.dayOfWeek).controls.end.invalid"
+              />
+            </div>
           }
         </div>
         @if (missesHour(week.at(row.dayOfWeek))) {

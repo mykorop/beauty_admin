@@ -599,6 +599,84 @@ test.describe('narrow dialogs', () => {
   });
 });
 
+const WEEK_FORMS = [
+  ['salon', '/salons/s1/hours'],
+  ['salon-master', '/salons/s1/masters/m2/schedule'],
+  ['independent-master', '/independent-masters/m1/schedule'],
+];
+for (const { code } of LANGUAGES) {
+  test(`the opening and the closing time of a day share one line of the week form, ${code}`, async ({
+    page,
+    mockBackend,
+  }, info) => {
+    await page.addInitScript(
+      (language) => localStorage.setItem('bookme.admin.language', language),
+      code,
+    );
+    await mockBackend(ADMIN, routes);
+    await signIn(page, ADMIN, WEEK_FORMS[0][1]);
+    await expect(page.locator('html')).toHaveAttribute('lang', code);
+    for (const [form, path] of WEEK_FORMS) {
+      if (path !== WEEK_FORMS[0][1]) await page.goto(path);
+      await page.getByTestId('hours-edit').click();
+      const days = page.getByTestId('hours-edit-day');
+      await expect(days).toHaveCount(7);
+      // Monday says under its hours what is wrong with it, the other days have nothing to say.
+      await days.first().getByTestId('hours-start').fill('');
+      await expect(days.first().getByTestId('hours-error')).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      for (const width of [1440, 1024, 768, 640, 390, 320]) {
+        await page.setViewportSize({ width, height: 900 });
+        const open = await days
+          .filter({ has: page.getByTestId('hours-end') })
+          .evaluateAll((nodes) =>
+            nodes.map((day) => {
+              const find = (selector: string) => day.querySelector<HTMLElement>(selector);
+              const weekday = find('.hours-day-name')!;
+              const name = weekday.getBoundingClientRect();
+              const fields = [...day.querySelectorAll<HTMLElement>('input[type="time"]')];
+              const [start, end] = fields.map((field) => field.getBoundingClientRect());
+              const error = find('[data-testid="hours-error"]')?.getBoundingClientRect();
+              const row = find('.hours-edit-row')!.getBoundingClientRect();
+              return {
+                weekday: weekday.textContent,
+                together: end.top === start.top && end.left > start.right,
+                besideName: start.top < name.bottom && name.top < start.bottom,
+                inside: end.right <= row.right,
+                errorBelow: !error || error.top >= end.bottom,
+                // A field too narrow for its time cuts «AM» and «PM» off, and no `scrollWidth` tells.
+                whole: fields.every((field) => {
+                  const drawn = field.offsetWidth;
+                  field.style.cssText = 'width: max-content; max-width: none; flex: none';
+                  const needed = field.offsetWidth;
+                  field.style.cssText = '';
+                  return drawn >= needed;
+                }),
+              };
+            }),
+          );
+        // The Салон is closed on Saturday too.
+        expect(open.length, `open days, ${form} at ${width}px`).toBe(form === 'salon' ? 5 : 6);
+        for (const day of open) {
+          const where = `${day.weekday}, ${form} at ${width}px`;
+          expect(day.whole, `the hours are not cut, ${where}`).toBe(true);
+          expect(day.inside, `the hours stay in their row, ${where}`).toBe(true);
+          expect(day.errorBelow, `what is wrong stands under the hours, ${where}`).toBe(true);
+          // Below about 370px two whole fields do not fit side by side.
+          if (width > 320) {
+            expect(day.together, `the two times share one line, ${where}`).toBe(true);
+          }
+          if (width >= 640) {
+            expect(day.besideName, `the hours stand beside the weekday, ${where}`).toBe(true);
+          }
+        }
+        if (code === 'uk' && width === 1440) await capture(page, info, `week-${form}`);
+      }
+      await page.setViewportSize({ width: 1440, height: 900 });
+    }
+  });
+}
+
 for (const { code } of LANGUAGES) {
   test(`a two-digit number of Записи keeps its words on one line of the narrowest day, ${code}`, async ({
     page,
