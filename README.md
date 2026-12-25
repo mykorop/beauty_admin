@@ -134,6 +134,10 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
   answer without the envelope, from API Gateway itself, gets the code `HTTP_<status>` if the browser
   may read it (CORS; otherwise `NETWORK_ERROR`) and it is not a 401: every 5xx of those reads as
   `INTERNAL_SERVER_ERROR`, and a 429 has its own entry.
+- U+00A0 joins a number to its currency or short unit («400 MDL», «45 хв», «/ год»), so that no line
+  ends between the two: `\u00a0` in a dictionary or in TypeScript, `&nbsp;` in a template.
+  `translations.spec.ts` fails a text with an ordinary space between a parameter and its unit. In e2e
+  look for it with a regular expression: a string in `toHaveText` takes it for an ordinary space.
 - Clients return the payload, not the envelope: the interceptor has already unwrapped it.
 - Only a refusal ends a session: Cognito's to renew the token, or `admin-api`'s of a renewed one. When
   Cognito could not be asked (`SessionNotRenewed`), the page stays with what was typed on it, and the

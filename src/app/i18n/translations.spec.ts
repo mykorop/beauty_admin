@@ -55,6 +55,18 @@ describe('translation dictionaries', () => {
     expect(ungrammatical).toEqual([]);
   });
 
+  it('no wording lets a parameter and its short unit part at the end of a line', () => {
+    // «45 хв», «400 MDL» and «/ год» are joined by U+00A0. A new unit is added to this pattern.
+    const breakable = /(?:\}\}|\/) (?:хв|год|мин|час|min|oră|мс|ms|дн|zile|MDL|%)(?!\p{L})/u;
+    const parting = SUPPORTED_LANGUAGES.flatMap((language) =>
+      Object.entries(dictionaries[language])
+        .filter(([, value]) => breakable.test(value))
+        .map(([key]) => `${language} ${key}`),
+    );
+
+    expect(parting).toEqual([]);
+  });
+
   it('ro calls the state of a Запис «status», as the business app does, never «statut» (a statute)', () => {
     const statutes = Object.entries(dictionaries['ro'])
       .filter(([, value]) => /statut/i.test(value))

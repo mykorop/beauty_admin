@@ -168,10 +168,11 @@ test.describe('salon master service copies', () => {
     await expect(page.getByTestId('copy-row-bookings')).toHaveText(['14', '0', '2']);
     await expect(rows.nth(0).getByTestId('copy-row-name')).toHaveText('Haircut');
     await expect(rows.nth(0).getByTestId('copy-row-category')).toHaveText('Стрижки');
-    await expect(rows.nth(0).getByTestId('copy-row-duration')).toHaveText('45 хв');
-    await expect(rows.nth(0).getByTestId('copy-row-catalog-duration')).toHaveText('30 хв');
-    await expect(rows.nth(0).getByTestId('copy-row-price')).toContainText('700 MDL');
-    await expect(rows.nth(0).getByTestId('copy-row-catalog-price')).toHaveText('500 MDL');
+    // No line ends between a number and its unit: a string here would match an ordinary space too.
+    await expect(rows.nth(0).getByTestId('copy-row-duration')).toHaveText(/45\u00a0хв/);
+    await expect(rows.nth(0).getByTestId('copy-row-catalog-duration')).toHaveText(/30\u00a0хв/);
+    await expect(rows.nth(0).getByTestId('copy-row-price')).toHaveText(/700\u00a0MDL/);
+    await expect(rows.nth(0).getByTestId('copy-row-catalog-price')).toHaveText(/500\u00a0MDL/);
     await expect(rows.nth(0).getByTestId('copy-row-active')).toHaveText('Активна');
     await expect(rows.nth(0).getByTestId('copy-row-not-offered')).toHaveCount(0);
 
@@ -200,8 +201,8 @@ test.describe('salon master service copies', () => {
 
     await page.getByTestId('copy-edit').click();
     await expect(page.getByTestId('copy-service-name')).toHaveText('Haircut');
-    await expect(page.getByTestId('copy-catalog-price')).toContainText('500 MDL');
-    await expect(page.getByTestId('copy-catalog-duration')).toContainText('30 хв');
+    await expect(page.getByTestId('copy-catalog-price')).toHaveText(/500\u00a0MDL/);
+    await expect(page.getByTestId('copy-catalog-duration')).toHaveText(/30\u00a0хв/);
     await expect(page.getByTestId('copy-save')).toBeDisabled();
 
     // Typed over and put back is not a change.

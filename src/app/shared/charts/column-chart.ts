@@ -110,10 +110,12 @@ const STACKED_TOOLTIP_WIDTH = 300;
               <tr class="border-t border-divider">
                 <td class="px-2 py-1">{{ point.title }}</td>
                 @for (item of series(); track item.key) {
-                  <td class="px-2 py-1 text-right">{{ formatValue()(item.values[index]) }}</td>
+                  <td class="px-2 py-1 text-right whitespace-nowrap">
+                    {{ formatValue()(item.values[index]) }}
+                  </td>
                 }
                 @if (stacked()) {
-                  <td class="px-2 py-1 text-right font-medium">
+                  <td class="px-2 py-1 text-right font-medium whitespace-nowrap">
                     {{ formatValue()(totals()[index]) }}
                   </td>
                 }

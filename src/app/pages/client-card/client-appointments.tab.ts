@@ -129,7 +129,7 @@ const statusOf = (params: ParamMap): AppointmentStatus | null =>
                 }
               </td>
               <td class="px-4 py-3 whitespace-nowrap" data-testid="appointment-row-price">
-                {{ row.price }} {{ row.appointment.currency }}
+                {{ row.price }}&nbsp;{{ row.appointment.currency }}
               </td>
               <td class="px-4 py-3">
                 <p-tag data-testid="appointment-row-status" [severity]="row.statusSeverity" [value]="row.status" />

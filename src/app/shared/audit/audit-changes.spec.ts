@@ -289,7 +289,7 @@ describe('auditChangeLinesOf', () => {
 
     it('stays one line while it is on and has no description', () => {
       expect(added(ADD, 'services.svc1', service())).toEqual([
-        'Послуга | — | Beard trim · Барберинг · 20 хв · 250\u00a0MDL',
+        'Послуга | — | Beard trim · Барберинг · 20\u00a0хв · 250\u00a0MDL',
       ]);
     });
 
@@ -301,7 +301,7 @@ describe('auditChangeLinesOf', () => {
           service({ isActive: false, priceUnit: 'PER_HOUR', description: 'Hot towel\nand oil' }),
         ),
       ).toEqual([
-        'Послуга | — | Beard trim · Барберинг · 20 хв · 250\u00a0MDL / год · Деактивована\nHot towel\nand oil',
+        'Послуга | — | Beard trim · Барберинг · 20\u00a0хв · 250\u00a0MDL /\u00a0год · Деактивована\nHot towel\nand oil',
       ]);
     });
 
@@ -319,7 +319,7 @@ describe('auditChangeLinesOf', () => {
             after: null,
           },
         ]),
-      ).toEqual(['Послуга | Beard trim · 20 хв · 250\u00a0MDL / год · Деактивована | —']);
+      ).toEqual(['Послуга | Beard trim · 20\u00a0хв · 250\u00a0MDL /\u00a0год · Деактивована | —']);
     });
   });
 

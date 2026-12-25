@@ -168,7 +168,7 @@ const numberValidators = (min: number, max: number): ValidatorFn[] => [
         }
         @if (catalogValues(); as catalog) {
           <p class="mt-1 text-xs text-muted" data-testid="copy-catalog-price">
-            {{ 'copies.form.inCatalog' | t }}: {{ catalog.price }} {{ currency() }}
+            {{ 'copies.form.inCatalog' | t }}: {{ catalog.price }}&nbsp;{{ currency() }}
           </p>
         }
         @if (perHour()) {

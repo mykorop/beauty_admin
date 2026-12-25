@@ -64,7 +64,9 @@ import { appointmentStatusLabel, formatPrice } from './appointment-wording';
                   <td class="py-1 text-muted">
                     {{ 'services.value.minutes' | t: { count: service.durationMinutes } }}
                   </td>
-                  <td class="py-1 text-right">{{ service.price }} {{ view.details.currency }}</td>
+                  <td class="py-1 text-right">
+                    {{ service.price }}&nbsp;{{ view.details.currency }}
+                  </td>
                 </tr>
               } @empty {
                 <tr>
@@ -75,7 +77,7 @@ import { appointmentStatusLabel, formatPrice } from './appointment-wording';
                 <td class="py-1 font-medium">{{ 'appointments.details.total' | t }}</td>
                 <td></td>
                 <td class="py-1 text-right font-medium" data-testid="appointment-details-total">
-                  {{ view.total }} {{ view.details.currency }}
+                  {{ view.total }}&nbsp;{{ view.details.currency }}
                 </td>
               </tr>
             </tbody>

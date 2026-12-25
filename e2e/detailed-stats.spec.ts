@@ -287,8 +287,8 @@ test.describe('Детальна статистика', () => {
       'Минулі «заброньовано»',
     );
 
-    await expect(page.getByTestId('value-past')).toHaveText(/3\s?800 MDL/);
-    await expect(page.getByTestId('value-ahead')).toHaveText(/1\s?350 MDL/);
+    await expect(page.getByTestId('value-past')).toHaveText(/3\s?800\sMDL/);
+    await expect(page.getByTestId('value-ahead')).toHaveText(/1\s?350\sMDL/);
     await expect(page.getByTestId('value-not-revenue')).toContainText('Це не виручка');
 
     expect(mock.bodies['POST /admin/stats/detailed']).toHaveLength(1);
@@ -540,8 +540,8 @@ test.describe('Детальна статистика', () => {
     // The 1 July day falls out; what is booked ahead stays in every period.
     await expect(page.getByTestId('appointments-total')).toHaveText('11');
     await expect(page.getByTestId('appointments-cancellation-share')).toHaveText(/12,5\s?%/);
-    await expect(page.getByTestId('value-past')).toHaveText(/1\s?800 MDL/);
-    await expect(page.getByTestId('value-ahead')).toHaveText(/1\s?350 MDL/);
+    await expect(page.getByTestId('value-past')).toHaveText(/1\s?800\sMDL/);
+    await expect(page.getByTestId('value-ahead')).toHaveText(/1\s?350\sMDL/);
 
     await expect(page.getByTestId('growth-total-clients')).toHaveText('+8');
 
@@ -708,6 +708,39 @@ test.describe('Детальна статистика', () => {
       }
     });
   }
+
+  test('the table view of a chart keeps each amount on one line on a phone', async ({
+    page,
+    mockBackend,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/stats/basic': EMPTY_STATS,
+      'GET /admin/stats/detailed': detailed({
+        run: run({ status: 'succeeded' }),
+        result: result({
+          value: {
+            currency: 'MDL',
+            daily: [{ day: '2026-09-23', past: 123456, ahead: 123456 }],
+            unconverted: 0,
+          },
+        }),
+      }),
+    });
+    await signIn(page, ADMIN);
+    await page.getByTestId('chart-value-table-toggle').click();
+
+    // Two series and their total.
+    const amounts = page
+      .getByTestId('chart-value-table')
+      .getByRole('row')
+      .filter({ hasText: '246 912 MDL' })
+      .locator('td:not(:first-child)');
+    await expect(amounts).toHaveText(['123 456 MDL', '123 456 MDL', '246 912 MDL']);
+    await page.evaluate(() => document.fonts.ready);
+    expect(await amounts.evaluateAll(textLinesOf)).toEqual([1, 1, 1]);
+  });
 
   for (const width of [390, 1024, 1440]) {
     test(`the tooltip of a chart never covers the column it describes, ${width} px`, async ({

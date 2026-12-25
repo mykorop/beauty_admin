@@ -182,7 +182,7 @@ test.describe('appointments in a salon card', () => {
     await expect(rows.nth(0).getByTestId('appointment-row-client')).toHaveText('Maria Client');
     await expect(rows.nth(0).getByTestId('appointment-row-master')).toHaveText('Ion Popa');
     await expect(rows.nth(0).getByTestId('appointment-row-services')).toContainText('Стрижка');
-    await expect(rows.nth(0).getByTestId('appointment-row-price')).toContainText('350');
+    await expect(rows.nth(0).getByTestId('appointment-row-price')).toHaveText(/350\u00a0MDL/);
     await expect(rows.nth(0).getByTestId('appointment-row-status')).toHaveText('Заброньовано');
     await expect(rows.nth(1).getByTestId('appointment-row-manual')).toBeVisible();
 
@@ -194,7 +194,11 @@ test.describe('appointments in a salon card', () => {
     await expect(opened.getByTestId('appointment-details-master')).toHaveText('Ion Popa');
     await expect(opened.getByTestId('appointment-details-salon')).toHaveText('Beauty Lab');
     await expect(opened.getByTestId('appointment-details-service')).toHaveCount(2);
-    await expect(opened.getByTestId('appointment-details-total')).toContainText('550');
+    // No line ends between a number and its unit: a string here would match an ordinary space too.
+    await expect(opened.getByTestId('appointment-details-service').first()).toHaveText(
+      /45\u00a0хв.*350\u00a0MDL/,
+    );
+    await expect(opened.getByTestId('appointment-details-total')).toHaveText(/550\u00a0MDL/);
     await expect(opened.getByTestId('appointment-details-notes')).toHaveText('Клієнтка просила не запізнюватись');
     await expect(opened.getByTestId('appointment-details-when')).toContainText('09:00');
   });

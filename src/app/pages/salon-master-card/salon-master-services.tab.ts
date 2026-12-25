@@ -110,7 +110,7 @@ import { SALON_MASTER_CARD } from './salon-master-card';
                   data-testid="copy-row-price"
                   [class.font-medium]="row.priceDiffers"
                 >
-                  {{ row.price }} {{ row.copy.currency }}
+                  {{ row.price }}&nbsp;{{ row.copy.currency }}
                   @if (row.copy.priceUnit === 'PER_HOUR') {
                     <span class="text-muted">{{ 'services.value.perHour' | t }}</span>
                   }
@@ -243,7 +243,9 @@ export class SalonMasterServicesTab {
         copy,
         category: serviceCategoryLabel(this.i18n, copy.category),
         price: format.format(copy.price),
-        catalogPrice: copy.catalog ? `${format.format(copy.catalog.price)} ${copy.currency}` : null,
+        catalogPrice: copy.catalog
+          ? `${format.format(copy.catalog.price)}\u00a0${copy.currency}`
+          : null,
         priceDiffers: !!copy.catalog && copy.catalog.price !== copy.price,
         durationDiffers: !!copy.catalog && copy.catalog.durationMinutes !== copy.durationMinutes,
         // A Копія that is on, yet no Клієнт can book it — the reason is in the Каталог.
