@@ -198,9 +198,6 @@
     (visibleChange)="$event || moderation.dismiss()"
     (confirmed)="moderation.confirm($event)"
   >
-    {{
-      (asked.hiddenAt ? 'reviews.unhide.message' : 'reviews.hide.message')
-        | t: { client: asked.clientName || '—' }
-    }}
+    {{ messageKey(asked) | t: { client: asked.clientName || '—' } }}
   </app-reason-dialog>
 }

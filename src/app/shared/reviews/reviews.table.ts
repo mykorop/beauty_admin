@@ -10,6 +10,7 @@ import { map } from 'rxjs';
 import { REVIEW_STATES, ReviewsClient, type Review } from '../../core/api/reviews.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import type { TranslationKey } from '../../i18n/translations';
 import { feed } from '../feed';
 import { FilterDay } from '../filter-day';
 import { readPeriodNote } from '../period';
@@ -137,6 +138,17 @@ export class ReviewsTable {
       }) ?? null
     );
   });
+
+  /**
+   * What the dialog says about a review: whose rating moves and, before it is hidden, who is told
+   * the reason. It goes by the review, not by the feed: a Клієнт's reviews are of both kinds.
+   */
+  protected messageKey({ hiddenAt, salonId }: Review): TranslationKey {
+    if (hiddenAt) {
+      return salonId ? 'reviews.unhide.message' : 'reviews.unhide.message.independentMaster';
+    }
+    return salonId ? 'reviews.hide.message' : 'reviews.hide.message.independentMaster';
+  }
 
   protected setFilter(change: Partial<ReviewFilters>): void {
     // A cleared date input reports '', a cleared select `null`.

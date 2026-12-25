@@ -1143,11 +1143,15 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'reviews.readonly': 'Textul și nota unei recenzii nu pot fi modificate: platforma poate doar să o retragă din vitrină.',
   'reviews.hide.title': 'Ascunde recenzia',
   'reviews.hide.message':
-    'Recenzia Clientului „{{client}}” va dispărea din toate fluxurile clienților, iar ratingul Salonului și al Maestrului va fi recalculat fără ea. Clientul nu va putea lăsa o recenzie nouă pentru aceeași Programare.',
+    'Recenzia Clientului „{{client}}” va dispărea din toate fluxurile clienților, iar ratingul Salonului și al Maestrului va fi recalculat fără ea. Clientul nu va putea lăsa o recenzie nouă pentru aceeași Programare. Proprietarul și Administratorii care au acces la profilul Salonului vor primi o notificare cu motivul, exact așa cum îl scrieți. Maestrul și Clientul nu sunt anunțați separat.',
+  'reviews.hide.message.independentMaster':
+    'Recenzia Clientului „{{client}}” va dispărea din toate fluxurile clienților, iar ratingul Maestrului va fi recalculat fără ea. Clientul nu va putea lăsa o recenzie nouă pentru aceeași Programare. Maestrul va primi o notificare cu motivul, exact așa cum îl scrieți. Clientul nu este anunțat.',
   'reviews.hide.confirm': 'Ascunde',
   'reviews.unhide.title': 'Readu recenzia',
   'reviews.unhide.message':
     'Recenzia Clientului „{{client}}” va reveni în fluxurile clienților, iar ratingul Salonului și al Maestrului va fi recalculat împreună cu ea.',
+  'reviews.unhide.message.independentMaster':
+    'Recenzia Clientului „{{client}}” va reveni în fluxurile clienților, iar ratingul Maestrului va fi recalculat împreună cu ea.',
   'reviews.unhide.confirm': 'Readu',
   'reviews.auditField': 'Recenzie',
   'reviews.field.hiddenAt': 'Ascunsă la',

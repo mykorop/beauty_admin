@@ -283,6 +283,98 @@ test.describe('стрічка модерації відгуків', () => {
     expect(mock.bodies['POST /admin/reviews/r1/unhide']).toEqual([{}]);
   });
 
+  for (const { language, both, own, toSalon, toMaster, notice } of [
+    {
+      language: 'Українська',
+      both: 'рейтинг Салону й Майстра буде перераховано',
+      own: 'рейтинг Майстра буде перераховано',
+      toSalon:
+        'Власник і Адміністратори, яким відкрито профіль Салону, отримають сповіщення з причиною — саме так, як ви її напишете. Окремо Майстра й Клієнта не сповіщають.',
+      toMaster:
+        'Майстер отримає сповіщення з причиною — саме так, як ви її напишете. Клієнта не сповіщають.',
+      notice: /сповіщ/i,
+    },
+    {
+      language: 'Русский',
+      both: 'рейтинг Салона и Мастера будет пересчитан',
+      own: 'рейтинг Мастера будет пересчитан',
+      toSalon:
+        'Владелец и Администраторы, которым открыт профиль Салона, получат уведомление с причиной — ровно так, как вы её напишете. Отдельно Мастера и Клиента не уведомляют.',
+      toMaster:
+        'Мастер получит уведомление с причиной — ровно так, как вы её напишете. Клиента не уведомляют.',
+      notice: /уведом/i,
+    },
+    {
+      language: 'Română',
+      both: 'ratingul Salonului și al Maestrului va fi recalculat',
+      own: 'ratingul Maestrului va fi recalculat',
+      toSalon:
+        'Proprietarul și Administratorii care au acces la profilul Salonului vor primi o notificare cu motivul, exact așa cum îl scrieți. Maestrul și Clientul nu sunt anunțați separat.',
+      toMaster:
+        'Maestrul va primi o notificare cu motivul, exact așa cum îl scrieți. Clientul nu este anunțat.',
+      notice: /notific|anunț/i,
+    },
+  ]) {
+    test(`the dialogs say whose rating moves and who reads the reason: ${language}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const hidden = { hiddenAt: '2026-09-22T09:00:00.000Z', hiddenReason: 'Образи' };
+      // Both kinds of visit in one list, as a Майстер who has left a Салон has them.
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/salons': SALONS,
+        'GET /admin/masters': MASTERS,
+        [REVIEWS]: apiOk({
+          items: [
+            review({ reviewId: 'r1' }),
+            review({ reviewId: 'r2', salonId: null }),
+            review({ reviewId: 'r3', ...hidden }),
+            review({ reviewId: 'r4', salonId: null, ...hidden }),
+          ],
+          nextCursor: null,
+        }),
+      });
+      await signIn(page, ADMIN, '/reviews?masterId=m9');
+      await expect(page.getByTestId('review-row')).toHaveCount(4);
+      await choose(page.getByTestId('language-switcher'), language);
+
+      const message = page.getByTestId('reason-message');
+      const open = (row: number) =>
+        page
+          .getByTestId('review-row')
+          .nth(row)
+          .getByTestId(/^review-(un)?hide$/)
+          .click();
+      const close = async () => {
+        await page.getByTestId('reason-cancel').click();
+        await expect(message).toHaveCount(0);
+      };
+
+      await open(0);
+      await expect(message).toContainText(both);
+      await expect(message).toContainText(toSalon);
+      await close();
+
+      await open(1);
+      await expect(message).toContainText(own);
+      await expect(message).toContainText(toMaster);
+      await expect(message).not.toContainText(/салон|salon/i);
+      await close();
+
+      // The return of a review is told to nobody.
+      await open(2);
+      await expect(message).toContainText(both);
+      await expect(message).not.toContainText(notice);
+      await close();
+
+      await open(3);
+      await expect(message).toContainText(own);
+      await expect(message).not.toContainText(/салон|salon/i);
+      await expect(message).not.toContainText(notice);
+    });
+  }
+
   test('pages the feed and says so when a filtered page comes back empty', async ({ page, mockBackend }) => {
     let call = 0;
     await mockBackend(ADMIN, {
