@@ -54,6 +54,27 @@ const HOURS = apiOk({
 
 const field = (page: import('@playwright/test').Page, name: string) => page.getByTestId(`field-${name}`);
 
+/** Another Салон of the Власник, as the card of the first names it. */
+const ownerSalon = (overrides: Record<string, unknown> = {}) => ({
+  salonId: 's2',
+  name: 'Beauty Lab Botanica',
+  isPrimary: false,
+  blocked: false,
+  ...overrides,
+});
+
+const administrator = (overrides: Record<string, unknown> = {}) => ({
+  administratorId: 'adm-1',
+  firstName: 'Olena',
+  lastName: 'Popa',
+  email: 'olena@example.com',
+  phone: '+37360000009',
+  rights: { calendar: 'edit', masters: 'view', services: 'view', profile: 'edit', finance: 'none' },
+  clientPhones: true,
+  assignedAt: '2026-11-05T10:00:00.000Z',
+  ...overrides,
+});
+
 test.describe('salon card', () => {
   // Far from the salon's zone on purpose: the card must not format in the browser's.
   test.use({ timezoneId: 'America/Los_Angeles' });
@@ -91,6 +112,188 @@ test.describe('salon card', () => {
     // 2026-01-10 22:30Z → 11 January 00:30 in Chișinău; Los Angeles would still say 10 January.
     await expect(field(page, 'createdAt')).toContainText('11 січ');
     await expect(field(page, 'createdAt')).toContainText('00:30');
+  });
+
+  test('an added Салон leads to the Основний one, marked so and as Заблокований, and to the rest', async ({
+    page,
+    mockBackend,
+  }) => {
+    const added = ownerSalon({ salonId: 's1', name: 'Beauty Lab' });
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(
+        salon({
+          isPrimary: false,
+          otherSalons: [
+            ownerSalon({ salonId: 'owner-1', name: 'Atelier Ana', isPrimary: true, blocked: true }),
+            ownerSalon({ name: '' }),
+          ],
+          administrators: [],
+        }),
+      ),
+      'GET /admin/salons/owner-1': apiOk(
+        salon({
+          salonId: 'owner-1',
+          name: 'Atelier Ana',
+          status: 'blocked',
+          blockedAt: '2026-07-01T08:00:00.000Z',
+          blockedReason: 'Fraud reports',
+          isPrimary: true,
+          otherSalons: [added, ownerSalon({ name: '' })],
+          administrators: [],
+        }),
+      ),
+      'GET /admin/salons/owner-1/appointments/upcoming-count': apiOk({ count: 0 }),
+    });
+
+    await signIn(page, ADMIN, '/salons/s1/profile');
+
+    await expect(page.locator('dt', { hasText: /^Інші Салони Власника$/ })).toBeVisible();
+    const others = page.getByTestId('other-salon');
+    await expect(others).toHaveText([
+      /^\s*Atelier Ana\s*Основний салон\s*Заблокований\s*$/,
+      /^\s*—\s*$/,
+    ]);
+    await expect(field(page, 'name')).toHaveText('Beauty Lab');
+    // A Салон without a name is still opened from here.
+    await expect(others.nth(1).getByRole('link')).toHaveAttribute('href', '/salons/s2');
+
+    await others.nth(0).getByRole('link').click();
+
+    await expect(page.getByTestId('card-title')).toHaveText('Atelier Ana');
+    await expect(page).toHaveURL(/\/salons\/owner-1\/profile$/);
+    await expect(field(page, 'name')).toHaveText(/^\s*Atelier Ana\s*Основний салон\s*$/);
+    await expect(others).toHaveText(['Beauty Lab', '—']);
+  });
+
+  test('the only Салон of its Власник is not marked and names no others', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(
+        salon({ isPrimary: true, otherSalons: [], administrators: [] }),
+      ),
+    });
+
+    await signIn(page, ADMIN, '/salons/s1/profile');
+
+    await expect(field(page, 'administrators')).toHaveText('—');
+    await expect(field(page, 'name')).toHaveText('Beauty Lab');
+    await expect(field(page, 'otherSalons')).toHaveCount(0);
+  });
+
+  test('names the Адміністратори with their rights here, and leads to what each of them did', async ({
+    page,
+    mockBackend,
+  }) => {
+    const none = {
+      calendar: 'none',
+      masters: 'none',
+      services: 'none',
+      profile: 'none',
+      finance: 'none',
+    };
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(
+        salon({
+          isPrimary: true,
+          otherSalons: [],
+          administrators: [
+            administrator(),
+            administrator({
+              administratorId: 'adm-2',
+              firstName: 'Ion',
+              lastName: '',
+              rights: none,
+              clientPhones: false,
+            }),
+          ],
+        }),
+      ),
+      'GET /admin/activity': apiOk({ items: [], nextCursor: null }),
+    });
+
+    await signIn(page, ADMIN, '/salons/s1/profile');
+
+    await expect(page.locator('dt', { hasText: /^Адміністратори$/ })).toBeVisible();
+    // The whole of each: neither the email nor the phone that the answer holds.
+    const administrators = page.getByTestId('administrator');
+    await expect(administrators).toHaveText([
+      /^\s*Olena Popa\s*Редагує: Календар і записи, Профіль салону · Бачить: Майстри, Послуги · Бачить телефони клієнтів\s*$/,
+      /^\s*Ion\s*Без доступу до модулів\s*$/,
+    ]);
+
+    await administrators.nth(0).getByRole('link').click();
+
+    await expect(page).toHaveURL(/\/activity-log\?account=adm-1$/);
+    await expect(page.getByTestId('activity-filter-account')).toHaveValue('adm-1');
+  });
+
+  test('the Салони and the Адміністратори follow the answer to a Блокування, to its lifting and to an edit', async ({
+    page,
+    mockBackend,
+  }) => {
+    const answer = (other: string, person: string, overrides: Record<string, unknown> = {}) =>
+      apiOk(
+        salon({
+          isPrimary: true,
+          otherSalons: [ownerSalon({ name: other })],
+          administrators: [administrator({ firstName: person, lastName: '' })],
+          ...overrides,
+        }),
+      );
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': answer('First', 'Olena'),
+      'GET /admin/salons/s1/appointments/upcoming-count': apiOk({ count: 0 }),
+      'POST /admin/salons/s1/block': answer('Second', 'Ion', {
+        status: 'blocked',
+        blockedAt: '2026-07-01T08:00:00.000Z',
+        blockedReason: 'Fraud reports',
+      }),
+      'POST /admin/salons/s1/unblock': answer('Third', 'Dan'),
+      'PATCH /admin/salons/s1/profile': answer('Fourth', 'Vera', { name: 'Beauty Lab 2' }),
+    });
+    await signIn(page, ADMIN, '/salons/s1/profile');
+    const shows = async (other: string, person: string) => {
+      await expect(page.getByTestId('other-salon')).toHaveText([other]);
+      await expect(page.getByTestId('administrator').getByRole('link')).toHaveText([person]);
+    };
+    await shows('First', 'Olena');
+
+    for (const [other, person] of [
+      ['Second', 'Ion'],
+      ['Third', 'Dan'],
+    ]) {
+      await page.getByTestId('block-open').click();
+      await page.getByTestId('reason-input').fill('Fraud reports');
+      await page.getByTestId('reason-confirm').click();
+      await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+      await shows(other, person);
+    }
+
+    await page.getByTestId('profile-edit').click();
+    await page.getByTestId('edit-name').fill('Beauty Lab 2');
+    await page.getByTestId('edit-save').click();
+    await shows('Fourth', 'Vera');
+  });
+
+  test('says nothing of the Салони and the Адміністратори an older admin-api does not name', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, { 'GET /admin/me': ME, 'GET /admin/salons/s1': apiOk(salon()) });
+
+    await signIn(page, ADMIN, '/salons/s1/profile');
+
+    await expect(field(page, 'owner')).toHaveText('Ana Rusu');
+    await expect(field(page, 'name')).toHaveText('Beauty Lab');
+    await expect(field(page, 'otherSalons')).toHaveCount(0);
+    await expect(field(page, 'administrators')).toHaveCount(0);
+    await expect(field(page, 'updatedAt')).toBeVisible();
   });
 
   test('lists every tab, each under its own address', async ({ page, mockBackend }) => {

@@ -37,6 +37,33 @@ export type ShortLink = { kind: 'random' | 'handle'; code: string; path: string 
 /** A Салон's Власник, as `admin-api` names him from his Основний салон — `''` where it has no value. */
 export type SalonOwner = { ownerId: string; name: string; email: string };
 
+/** Another Салон of the same Власник; a Видалений one is never among them. */
+export type OwnerSalon = {
+  salonId: string;
+  name: string;
+  /** The Основний салон of the Власник: the one created with the account, under its id. */
+  isPrimary: boolean;
+  blocked: boolean;
+};
+
+/** The parts of a Салон's work an Адміністратор is given rights to, in the business app's order. */
+export const SALON_MODULES = ['calendar', 'masters', 'services', 'profile', 'finance'] as const;
+
+export type SalonModule = (typeof SALON_MODULES)[number];
+
+/**
+ * An Адміністратор of a Салон, with the rights in it alone. `admin-api` answers an email and a phone
+ * too; the card shows neither, so neither is named here.
+ */
+export type SalonAdministrator = {
+  administratorId: string;
+  firstName: string;
+  lastName: string;
+  rights: Record<SalonModule, 'none' | 'view' | 'edit'>;
+  /** Whether the phone numbers of the Клієнти are shown to this person in this Салон. */
+  clientPhones: boolean;
+};
+
 /** The whole profile of one Салон, Deleted ones included. */
 export type Salon = {
   salonId: string;
@@ -47,6 +74,14 @@ export type Salon = {
    * «Активність Власника».
    */
   owner?: SalonOwner;
+  /**
+   * Its place among the Салони of its Власник, and its Адміністратори: read only. All three are
+   * absent from an older `admin-api`; that is not «none», so the card then says nothing of them.
+   */
+  isPrimary?: boolean;
+  /** The Основний салон first, then in the order they were added. */
+  otherSalons?: OwnerSalon[];
+  administrators?: SalonAdministrator[];
   description: string;
   addressStreet: string;
   addressHouseNumber: string;

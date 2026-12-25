@@ -17,10 +17,64 @@
   }
   <dl class="profile-fields">
     <dt class="text-muted">{{ 'salon.field.name' | t }}</dt>
-    <dd data-testid="field-name">{{ salon.name || '—' }}</dd>
+    <dd data-testid="field-name">
+      {{ salon.name || '—' }}
+      <!-- The only Салон of its Власник has nothing to be told from. -->
+      @if (salon.isPrimary && salon.otherSalons?.length) {
+        <p-tag class="ml-2" severity="info" [value]="'salon.value.primary' | t" />
+      }
+    </dd>
 
     <dt class="text-muted">{{ 'salon.field.owner' | t }}</dt>
     <dd data-testid="field-owner">{{ salon.ownerName || '—' }}</dd>
+
+    @if (salon.otherSalons?.length) {
+      <dt class="text-muted">{{ 'salon.field.otherSalons' | t }}</dt>
+      <dd data-testid="field-otherSalons">
+        <ul class="flex flex-col gap-1">
+          @for (other of salon.otherSalons; track other.salonId) {
+            <li data-testid="other-salon">
+              <a class="hover:underline" [routerLink]="cardLink('salon', other.salonId)">{{
+                other.name || '—'
+              }}</a>
+              @if (other.isPrimary) {
+                <p-tag class="ml-2" severity="info" [value]="'salon.value.primary' | t" />
+              }
+              @if (other.blocked) {
+                <p-tag
+                  class="ml-2"
+                  [severity]="blockedSeverity"
+                  [value]="'profile.status.blocked' | t"
+                />
+              }
+            </li>
+          }
+        </ul>
+      </dd>
+    }
+
+    @if (administrators(); as administrators) {
+      <dt class="text-muted">{{ 'salon.field.administrators' | t }}</dt>
+      <dd data-testid="field-administrators">
+        @if (administrators.length) {
+          <ul class="flex flex-col gap-1">
+            @for (administrator of administrators; track administrator.id) {
+              <li data-testid="administrator">
+                <a
+                  class="hover:underline"
+                  [routerLink]="administrator.logLink.path"
+                  [queryParams]="administrator.logLink.queryParams"
+                  >{{ administrator.name || '—' }}</a
+                >
+                <div class="text-xs text-muted">{{ administrator.rights }}</div>
+              </li>
+            }
+          </ul>
+        } @else {
+          —
+        }
+      </dd>
+    }
 
     <dt class="text-muted">{{ 'salon.field.description' | t }}</dt>
     <dd class="whitespace-pre-line" data-testid="field-description">

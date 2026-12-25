@@ -37,6 +37,30 @@ const salon = {
   createdAt: DATE,
   updatedAt: DATE,
 };
+/** Every mark and right its Профіль can show, with names that wrap. */
+const networkSalon = {
+  ...salon,
+  isPrimary: true,
+  otherSalons: [
+    { salonId: 's2', name: salon.name, isPrimary: false, blocked: true },
+    { salonId: 's3', name: 'Botanica', isPrimary: false, blocked: false },
+  ],
+  administrators: [
+    {
+      administratorId: 'adm-1',
+      firstName: 'Олександра',
+      lastName: 'Константинопольська',
+      rights: {
+        calendar: 'edit',
+        masters: 'view',
+        services: 'view',
+        profile: 'edit',
+        finance: 'view',
+      },
+      clientPhones: true,
+    },
+  ],
+};
 
 const service = {
   serviceId: 'svc1',
@@ -222,7 +246,7 @@ for (const sample of samples) {
     }, info) => {
       await mockBackend(ADMIN, {
         'GET /admin/me': ME,
-        'GET /admin/salons/s1': apiOk(salon),
+        'GET /admin/salons/s1': apiOk(networkSalon),
         'GET /admin/salons/s1/appointments/upcoming-count': apiOk({ count: 2 }),
         'GET /admin/masters/m1': apiOk(independentMaster),
         'GET /admin/clients/c1': apiOk(client),

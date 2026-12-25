@@ -92,8 +92,8 @@ export async function switchLanguage(page: Page, name: string): Promise<void> {
 /**
  * Opens `path` with the browser's own Back button, which the router follows without reloading the
  * page: a card that is open stays built and is reused for the next profile, as it is whenever two
- * history entries of one card lie side by side. No link in the panel leads straight from one card
- * to another of its kind, so the entry to step back to is laid down here first.
+ * history entries of one card lie side by side. Only the card of a Салон links straight to another
+ * of its kind, so the entry to step back to is laid down here first.
  */
 export async function goBackTo(page: Page, path: string): Promise<void> {
   await page.evaluate((target) => {

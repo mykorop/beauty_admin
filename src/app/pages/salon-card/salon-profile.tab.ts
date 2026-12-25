@@ -1,17 +1,23 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { ButtonDirective } from 'primeng/button';
 import { Checkbox } from 'primeng/checkbox';
+import { Tag } from 'primeng/tag';
 import { type Salon, SalonsClient } from '../../core/api/salons.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
+import { activityLogLink } from '../../shared/activity/activity-subject';
 import { ownClientVisibility } from '../../shared/client-visibility/client-visibility';
 import { ClientVisibilityFields } from '../../shared/client-visibility/client-visibility.fields';
 import { cardDates, loadedCard } from '../../shared/profile-card/loaded-card';
+import { profileCardLink } from '../../shared/profile-card-link';
+import { PROFILE_STATUS_SEVERITY } from '../../shared/profile-status';
 import { formatRating } from '../../shared/rating';
 import { reasonAction } from '../../shared/reason-dialog/reason-action';
 import { ReasonDialog } from '../../shared/reason-dialog/reason-dialog';
+import { administratorRightsLine } from './administrator-rights';
 import { SALON_CARD } from './salon-card';
 import { SalonProfileForm } from './salon-profile.form';
 
@@ -50,6 +56,9 @@ const smsCopyOf = (enabled: boolean): SmsCopy => (enabled ? SMS_ENABLE_COPY : SM
  * Профіль of the Салон: read first, edited on demand — never a Видалений one. Dates are the salon's
  * clock, never the browser's.
  *
+ * The other Салони of its Власник and its Адміністратори are only read here: the panel has no action
+ * on either.
+ *
  * «SMS-сповіщення клієнтам» sits among its data but is not part of the edit form: it is the
  * platform's decision rather than the owner's data, it has an action and a Журнал name of its own,
  * and it is taken through the «дія з причиною» dialog — with a reason the administrator may leave
@@ -63,7 +72,9 @@ const smsCopyOf = (enabled: boolean): SmsCopy => (enabled ? SMS_ENABLE_COPY : SM
     ClientVisibilityFields,
     FormsModule,
     ReasonDialog,
+    RouterLink,
     SalonProfileForm,
+    Tag,
     TranslatePipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -114,6 +125,22 @@ export class SalonProfileTab {
 
   /** Видимість: the Салон's own choice, shown and never changed here. */
   protected readonly clientVisibility = computed(() => ownClientVisibility(this.profile()));
+
+  protected readonly cardLink = profileCardLink;
+  protected readonly blockedSeverity = PROFILE_STATUS_SEVERITY.blocked;
+
+  /**
+   * Who runs the Салон beside its Власник, and what each may do in it. An Адміністратор has no card,
+   * so the name leads to the Журнал активності. `undefined` where `admin-api` does not say.
+   */
+  protected readonly administrators = computed(() =>
+    this.profile().administrators?.map((administrator) => ({
+      id: administrator.administratorId,
+      name: [administrator.firstName, administrator.lastName].filter(Boolean).join(' '),
+      rights: administratorRightsLine(this.i18n, administrator),
+      logLink: activityLogLink({ kind: 'account', id: administrator.administratorId }),
+    })),
+  );
 
   protected readonly addressLines = computed(() => {
     const salon = this.profile();
