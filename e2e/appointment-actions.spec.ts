@@ -345,6 +345,224 @@ test.describe('closing a visit that happened', () => {
   });
 });
 
+/** What the dialogs over the Запис of `details()` say; its start is 09:00 on the venue's clock. */
+const DIALOGS = {
+  uk: {
+    when: '25 вер. 2026 р., 09:00',
+    now: 'Зараз: 25 вер. 2026 р., 09:00',
+    length: '45\u00a0хв',
+    CANCELLED: 'Запис буде скасовано, слот звільниться.',
+    COMPLETED:
+      'Візит буде позначено як завершений. Скасувати цю дію не можна, а слот лишиться зайнятим.',
+    NO_SHOW:
+      'Візит буде позначено як «не з’явився». Скасувати цю дію не можна, а слот лишиться зайнятим.',
+    app: 'Клієнт отримає сповіщення в застосунку.',
+    sms: 'Клієнт без акаунта: йому може прийти лише SMS, якщо Салон їх надсилає.',
+    none: 'Клієнт без акаунта й сповіщення не отримає: попередьте його телефоном.',
+    reason: 'Причину видно лише в Журналі дій, її нікому не надсилають.',
+  },
+  ru: {
+    when: '25 сент. 2026 г., 09:00',
+    now: 'Сейчас: 25 сент. 2026 г., 09:00',
+    length: '45\u00a0мин',
+    CANCELLED: 'Запись будет отменена, слот освободится.',
+    COMPLETED:
+      'Визит будет отмечен как завершённый. Отменить это действие нельзя, а слот останется занятым.',
+    NO_SHOW:
+      'Визит будет отмечен как «не явился». Отменить это действие нельзя, а слот останется занятым.',
+    app: 'Клиент получит уведомление в приложении.',
+    sms: 'Клиент без аккаунта: ему может прийти только SMS, если Салон их отправляет.',
+    none: 'Клиент без аккаунта и уведомления не получит: предупредите его по телефону.',
+    reason: 'Причину видно только в Журнале действий, её никому не отправляют.',
+  },
+  ro: {
+    when: '25 sept. 2026, 09:00',
+    now: 'Acum: 25 sept. 2026, 09:00',
+    length: '45\u00a0min',
+    CANCELLED: 'Programarea va fi anulată, iar intervalul se eliberează.',
+    COMPLETED:
+      'Vizita va fi marcată ca finalizată. Acțiunea nu poate fi anulată, iar intervalul rămâne ocupat.',
+    NO_SHOW:
+      'Vizita va fi marcată ca neprezentare. Acțiunea nu poate fi anulată, iar intervalul rămâne ocupat.',
+    app: 'Clientul va primi o notificare în aplicație.',
+    sms: 'Client fără cont: poate primi doar un SMS, dacă Salonul le trimite.',
+    none: 'Client fără cont: nu va primi nicio notificare, anunțați-l telefonic.',
+    reason: 'Motivul se vede doar în Jurnalul de acțiuni și nu se trimite nimănui.',
+  },
+};
+
+test.describe('the dialogs over a Запис', () => {
+  for (const { code, name, close } of LANGUAGES) {
+    test(`say which visit it is and who hears of it, and are left by «${close}»: ${name}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await page.addInitScript(
+        (language) => localStorage.setItem('bookme.admin.language', language),
+        code,
+      );
+      await mockBackend(
+        ADMIN,
+        routes({
+          [DETAILS]: apiOk(
+            details({
+              services: [
+                { serviceId: 'svc1', name: 'Стрижка', durationMinutes: 30, price: 300 },
+                { serviceId: 'svc2', name: 'Укладка', durationMinutes: 15, price: 50 },
+              ],
+            }),
+          ),
+          [SLOTS]: slotsPage,
+        }),
+      );
+      await openTheAppointment(page);
+      const said = DIALOGS[code];
+
+      for (const { status, texts } of [
+        { status: 'CANCELLED', texts: [`${said.CANCELLED} ${said.app}`, said.reason] },
+        { status: 'COMPLETED', texts: [said.COMPLETED] },
+        { status: 'NO_SHOW', texts: [said.NO_SHOW] },
+      ]) {
+        await page.getByTestId(`appointment-action-${status}`).click();
+        await expect(page.getByTestId('reason-message').locator('p')).toHaveText([
+          `Maria Client · ${said.when} · Стрижка, Укладка`,
+          ...texts,
+        ]);
+        await expect(page.getByTestId('reason-cancel')).toHaveText(close);
+        await page.getByTestId('reason-cancel').click();
+        await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+      }
+
+      await page.getByTestId('appointment-action-reschedule').click();
+      await expect(page.getByTestId('reschedule-visit')).toHaveText(
+        new RegExp(`^Maria Client · Стрижка, Укладка · ${said.length}$`),
+      );
+      await expect(page.getByTestId('reschedule-current')).toHaveText(said.now);
+      await expect(page.getByTestId('reschedule-notice')).toHaveText(said.app);
+      await expect(page.getByTestId('reschedule-reason')).toHaveAccessibleDescription(said.reason);
+      await expect(page.getByTestId('reschedule-cancel')).toHaveText(close);
+      await page.getByTestId('reschedule-cancel').click();
+      await expect(page.getByTestId('reschedule-dialog')).toHaveCount(0);
+    });
+  }
+
+  const walkIn = { clientId: null, clientStatus: null };
+  const independent = { salonId: null, salonName: null };
+  for (const { who, told, overrides } of [
+    { who: 'a walk-in of a Салон', told: 'sms', overrides: walkIn },
+    {
+      who: 'a Клієнт of a Салон who has deleted his account',
+      told: 'sms',
+      overrides: { clientStatus: 'deleted' },
+    },
+    {
+      who: 'a walk-in of a Незалежний майстер',
+      told: 'none',
+      overrides: { ...walkIn, ...independent },
+    },
+    {
+      who: 'a Клієнт of a Незалежний майстер who has deleted his account, and his name with it',
+      told: 'none',
+      overrides: { clientStatus: 'deleted', clientName: '', ...independent },
+    },
+  ] as const) {
+    test(`do not promise ${who} a notice in the app`, async ({ page, mockBackend }) => {
+      await mockBackend(
+        ADMIN,
+        routes({ [DETAILS]: apiOk(details(overrides)), [SLOTS]: slotsPage }),
+      );
+      await openTheAppointment(page);
+      const client = 'clientName' in overrides ? 'Видалений клієнт' : 'Maria Client';
+
+      await page.getByTestId('appointment-action-CANCELLED').click();
+      await expect(page.getByTestId('reason-message').locator('p')).toHaveText([
+        `${client} · ${DIALOGS.uk.when} · Стрижка`,
+        `${DIALOGS.uk.CANCELLED} ${DIALOGS.uk[told]}`,
+        DIALOGS.uk.reason,
+      ]);
+      await page.getByTestId('reason-cancel').click();
+      await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+
+      await page.getByTestId('appointment-action-reschedule').click();
+      await expect(page.getByTestId('reschedule-visit')).toHaveText(`${client} · Стрижка · 45 хв`);
+      await expect(page.getByTestId('reschedule-notice')).toHaveText(DIALOGS.uk[told]);
+    });
+  }
+
+  test('say over a Видалений Салон that a walk-in is told nothing', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(
+      ADMIN,
+      routes({ [DETAILS]: apiOk(details({ ...walkIn, venueStatus: 'deleted' })) }),
+    );
+    await openTheAppointment(page);
+
+    await page.getByTestId('appointment-action-CANCELLED').click();
+    await expect(page.getByTestId('reason-message')).toContainText(DIALOGS.uk.none);
+  });
+
+  test('leave the reason and both buttons in reach of the longest text on a phone', async ({
+    page,
+    mockBackend,
+  }) => {
+    await page.addInitScript(() => localStorage.setItem('bookme.admin.language', 'ro'));
+    await mockBackend(
+      ADMIN,
+      routes({
+        [DETAILS]: apiOk(
+          details({
+            ...walkIn,
+            clientName: 'Alexandra-Magdalena Constantinescu-Gheorghiu',
+            services: ['Tunsoare și coafură', 'Vopsire pe toată lungimea', 'Tratament'].map(
+              (name, i) => ({ serviceId: `svc${i}`, name, durationMinutes: 15, price: 100 }),
+            ),
+          }),
+        ),
+        [SLOTS]: slotsPage,
+      }),
+    );
+    await openTheAppointment(page);
+
+    // On the lower screen the dialog's text and the reason scroll; the buttons stay under them.
+    for (const height of [844, 600]) {
+      await page.setViewportSize({ width: 390, height });
+      for (const { action, last, text, reason, buttons } of [
+        {
+          action: 'CANCELLED',
+          last: DIALOGS.ro.reason,
+          text: 'reason-message',
+          reason: 'reason-input',
+          buttons: ['reason-cancel', 'reason-confirm'],
+        },
+        {
+          action: 'reschedule',
+          last: DIALOGS.ro.sms,
+          text: 'reschedule-notice',
+          reason: 'reschedule-reason',
+          buttons: ['reschedule-cancel', 'reschedule-confirm'],
+        },
+      ]) {
+        await page.getByTestId(`appointment-action-${action}`).click();
+        await expect(page.getByTestId(text)).toContainText(last);
+        await page.getByTestId(reason).scrollIntoViewIfNeeded();
+        for (const part of [reason, ...buttons]) {
+          // A scroll may stop a part of a pixel short of the field's edge.
+          await expect(page.getByTestId(part), `${part} at ${height}px`).toBeInViewport({
+            ratio: 0.98,
+          });
+        }
+        await expect
+          .poll(() => page.getByRole('dialog').evaluate((it) => it.scrollWidth - it.clientWidth))
+          .toBe(0);
+        await page.getByTestId(buttons[0]).click();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+      }
+    }
+  });
+});
+
 test.describe('moving a Запис', () => {
   test('opens on the Запис’s own day, offers only free hours and sends the picked one', async ({
     page,
@@ -410,12 +628,13 @@ test.describe('moving a Запис', () => {
 
     await paste(reason, 'a'.repeat(501));
     await expect(reason).toHaveValue('a'.repeat(501));
-    await expectMarked(reason, 'Не більше 500 символів.');
+    // First what is wrong, then the dialog's own word about the reason.
+    await expectMarked(reason, /^Не більше 500 символів\. Причину видно/);
     await expect(reason).toHaveAccessibleName('Причина (необов’язково)');
     await expect(confirm).toBeDisabled();
 
     await paste(reason, 'Сторони домовились');
-    await expectUnmarked(reason);
+    await expectUnmarked(reason, DIALOGS.uk.reason);
     await confirm.click();
     await refusal.requested;
     await expect(reason).not.toBeEditable();
@@ -442,7 +661,10 @@ test.describe('moving a Запис', () => {
     for (const { name, close } of LANGUAGES) {
       await switchLanguage(page, name);
       await page.getByTestId('appointment-action-reschedule').click();
-      await page.getByRole('dialog').getByRole('button', { name: close, exact: true }).click();
+      await page
+        .locator('.p-dialog-header')
+        .getByRole('button', { name: close, exact: true })
+        .click();
       await expect(page.getByTestId('reschedule-dialog')).toHaveCount(0);
     }
   });

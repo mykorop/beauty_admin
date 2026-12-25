@@ -119,7 +119,7 @@ const refusedOutright = (error: unknown): boolean =>
         } @else if (count === 0) {
           {{ 'upcoming.none' | t }}
         } @else {
-          {{ 'upcoming.message' | t: { name: subject(), count } }}
+          {{ messageKey() | t: { name: subject().trim(), count } }}
         }
       </div>
     </app-reason-dialog>
@@ -131,7 +131,7 @@ export class UpcomingAppointments {
   private readonly document = inject(DOCUMENT);
   private readonly cancelButton = viewChild<ElementRef<HTMLButtonElement>>('cancelButton');
 
-  /** The profile's own name, as the dialog names it. */
+  /** The profile's own name as it is stored: a Видалений Незалежний майстер has none left. */
   readonly subject = input.required<string>();
   /** The profile is Видалений or Заблокований, so the number is a warning and gets a banner. */
   readonly warn = input(false);
@@ -190,6 +190,10 @@ export class UpcomingAppointments {
 
   protected readonly warningKey = computed<TranslationKey>(() =>
     this.deleted() ? 'upcoming.warning' : 'upcoming.warning.blocked',
+  );
+
+  protected readonly messageKey = computed<TranslationKey>(() =>
+    this.subject().trim() ? 'upcoming.message' : 'upcoming.message.unnamed',
   );
 
   /**

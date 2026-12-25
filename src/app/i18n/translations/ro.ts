@@ -619,7 +619,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'master.field.blockedAt': 'Blocat la',
   'master.field.blockedReason': 'Motivul Blocării',
   'reasonDialog.reason': 'Motiv (obligatoriu)',
-  'reasonDialog.cancel': 'Anulează',
+  'reasonDialog.cancel': 'Închide',
   'unsavedChanges.title': 'Aveți modificări nesalvate',
   'unsavedChanges.text': 'Datele introduse în formular se vor pierde.',
   'unsavedChanges.stay': 'Rămâi pe pagină',
@@ -1231,24 +1231,29 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
 
   'appointments.action.cancel': 'Anulează Programarea',
   'appointments.action.cancel.title': 'Anulează Programarea',
-  'appointments.action.cancel.message':
-    'Programarea va fi anulată, intervalul se eliberează, iar Clientul ({{client}}) primește notificarea obișnuită de anulare.',
+  'appointments.action.cancel.message': 'Programarea va fi anulată, iar intervalul se eliberează.',
   'appointments.action.cancel.confirm': 'Anulează Programarea',
   'appointments.action.cancel.done': 'Programarea a fost anulată.',
   'appointments.action.complete': 'Finalizată',
   'appointments.action.complete.title': 'Marchează ca finalizată',
   'appointments.action.complete.message':
-    'Vizita Clientului {{client}} va fi închisă ca finalizată. Acțiunea nu poate fi anulată, iar intervalul rămâne ocupat.',
+    'Vizita va fi marcată ca finalizată. Acțiunea nu poate fi anulată, iar intervalul rămâne ocupat.',
   'appointments.action.complete.confirm': 'Marchează finalizată',
   'appointments.action.complete.done': 'Vizita a fost închisă ca finalizată.',
   'appointments.action.noShow': 'Neprezentare',
   'appointments.action.noShow.title': 'Marchează neprezentarea',
   'appointments.action.noShow.message':
-    'Vizita Clientului {{client}} va fi închisă ca neprezentare. Acțiunea nu poate fi anulată, iar intervalul rămâne ocupat.',
+    'Vizita va fi marcată ca neprezentare. Acțiunea nu poate fi anulată, iar intervalul rămâne ocupat.',
   'appointments.action.noShow.confirm': 'Marchează neprezentarea',
   'appointments.action.noShow.done': 'Vizita a fost închisă ca neprezentare.',
   'appointments.action.reschedule': 'Reprogramează',
   'appointments.action.closed': 'Programarea este deja închisă — nu se mai poate acționa asupra ei.',
+  'appointments.notice.app': 'Clientul va primi o notificare în aplicație.',
+  'appointments.notice.sms': 'Client fără cont: poate primi doar un SMS, dacă Salonul le trimite.',
+  'appointments.notice.none':
+    'Client fără cont: nu va primi nicio notificare, anunțați-l telefonic.',
+  'appointments.notice.reason':
+    'Motivul se vede doar în Jurnalul de acțiuni și nu se trimite nimănui.',
   'appointments.reschedule.title': 'Reprogramează Programarea',
   'appointments.reschedule.current': 'Acum: {{when}}',
   'appointments.reschedule.day': 'Ziua',
@@ -1293,7 +1298,9 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'upcoming.cancelAll': 'Anulează toate Programările viitoare',
   'upcoming.title': 'Anulare în masă a Programărilor',
   'upcoming.message':
-    'Toate Programările viitoare ale profilului „{{name}}” — acum sunt {{count}} — vor fi anulate, intervalele se eliberează, iar fiecare Client primește notificarea obișnuită de anulare. Acțiunea nu poate fi anulată.',
+    'Toate Programările viitoare ale profilului „{{name}}” — acum sunt {{count}} — vor fi anulate, intervalele se eliberează. Clienții cu cont vor primi o notificare în aplicație, cei fără cont — cel mult un SMS. Acțiunea nu poate fi anulată.',
+  'upcoming.message.unnamed':
+    'Toate Programările viitoare ale acestui profil — acum sunt {{count}} — vor fi anulate, intervalele se eliberează. Clienții cu cont vor primi o notificare în aplicație, cei fără cont — cel mult un SMS. Acțiunea nu poate fi anulată.',
   'upcoming.confirm': 'Anulează tot',
   'upcoming.done': 'Programări anulate: {{cancelled}}.',
   'upcoming.partial':

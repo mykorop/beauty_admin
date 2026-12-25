@@ -211,6 +211,24 @@ describe('translation dictionaries', () => {
     }
   });
 
+  it('no text of a dialog calls its action by the word of the button that leaves the dialog', () => {
+    // «Закрити» under «Візит буде закрито…» reads as the action itself.
+    const leaving = { uk: /закри/i, ru: /закр[ыо]/i, ro: /[îi]nchi[ds]/i };
+    for (const language of SUPPORTED_LANGUAGES) {
+      expect(dictionaries[language]['reasonDialog.cancel']).toMatch(leaving[language]);
+    }
+    const ambiguous = SUPPORTED_LANGUAGES.flatMap((language) =>
+      Object.entries(dictionaries[language])
+        .filter(
+          ([key, value]) =>
+            /\.(?:title|message|notice|confirm)(?:\.|$)/.test(key) && leaving[language].test(value),
+        )
+        .map(([key]) => `${language} ${key}`),
+    );
+
+    expect(ambiguous).toEqual([]);
+  });
+
   it('no text of a failed read tells anybody to reload the page: the place offers to read again', () => {
     const reload = /оновіть сторінку|обновите страницу|reîncărcați pagina/i;
     const reloading = SUPPORTED_LANGUAGES.flatMap((language) =>

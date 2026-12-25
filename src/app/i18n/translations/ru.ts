@@ -614,7 +614,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'master.field.blockedAt': 'Заблокирован',
   'master.field.blockedReason': 'Причина Блокировки',
   'reasonDialog.reason': 'Причина (обязательно)',
-  'reasonDialog.cancel': 'Отмена',
+  'reasonDialog.cancel': 'Закрыть',
   'unsavedChanges.title': 'Есть несохранённые изменения',
   'unsavedChanges.text': 'Введённое в форме будет потеряно.',
   'unsavedChanges.stay': 'Остаться',
@@ -1190,24 +1190,29 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
 
   'appointments.action.cancel': 'Отменить Запись',
   'appointments.action.cancel.title': 'Отменить Запись',
-  'appointments.action.cancel.message':
-    'Запись будет отменена, слот освободится, а Клиент ({{client}}) получит обычное уведомление об отмене.',
+  'appointments.action.cancel.message': 'Запись будет отменена, слот освободится.',
   'appointments.action.cancel.confirm': 'Отменить Запись',
   'appointments.action.cancel.done': 'Запись отменена.',
   'appointments.action.complete': 'Завершено',
   'appointments.action.complete.title': 'Отметить как завершённую',
   'appointments.action.complete.message':
-    'Визит Клиента {{client}} будет закрыт как завершённый. Отменить это действие нельзя, а слот останется занятым.',
+    'Визит будет отмечен как завершённый. Отменить это действие нельзя, а слот останется занятым.',
   'appointments.action.complete.confirm': 'Отметить завершённой',
   'appointments.action.complete.done': 'Визит закрыт как завершённый.',
   'appointments.action.noShow': 'Не явился',
   'appointments.action.noShow.title': 'Отметить неявку',
   'appointments.action.noShow.message':
-    'Визит Клиента {{client}} будет закрыт как «не явился». Отменить это действие нельзя, а слот останется занятым.',
+    'Визит будет отмечен как «не явился». Отменить это действие нельзя, а слот останется занятым.',
   'appointments.action.noShow.confirm': 'Отметить неявку',
   'appointments.action.noShow.done': 'Визит закрыт как «не явился».',
   'appointments.action.reschedule': 'Перенести',
   'appointments.action.closed': 'Запись уже закрыта — действовать над ней нельзя.',
+  'appointments.notice.app': 'Клиент получит уведомление в приложении.',
+  'appointments.notice.sms':
+    'Клиент без аккаунта: ему может прийти только SMS, если Салон их отправляет.',
+  'appointments.notice.none':
+    'Клиент без аккаунта и уведомления не получит: предупредите его по телефону.',
+  'appointments.notice.reason': 'Причину видно только в Журнале действий, её никому не отправляют.',
   'appointments.reschedule.title': 'Перенести Запись',
   'appointments.reschedule.current': 'Сейчас: {{when}}',
   'appointments.reschedule.day': 'День',
@@ -1252,7 +1257,9 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'upcoming.cancelAll': 'Отменить все будущие Записи',
   'upcoming.title': 'Массовая отмена Записей',
   'upcoming.message':
-    'Все будущие Записи профиля «{{name}}» — сейчас их {{count}} — будут отменены, слоты освободятся, а каждый Клиент получит обычное уведомление об отмене. Отменить это действие нельзя.',
+    'Все будущие Записи профиля «{{name}}» — сейчас их {{count}} — будут отменены, слоты освободятся. Клиенты с аккаунтом получат уведомление в приложении, без аккаунта — самое большее SMS. Отменить это действие нельзя.',
+  'upcoming.message.unnamed':
+    'Все будущие Записи этого профиля — сейчас их {{count}} — будут отменены, слоты освободятся. Клиенты с аккаунтом получат уведомление в приложении, без аккаунта — самое большее SMS. Отменить это действие нельзя.',
   'upcoming.confirm': 'Отменить все',
   'upcoming.done': 'Отменено Записей: {{cancelled}}.',
   'upcoming.partial':

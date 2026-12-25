@@ -18,16 +18,18 @@ import {
 } from '../../core/api/appointments.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { appointmentClientName } from '../client-name';
 import type { DoneToast } from '../done-toast';
 import { actionLevel } from '../profile-card/card-lifetime';
 import { reasonAction } from '../reason-dialog/reason-action';
 import { ReasonDialog } from '../reason-dialog/reason-dialog';
 import { sentActions } from '../sent-action';
-import { ShownNamePipe } from '../shown-name';
+import { shownNames } from '../shown-name';
 import type { TranslationKey } from '../../i18n/translations';
 import { formatVenueDateTime } from '../venue-date';
 import { AppointmentInteraction } from './appointment-interaction';
 import { AppointmentRescheduleDialog } from './appointment-reschedule-dialog';
+import { clientNoticeKey } from './appointment-wording';
 
 /**
  * What the Адміністратор платформи may do to one Запис: скасувати it with a reason, close it as
@@ -98,13 +100,7 @@ const OFFERS: StatusOffer[] = [
 
 @Component({
   selector: 'app-appointment-actions',
-  imports: [
-    AppointmentRescheduleDialog,
-    ButtonDirective,
-    ReasonDialog,
-    ShownNamePipe,
-    TranslatePipe,
-  ],
+  imports: [AppointmentRescheduleDialog, ButtonDirective, ReasonDialog, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   // Closing the Запис takes the buttons away, and the keyboard goes on from here (`returnedFocus`).
   host: { class: 'block', tabindex: '-1', 'data-focus-region': '' },
@@ -150,7 +146,13 @@ const OFFERS: StatusOffer[] = [
           (visibleChange)="$event || statusChange.dismiss()"
           (confirmed)="statusChange.confirm($event)"
         >
-          {{ offer.messageKey | t: { client: (details().clientName | shownName) } }}
+          <p class="font-medium">{{ visit() }}</p>
+          @if (offer.status === 'CANCELLED') {
+            <p class="mt-2">{{ offer.messageKey | t }} {{ noticeKey() | t }}</p>
+            <p class="mt-2">{{ 'appointments.notice.reason' | t }}</p>
+          } @else {
+            <p class="mt-2">{{ offer.messageKey | t }}</p>
+          }
         </app-reason-dialog>
       }
 
@@ -213,6 +215,18 @@ export class AppointmentActions {
     toast: (_answer, offer) => offer.doneKey,
     reasonRequired: (offer) => offer.reasonRequired,
   });
+
+  /** Which Запис a dialog is about: whose, when on its own clock, and what for. */
+  protected readonly visit = computed(() => {
+    const details = this.details();
+    return [
+      appointmentClientName(this.i18n, details),
+      formatVenueDateTime(details.startTime, this.i18n.locale(), details.timezone),
+      shownNames(details.services.map(({ name }) => name)),
+    ].join(' · ');
+  });
+
+  protected readonly noticeKey = computed(() => clientNoticeKey(this.details()));
 
   /** One action over the Запис at a time, whichever it is. */
   protected readonly busy = computed(() => this.statusChange.busy() || this.moving());

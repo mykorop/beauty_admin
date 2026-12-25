@@ -287,7 +287,10 @@ test.describe('слова діалогу Блокування', () => {
         for (const words of says[code]) {
           await expect(page.getByTestId('reason-message')).toContainText(words);
         }
-        await page.getByRole('dialog').getByRole('button', { name: close, exact: true }).click();
+        await page
+          .locator('.p-dialog-header')
+          .getByRole('button', { name: close, exact: true })
+          .click();
         await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
       }
     });
@@ -490,7 +493,10 @@ test.describe('блокування Салону', () => {
     for (const { name, close } of LANGUAGES) {
       await switchLanguage(page, name);
       await page.getByTestId('block-open').click();
-      await page.getByRole('dialog').getByRole('button', { name: close, exact: true }).click();
+      await page
+        .locator('.p-dialog-header')
+        .getByRole('button', { name: close, exact: true })
+        .click();
       await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
     }
   });

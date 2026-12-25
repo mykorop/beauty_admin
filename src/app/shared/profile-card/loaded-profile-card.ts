@@ -142,7 +142,7 @@ const TAB_MATCH: IsActiveMatchOptions = {
     }
     @if (scope().capabilities.bulkCancel) {
       <app-upcoming-appointments
-        [subject]="header.subject | shownName"
+        [subject]="header.subject"
         [warn]="!header.active"
         [deleted]="!!header.deleted"
         [upcoming]="upcoming"

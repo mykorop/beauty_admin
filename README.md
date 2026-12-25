@@ -260,6 +260,11 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
   without it a click on the dialog's text hands the keyboard to the page behind. The `pt` of
   `providePrimeNG` is no place for it: PrimeNG finds a dialog there by its class name, which a
   minified build shortens. In e2e `expectKeyboardKept` (`e2e/fixtures/dialog-keyboard.ts`) checks it.
+- The button that leaves a reason dialog without acting says «Закрити» (`reasonDialog.cancel`), so no
+  title, message or action of such a dialog uses that verb (`translations.spec.ts` checks the keys with
+  `.title`, `.message`, `.notice` or `.confirm`). A dialog over a Запис says which one it is, and
+  promises its Клієнт only what `clientNoticeKey` answers
+  (`src/app/shared/appointments/appointment-wording.ts`).
 - A reason dialog that stays in the page once it closes fades out over the answer, and the text put
   into it still follows the screen (`ReasonDialog` says why). Keep in it what it was confirmed with,
   as `upcomingInDialog` does. In e2e `holdFade` (`e2e/fixtures/dialog-fade.ts`) makes the fade last.

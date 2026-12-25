@@ -179,7 +179,9 @@ test.describe('попередження «N майбутніх Записів»'
 
     const heard = await listenTo(page.getByRole('dialog').getByRole('status'));
     await fresh.release();
-    await expect(message).toContainText('Усі майбутні Записи профілю «Beauty Lab» — зараз їх 3 —');
+    await expect(message).toHaveText(
+      'Усі майбутні Записи профілю «Beauty Lab» — зараз їх 3 — буде скасовано, слоти звільняться. Клієнти з акаунтом отримають сповіщення в застосунку, без акаунта — щонайбільше SMS. Відмінити цю дію не можна.',
+    );
     await expect.poll(heard).toEqual([expect.stringContaining('зараз їх 3')]);
     await expect(page.getByTestId('card-upcoming-count')).toContainText('3');
     await expect(page.getByTestId('reason-input')).toHaveValue('Салон заблоковано');
@@ -400,6 +402,78 @@ test.describe('попередження «N майбутніх Записів»'
       }
     });
   }
+
+  for (const { code, name, message } of [
+    {
+      code: 'uk',
+      name: 'Українська',
+      message:
+        'Усі майбутні Записи цього профілю — зараз їх 2 — буде скасовано, слоти звільняться. Клієнти з акаунтом отримають сповіщення в застосунку, без акаунта — щонайбільше SMS. Відмінити цю дію не можна.',
+    },
+    {
+      code: 'ru',
+      name: 'Русский',
+      message:
+        'Все будущие Записи этого профиля — сейчас их 2 — будут отменены, слоты освободятся. Клиенты с аккаунтом получат уведомление в приложении, без аккаунта — самое большее SMS. Отменить это действие нельзя.',
+    },
+    {
+      code: 'ro',
+      name: 'Română',
+      message:
+        'Toate Programările viitoare ale acestui profil — acum sunt 2 — vor fi anulate, intervalele se eliberează. Clienții cu cont vor primi o notificare în aplicație, cei fără cont — cel mult un SMS. Acțiunea nu poate fi anulată.',
+    },
+  ]) {
+    test(`leaves out the name a Видалений Незалежний майстер no longer has: ${name}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await page.addInitScript(
+        (language) => localStorage.setItem('bookme.admin.language', language),
+        code,
+      );
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/masters/m1': apiOk(
+          master({ name: ' ', status: 'deleted', deletedAt: '2026-08-01T12:00:00.000Z' }),
+        ),
+        'GET /admin/masters/m1/appointments/upcoming-count': apiOk({ count: 2 }),
+      });
+      await signIn(page, ADMIN, '/independent-masters/m1/profile');
+
+      await page.getByTestId('upcoming-cancel-open').click();
+      await expect(page.getByTestId('reason-message')).toHaveText(message);
+    });
+  }
+
+  test('leaves the reason and both buttons in reach of the longest text on a phone', async ({
+    page,
+    mockBackend,
+  }) => {
+    await page.addInitScript(() => localStorage.setItem('bookme.admin.language', 'ro'));
+    const name = 'Salonul de înfrumusețare Constantinescu-Gheorghiu';
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salon({ name, status: 'blocked', ...BLOCKED })),
+      [SALON_COUNT]: apiOk({ count: 1284 }),
+    });
+    await signIn(page, ADMIN, '/salons/s1/profile');
+
+    // On the lower screen the dialog's text and the reason scroll; the buttons stay under them.
+    for (const height of [844, 600]) {
+      await page.setViewportSize({ width: 390, height });
+      await page.getByTestId('upcoming-cancel-open').click();
+      await expect(page.getByTestId('reason-message')).toContainText(`„${name}” — acum sunt 1284`);
+      await page.getByTestId('reason-input').scrollIntoViewIfNeeded();
+      for (const part of ['reason-input', 'reason-cancel', 'reason-confirm']) {
+        // A scroll may stop a part of a pixel short of the field's edge.
+        await expect(page.getByTestId(part), `${part} at ${height}px`).toBeInViewport({
+          ratio: 0.98,
+        });
+      }
+      await page.getByTestId('reason-cancel').click();
+      await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+    }
+  });
 
   test('says what is left when a run does not finish, and lets it be run again', async ({
     page,
@@ -709,7 +783,7 @@ test.describe('діалог Блокування', () => {
       const dialog = page.getByRole('dialog', { name: 'Блокування профілю' });
       await expect(dialog.getByTestId('block-upcoming')).toContainText('5');
       // The «×» and the two buttons under the reason: nothing beside the number acts on it.
-      await expect(dialog.getByRole('button')).toHaveText(['', 'Скасувати', 'Заблокувати']);
+      await expect(dialog.getByRole('button')).toHaveText(['', 'Закрити', 'Заблокувати']);
       await dialog.getByTestId('reason-cancel').click();
       await expect(dialog).toHaveCount(0);
 

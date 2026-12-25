@@ -28,6 +28,7 @@ import {
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { I18nService } from '../../i18n/i18n.service';
 import type { TranslationKey } from '../../i18n/translations';
+import { appointmentClientName } from '../client-name';
 import { DateField } from '../date-field';
 import { FieldError } from '../field-error';
 import { REASON_MAX_LENGTH } from '../field-limits';
@@ -35,8 +36,10 @@ import { reasonControl } from '../field-rules';
 import { KEPT_KEYBOARD } from '../kept-keyboard';
 import { markedIn } from '../marked-field';
 import { returnedFocus } from '../returned-focus';
+import { shownNames } from '../shown-name';
 import { formatVenueDateTime, venueDate, venueToday } from '../venue-date';
 import { formatCalendarDate } from '../working-schedule/time-off';
+import { clientNoticeKey } from './appointment-wording';
 import {
   type HourState,
   hourState,
@@ -102,9 +105,14 @@ const HOUR_NAME_KEYS: Partial<Record<HourState, TranslationKey>> = {
       (visibleChange)="onVisibilityChange($event)"
     >
       <div class="flex flex-col gap-4 text-sm" data-testid="reschedule-dialog">
-        <p class="text-ink" id="reschedule-current" data-testid="reschedule-current">
-          {{ 'appointments.reschedule.current' | t: { when: currentWhen() } }}
-        </p>
+        <!-- All of it describes the day, where the focus starts. -->
+        <div class="flex flex-col gap-1 text-ink" id="reschedule-current">
+          <p class="font-medium" data-testid="reschedule-visit">{{ visit() }}</p>
+          <p data-testid="reschedule-current">
+            {{ 'appointments.reschedule.current' | t: { when: currentWhen() } }}
+          </p>
+          <p class="mt-1" data-testid="reschedule-notice">{{ noticeKey() | t }}</p>
+        </div>
 
         <app-date-field
           class="text-xs"
@@ -192,7 +200,7 @@ const HOUR_NAME_KEYS: Partial<Record<HourState, TranslationKey>> = {
               id="reschedule-reason"
               data-testid="reschedule-reason"
               rows="3"
-              aria-describedby="reschedule-reason-error"
+              aria-describedby="reschedule-reason-error reschedule-reason-note"
               [formControl]="reason"
               [readonly]="busy()"
               [invalid]="reasonMarked()"
@@ -207,6 +215,9 @@ const HOUR_NAME_KEYS: Partial<Record<HourState, TranslationKey>> = {
               [params]="reasonLimits"
             />
           }
+          <p class="mt-1 text-xs text-muted" id="reschedule-reason-note">
+            {{ 'appointments.notice.reason' | t }}
+          </p>
         </div>
       </div>
 
@@ -268,6 +279,19 @@ export class AppointmentRescheduleDialog {
   protected readonly currentWhen = computed(() =>
     formatVenueDateTime(this.details().startTime, this.i18n.locale(), this.details().timezone),
   );
+
+  /** Which Запис is moved; `currentWhen` under it says when. A damaged one may have no length. */
+  protected readonly visit = computed(() => {
+    const details = this.details();
+    const count = this.minutes();
+    return [
+      appointmentClientName(this.i18n, details),
+      shownNames(details.services.map(({ name }) => name)),
+      ...(count ? [this.i18n.t('services.value.minutes', { count })] : []),
+    ].join(' · ');
+  });
+
+  protected readonly noticeKey = computed(() => clientNoticeKey(this.details()));
 
   /** The slots as the grid draws them. A Запис moved under the open dialog moves the mark too. */
   protected readonly hours = computed(() =>

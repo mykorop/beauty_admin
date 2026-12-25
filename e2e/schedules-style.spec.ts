@@ -555,9 +555,9 @@ test.describe('narrow dialogs', () => {
       await trigger.press('Enter');
       await expect(page.getByTestId('reschedule-day')).toBeFocused();
       await expect(hour('10:00')).toBeDisabled();
-      // Without a chosen hour «Перенести» is disabled, so «Скасувати» is the last control.
+      // Without a chosen hour «Перенести» is disabled, so «Закрити» is the last control.
       await expectKeyboardKept(dialog, part, {
-        first: dialog.getByRole('button', { name: 'Закрити' }),
+        first: dialog.locator('.p-dialog-header').getByRole('button', { name: 'Закрити' }),
         last: page.getByTestId('reschedule-cancel'),
       });
       await page.keyboard.press('Escape');

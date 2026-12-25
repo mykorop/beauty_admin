@@ -509,7 +509,7 @@ test('a click on the text of a reason dialog leaves the keyboard in it', async (
   const dialog = page.getByRole('dialog');
   const message = page.getByTestId('reason-message');
   const reason = page.getByTestId('reason-input');
-  const close = dialog.getByRole('button', { name: 'Закрити' });
+  const close = dialog.locator('.p-dialog-header').getByRole('button', { name: 'Закрити' });
 
   for (const part of [
     dialog.locator('.p-dialog-title'),
@@ -518,7 +518,7 @@ test('a click on the text of a reason dialog leaves the keyboard in it', async (
   ]) {
     await opener.press('Enter');
     await expect(reason).toBeFocused();
-    // Without a reason «Заблокувати» is disabled, so «Скасувати» is the last control.
+    // Without a reason «Заблокувати» is disabled, so «Закрити» is the last control.
     await expectKeyboardKept(dialog, part, {
       first: close,
       last: page.getByTestId('reason-cancel'),

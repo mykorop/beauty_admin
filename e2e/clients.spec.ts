@@ -674,7 +674,10 @@ test.describe('client card', () => {
         }
         // He was never in search, and no Власник stands behind him.
         await expect(message).not.toContainText(/пошук|поиск|căutare|Власник|Владелец|Proprietar/);
-        await page.getByRole('dialog').getByRole('button', { name: close, exact: true }).click();
+        await page
+          .locator('.p-dialog-header')
+          .getByRole('button', { name: close, exact: true })
+          .click();
         await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
       }
     });

@@ -610,7 +610,7 @@ export const UK_TRANSLATIONS = {
   'master.field.blockedAt': 'Заблоковано',
   'master.field.blockedReason': 'Причина Блокування',
   'reasonDialog.reason': 'Причина (обов’язково)',
-  'reasonDialog.cancel': 'Скасувати',
+  'reasonDialog.cancel': 'Закрити',
   'unsavedChanges.title': 'Є незбережені зміни',
   'unsavedChanges.text': 'Введене у формі буде втрачено.',
   'unsavedChanges.stay': 'Залишитися',
@@ -1185,24 +1185,29 @@ export const UK_TRANSLATIONS = {
 
   'appointments.action.cancel': 'Скасувати Запис',
   'appointments.action.cancel.title': 'Скасувати Запис',
-  'appointments.action.cancel.message':
-    'Запис буде скасовано, слот звільниться, а Клієнт ({{client}}) отримає звичайне сповіщення про скасування.',
+  'appointments.action.cancel.message': 'Запис буде скасовано, слот звільниться.',
   'appointments.action.cancel.confirm': 'Скасувати Запис',
   'appointments.action.cancel.done': 'Запис скасовано.',
   'appointments.action.complete': 'Завершено',
   'appointments.action.complete.title': 'Позначити як завершений',
   'appointments.action.complete.message':
-    'Візит Клієнта {{client}} буде закрито як завершений. Скасувати цю дію не можна, а слот лишиться зайнятим.',
+    'Візит буде позначено як завершений. Скасувати цю дію не можна, а слот лишиться зайнятим.',
   'appointments.action.complete.confirm': 'Позначити завершеним',
   'appointments.action.complete.done': 'Візит закрито як завершений.',
   'appointments.action.noShow': 'Не з’явився',
   'appointments.action.noShow.title': 'Позначити «не з’явився»',
   'appointments.action.noShow.message':
-    'Візит Клієнта {{client}} буде закрито як «не з’явився». Скасувати цю дію не можна, а слот лишиться зайнятим.',
+    'Візит буде позначено як «не з’явився». Скасувати цю дію не можна, а слот лишиться зайнятим.',
   'appointments.action.noShow.confirm': 'Позначити «не з’явився»',
   'appointments.action.noShow.done': 'Візит закрито як «не з’явився».',
   'appointments.action.reschedule': 'Перенести',
   'appointments.action.closed': 'Запис уже закритий — діяти над ним не можна.',
+  'appointments.notice.app': 'Клієнт отримає сповіщення в застосунку.',
+  'appointments.notice.sms':
+    'Клієнт без акаунта: йому може прийти лише SMS, якщо Салон їх надсилає.',
+  'appointments.notice.none':
+    'Клієнт без акаунта й сповіщення не отримає: попередьте його телефоном.',
+  'appointments.notice.reason': 'Причину видно лише в Журналі дій, її нікому не надсилають.',
   'appointments.reschedule.title': 'Перенести Запис',
   'appointments.reschedule.current': 'Зараз: {{when}}',
   'appointments.reschedule.day': 'День',
@@ -1246,7 +1251,9 @@ export const UK_TRANSLATIONS = {
   'upcoming.cancelAll': 'Скасувати всі майбутні Записи',
   'upcoming.title': 'Масове скасування Записів',
   'upcoming.message':
-    'Усі майбутні Записи профілю «{{name}}» — зараз їх {{count}} — буде скасовано, слоти звільняться, а кожен Клієнт отримає звичайне сповіщення про скасування. Відмінити цю дію не можна.',
+    'Усі майбутні Записи профілю «{{name}}» — зараз їх {{count}} — буде скасовано, слоти звільняться. Клієнти з акаунтом отримають сповіщення в застосунку, без акаунта — щонайбільше SMS. Відмінити цю дію не можна.',
+  'upcoming.message.unnamed':
+    'Усі майбутні Записи цього профілю — зараз їх {{count}} — буде скасовано, слоти звільняться. Клієнти з акаунтом отримають сповіщення в застосунку, без акаунта — щонайбільше SMS. Відмінити цю дію не можна.',
   'upcoming.confirm': 'Скасувати всі',
   'upcoming.done': 'Скасовано Записів: {{cancelled}}.',
   'upcoming.partial':
