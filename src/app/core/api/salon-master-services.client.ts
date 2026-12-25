@@ -28,6 +28,18 @@ export type MasterService = {
   updatedAt: string;
 };
 
+/** The Копії of a Майстер салону, and how many Записи each has had in this Салон. */
+export type MasterServiceList = {
+  items: MasterService[];
+  bookingCounts: ServiceBookingCounts;
+  /**
+   * How many of them, by `serviceId`, are «заброньовано» and still ahead: a Копія that is removed or
+   * switched off leaves them standing, and only the panel can still move them as they are. One
+   * without any is absent; the whole field is absent from an older admin-api: unknown, not none.
+   */
+  upcomingBookingCounts?: Record<string, number>;
+};
+
 /** What the administrator may change on a Копія — everything else is the Каталог's. */
 export type MasterServiceFields = { price: number; durationMinutes: number; isActive: boolean };
 
@@ -46,14 +58,8 @@ const copiesUrl = (salonId: string, masterId: string, serviceId?: string): strin
 export class SalonMasterServicesClient {
   private readonly http = inject(HttpClient);
 
-  /** `bookingCounts`: the Записи of each Копія he has taken in this Салон. */
-  list(
-    salonId: string,
-    masterId: string,
-  ): Observable<{ items: MasterService[]; bookingCounts: ServiceBookingCounts }> {
-    return this.http.get<{ items: MasterService[]; bookingCounts: ServiceBookingCounts }>(
-      copiesUrl(salonId, masterId),
-    );
+  list(salonId: string, masterId: string): Observable<MasterServiceList> {
+    return this.http.get<MasterServiceList>(copiesUrl(salonId, masterId));
   }
 
   /** A Копія the master already holds comes back as stored — the backend never overwrites one. */
@@ -69,7 +75,10 @@ export class SalonMasterServicesClient {
     });
   }
 
-  /** `EDIT_CONFLICT` is the form's own message, so it is left to the caller. */
+  /**
+   * `EDIT_CONFLICT` is the form's own message, and a Копія that is gone (`NOT_FOUND`) is told by its
+   * name, so both are left to the caller.
+   */
   update(
     salonId: string,
     masterId: string,
@@ -80,12 +89,26 @@ export class SalonMasterServicesClient {
     return this.http.patch<MasterService>(
       copiesUrl(salonId, masterId, serviceId),
       { updatedAt, ...patch, ...withReason(reason) },
-      { context: new HttpContext().set(SILENT_ERROR_CODES, [EDIT_CONFLICT_CODE]) },
+      { context: new HttpContext().set(SILENT_ERROR_CODES, [EDIT_CONFLICT_CODE, 'NOT_FOUND']) },
     );
   }
 
-  /** A real removal: the master's own price goes with the row and stays only in the Журнал дій. */
-  remove(salonId: string, masterId: string, serviceId: string): Observable<{ removed: true; serviceId: string }> {
-    return this.http.delete<{ removed: true; serviceId: string }>(copiesUrl(salonId, masterId, serviceId));
+  /**
+   * A real removal: the master's own price goes with the row and stays only in the Журнал дій. An
+   * empty `reason` sends no body. That it was gone already (`NOT_FOUND`) is left to the caller.
+   */
+  remove(
+    salonId: string,
+    masterId: string,
+    serviceId: string,
+    reason: string,
+  ): Observable<{ removed: true; serviceId: string }> {
+    return this.http.delete<{ removed: true; serviceId: string }>(
+      copiesUrl(salonId, masterId, serviceId),
+      {
+        body: reason ? { reason } : undefined,
+        context: new HttpContext().set(SILENT_ERROR_CODES, ['NOT_FOUND']),
+      },
+    );
   }
 }

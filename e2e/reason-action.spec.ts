@@ -181,6 +181,22 @@ const PHOTO = 'https://res.cloudinary.com/demo/image/upload/v1/salon_images/s1/g
 const OTHER_PHOTO = 'https://res.cloudinary.com/demo/image/upload/v1/salon_images/s1/gallery/b.jpg';
 const media = (images: string[]) => ({ avatarUrl: null, images, certificates: [] });
 
+/** A Копія майстра of «Стрижка», with his own price and length. */
+const COPY = {
+  serviceId: 'svc1',
+  name: 'Стрижка',
+  description: '',
+  category: 'haircut',
+  durationMinutes: 45,
+  price: 350,
+  currency: 'MDL',
+  priceUnit: '',
+  isActive: true,
+  catalog: { durationMinutes: 30, price: 300, isActive: true },
+  createdAt: '2026-04-01T09:00:00.000Z',
+  updatedAt: '2026-06-01T00:00:00.000Z',
+};
+
 const salonCardRoutes = (overrides: Record<string, unknown> = {}, count = 0): MockRoutes => ({
   'GET /admin/me': ME,
   'GET /admin/salons/s1': apiOk(salon(overrides)),
@@ -354,6 +370,28 @@ const CASES: ReasonActionCase[] = [
     open: (page) => page.getByTestId('media-photo-delete').first().click(),
     reason: 'Порушує правила платформи',
     landed: (page) => expect(page.getByTestId('media-photo')).toHaveCount(1),
+  },
+  {
+    name: 'прибирання Копії майстра',
+    path: '/salons/s1/masters/m2/services',
+    routes: {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salon()),
+      'GET /admin/salons/s1/masters/m2': apiOk(salonMaster()),
+      'GET /admin/salons/s1/services': apiOk({ items: [], bookingCounts: {} }),
+      'GET /admin/salons/s1/masters/m2/services': apiOk({ items: [COPY], bookingCounts: {} }),
+    },
+    action: 'DELETE /admin/salons/s1/masters/m2/services/svc1',
+    answer: apiOk({ removed: true, serviceId: 'svc1' }),
+    open: (page) => page.getByTestId('copy-remove').click(),
+    reason: 'Салон просив телефоном',
+    toast: 'Копію прибрано.',
+    landed: (page) => expect(page.getByTestId('copies-empty')).toBeVisible(),
+    refusal: {
+      answer: apiError(409, 'SALON_DELETED'),
+      worded: 'Салон видалено — змінювати його не можна.',
+      untouched: (page) => expect(page.getByTestId('copy-row')).toHaveCount(1),
+    },
   },
   {
     name: 'вилучення зі Списку майстрів',

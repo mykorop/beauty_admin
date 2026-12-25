@@ -25,7 +25,7 @@ import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { chosenLabel } from '../../shared/chosen-label';
 import { concurrentEdit } from '../../shared/concurrent-edit';
-import { SAVED_TOAST } from '../../shared/done-toast';
+import { type DoneToast, doneToasts, SAVED_TOAST } from '../../shared/done-toast';
 import { FieldError } from '../../shared/field-error';
 import {
   REASON_MAX_LENGTH,
@@ -36,7 +36,7 @@ import { numberWithin } from '../../shared/field-rules';
 import { HeldChoice } from '../../shared/held-choice';
 import { isMarked } from '../../shared/marked-field';
 import { NumberField } from '../../shared/number-field';
-import { ShownNamePipe } from '../../shared/shown-name';
+import { shownName, ShownNamePipe } from '../../shared/shown-name';
 import { serviceOptions } from './master-service-options';
 import {
   buildMasterServicePatch,
@@ -45,6 +45,13 @@ import {
   toMasterServiceFormValue,
   toNewMasterService,
 } from './master-service-patch';
+
+/** How it is told that somebody else has removed the Копія first. */
+export const copyGoneToast = (copy: MasterService): DoneToast => ({
+  key: 'copies.gone',
+  params: { name: shownName(copy.name) },
+  warn: true,
+});
 
 /**
  * One Копія майстра: a new one, taken from the Каталог послуг and starting from its ціна and
@@ -210,6 +217,16 @@ import {
           [binary]="true"
           [appHeldChoice]="edit.busy()"
         />
+        @if (switchedOff() && upcoming() > 0) {
+          <p-message
+            class="field-wide"
+            severity="warn"
+            icon="pi pi-exclamation-triangle"
+            data-testid="copy-upcoming"
+          >
+            {{ 'copies.upcoming' | t: { count: upcoming() } }}
+          </p-message>
+        }
       }
 
       <label class="pt-2 text-muted" for="copy-reason">{{ 'salon.edit.reason' | t }}</label>
@@ -285,11 +302,14 @@ import {
 export class MasterServiceForm implements OnInit {
   private readonly client = inject(SalonMasterServicesClient);
   private readonly i18n = inject(I18nService);
+  private readonly tell = doneToasts();
 
   readonly salonId = input.required<string>();
   readonly masterId = input.required<string>();
   /** The Копія to edit; `null` opens the form on a new one. */
   readonly copy = input.required<MasterService | null>();
+  /** Записи still ahead that the Копія leaves behind when it is switched off; 0 when unknown too. */
+  readonly upcoming = input(0);
   /** Каталог services the master holds no Копія of — what a new one can be taken from. */
   readonly available = input.required<readonly SalonService[]>();
 
@@ -297,7 +317,7 @@ export class MasterServiceForm implements OnInit {
   readonly closed = output<MasterService | null>();
   /** What a conflict reload brought: the table's too, even if the form is cancelled after it. */
   readonly reloaded = output<MasterService>();
-  /** The Копія was removed meanwhile — found by a save or a conflict reload: the id of what is gone. */
+  /** The Копія was removed meanwhile — found by a save or a conflict reload, and told: its id. */
   readonly gone = output<string>();
 
   protected readonly limits = {
@@ -374,8 +394,15 @@ export class MasterServiceForm implements OnInit {
         ? { key: 'copies.form.alreadyHeld', warn: true }
         : SAVED_TOAST;
     },
-    gone: (copy) => this.gone.emit(copy.serviceId),
+    // Told here, not by the tab: a save may be answered when the tab, and this form, have been left.
+    gone: (copy) => {
+      this.tell(copyGoneToast(copy));
+      this.gone.emit(copy.serviceId);
+    },
   });
+
+  /** The Копія was on, and the form is about to switch it off. */
+  protected readonly switchedOff = computed(() => this.edit.changes()?.isActive === false);
 
   ngOnInit(): void {
     this.resetTo(this.copy());

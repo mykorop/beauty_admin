@@ -1003,8 +1003,13 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'copies.notOffered.catalogInactive': 'Услуга деактивирована в Каталоге — Клиенты её не видят.',
   'copies.notOffered.catalogMissing': 'Услуги уже нет в Каталоге — Клиенты её не видят.',
   'copies.remove': 'Убрать',
-  'copies.remove.confirmText': 'Собственная цена Мастера исчезнет вместе с Копией.',
+  'copies.remove.title': 'Убрать Копию услуги',
+  'copies.remove.message':
+    'Копия услуги «{{name}}» ({{price}}, {{duration}}) будет убрана. Собственные цена и длительность Мастера исчезнут вместе с ней.',
+  'copies.upcoming':
+    'Будущих Записей на эту услугу: {{count}}. Они остаются в силе, но Клиент, Салон и Мастер не смогут перенести их, не сменив Мастера или услугу. Из панели их перенести можно.',
   'copies.removed': 'Копия убрана.',
+  'copies.gone': 'Копия услуги «{{name}}» уже убрана.',
   'copies.field.service': 'Услуга Каталога',
   'copies.field.servicePlaceholder': 'Выберите услугу Каталога',
   'copies.form.newTitle': 'Новая Копия услуги',

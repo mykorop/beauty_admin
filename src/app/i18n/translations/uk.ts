@@ -1002,8 +1002,13 @@ export const UK_TRANSLATIONS = {
   'copies.notOffered.catalogInactive': 'Послугу деактивовано в Каталозі — Клієнти її не бачать.',
   'copies.notOffered.catalogMissing': 'Послуги вже немає в Каталозі — Клієнти її не бачать.',
   'copies.remove': 'Прибрати',
-  'copies.remove.confirmText': 'Власна ціна Майстра зникне разом із Копією.',
+  'copies.remove.title': 'Прибрати Копію послуги',
+  'copies.remove.message':
+    'Копію послуги «{{name}}» ({{price}}, {{duration}}) буде прибрано. Власна ціна й тривалість Майстра зникнуть разом із нею.',
+  'copies.upcoming':
+    'Майбутніх Записів на цю послугу: {{count}}. Вони лишаються чинними, але Клієнт, Салон і Майстер не зможуть перенести їх, не змінивши Майстра чи послугу. З панелі їх перенести можна.',
   'copies.removed': 'Копію прибрано.',
+  'copies.gone': 'Копію послуги «{{name}}» уже прибрано.',
   'copies.field.service': 'Послуга Каталогу',
   'copies.field.servicePlaceholder': 'Оберіть послугу Каталогу',
   'copies.form.newTitle': 'Нова Копія послуги',

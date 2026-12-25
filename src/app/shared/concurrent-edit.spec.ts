@@ -2,7 +2,7 @@ import { provideZonelessChangeDetection, signal, type WritableSignal } from '@an
 import { TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { MessageService } from 'primeng/api';
-import { of, throwError } from 'rxjs';
+import { type Observable, of, throwError } from 'rxjs';
 import { ApiError, EDIT_CONFLICT_CODE } from '../core/api/api-error';
 import { type ConcurrentEdit, concurrentEdit } from './concurrent-edit';
 import { isMarked } from './marked-field';
@@ -344,5 +344,64 @@ describe('concurrentEdit, when the record is replaced under the open form', () =
 
     expect(edit.conflict()).toBeTrue();
     expect(edit.canSave()).toBeFalse();
+  });
+});
+
+describe('concurrentEdit, when the record has been removed meanwhile', () => {
+  let gone: Place[];
+  let toasts: jasmine.Spy;
+  let form: FormGroup<{ name: FormControl<string>; bufferMinutes: FormControl<number | null> }>;
+
+  const open = (save: () => Observable<Place>): ConcurrentEdit<Patch> => {
+    gone = [];
+    toasts = jasmine.createSpy('add');
+    form = new FormGroup({
+      name: new FormControl('', { nonNullable: true }),
+      bufferMinutes: new FormControl<number | null>(null),
+    });
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: MessageService, useValue: { add: toasts } },
+      ],
+    });
+    const edit = TestBed.runInInjectionContext(() =>
+      concurrentEdit<Place, Typed, Patch>({
+        form,
+        current: signal(OPENED),
+        changes: changesOf,
+        save,
+        reload: () => of(null),
+        fill: () => undefined,
+        saved: () => undefined,
+        gone: (place) => gone.push(place),
+      }),
+    );
+    form.reset({ name: OPENED.name, bufferMinutes: OPENED.bufferMinutes });
+    type(form.controls.bufferMinutes, 25);
+    return edit;
+  };
+
+  it('hands over the record a save did not find, and leaves the words to whoever asked', () => {
+    const edit = open(() => throwError(() => new ApiError('NOT_FOUND', 'Not found', 404)));
+
+    edit.save();
+
+    expect(gone).toEqual([OPENED]);
+    expect(edit.busy()).toBeFalse();
+    expect(edit.conflict()).toBeFalse();
+    expect(toasts).not.toHaveBeenCalled();
+  });
+
+  it('hands over the record a reload did not find, and leaves the words to whoever asked', () => {
+    const edit = open(() => throwError(() => new ApiError(EDIT_CONFLICT_CODE, 'Conflict', 409)));
+    edit.save();
+    expect(edit.conflict()).toBeTrue();
+
+    edit.reload();
+
+    expect(gone).toEqual([OPENED]);
+    expect(edit.busy()).toBeFalse();
+    expect(toasts).not.toHaveBeenCalled();
   });
 });

@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { MessageService } from 'primeng/api';
 import { ButtonDirective } from 'primeng/button';
 import { Tag } from 'primeng/tag';
-import { finalize, forkJoin, Subject } from 'rxjs';
+import { catchError, forkJoin, map, of, Subject, throwError } from 'rxjs';
 import { ApiError } from '../../core/api/api-error';
 import {
   type MasterService,
@@ -17,10 +16,13 @@ import { TranslatePipe } from '../../i18n/translate.pipe';
 import { announceLoads } from '../../shared/announcer';
 import { loadedCard } from '../../shared/profile-card/loaded-card';
 import { LoadFailed, retriedOn } from '../../shared/load-failed';
+import { reasonAction } from '../../shared/reason-dialog/reason-action';
+import { ReasonDialog } from '../../shared/reason-dialog/reason-dialog';
 import { serviceCategoryLabel } from '../../shared/service-category';
-import { ShownNamePipe } from '../../shared/shown-name';
+import { shownName, ShownNamePipe } from '../../shared/shown-name';
 import { salonScope } from '../salon-card/salon-card';
-import { MasterServiceForm } from './master-service.form';
+import { copyGoneToast, MasterServiceForm } from './master-service.form';
+import { priceText } from './master-service-options';
 import { isOffered, servicesWithoutCopy } from './master-service-patch';
 import { SALON_MASTER_CARD } from './salon-master-card';
 
@@ -32,7 +34,15 @@ import { SALON_MASTER_CARD } from './salon-master-card';
  */
 @Component({
   selector: 'app-salon-master-services-tab',
-  imports: [ButtonDirective, LoadFailed, MasterServiceForm, ShownNamePipe, Tag, TranslatePipe],
+  imports: [
+    ButtonDirective,
+    LoadFailed,
+    MasterServiceForm,
+    ReasonDialog,
+    ShownNamePipe,
+    Tag,
+    TranslatePipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (editing(); as editing) {
@@ -40,6 +50,7 @@ import { SALON_MASTER_CARD } from './salon-master-card';
         [salonId]="salonId"
         [masterId]="masterId"
         [copy]="editing.copy"
+        [upcoming]="upcomingOf(editing.copy)"
         [available]="available()"
         (closed)="close($event)"
         (reloaded)="put($event)"
@@ -136,56 +147,29 @@ import { SALON_MASTER_CARD } from './salon-master-card';
                 <td class="px-4 py-3" data-testid="copy-row-bookings">{{ row.bookings }}</td>
                 <td class="table-actions px-4 py-3 text-right">
                   @if (writable()) {
-                    @if (removing() === row.copy.serviceId) {
-                      <span class="mr-2 text-xs text-muted">{{
-                        'copies.remove.confirmText' | t
-                      }}</span>
-                      <button
-                        pButton
-                        type="button"
-                        size="small"
-                        severity="danger"
-                        data-testid="copy-remove-confirm"
-                        [label]="'copies.remove' | t"
-                        [loading]="busy()"
-                        (click)="remove(row.copy)"
-                      ></button>
-                      <button
-                        pButton
-                        type="button"
-                        size="small"
-                        severity="secondary"
-                        data-testid="copy-remove-cancel"
-                        [text]="true"
-                        [label]="'salon.edit.cancel' | t"
-                        [disabled]="busy()"
-                        (click)="removing.set(null)"
-                      ></button>
-                    } @else {
-                      <button
-                        pButton
-                        type="button"
-                        size="small"
-                        icon="pi pi-pencil"
-                        data-testid="copy-edit"
-                        [text]="true"
-                        [label]="'salon.edit.open' | t"
-                        [disabled]="busy()"
-                        (click)="editing.set({ copy: row.copy })"
-                      ></button>
-                      <button
-                        pButton
-                        type="button"
-                        size="small"
-                        severity="danger"
-                        icon="pi pi-times"
-                        data-testid="copy-remove"
-                        [text]="true"
-                        [label]="'copies.remove' | t"
-                        [disabled]="busy()"
-                        (click)="removing.set(row.copy.serviceId)"
-                      ></button>
-                    }
+                    <button
+                      pButton
+                      type="button"
+                      size="small"
+                      icon="pi pi-pencil"
+                      data-testid="copy-edit"
+                      [text]="true"
+                      [label]="'salon.edit.open' | t"
+                      [disabled]="removal.busy()"
+                      (click)="editing.set({ copy: row.copy })"
+                    ></button>
+                    <button
+                      pButton
+                      type="button"
+                      size="small"
+                      severity="danger"
+                      icon="pi pi-times"
+                      data-testid="copy-remove"
+                      [text]="true"
+                      [label]="'copies.remove' | t"
+                      [disabled]="removal.busy()"
+                      (click)="removal.ask(row.copy)"
+                    ></button>
                   }
                 </td>
               </tr>
@@ -211,26 +195,61 @@ import { SALON_MASTER_CARD } from './salon-master-card';
         {{ 'common.loading' | t }}
       </p>
     }
+
+    @if (removal.asked(); as copy) {
+      <app-reason-dialog
+        titleKey="copies.remove.title"
+        confirmLabelKey="copies.remove"
+        [reasonRequired]="removal.reasonRequired()"
+        [busy]="removal.busy()"
+        [visible]="true"
+        (visibleChange)="$event || removal.dismiss()"
+        (confirmed)="removal.confirm($event)"
+      >
+        <p data-testid="copy-remove-question">{{ question(copy) }}</p>
+        @if (upcomingOf(copy); as count) {
+          <p class="mt-2 font-medium text-warning" data-testid="copy-remove-upcoming">
+            {{ 'copies.upcoming' | t: { count } }}
+          </p>
+        }
+      </app-reason-dialog>
+    }
   `,
 })
 export class SalonMasterServicesTab {
   private readonly i18n = inject(I18nService);
   private readonly client = inject(SalonMasterServicesClient);
-  private readonly messages = inject(MessageService);
   private readonly card = loadedCard(SALON_MASTER_CARD);
 
   protected readonly salonId = this.card.context().salonId;
   protected readonly masterId = this.card.profile().masterId;
   private readonly copies = signal<MasterService[] | null>(null);
   private readonly bookingCounts = signal<ServiceBookingCounts>({});
+  private readonly upcomingBookingCounts = signal<Record<string, number>>({});
   private readonly catalog = signal<SalonService[]>([]);
   protected readonly failed = signal(false);
   protected readonly retries = new Subject<void>();
-  protected readonly busy = signal(false);
   /** The open form: on a Копія, or on a new one (`copy: null`). */
   protected readonly editing = signal<{ copy: MasterService | null } | null>(null);
-  /** The Копія whose removal waits for a second click. */
-  protected readonly removing = signal<string | null>(null);
+
+  /**
+   * The removal of a Копія. One that somebody else has removed first (`NOT_FOUND`) is no refusal:
+   * it is gone, as asked, and the toast says so. After any other the dialog stays open.
+   */
+  protected readonly removal = reasonAction({
+    reasonRequired: false,
+    run: (reason, copy: MasterService) =>
+      this.client.remove(this.salonId, this.masterId, copy.serviceId, reason).pipe(
+        map(() => ({ alreadyGone: false })),
+        catchError((error: unknown) =>
+          error instanceof ApiError && error.code === 'NOT_FOUND'
+            ? of({ alreadyGone: true })
+            : throwError(() => error),
+        ),
+      ),
+    accept: (_, copy) => this.drop(copy.serviceId),
+    toast: ({ alreadyGone }, copy) => (alreadyGone ? copyGoneToast(copy) : 'copies.removed'),
+  });
 
   protected readonly writable = computed(() => this.card.scope().writable);
   protected readonly collaborationEnded = computed(() => this.card.scope().collaborationEnded);
@@ -276,6 +295,7 @@ export class SalonMasterServicesTab {
       .subscribe(({ copies, catalog }) => {
         this.copies.set(copies.items);
         this.bookingCounts.set(copies.bookingCounts ?? {});
+        this.upcomingBookingCounts.set(copies.upcomingBookingCounts ?? {});
         this.catalog.set(catalog.items);
       });
   }
@@ -287,36 +307,21 @@ export class SalonMasterServicesTab {
     this.editing.set(null);
   }
 
-  protected remove(copy: MasterService): void {
-    if (this.busy()) {
-      return;
-    }
-    this.busy.set(true);
-    this.client
-      .remove(this.salonId, this.masterId, copy.serviceId)
-      .pipe(finalize(() => this.busy.set(false)))
-      .subscribe({
-        next: () => {
-          this.drop(copy.serviceId);
-          this.removing.set(null);
-          this.messages.add({
-            severity: 'success',
-            summary: this.i18n.t('copies.removed'),
-            life: 4000,
-          });
-        },
-        // Already worded as a toast; the row stays, waiting for another try or a cancel — unless
-        // somebody removed the Копія first, and then it is gone here too.
-        error: (error: unknown) => {
-          if (error instanceof ApiError && error.code === 'NOT_FOUND') {
-            this.drop(copy.serviceId);
-            this.removing.set(null);
-          }
-        },
-      });
+  /** Which Копія goes, by its price and length too: two services may share a name. */
+  protected question(copy: MasterService): string {
+    return this.i18n.t('copies.remove.message', {
+      name: shownName(copy.name),
+      price: priceText(this.i18n, copy),
+      duration: this.i18n.t('services.value.minutes', { count: copy.durationMinutes }),
+    });
   }
 
-  /** The form found its Копія removed meanwhile: there is nothing left to edit. */
+  /** The Записи still ahead that a removed or switched-off Копія leaves behind; 0 when unknown. */
+  protected upcomingOf(copy: MasterService | null): number {
+    return (copy && this.upcomingBookingCounts()[copy.serviceId]) ?? 0;
+  }
+
+  /** The form found its Копія removed meanwhile, and said so: there is nothing left to edit. */
   protected vanished(serviceId: string): void {
     this.drop(serviceId);
     this.editing.set(null);

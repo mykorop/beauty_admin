@@ -1041,8 +1041,13 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'copies.notOffered.catalogInactive': 'Serviciul este dezactivat în Catalog — Clienții nu îl văd.',
   'copies.notOffered.catalogMissing': 'Serviciul nu mai există în Catalog — Clienții nu îl văd.',
   'copies.remove': 'Elimină',
-  'copies.remove.confirmText': 'Prețul propriu al Maestrului dispare odată cu Copia.',
+  'copies.remove.title': 'Elimină Copia serviciului',
+  'copies.remove.message':
+    'Copia serviciului „{{name}}” ({{price}}, {{duration}}) va fi eliminată. Prețul și durata proprii ale Maestrului dispar odată cu ea.',
+  'copies.upcoming':
+    'Programări viitoare la acest serviciu: {{count}}. Rămân valabile, dar Clientul, Salonul și Maestrul nu le vor putea muta fără a schimba Maestrul sau serviciul. Din panou pot fi mutate.',
   'copies.removed': 'Copia a fost eliminată.',
+  'copies.gone': 'Copia serviciului „{{name}}” a fost deja eliminată.',
   'copies.field.service': 'Serviciu din Catalog',
   'copies.field.servicePlaceholder': 'Alegeți un serviciu din Catalog',
   'copies.form.newTitle': 'Copie nouă de serviciu',

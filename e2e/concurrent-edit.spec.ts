@@ -7,7 +7,7 @@ import {
   type MockRoutes,
 } from './fixtures/api-mock';
 import { listenTo } from './fixtures/announcements';
-import { ADMIN, expect, goBackTo, signIn, test } from './fixtures/app.fixture';
+import { ADMIN, expect, goBackTo, LANGUAGES, signIn, test } from './fixtures/app.fixture';
 
 /**
  * Every form edited under `updatedAt` behaves the same: a save refused with `EDIT_CONFLICT` says so
@@ -977,53 +977,96 @@ test.describe('Копія майстра removed meanwhile', () => {
     ...extra,
   });
 
-  test('a save refused as NOT_FOUND closes the form, drops the row and says so', async ({
-    page,
-    mockBackend,
-  }) => {
-    await mockBackend(
-      ADMIN,
-      routes({
-        'GET /admin/salons/s1/masters/m2/services': apiOk({ items: [copy()] }),
-        'PATCH /admin/salons/s1/masters/m2/services/svc1': apiError(404, 'NOT_FOUND'),
-      }),
-    );
-    await signIn(page, ADMIN, '/salons/s1/masters/m2/services');
+  const NOT_THERE = apiError(404, 'NOT_FOUND');
+  const COPIES = '/admin/salons/s1/masters/m2/services';
+  const GONE = {
+    uk: 'Копію послуги «Haircut» уже прибрано.',
+    ru: 'Копия услуги «Haircut» уже убрана.',
+    ro: 'Copia serviciului „Haircut” a fost deja eliminată.',
+  };
 
+  const saveAnotherPrice = async (page: Page): Promise<void> => {
     await page.getByTestId('copy-edit').click();
     await page.getByTestId('copy-price').fill('800');
     await page.getByTestId('copy-save').click();
+  };
 
-    await expect(page.getByTestId('copy-form')).toHaveCount(0);
-    await expect(page.getByTestId('copies-empty')).toBeVisible();
-    await expect(page.getByText('Не знайдено.')).toBeVisible();
-    expect(await page.getByText(SAVED).count()).toBe(0);
-  });
-
-  test('a reload that no longer finds it closes the form, drops the row and says so', async ({
-    page,
-    mockBackend,
-  }) => {
-    await mockBackend(
-      ADMIN,
-      routes({
-        'GET /admin/salons/s1/masters/m2/services': readThenFresh(
-          { items: [copy()] },
-          { items: [] },
+  for (const { code } of LANGUAGES) {
+    test.describe(`in ${code}`, () => {
+      test.beforeEach(({ page }) =>
+        page.addInitScript(
+          (language) => localStorage.setItem('bookme.admin.language', language),
+          code,
         ),
-        'PATCH /admin/salons/s1/masters/m2/services/svc1': apiError(409, 'EDIT_CONFLICT'),
+      );
+
+      const expectGone = async (page: Page): Promise<void> => {
+        await expect(page.getByTestId('copy-form')).toHaveCount(0);
+        await expect(page.getByTestId('copies-empty')).toBeVisible();
+        // By name, and nothing beside it.
+        await expect(page.locator('.p-toast-message')).toHaveText([GONE[code]]);
+      };
+
+      test('a save refused as NOT_FOUND closes the form, drops the row and says so by name', async ({
+        page,
+        mockBackend,
+      }) => {
+        await mockBackend(
+          ADMIN,
+          routes({
+            [`GET ${COPIES}`]: apiOk({ items: [copy()] }),
+            [`PATCH ${COPIES}/svc1`]: NOT_THERE,
+          }),
+        );
+        await signIn(page, ADMIN, '/salons/s1/masters/m2/services');
+
+        await saveAnotherPrice(page);
+
+        await expectGone(page);
+      });
+
+      test('a reload that no longer finds it closes the form, drops the row and says so by name', async ({
+        page,
+        mockBackend,
+      }) => {
+        await mockBackend(
+          ADMIN,
+          routes({
+            [`GET ${COPIES}`]: readThenFresh({ items: [copy()] }, { items: [] }),
+            [`PATCH ${COPIES}/svc1`]: apiError(409, 'EDIT_CONFLICT'),
+          }),
+        );
+        await signIn(page, ADMIN, '/salons/s1/masters/m2/services');
+
+        await saveAnotherPrice(page);
+        await expect(page.getByTestId('edit-conflict')).toBeVisible();
+        await page.getByTestId('edit-reload').click();
+
+        await expectGone(page);
+      });
+    });
+  }
+
+  test('a save refused as NOT_FOUND is told though its tab has been left meanwhile', async ({
+    page,
+    mockBackend,
+  }) => {
+    const lateRefusal = holdResponse(NOT_THERE);
+    await mockBackend(
+      ADMIN,
+      routes({
+        [`GET ${COPIES}`]: apiOk({ items: [copy()] }),
+        [`PATCH ${COPIES}/svc1`]: lateRefusal.respond,
       }),
     );
     await signIn(page, ADMIN, '/salons/s1/masters/m2/services');
 
-    await page.getByTestId('copy-edit').click();
-    await page.getByTestId('copy-price').fill('800');
-    await page.getByTestId('copy-save').click();
-    await expect(page.getByTestId('edit-conflict')).toBeVisible();
-    await page.getByTestId('edit-reload').click();
+    await saveAnotherPrice(page);
+    await lateRefusal.requested;
+    await tab(page, 'profile').click();
+    await expect(page.getByTestId('field-commission')).toBeVisible();
+    await lateRefusal.release();
 
-    await expect(page.getByTestId('copy-form')).toHaveCount(0);
-    await expect(page.getByTestId('copies-empty')).toBeVisible();
-    await expect(page.getByText('Не знайдено.')).toBeVisible();
+    await expect(page.locator('.p-toast-message')).toHaveText([GONE.uk]);
   });
 });

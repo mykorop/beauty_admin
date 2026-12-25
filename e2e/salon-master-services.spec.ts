@@ -1,12 +1,13 @@
 import type { Locator } from '@playwright/test';
 import { apiError, apiOk } from './fixtures/api-mock';
-import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { ADMIN, expect, LANGUAGES, signIn, test } from './fixtures/app.fixture';
 import { expectMarked, expectUnmarked } from './fixtures/field';
 import { choose, heightOf, openSelect, optionNames, optionsOf, searchOf } from './fixtures/select';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 const COPIES_PATH = '/admin/salons/s1/masters/m2/services';
 const TAB = '/salons/s1/masters/m2/services';
+const REMOVAL = `DELETE ${COPIES_PATH}/svc1`;
 
 const salon = (overrides: Record<string, unknown> = {}) => ({
   salonId: 's1',
@@ -100,6 +101,31 @@ const BEARD = catalogService({
 });
 /** What a screen reader calls it in the list a new Копія is chosen from. */
 const BEARD_OPTION = 'Beard trim · Барберинг · 20 хв · 250 MDL';
+
+/** What is said of a Копія that goes, with 3 Записи ahead, and of one that is gone already. */
+const WORDS = {
+  uk: {
+    question:
+      'Копію послуги «Haircut» (1 250 MDL / год, 45 хв) буде прибрано. Власна ціна й тривалість Майстра зникнуть разом із нею.',
+    upcoming:
+      'Майбутніх Записів на цю послугу: 3. Вони лишаються чинними, але Клієнт, Салон і Майстер не зможуть перенести їх, не змінивши Майстра чи послугу. З панелі їх перенести можна.',
+    gone: 'Копію послуги «Haircut» уже прибрано.',
+  },
+  ru: {
+    question:
+      'Копия услуги «Haircut» (1 250 MDL / час, 45 мин) будет убрана. Собственные цена и длительность Мастера исчезнут вместе с ней.',
+    upcoming:
+      'Будущих Записей на эту услугу: 3. Они остаются в силе, но Клиент, Салон и Мастер не смогут перенести их, не сменив Мастера или услугу. Из панели их перенести можно.',
+    gone: 'Копия услуги «Haircut» уже убрана.',
+  },
+  ro: {
+    question:
+      'Copia serviciului „Haircut” (1.250 MDL / oră, 45 min) va fi eliminată. Prețul și durata proprii ale Maestrului dispar odată cu ea.',
+    upcoming:
+      'Programări viitoare la acest serviciu: 3. Rămân valabile, dar Clientul, Salonul și Maestrul nu le vor putea muta fără a schimba Maestrul sau serviciul. Din panou pot fi mutate.',
+    gone: 'Copia serviciului „Haircut” a fost deja eliminată.',
+  },
+};
 
 const STEP = { timeout: 2_000 };
 const ALL = { timeout: 30_000 };
@@ -435,24 +461,149 @@ test.describe('salon master service copies', () => {
     });
   }
 
-  test('removes a Копія only after a second click', async ({ page, mockBackend }) => {
+  test('removes a Копія only once the question is confirmed, with the reason typed in it', async ({
+    page,
+    mockBackend,
+  }) => {
     const mock = await mockBackend(ADMIN, {
       ...base([copy()]),
-      [`DELETE ${COPIES_PATH}/svc1`]: apiOk({ removed: true, serviceId: 'svc1' }),
+      [REMOVAL]: apiOk({ removed: true, serviceId: 'svc1' }),
     });
     await signIn(page, ADMIN, TAB);
 
     await page.getByTestId('copy-remove').click();
-    await page.getByTestId('copy-remove-cancel').click();
+    await page.getByTestId('reason-cancel').click();
+    await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
     await expect(page.getByTestId('copy-row')).toHaveCount(1);
-    expect(mock.bodies[`DELETE ${COPIES_PATH}/svc1`]).toBeUndefined();
+    await expect(page.getByTestId('copy-remove')).toBeFocused();
 
     await page.getByTestId('copy-remove').click();
-    await page.getByTestId('copy-remove-confirm').click();
+    await page.getByTestId('reason-input').fill('Owner asked by phone');
+    await page.getByTestId('reason-confirm').click();
 
     await expect(page.getByTestId('copies-empty')).toBeVisible();
+    await expect(page.getByText('Копію прибрано.')).toBeVisible();
+    // «Прибрати» went with its row.
+    await expect(page.locator('main')).toBeFocused();
+    // Once, by the confirmation alone: the cancelled question has sent nothing.
+    expect(mock.bodies[REMOVAL]).toEqual([{ reason: 'Owner asked by phone' }]);
     // The service is back among what can be added.
     await expect(page.getByTestId('copy-new')).toBeEnabled();
+  });
+
+  test('removes a Копія without a reason too, and then sends no body', async ({
+    page,
+    mockBackend,
+  }) => {
+    const mock = await mockBackend(ADMIN, {
+      ...base([copy()]),
+      [REMOVAL]: apiOk({ removed: true, serviceId: 'svc1' }),
+    });
+    await signIn(page, ADMIN, TAB);
+
+    await page.getByTestId('copy-remove').click();
+    await expect(page.getByTestId('reason-input')).toHaveAccessibleName('Причина (необов’язково)');
+    await page.getByTestId('reason-confirm').click();
+
+    await expect(page.getByTestId('copies-empty')).toBeVisible();
+    expect(mock.bodies[REMOVAL]).toEqual([null]);
+  });
+
+  for (const { code } of LANGUAGES) {
+    for (const width of [1024, 1440]) {
+      test(`names the Копія and the Записи it leaves behind, in ${code} at ${width} px`, async ({
+        page,
+        mockBackend,
+      }) => {
+        await mockBackend(ADMIN, {
+          ...base([]),
+          [`GET ${COPIES_PATH}`]: apiOk({
+            items: [copy({ price: 1250, priceUnit: 'PER_HOUR' })],
+            bookingCounts: { svc1: 14 },
+            upcomingBookingCounts: { svc1: 3 },
+          }),
+        });
+        await page.setViewportSize({ width, height: 900 });
+        await page.addInitScript(
+          (language) => localStorage.setItem('bookme.admin.language', language),
+          code,
+        );
+        await signIn(page, ADMIN, TAB);
+
+        await page.getByTestId('copy-remove').click();
+        const question = page.getByTestId('copy-remove-question');
+        await expect(question).toHaveText(WORDS[code].question);
+        await expect(question).toBeInViewport({ ratio: 1 });
+        const left = page.getByTestId('copy-remove-upcoming');
+        await expect(left).toHaveText(WORDS[code].upcoming);
+        await expect(left).toBeInViewport({ ratio: 1 });
+        await page.getByTestId('reason-cancel').click();
+        await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+
+        // Switched off, the Копія leaves the same Записи behind; the form says so before the save.
+        await page.getByTestId('copy-edit').click();
+        const active = page.getByTestId('copy-active').getByRole('checkbox');
+        await expect(active).toBeChecked();
+        await expect(page.getByTestId('copy-upcoming')).toHaveCount(0);
+        await active.click();
+        await expect(page.getByTestId('copy-upcoming')).toHaveText(WORDS[code].upcoming);
+        await active.click();
+        await expect(page.getByTestId('copy-upcoming')).toHaveCount(0);
+      });
+    }
+  }
+
+  for (const [answer, counts] of [
+    ['counts none ahead', { upcomingBookingCounts: { svc1: 0, svc2: 3 } }],
+    ['has the Копія in no count', { upcomingBookingCounts: {} }],
+    ['is an older one, without the counts', {}],
+  ] as const) {
+    test(`says nothing of Записи when the answer ${answer}`, async ({ page, mockBackend }) => {
+      await mockBackend(ADMIN, {
+        ...base([]),
+        [`GET ${COPIES_PATH}`]: apiOk({ items: [copy()], bookingCounts: { svc1: 14 }, ...counts }),
+      });
+      await signIn(page, ADMIN, TAB);
+
+      await page.getByTestId('copy-remove').click();
+      await expect(page.getByTestId('copy-remove-question')).toHaveText(
+        /^Копію послуги «Haircut» \(700\u00a0MDL, 45\u00a0хв\) буде прибрано\./,
+      );
+      await expect(page.getByTestId('copy-remove-upcoming')).toHaveCount(0);
+      await page.getByTestId('reason-cancel').click();
+
+      await page.getByTestId('copy-edit').click();
+      await page.getByTestId('copy-active').getByRole('checkbox').click();
+      // The form has taken the switch, so the line would stand by now.
+      await expect(page.getByTestId('copy-save')).toBeEnabled();
+      await expect(page.getByTestId('copy-upcoming')).toHaveCount(0);
+    });
+  }
+
+  test('says of a Копія already off how many Записи are ahead when it goes, not when it is switched on', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      ...base([]),
+      [`GET ${COPIES_PATH}`]: apiOk({
+        items: [copy({ isActive: false })],
+        bookingCounts: {},
+        upcomingBookingCounts: { svc1: 3 },
+      }),
+    });
+    await signIn(page, ADMIN, TAB);
+
+    await page.getByTestId('copy-remove').click();
+    await expect(page.getByTestId('copy-remove-upcoming')).toContainText(
+      'Майбутніх Записів на цю послугу: 3.',
+    );
+    await page.getByTestId('reason-cancel').click();
+
+    await page.getByTestId('copy-edit').click();
+    await page.getByTestId('copy-active').getByRole('checkbox').click();
+    await expect(page.getByTestId('copy-save')).toBeEnabled();
+    await expect(page.getByTestId('copy-upcoming')).toHaveCount(0);
   });
 
   test('offers to reload when the Копія was edited meanwhile', async ({ page, mockBackend }) => {
@@ -553,18 +704,26 @@ test.describe('salon master service copies', () => {
     await expect(change).toContainText('Haircut · 45 хв · 700 MDL / год · Деактивована');
   });
 
-  test('drops a Копія the Власник салону removed first', async ({ page, mockBackend }) => {
-    await mockBackend(ADMIN, {
-      ...base([copy()]),
-      [`DELETE ${COPIES_PATH}/svc1`]: apiError(404, 'NOT_FOUND'),
+  for (const { code } of LANGUAGES) {
+    test(`drops a Копія the Власник салону removed first, and says so by name, in ${code}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await mockBackend(ADMIN, { ...base([copy()]), [REMOVAL]: apiError(404, 'NOT_FOUND') });
+      await page.addInitScript(
+        (language) => localStorage.setItem('bookme.admin.language', language),
+        code,
+      );
+      await signIn(page, ADMIN, TAB);
+
+      await page.getByTestId('copy-remove').click();
+      await page.getByTestId('reason-confirm').click();
+
+      await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+      await expect(page.getByTestId('copies-empty')).toBeVisible();
+      await expect(page.locator('.p-toast-message')).toHaveText([WORDS[code].gone]);
     });
-    await signIn(page, ADMIN, TAB);
-
-    await page.getByTestId('copy-remove').click();
-    await page.getByTestId('copy-remove-confirm').click();
-
-    await expect(page.getByTestId('copies-empty')).toBeVisible();
-  });
+  }
 
   test('says so when the Копія already existed and the typed price was not written', async ({
     page,

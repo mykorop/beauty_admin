@@ -9,11 +9,8 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { type AbstractControl, type FormControl, FormResetEvent } from '@angular/forms';
-import { MessageService } from 'primeng/api';
 import { filter, map, type Observable } from 'rxjs';
-import { refusalMessage } from '../core/api/admin-api.interceptor';
 import { ApiError, EDIT_CONFLICT_CODE } from '../core/api/api-error';
-import { I18nService } from '../i18n/i18n.service';
 import type { TranslationKey } from '../i18n/translations';
 import { type DoneToast, doneToasts, SAVED_TOAST } from './done-toast';
 import { reasonControl } from './field-rules';
@@ -60,7 +57,8 @@ export type ConcurrentEditSource<V, F, P extends object> = {
   toast?: (saved: V, typed: F, changes: P | null) => DoneToast;
   /**
    * `current` was removed meanwhile — a save refused with `NOT_FOUND`, or a reload that no longer
-   * finds it: there is nothing left to edit. Without it `NOT_FOUND` is a refusal like any other.
+   * finds it: there is nothing left to edit. Whoever gives it words that too, and has the save leave
+   * the code unsaid (`SILENT_ERROR_CODES`). Without it `NOT_FOUND` is a refusal like any other.
    */
   gone?: (current: V) => void;
 };
@@ -121,8 +119,6 @@ export function concurrentEdit<V, F, P extends object>(
 ): ConcurrentEdit<P, F> {
   const level = actionLevel();
   const tell = doneToasts();
-  const messages = inject(MessageService);
-  const i18n = inject(I18nService);
   const injector = inject(Injector);
   const host = inject<ElementRef<HTMLElement>>(ElementRef, { optional: true });
   const destroyRef = inject(DestroyRef);
@@ -166,14 +162,6 @@ export function concurrentEdit<V, F, P extends object>(
       ? source.form.dirty || !!reasonTyped()
       : Object.keys(changed).length > 0 && !fieldMarked() && !reasonMarked();
   });
-
-  /** Nothing is left to edit — found by a save, which the interceptor has worded, or by a reload. */
-  const vanished = (current: V, found: 'save' | 'reload'): void => {
-    if (found === 'reload') {
-      messages.add(refusalMessage(i18n, NOT_FOUND_CODE));
-    }
-    source.gone?.(current);
-  };
 
   /** Once the marks are drawn: that is what the first one is found by. */
   const focusMarked = (element: HTMLElement): void => {
@@ -233,7 +221,7 @@ export function concurrentEdit<V, F, P extends object>(
         error: (error) => {
           const current = source.current();
           if (source.gone && current && refusedWith(error, NOT_FOUND_CODE)) {
-            vanished(current, 'save');
+            source.gone(current);
             return;
           }
           refused.set(refusedWith(error, EDIT_CONFLICT_CODE));
@@ -251,7 +239,7 @@ export function concurrentEdit<V, F, P extends object>(
       level.run(source.reload(current), {
         next: (fresh) => {
           if (fresh === null) {
-            vanished(current, 'reload');
+            source.gone?.(current);
             return;
           }
           source.fill(fresh);

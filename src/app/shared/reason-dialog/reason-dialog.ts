@@ -36,7 +36,8 @@ let reasonInputSequence = 0;
  * marking a Запис «завершено» or «не з'явився» — and for a decision that takes nothing away from
  * anyone, such as turning a Салон's «SMS-сповіщення клієнтам» on or off. They still ask, because the
  * first cannot be undone and the second costs money, but an explanation is not owed to anyone the
- * way a cancellation's is.
+ * way a cancellation's is. Nor is one owed for the removal of a Копія майстра, which is no heavy
+ * action: it can be added again from the Каталог.
  *
  * The dialog does not perform the action, so it can ask for a reason without one. `reasonAction`
  * performs it: it keeps `busy` true meanwhile and closes the dialog (`visible`) on success; on a

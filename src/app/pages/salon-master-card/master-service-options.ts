@@ -19,21 +19,28 @@ export type ServiceOption = {
   label: string;
 };
 
+/** The price of a послуга or of a Копія as the tables print it: «1 250 MDL», «400 MDL / год». */
+export function priceText(
+  i18n: I18nService,
+  { price, currency, priceUnit }: Pick<SalonService, 'price' | 'currency' | 'priceUnit'>,
+): string {
+  const amount = `${new Intl.NumberFormat(i18n.locale()).format(price)}\u00a0${currency}`;
+  return priceUnit === 'PER_HOUR' ? `${amount} ${i18n.t('services.value.perHour')}` : amount;
+}
+
 /** The options for these services, in the order they are given in. */
 export function serviceOptions(
   services: readonly SalonService[],
   i18n: I18nService,
 ): ServiceOption[] {
-  const format = new Intl.NumberFormat(i18n.locale());
   return services.map((service) => {
     const name = shownName(service.name);
     const category = serviceCategoryLabel(i18n, service.category);
-    const price = `${format.format(service.price)}\u00a0${service.currency}`;
     const details = [
       ...(service.isActive ? [] : [i18n.t('services.active.no')]),
       category,
       i18n.t('services.value.minutes', { count: service.durationMinutes }),
-      service.priceUnit === 'PER_HOUR' ? `${price} ${i18n.t('services.value.perHour')}` : price,
+      priceText(i18n, service),
     ].join(' · ');
     return { value: service.serviceId, name, category, details, label: `${name} · ${details}` };
   });
