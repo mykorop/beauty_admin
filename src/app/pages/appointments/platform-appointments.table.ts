@@ -7,6 +7,7 @@ import {
   input,
   untracked,
 } from '@angular/core';
+import { outputFromObservable } from '@angular/core/rxjs-interop';
 import { Tag } from 'primeng/tag';
 import {
   APPOINTMENT_STATUS_SEVERITY,
@@ -38,7 +39,8 @@ import { formatVenueDateTime } from '../../shared/venue-date';
  * «заброньовано» filter stays under the card still showing it instead of vanishing. Every list
  * handed in is a new one — another window, another day, a new gathering, another status — and
  * starts from what it says; the same list handed in again, as a poll of the same gathering hands
- * it, is not handed in anew.
+ * it, is not handed in anew. Whoever cuts the lists from rows of its own keeps in them what
+ * `takenIn` tells.
  */
 @Component({
   selector: 'app-platform-appointments-table',
@@ -171,6 +173,9 @@ export class PlatformAppointmentsTable {
 
   protected readonly interaction: AppointmentInteraction<VenueAppointment> =
     inject(AppointmentInteraction);
+
+  /** Each Запис read or answered in full since, as the list has taken it in. */
+  readonly takenIn = outputFromObservable(this.interaction.takenIn);
 
   private readonly i18n = inject(I18nService);
 

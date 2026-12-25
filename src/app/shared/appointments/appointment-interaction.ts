@@ -6,6 +6,7 @@ import {
   type Observable,
   of,
   ReplaySubject,
+  Subject,
   tap,
   throwError,
 } from 'rxjs';
@@ -108,6 +109,13 @@ export class AppointmentInteraction<R extends Appointment = Appointment> {
   readonly rows = this.shown.asReadonly();
   /** The Запис open, or `null`. */
   readonly opened = this.openedNow.asReadonly();
+
+  private readonly absorbed = new Subject<AppointmentDetails>();
+  /**
+   * Each Запис read or answered in full, as this list takes it in: for a screen that cuts its lists
+   * from rows of its own, which would bring the old ones back with the next.
+   */
+  readonly takenIn = this.absorbed.asObservable();
 
   /**
    * A new list — `null` while it is being read. The open Запис closes, and nothing asked in the
@@ -250,17 +258,13 @@ export class AppointmentInteraction<R extends Appointment = Appointment> {
   private absorb(updated: AppointmentDetails): void {
     const { appointmentId } = updated;
     const shown = this.shown();
-    const before = shown?.find((row) => row.appointmentId === appointmentId);
-    if (shown && before) {
-      const row = { ...before, ...appointmentRowPatch(updated), ...venueRowPatch(before, updated) };
-      const redrawn = shown.map((other) => (other === before ? row : other));
-      if (row.startTime === before.startTime) {
-        this.shown.set(redrawn);
-      } else {
-        const rows = inItsPlace(row, redrawn, this.order);
-        this.shown.set(rows);
+    const place = shown?.findIndex((row) => row.appointmentId === appointmentId) ?? -1;
+    if (shown && place >= 0) {
+      const rows = takenInto(shown, updated, this.order);
+      this.shown.set(rows);
+      if (updated.startTime !== shown[place].startTime) {
         this.moved.update((moved) => new Set([...moved, appointmentId]));
-        if (rows.indexOf(row) !== redrawn.indexOf(row)) {
+        if (rows[place].appointmentId !== appointmentId) {
           this.followMove({ isOpen: this.isOpen(appointmentId) });
         }
       }
@@ -270,7 +274,26 @@ export class AppointmentInteraction<R extends Appointment = Appointment> {
       this.openedScope.renew();
       this.openedNow.set({ appointmentId, details: updated, failure: null });
     }
+    this.absorbed.next(updated);
   }
+}
+
+/**
+ * The rows with a Запис read or answered in full taken in: its row redrawn, and in its place in the
+ * order of the list if it has another start. One that is not among them changes nothing.
+ */
+export function takenInto<R extends Appointment>(
+  rows: R[],
+  updated: AppointmentDetails,
+  order: AppointmentOrder,
+): R[] {
+  const before = rows.find(({ appointmentId }) => appointmentId === updated.appointmentId);
+  if (!before) {
+    return rows;
+  }
+  const row = { ...before, ...appointmentRowPatch(updated), ...venueRowPatch(before, updated) };
+  const redrawn = rows.map((other) => (other === before ? row : other));
+  return row.startTime === before.startTime ? redrawn : inItsPlace(row, redrawn, order);
 }
 
 const isBooked = ({ status }: Appointment): boolean => status === 'BOOKED';

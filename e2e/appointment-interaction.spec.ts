@@ -20,7 +20,8 @@ import { choose } from './fixtures/select';
  * another Запис's details, never reopens a closed one and never reaches a list read since. Nor does
  * the Запис read anew after a refusal. A page appended to a list, or a poll that hands the same
  * gathered day back, is still that list. A moved Запис goes to its place in the order of the list,
- * and nothing else changes that order.
+ * and nothing else changes that order. A gathered day keeps what a list of it has taken in: the next
+ * one cut from it by status has the change too, until a gathering has read it.
  *
  * The Салон's tab carries the whole matrix. The Незалежний майстер's and the Майстер салону's each
  * prove their own wiring with one case. A Клієнт's history and the platform's list — a gathered day
@@ -1023,10 +1024,10 @@ const run = (runId: string, status: string, overrides: Record<string, unknown> =
 });
 
 /** What a gathering left: the day's Записи as the table was read by `runId`. */
-const gathered = (runId: string, items: unknown[]) => ({
+const gathered = (runId: string, items: unknown[], builtAt = SEEN) => ({
   runId,
   date: DAY,
-  builtAt: SEEN,
+  builtAt,
   timeZone: 'Europe/Chisinau',
   scannedItems: 5000,
   items,
@@ -1046,6 +1047,19 @@ const REGATHERED = dayState({
   run: run('run-3', 'running'),
   result: gathered('run-2', [venueRow('a1'), venueRow('a2'), venueRow('a3')]),
 });
+
+/** The day gathered and nothing reading. */
+const GATHERED_ONCE = dayState({
+  run: run('run-1', 'succeeded'),
+  result: gathered('run-1', [venueRow('a1'), venueRow('a2')]),
+});
+
+/** When the backend stored a change made after the gathering that `SEEN` dates. */
+const LATER = '2026-09-20T10:05:00.000Z';
+
+const statusFilter = (page: Page) => page.getByTestId('appointments-filter-status');
+const statusOf = (page: Page, index: number) =>
+  rows(page).nth(index).getByTestId('appointment-row-status');
 
 /**
  * What every view of the page loads besides its list: the pickers' own lists, left empty — these
@@ -1122,6 +1136,125 @@ test.describe('Записи платформи за день', () => {
 
     await expect(clientsInOrder(page)).toHaveText(['Elena Client', 'Maria Client']);
     await expectOpen(page, 1);
+  });
+
+  test('a Запис given another status in the gathered day is found under it and no longer under the old one, with nothing asked', async ({
+    page,
+    mockBackend,
+  }) => {
+    let changed = {};
+    const mock = await mockBackend(
+      ADMIN,
+      platformRoutes({
+        [DAY_STATE]: GATHERED_ONCE,
+        [DETAILS_A1]: () => apiOk(details('a1', changed)),
+        [STATUS_A1]: () => {
+          changed = { status: 'NO_SHOW', updatedAt: LATER };
+          return apiOk(details('a1', changed));
+        },
+      }),
+    );
+    await signIn(page, ADMIN, `${DAY_VIEW}&status=BOOKED`);
+    await rows(page).nth(0).click();
+    await page.getByTestId('appointment-action-NO_SHOW').click();
+    await page.getByTestId('reason-confirm').click();
+    await expect(statusOf(page, 0)).toHaveText('Не з’явився');
+    await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+    // It stays under its open card for as long as this list is shown.
+    await expect(clientsInOrder(page)).toHaveText(['Maria Client', 'Elena Client']);
+    await expectOpen(page, 0);
+    const asked = mock.authorizations.length;
+
+    await choose(statusFilter(page), 'Не з’явився');
+    await expect(clientsInOrder(page)).toHaveText(['Maria Client']);
+    await expect(statusOf(page, 0)).toHaveText('Не з’явився');
+    await expectOpen(page, null);
+
+    await choose(statusFilter(page), 'Заброньовано');
+    await expect(clientsInOrder(page)).toHaveText(['Elena Client']);
+
+    await statusFilter(page).locator('.p-select-clear-icon').click();
+    await expect(clientsInOrder(page)).toHaveText(['Maria Client', 'Elena Client']);
+    await expect(statusOf(page, 0)).toHaveText('Не з’явився');
+
+    await rows(page).nth(0).click();
+    await expect(opened(page).getByTestId('appointment-details-status')).toHaveText('Не з’явився');
+    await expect(statusOf(page, 0)).toHaveText('Не з’явився');
+    // The details just opened are all that was asked for since the action.
+    expect(mock.authorizations.length).toBe(asked + 1);
+  });
+
+  test('a Запис moved in the gathered day keeps its new time and place under another status, and after another day', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(
+      ADMIN,
+      platformRoutes({
+        [DAY_STATE]: (url) =>
+          url.searchParams.get('date') === DAY
+            ? GATHERED_ONCE
+            : dayState({ run: null, result: null }),
+        ...movesOfA1({ startTime: `${DAY}T09:00:00Z` }),
+      }),
+    );
+    await signIn(page, ADMIN, DAY_VIEW);
+    await rows(page).nth(0).click();
+    await moveOpened(page);
+    await expect(clientsInOrder(page)).toHaveText(['Elena Client', 'Maria Client']);
+    const when = rows(page).nth(1).getByTestId('appointment-row-when');
+    const newTime = await when.innerText();
+
+    await choose(statusFilter(page), 'Заброньовано');
+    await expectOpen(page, null);
+    await expect(clientsInOrder(page)).toHaveText(['Elena Client', 'Maria Client']);
+    await expect(when).toHaveText(newTime);
+
+    await goBackTo(page, '/appointments?date=2026-09-01');
+    await expect(page.getByTestId('appointments-day-never')).toBeVisible();
+    await goBackTo(page, DAY_VIEW);
+    await expect(clientsInOrder(page)).toHaveText(['Elena Client', 'Maria Client']);
+    await expect(when).toHaveText(newTime);
+  });
+
+  test('a change made while the day is gathered stays until a gathering that began after it', async ({
+    page,
+    mockBackend,
+  }) => {
+    // Both gatherings answer «заброньовано»: the first read the row before the change, the second
+    // began to read after it.
+    const items = [venueRow('a1'), venueRow('a2')];
+    const states = {
+      before: reading(1),
+      during: dayState({
+        run: run('run-3', 'running'),
+        result: gathered('run-2', [...items, venueRow('a3')]),
+      }),
+      after: dayState({
+        run: run('run-3', 'succeeded'),
+        result: gathered('run-3', items, '2026-09-20T10:10:00.000Z'),
+      }),
+    };
+    let state: keyof typeof states = 'before';
+    await mockBackend(
+      ADMIN,
+      platformRoutes({
+        [DAY_STATE]: () => states[state],
+        [STATUS_A1]: apiOk(details('a1', { status: 'CANCELLED', updatedAt: LATER })),
+      }),
+    );
+    await signIn(page, ADMIN, DAY_VIEW);
+    await rows(page).nth(0).click();
+    await cancelOpened(page);
+    await expect(statusOf(page, 0)).toHaveText('Скасовано');
+
+    state = 'during';
+    await expect(rows(page)).toHaveCount(3, FOLLOW);
+    await expect(statusOf(page, 0)).toHaveText('Скасовано');
+
+    state = 'after';
+    await expect(rows(page)).toHaveCount(2, FOLLOW);
+    await expect(statusOf(page, 0)).toHaveText('Заброньовано');
   });
 
   test('a failed gathering leaves the previous list on screen, and the Запис open in it', async ({

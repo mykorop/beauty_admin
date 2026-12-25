@@ -175,6 +175,40 @@ describe('AppointmentInteraction', () => {
     });
   });
 
+  describe('tells what it takes in', () => {
+    let told: AppointmentDetails[];
+
+    beforeEach(() => {
+      told = [];
+      interaction.takenIn.subscribe((details) => told.push(details));
+    });
+
+    it('from an opening, an answered action and the read after a refusal, in that order', () => {
+      interaction.toggle('a2');
+      give(openings[1].answer, details('a2', CHANGED));
+      act();
+      give(action, details('a1', { status: 'NO_SHOW' }));
+      act();
+      refuse('EDIT_CONFLICT');
+      give(readsAnew[0].answer, details('a1', CHANGED));
+
+      expect(told).toEqual([
+        details('a2', CHANGED),
+        details('a1', { status: 'NO_SHOW' }),
+        details('a1', CHANGED),
+      ]);
+    });
+
+    it('and nothing of an answer that comes once another list is shown', () => {
+      act();
+      interaction.show([details('a1')]);
+      give(action, details('a1', { status: 'NO_SHOW' }));
+
+      expect(heard).toEqual(['NO_SHOW']);
+      expect(told).toEqual([]);
+    });
+  });
+
   for (const code of [
     'EDIT_CONFLICT',
     'APPOINTMENT_ALREADY_CANCELLED',

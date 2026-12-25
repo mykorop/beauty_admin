@@ -1,9 +1,18 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Button } from 'primeng/button';
 import { Message } from 'primeng/message';
 import { distinctUntilChanged } from 'rxjs';
 import {
+  type AppointmentDetails,
   type AppointmentsDay,
   AppointmentsClient,
   type AppointmentsDayState,
@@ -17,6 +26,7 @@ import { formatBuiltAt } from '../../shared/built-at';
 import { TableRunFollower } from '../../shared/table-run';
 import { TableRunProgress } from '../../shared/table-run-progress';
 import { TableRunRecheck } from '../../shared/table-run-recheck';
+import { gatheredRows } from './gathered-rows';
 import { PlatformAppointmentsTable } from './platform-appointments.table';
 
 /**
@@ -31,6 +41,7 @@ import { PlatformAppointmentsTable } from './platform-appointments.table';
  *
  * The status filter cuts the gathered day in the browser — the whole day is already here, and a
  * second full read of the table to drop the rows this one has would be the costliest filter there is.
+ * What the table has taken in is kept here, so that every cut has it, until a gathering has read it.
  */
 @Component({
   selector: 'app-appointments-day',
@@ -111,6 +122,7 @@ import { PlatformAppointmentsTable } from './platform-appointments.table';
           <app-platform-appointments-table
             [appointments]="rows"
             [emptyKey]="status() ? 'appointments.emptyFiltered' : 'platformAppointments.day.empty'"
+            (takenIn)="keep($event)"
           />
         </div>
       }
@@ -144,10 +156,21 @@ export class AppointmentsDaySection {
     () => this.runs.state() !== null && !this.runs.run() && !this.result(),
   );
 
+  /** The Записи the table has read or had answered since the section was opened, as they came. */
+  private readonly changes = signal<readonly AppointmentDetails[]>([]);
+
+  /**
+   * Untracked: the table has drawn a change by itself. A list handed in for it would close the open
+   * Запис, or drop a Запис just cancelled from under its card.
+   */
   protected readonly rows = computed(() => {
     const result = this.result();
     const status = this.status();
-    return result ? result.items.filter((item) => !status || item.status === status) : null;
+    return result
+      ? gatheredRows(result, untracked(this.changes)).filter(
+          (row) => !status || row.status === status,
+        )
+      : null;
   });
 
   protected readonly failureKey = computed(() => {
@@ -168,5 +191,9 @@ export class AppointmentsDaySection {
     toObservable(this.date)
       .pipe(distinctUntilChanged(), takeUntilDestroyed())
       .subscribe(() => this.runs.load());
+  }
+
+  protected keep(change: AppointmentDetails): void {
+    this.changes.update((changes) => [...changes, change]);
   }
 }
