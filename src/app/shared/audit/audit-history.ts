@@ -12,9 +12,10 @@ import { AuditEntryDetails } from './audit-entry-details';
  * «Історія» of a card: the Журнал дій rows about its profile, newest first. Read again every time
  * the tab opens, so an edit saved a moment ago on another tab is already here.
  *
- * Shared by the cards of a Салон, a Незалежний майстер and a Клієнт — they read the same log and
+ * Shared by the cards of a Салон, a Майстер of either kind and a Клієнт — they read the same log and
  * must not word it differently. The card's scope says whose rows to ask for and on whose clock to
- * date them; its kind, how an empty one reads.
+ * date them; its kind, how an empty one reads. The rows follow the profile, not the place it was
+ * changed in: a Майстер салону's include another Салон's, and those of a Незалежний майстер.
  */
 @Component({
   selector: 'app-audit-history',

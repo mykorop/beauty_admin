@@ -127,15 +127,17 @@ describe('auditRowLink', () => {
     });
   });
 
-  it('leads to the row in the Журнал дій where the card has no «Історія» — a Майстер салону, the platform’s settings — by its day on the platform’s clock, target and action', () => {
+  it('leads to the «Історія» of a Майстер салону on his card inside the Салон he was changed in', () => {
     expect(
       auditRowLink(audit({ type: 'master', id: 'm-1' }, 's-1', 'salon.master.update'), AT),
     ).toEqual({
-      to: 'audit-log',
-      path: ['/audit-log'],
-      // The row is written as the request is served: by the next day at the latest.
-      queryParams: { from: '2026-09-22', to: '2026-09-23', targetType: 'master', action: 'salon.master.update' },
+      to: 'history',
+      path: ['/salons', 's-1', 'masters', 'm-1', 'history'],
+      queryParams: null,
     });
+  });
+
+  it('leads to the row in the Журнал дій for the platform’s settings, which have no card — by its day on the platform’s clock, target and action', () => {
     expect(
       auditRowLink(
         audit({ type: 'platform', id: 'settings' }, null, 'platform.ukrainian_phones.update'),
@@ -144,6 +146,7 @@ describe('auditRowLink', () => {
     ).toEqual({
       to: 'audit-log',
       path: ['/audit-log'],
+      // The row is written as the request is served: by the next day at the latest.
       queryParams: {
         from: '2026-09-22',
         to: '2026-09-23',

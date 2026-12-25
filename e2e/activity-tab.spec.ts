@@ -1,5 +1,5 @@
 import { apiError, apiOk, holdResponse, type MockResponse } from './fixtures/api-mock';
-import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { ADMIN, expect, LANGUAGES, signIn, test } from './fixtures/app.fixture';
 import { answerSentryPages, SENTRY_ORG } from './fixtures/sentry-ingest';
 
 /**
@@ -145,6 +145,28 @@ const pageOf = (items: unknown[], nextCursor: string | null = null): MockRespons
 /** The questions the log was asked, as plain objects, in order. */
 const asked = (seen: URLSearchParams[]) => seen.map((params) => Object.fromEntries(params));
 
+/** The line over the entries, by whose they are: a person's own actions, or all of a Місце. */
+const KEPT = {
+  uk: {
+    own: 'Показано всі власні дії, які журнал зберігає (90 днів). Щоб звузити, відкрийте їх у Журналі активності.',
+    place:
+      'Показано все, що журнал зберігає (90 днів). Щоб звузити, відкрийте його в Журналі активності.',
+    showPlace: 'Усе в його Місці',
+  },
+  ru: {
+    own: 'Показаны все собственные действия, которые журнал хранит (90 дней). Чтобы сузить, откройте их в Журнале активности.',
+    place:
+      'Показано всё, что журнал хранит (90 дней). Чтобы сузить, откройте его в Журнале активности.',
+    showPlace: 'Всё в его Месте',
+  },
+  ro: {
+    own: 'Se afișează toate acțiunile proprii pe care le păstrează jurnalul (90 de zile). Pentru a restrânge, deschideți-le în Jurnalul de activitate.',
+    place:
+      'Se afișează tot ce păstrează jurnalul (90 de zile). Pentru a restrânge, deschideți-l în Jurnalul de activitate.',
+    showPlace: 'Tot la Locul său',
+  },
+} as const;
+
 const CARDS = [
   { name: 'Салон', path: '/salons/s1' },
   { name: 'Незалежний майстер', path: '/independent-masters/m1' },
@@ -263,7 +285,7 @@ test.describe('«Активність» on a card', () => {
     await expect(rows).toHaveCount(2);
     // The Місце, read whole: no period.
     expect(asked(seen)).toEqual([{ placeId: 's1' }]);
-    await expect(page.getByTestId('activity-tab-kept')).toBeVisible();
+    await expect(page.getByTestId('activity-tab-kept')).toHaveText(KEPT.uk.place);
     // A Салон has one feed: nothing to switch between.
     await expect(page.getByTestId('activity-tab-subject')).toHaveCount(0);
 
@@ -386,6 +408,30 @@ test.describe('«Активність» on a card', () => {
     expect(asked(seen).at(-1)).toEqual({ actorId: 'm1' });
   });
 
+  for (const { code, name } of LANGUAGES) {
+    test(`says whose entries a Незалежний майстер’s are, by the subject shown, in ${name}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const { own, place, showPlace } = KEPT[code];
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/masters/m1': apiOk(master()),
+        [ACTIVITY]: pageOf([entry()]),
+      });
+      await page.addInitScript(
+        (language) => localStorage.setItem('bookme.admin.language', language),
+        code,
+      );
+      await signIn(page, ADMIN, '/independent-masters/m1/activity');
+
+      const kept = page.getByTestId('activity-tab-kept');
+      await expect(kept).toHaveText(own);
+      await page.getByTestId('activity-tab-subject').getByText(showPlace).click();
+      await expect(kept).toHaveText(place);
+    });
+  }
+
   test('a Майстер салону shows his own actions, wherever he acted', async ({
     page,
     mockBackend,
@@ -406,6 +452,8 @@ test.describe('«Активність» on a card', () => {
     await expect(page.getByTestId('activity-row')).toHaveCount(1);
     expect(asked(seen)).toEqual([{ actorId: 'm1' }]);
     await expect(page.getByTestId('activity-tab-subject')).toHaveCount(0);
+    // What the Адміністратор платформи changed of him is in his «Історія», not here.
+    await expect(page.getByTestId('activity-tab-kept')).toHaveText(KEPT.uk.own);
     // His Салон's Власник is the Салон card's to show.
     await expect(page.getByTestId('activity-tab-owner')).toHaveCount(0);
     await expect(page.getByTestId('activity-tab-open-log')).toHaveAttribute(
@@ -433,6 +481,7 @@ test.describe('«Активність» on a card', () => {
     await expect(page.getByTestId('activity-row')).toHaveCount(1);
     expect(asked(seen)).toEqual([{ actorId: 'c1' }]);
     await expect(page.getByTestId('activity-tab-subject')).toHaveCount(0);
+    await expect(page.getByTestId('activity-tab-kept')).toHaveText(KEPT.uk.own);
     await expect(page.getByTestId('activity-tab-owner')).toHaveCount(0);
 
     await page.getByTestId('activity-tab-open-log').click();

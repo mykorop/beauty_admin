@@ -87,7 +87,8 @@ export class SalonMasterCardAdapter implements CardAdapter<SalonMasterIds, Salon
       },
       audit: { type: 'master', id: profile.masterId },
       reviews: { about: { salonId: context.salonId, masterId: profile.masterId } },
-      // What he did; his Салон's Місце is the Салон card's to show.
+      // What he did; his Салон's Місце is the Салон card's to show, and what the Адміністратор
+      // платформи changed of him, his «Історія»'s.
       activity: { subjects: [{ kind: 'account', id: profile.masterId }], owner: null },
     };
   }
@@ -144,6 +145,11 @@ export const SALON_MASTER_CARD: ProfileCardKind<SalonMasterIds, SalonMaster, Sal
       load: () => import('../../shared/reviews/reviews.tab').then((m) => m.ReviewsTab),
     },
     {
+      path: 'history',
+      labelKey: 'salon.tab.history',
+      load: () => import('../../shared/audit/audit-history').then((m) => m.AuditHistory),
+    },
+    {
       path: 'activity',
       labelKey: 'salon.tab.activity',
       load: () => import('../../shared/activity/activity.tab').then((m) => m.ActivityTab),
@@ -158,6 +164,7 @@ export const SALON_MASTER_CARD: ProfileCardKind<SalonMasterIds, SalonMaster, Sal
     deletedBanner: 'salonMaster.salonDeletedBanner',
     deletedBannerNoDate: 'salonMaster.salonDeletedBanner',
     blockedBanner: null,
+    historyEmpty: 'master.history.empty',
   },
 };
 

@@ -89,7 +89,7 @@ import { ActivityTable } from './activity.table';
       />
     </div>
     <p class="mb-4 text-sm text-muted" data-testid="activity-tab-kept">
-      {{ 'activityTab.kept' | t }}
+      {{ keptKey() | t }}
     </p>
     @if (offVenueClock()) {
       <p class="mb-4 text-sm text-muted" data-testid="platform-clock-note">
@@ -114,6 +114,9 @@ export class ActivityTab {
   /** The subject shown — the first the card offers, until another is picked. */
   protected readonly chosen = signal<ActivitySubject>(this.activity.subjects[0]);
   protected readonly log = activityFeed(() => activitySubjectQuery(this.chosen()));
+
+  /** Whose entries these are: what others did to a person is not among his own actions. */
+  protected readonly keptKey = computed(() => `activityTab.kept.${this.chosen().kind}` as const);
 
   /** The subjects to switch between, worded by their kind; `null` for a card that has one. */
   protected readonly subjectOptions = computed(() => {

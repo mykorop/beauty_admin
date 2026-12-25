@@ -120,13 +120,13 @@ describe('effectLinesOf', () => {
     ]);
   });
 
-  it('leads a row about a card with no «Історія» to the Журнал дій, and says so', () => {
+  it('leads a row about the platform’s settings, which have no card, to the Журнал дій, and says so', () => {
     const [line] = linesOf({
       kind: 'audit',
       auditId: 'a-2',
-      target: { type: 'master', id: 'm-1' },
-      salonId: 's-1',
-      action: 'salon.master.update',
+      target: { type: 'platform', id: 'settings' },
+      salonId: null,
+      action: 'platform.ukrainian_phones.update',
     });
 
     expect(line).toEqual(jasmine.objectContaining({ linkLabel: 'Відкрити в Журналі дій' }));

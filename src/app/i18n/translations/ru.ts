@@ -620,7 +620,9 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'activityTab.ownerActivity': 'Активность Владельца',
   'activityTab.sentryErrors': 'Ошибки в Sentry',
   'activityTab.ownerSentryErrors': 'Ошибки Владельца в Sentry',
-  'activityTab.kept':
+  'activityTab.kept.account':
+    'Показаны все собственные действия, которые журнал хранит (90 дней). Чтобы сузить, откройте их в Журнале активности.',
+  'activityTab.kept.place':
     'Показано всё, что журнал хранит (90 дней). Чтобы сузить, откройте его в Журнале активности.',
   // Дії — за `routeKey` API Gateway; маршрут без запису тут показується як є.
   'activity.route.POST /auth/phone/send-code': 'Отправка кода на телефон',

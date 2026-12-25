@@ -959,8 +959,25 @@ test.describe('activity log screen', () => {
             },
           ],
         }),
+        entry({
+          activityId: 'act-4',
+          createdAt: '2026-09-21T21:30:00.000Z',
+          service: 'admin-api',
+          route: 'PUT /admin/settings/ukrainian-phones',
+          pathParams: {},
+          actor: { id: 'admin-sub', role: 'admin', name: null },
+          effects: [
+            {
+              kind: 'audit',
+              auditId: 'audit-3',
+              target: { type: 'platform', id: 'settings' },
+              salonId: null,
+              action: 'platform.ukrainian_phones.update',
+            },
+          ],
+        }),
         // An entry from before effects were kept, as an older admin-api serves it.
-        entry({ activityId: 'act-4' }),
+        entry({ activityId: 'act-5' }),
       ]),
       'GET /admin/audit': apiOk({ items: [], nextCursor: null }),
     });
@@ -1003,18 +1020,24 @@ test.describe('activity log screen', () => {
     await expect(history).toHaveAttribute('href', '/salons/salon-1/history');
     await expect(details.getByTestId('activity-effects-omitted')).toHaveCount(0);
 
-    // A Майстер салону's card has no «Історія»: the row is found in the Журнал дій instead.
+    // A Майстер салону's is on his card inside the Салон.
     await toggle(1).click();
     await toggle(2).click();
-    const auditLog = effects.nth(0).getByTestId('activity-effect-history');
-    await expect(auditLog).toHaveText('Відкрити в Журналі дій');
-    await auditLog.click();
+    await expect(effects).toHaveCount(1);
+    await expect(history).toHaveText('Відкрити «Історію»');
+    await expect(history).toHaveAttribute('href', '/salons/salon-1/masters/iryna/history');
+
+    // The platform's settings have no card: the row is found in the Журнал дій instead.
+    await toggle(2).click();
+    await toggle(3).click();
+    await expect(history).toHaveText('Відкрити в Журналі дій');
+    await history.click();
     await expect(page).toHaveURL(
-      /\/audit-log\?from=2026-09-22&to=2026-09-23&targetType=master&action=salon\.master\.update$/,
+      /\/audit-log\?from=2026-09-22&to=2026-09-23&targetType=platform&action=platform\.ukrainian_phones\.update$/,
     );
 
     await page.goBack();
-    await toggle(3).click();
+    await toggle(4).click();
     await expect(details.getByTestId('activity-request-id')).toHaveText('req-1');
     await expect(details.getByTestId('activity-effects')).toHaveCount(0);
   });

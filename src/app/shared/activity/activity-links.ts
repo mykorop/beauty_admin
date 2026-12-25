@@ -46,24 +46,26 @@ export type AuditRowLink = {
   queryParams: Record<string, string> | null;
 };
 
-/** The «Історія» tab of a card, by the Журнал дій target it lists. */
-const HISTORY_CARD: Partial<Record<string, (id: string) => string[]>> = {
-  salon: (id) => [...profileCardLink('salon', id), 'history'],
-  master: (id) => [...profileCardLink('independentMaster', id), 'history'],
-  client: (id) => [...clientCardLink(id), 'history'],
+/** The card whose «Історія» lists a Журнал дій row, by the row's target. */
+const HISTORY_CARD: Partial<Record<string, (id: string, salonId: string | null) => string[]>> = {
+  salon: (id) => profileCardLink('salon', id),
+  // A Майстер салону lives inside the Салон he was changed in; any other Майстер, on his own card.
+  master: (id, salonId) =>
+    salonId ? ['/salons', salonId, 'masters', id] : profileCardLink('independentMaster', id),
+  client: clientCardLink,
 };
 
 /**
  * Where the Журнал дій row an entry links to is read, with its old and new values: the «Історія» of
- * the card it is about — a Салон's, a Незалежний майстер's, a Клієнт's. A Майстер салону's card and
- * the platform's settings have no «Історія»: the row is then found in the Журнал дій, by its day on
- * the platform's clock — the day the request came in `createdAt`, or the next, should it have
- * crossed midnight — its target and its action.
+ * the card it is about — a Салон's, a Майстер's of either kind, a Клієнт's. The platform's settings
+ * have no card: the row is then found in the Журнал дій, by its day on the platform's clock — the
+ * day the request came in `createdAt`, or the next, should it have crossed midnight — its target
+ * and its action.
  */
 export function auditRowLink(effect: ActivityAuditEffect, createdAt: string): AuditRowLink {
-  const card = effect.target.type === 'master' && effect.salonId ? undefined : HISTORY_CARD[effect.target.type];
+  const card = HISTORY_CARD[effect.target.type]?.(effect.target.id, effect.salonId);
   if (card) {
-    return { to: 'history', path: card(effect.target.id), queryParams: null };
+    return { to: 'history', path: [...card, 'history'], queryParams: null };
   }
   const day = venueDate(createdAt, PLATFORM_TIME_ZONE) ?? createdAt.slice(0, 10);
   return {

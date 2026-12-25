@@ -269,6 +269,7 @@ test.describe('salon roster', () => {
       'Копії послуг',
       'Записи',
       'Відгуки',
+      'Історія',
       'Активність',
     ]);
     await expect(page.getByTestId('field-specialization')).toHaveText('Барбер');
@@ -710,6 +711,102 @@ test.describe('a Майстер whose collaboration has ended', () => {
     await expect(page.getByTestId('card-context')).toHaveText('Майстер салону Beauty Lab');
     await expect(page.getByTestId('card-present')).toHaveCount(0);
     await expectClientNotes(page, 0);
+  });
+});
+
+test.describe('«Історія» of a Майстер салону', () => {
+  test.use({ timezoneId: 'America/Los_Angeles' });
+
+  const row = (auditId: string, action: string, overrides: Record<string, unknown> = {}) => ({
+    auditId,
+    adminId: 'e2e-user-sub',
+    adminEmail: ADMIN.email,
+    targetType: 'master',
+    targetId: 'm2',
+    salonId: 's1',
+    action,
+    createdAt: '2026-09-21T10:00:00.000Z',
+    changes: [],
+    reason: null,
+    affected: [],
+    ...overrides,
+  });
+  /** The Журнал дій of one Майстер; asked for anybody else's, it refuses. */
+  const auditOf = (masterId: string, items: unknown[]) => (url: URL) =>
+    url.searchParams.get('target') === `master:${masterId}`
+      ? apiOk({ items, nextCursor: null })
+      : apiError(422, 'VALIDATION_ERROR');
+
+  test('lists all that was changed of him, in another Салон and as a Незалежний майстер too', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      ...cardOf(master()),
+      'GET /admin/audit': auditOf('m2', [
+        row('a6', 'salon.master.update', {
+          changes: [{ field: 'specialization', before: 'barber', after: 'hair_specialist' }],
+          reason: 'Asked by phone',
+        }),
+        row('a5', 'salon.master.hours.update'),
+        row('a4', 'salon.master.time-off.create'),
+        row('a3', 'salon.master.service.create'),
+        row('a2', 'salon.master.remove', { salonId: 's9' }),
+        row('a1', 'master.block', { salonId: null }),
+      ]),
+    });
+    await signIn(page, ADMIN, '/salons/s1/masters/m2/profile');
+
+    await page.getByTestId('card-tab').filter({ hasText: 'Історія' }).click();
+
+    await expect(page).toHaveURL(/\/salons\/s1\/masters\/m2\/history$/);
+    const entries = page.getByTestId('history-entry');
+    await expect(entries.getByRole('heading')).toHaveText([
+      'Зміна даних Майстра салону',
+      'Зміна тижневих годин Майстра',
+      'Створення Відсутності Майстра',
+      'Додавання Копії послуги Майстру',
+      'Вилучення Майстра зі Списку майстрів',
+      'Блокування Майстра',
+    ]);
+    const change = entries.nth(0);
+    await expect(change).toContainText(ADMIN.email);
+    await expect(change).toContainText('Asked by phone');
+    // 10:00Z is 13:00 in Chișinău in September, on the Салон's clock.
+    await expect(change).toContainText('13:00');
+    await expect(change.getByTestId('history-change')).toHaveText(
+      /Спеціалізація\s*Барбер\s*Спеціаліст з волосся/,
+    );
+  });
+
+  for (const { who, link, action } of [
+    { who: 'the Власник-майстер', link: OWNER, action: 'salon.master.update' },
+    {
+      who: 'a Майстер whose collaboration has ended',
+      link: master({ status: 'INACTIVE' }),
+      action: 'salon.master.remove',
+    },
+  ]) {
+    test(`is on the card of ${who}`, async ({ page, mockBackend }) => {
+      await mockBackend(ADMIN, {
+        ...cardOf(link),
+        'GET /admin/audit': auditOf(link.masterId, [
+          row('a1', action, { targetId: link.masterId }),
+        ]),
+      });
+      await signIn(page, ADMIN, `/salons/s1/masters/${link.masterId}/profile`);
+
+      await page.getByTestId('card-tab').filter({ hasText: 'Історія' }).click();
+
+      await expect(page.getByTestId('history-entry')).toHaveCount(1);
+    });
+  }
+
+  test('speaks of the Майстер when nothing was changed yet', async ({ page, mockBackend }) => {
+    await mockBackend(ADMIN, { ...cardOf(master()), 'GET /admin/audit': auditOf('m2', []) });
+    await signIn(page, ADMIN, '/salons/s1/masters/m2/history');
+
+    await expect(page.getByTestId('history-empty')).toHaveText('Дій над цим Майстром ще не було.');
   });
 });
 

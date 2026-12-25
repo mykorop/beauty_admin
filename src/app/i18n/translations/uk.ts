@@ -618,7 +618,9 @@ export const UK_TRANSLATIONS = {
   'activityTab.ownerActivity': 'Активність Власника',
   'activityTab.sentryErrors': 'Помилки в Sentry',
   'activityTab.ownerSentryErrors': 'Помилки Власника в Sentry',
-  'activityTab.kept':
+  'activityTab.kept.account':
+    'Показано всі власні дії, які журнал зберігає (90 днів). Щоб звузити, відкрийте їх у Журналі активності.',
+  'activityTab.kept.place':
     'Показано все, що журнал зберігає (90 днів). Щоб звузити, відкрийте його в Журналі активності.',
   // Дії — за `routeKey` API Gateway; маршрут без запису тут показується як є.
   'activity.route.POST /auth/phone/send-code': 'Надсилання коду на телефон',

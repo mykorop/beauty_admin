@@ -626,7 +626,9 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'activityTab.ownerActivity': 'Activitatea Proprietarului',
   'activityTab.sentryErrors': 'Erori în Sentry',
   'activityTab.ownerSentryErrors': 'Erorile Proprietarului în Sentry',
-  'activityTab.kept':
+  'activityTab.kept.account':
+    'Se afișează toate acțiunile proprii pe care le păstrează jurnalul (90 de zile). Pentru a restrânge, deschideți-le în Jurnalul de activitate.',
+  'activityTab.kept.place':
     'Se afișează tot ce păstrează jurnalul (90 de zile). Pentru a restrânge, deschideți-l în Jurnalul de activitate.',
   // Дії — за `routeKey` API Gateway; маршрут без запису тут показується як є.
   'activity.route.POST /auth/phone/send-code': 'Trimiterea codului pe telefon',
