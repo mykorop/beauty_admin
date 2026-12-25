@@ -44,6 +44,8 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'login.error.tooManyAttempts': 'Слишком много попыток. Попробуйте позже.',
   'login.error.generic': 'Не удалось войти. Попробуйте ещё раз.',
   'login.sessionExpired': 'Сессия истекла. Войдите ещё раз, чтобы вернуться на ту же страницу.',
+  'login.sessionExpiredUndone':
+    'Сессия истекла, и последнее действие не выполнено. Войдите ещё раз, чтобы вернуться на ту же страницу и повторить действие.',
 
   'stub.comingSoon': 'Этот раздел ещё в разработке.',
 

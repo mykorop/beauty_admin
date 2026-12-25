@@ -141,7 +141,9 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
 - Clients return the payload, not the envelope: the interceptor has already unwrapped it.
 - Only a refusal ends a session: Cognito's to renew the token, or `admin-api`'s of a renewed one. When
   Cognito could not be asked (`SessionNotRenewed`), the page stays with what was typed on it, and the
-  request fails with a toast like any other.
+  request fails with a toast like any other. If the refused request is not a GET, the sign-in form
+  says that the last action was not done. That is true as long as one press sends one such request:
+  a step of a longer action would need its own words.
 - A new page route gets a `title`, a dictionary key (a card takes its section's), for the title of the
   browser tab. No name of a Салон, a Майстер or a Клієнт goes there: titles stay in its history.
 - Until the first page or the sign-in form opens, the window shows the loading sign of

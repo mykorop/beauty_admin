@@ -94,8 +94,8 @@ export function refusalMessage(i18n: I18nService, code: string): ToastMessageOpt
  * `{ success, data }` envelope comes off, and a refusal becomes an `ApiError` shown as a toast worded by its
  * `error.code`. A 401 gets one forced token refresh and one retry; if Cognito refuses the refresh
  * or the backend the retry, the session is over, and the login screen — not a toast — is the
- * feedback. When Cognito could not be asked for a token, the request is not sent and fails like any
- * other.
+ * feedback; of an action it says that it was not done. When Cognito could not be asked for a token,
+ * the request is not sent and fails like any other.
  *
  * A path that names no record is refused as `NOT_FOUND` here, and nothing is sent.
  *
@@ -113,8 +113,11 @@ export const adminApiInterceptor: HttpInterceptorFn = (req, next) => {
   const messages = inject(MessageService);
   const refusals = inject(ToldRefusals);
 
+  // Certain, not a guess: without a token nothing is sent, and admin-api answers 401 only before it
+  // begins on the request.
+  const undone = req.method !== 'GET';
   const expireSession = (): Observable<never> =>
-    from(sessionExpiry.expire()).pipe(switchMap(() => throwError(sessionExpiredError)));
+    from(sessionExpiry.expire({ undone })).pipe(switchMap(() => throwError(sessionExpiredError)));
 
   const send = (options: { forceRefresh: boolean }): Observable<HttpEvent<unknown>> =>
     from(auth.getIdToken(options)).pipe(

@@ -44,6 +44,8 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'login.error.tooManyAttempts': 'Prea multe încercări. Încercați mai târziu.',
   'login.error.generic': 'Autentificarea a eșuat. Încercați din nou.',
   'login.sessionExpired': 'Sesiunea a expirat. Autentificați-vă din nou pentru a reveni la aceeași pagină.',
+  'login.sessionExpiredUndone':
+    'Sesiunea a expirat, iar ultima acțiune nu a fost efectuată. Autentificați-vă din nou pentru a reveni la aceeași pagină și a repeta acțiunea.',
 
   'stub.comingSoon': 'Această secțiune este încă în lucru.',
 

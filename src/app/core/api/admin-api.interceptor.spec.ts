@@ -402,6 +402,51 @@ describe('adminApiInterceptor', () => {
     expect(messages.add).not.toHaveBeenCalled();
   });
 
+  for (const { method, undone } of [
+    { method: 'GET', undone: false },
+    { method: 'POST', undone: true },
+    { method: 'PUT', undone: true },
+    { method: 'PATCH', undone: true },
+    { method: 'DELETE', undone: true },
+  ]) {
+    it(`tells the end of the session whether an action was left undone: ${method}`, async () => {
+      const refuse = async () => {
+        backend
+          .expectOne(ME_URL)
+          .flush(
+            { success: false, error: { code: 'UNAUTHORIZED', message: 'expired' } },
+            { status: 401, statusText: '' },
+          );
+        await flushPromises();
+      };
+      const send = async () => {
+        http.request(method, ME_URL).subscribe({ error: () => undefined });
+        await flushPromises();
+      };
+
+      // Never sent: there is no token for it.
+      auth.getIdToken.and.resolveTo(null);
+      await send();
+      // Refused by admin-api, and Cognito renews no token to send it again with.
+      auth.getIdToken.and.callFake((options) =>
+        Promise.resolve(options?.forceRefresh ? null : 'token-1'),
+      );
+      await send();
+      await refuse();
+      // Refused by admin-api twice.
+      auth.getIdToken.and.resolveTo('token-1');
+      await send();
+      await refuse();
+      await refuse();
+
+      expect(sessionExpiry.expire.calls.allArgs()).toEqual([
+        [{ undone }],
+        [{ undone }],
+        [{ undone }],
+      ]);
+    });
+  }
+
   it('passes on any other failure to get a token as the bug it is', async () => {
     const bug = new TypeError('undefined is not a function');
     auth.getIdToken.and.rejectWith(bug);

@@ -42,6 +42,8 @@ export const UK_TRANSLATIONS = {
   'login.error.tooManyAttempts': 'Забагато спроб. Спробуйте пізніше.',
   'login.error.generic': 'Не вдалося увійти. Спробуйте ще раз.',
   'login.sessionExpired': 'Сесія спливла. Увійдіть ще раз, щоб повернутися на ту саму сторінку.',
+  'login.sessionExpiredUndone':
+    'Сесія спливла, і останню дію не виконано. Увійдіть ще раз, щоб повернутися на ту саму сторінку й повторити дію.',
 
   'stub.comingSoon': 'Цей розділ ще в розробці.',
 

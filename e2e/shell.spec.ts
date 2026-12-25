@@ -1,14 +1,27 @@
 import type { Page } from '@playwright/test';
-import { apiError, apiOk, holdResponse, type MockResponse } from './fixtures/api-mock';
+import {
+  apiError,
+  apiOk,
+  type HeldResponse,
+  holdResponse,
+  type MockResponse,
+} from './fixtures/api-mock';
 import {
   ADMIN,
   EMPTY_STATS,
   NO_DETAILED_STATS,
   expect,
   signIn,
+  submitPassword,
+  submitTotp,
   test,
 } from './fixtures/app.fixture';
-import { answerRenewal, answerRevokeToken, RENEWAL_REFUSED } from './fixtures/cognito-mock';
+import {
+  answerRenewal,
+  answerRevokeToken,
+  RENEWAL_REFUSED,
+  VALID_TOTP,
+} from './fixtures/cognito-mock';
 import { choose } from './fixtures/select';
 import {
   changeStoredRole,
@@ -502,6 +515,8 @@ test.describe('the toast of a refusal', () => {
 test.describe('session', () => {
   const NO_ENTRIES = apiOk({ items: [], nextCursor: null });
   const EXPIRED = 'Сесія спливла. Увійдіть ще раз, щоб повернутися на ту саму сторінку.';
+  const UNDONE =
+    'Сесія спливла, і останню дію не виконано. Увійдіть ще раз, щоб повернутися на ту саму сторінку й повторити дію.';
   const NO_CONNECTION = 'Немає зв’язку із сервером. Перевірте з’єднання.';
   const SERVER_FAILED = 'Помилка на сервері. Спробуйте пізніше.';
   /** Ways a renewal gets no say from Cognito, and what the panel says of each. */
@@ -659,6 +674,172 @@ test.describe('session', () => {
     });
   }
 
+  for (const { action, key, press } of [
+    {
+      action: '«Заблокувати»',
+      key: BLOCK,
+      press: async (page: Page) => {
+        await page.getByTestId('block-open').click();
+        await page.getByTestId('reason-input').fill('Fraud reports');
+        await expireToken(page);
+        await page.getByTestId('reason-confirm').click();
+      },
+    },
+    {
+      action: '«Зберегти»',
+      key: PATCH,
+      press: async (page: Page) => {
+        await page.getByTestId('profile-edit').click();
+        await page.getByTestId('edit-name').fill('Beauty Lab 2');
+        await expireToken(page);
+        await page.getByTestId('edit-save').click();
+      },
+    },
+  ]) {
+    test(`a session that ends on ${action} says that it was not done, and only that once`, async ({
+      page,
+      context,
+      mockBackend,
+    }) => {
+      const mock = await mockBackend(ADMIN, SALON_CARD);
+      let refused = false;
+      await answerRenewal(context, () => (refused ? RENEWAL_REFUSED : 'usual'));
+      await signIn(page, ADMIN, '/salons/s1/profile');
+
+      refused = true;
+      await press(page);
+
+      await expect(page.getByTestId('login-info')).toHaveText(UNDONE);
+      await expect(page.locator('p-message')).toHaveCount(1);
+      await expect(page.locator('.p-toast-message')).toHaveCount(0);
+      const { pathname, searchParams } = new URL(page.url());
+      expect(pathname).toBe('/login');
+      expect(Object.fromEntries(searchParams)).toEqual({
+        returnUrl: '/salons/s1/profile',
+        reason: 'sessionExpiredUndone',
+      });
+      expect(await storedSession(page)).toEqual({});
+
+      refused = false;
+      await signIn(page, ADMIN, page.url());
+      await expect(page).toHaveURL(/\/salons\/s1\/profile$/);
+      await expect(page.getByTestId('card-title')).toHaveText('Beauty Lab');
+      await expect(page.getByTestId('card-status')).toHaveText('Активний');
+      expect(mock.bodies[key], 'nothing was sent').toBeUndefined();
+
+      // The next session ends on a read: a tab that opens.
+      await expireToken(page);
+      refused = true;
+      await page.getByTestId('card-tab').filter({ hasText: 'Години роботи' }).click();
+      await expect(page.getByTestId('login-info')).toHaveText(EXPIRED);
+      await expect(page).toHaveURL(
+        /\/login\?returnUrl=%2Fsalons%2Fs1%2Fhours&reason=sessionExpired$/,
+      );
+    });
+  }
+
+  for (const first of ['read', 'action'] as const) {
+    test(`an action and a read refused together say it too: the ${first} first`, async ({
+      page,
+      context,
+      mockBackend,
+    }) => {
+      const unauthorized = apiError(401, 'UNAUTHORIZED');
+      // The dialog asks how many Записи are ahead, and is confirmed before it hears.
+      const read = holdResponse(unauthorized);
+      const action = holdResponse(unauthorized);
+      await mockBackend(ADMIN, {
+        ...SALON_CARD,
+        'GET /admin/salons/s1/appointments/upcoming-count': read.respond,
+        [BLOCK]: action.respond,
+      });
+      const renewal = holdResponse(RENEWAL_REFUSED);
+      const renewals = await answerRenewal(context, renewal.respond);
+      await signIn(page, ADMIN, '/salons/s1/profile');
+      await page.getByTestId('block-open').click();
+      await read.requested;
+      await page.getByTestId('reason-input').fill('Fraud reports');
+      await page.getByTestId('reason-confirm').click();
+      await action.requested;
+
+      const [one, other] = first === 'read' ? [read, action] : [action, read];
+      await one.release();
+      await renewal.requested;
+      await other.release();
+      await renewal.release();
+
+      await expect(page.getByTestId('login-info')).toHaveText(UNDONE);
+      await expect(page.locator('p-message')).toHaveCount(1);
+      await expect(page.locator('.p-toast-message')).toHaveCount(0);
+      await expect(page).toHaveURL(
+        /\/login\?returnUrl=%2Fsalons%2Fs1%2Fprofile&reason=sessionExpiredUndone$/,
+      );
+      expect(renewals, 'Cognito is asked once').toHaveLength(1);
+    });
+  }
+
+  test.describe('an action refused after its page was left', () => {
+    const PUT_HOURS = 'PUT /admin/salons/s1/hours';
+    const days = [{ dayOfWeek: 1, isOpen: true, slots: [{ start: '09:00', end: '18:00' }] }];
+    const undoneUrl = /\/login\?returnUrl=%2Faudit-log&reason=sessionExpiredUndone$/;
+
+    /** «Зберегти» over the hours of a Салон outlives its tab; the page opened next is refused. */
+    const leaveAfterSaving = async (page: Page, save: HeldResponse) => {
+      await signIn(page, ADMIN, '/salons/s1/hours');
+      await page.getByTestId('hours-edit').click();
+      await page.getByTestId('hours-edit-day').first().getByTestId('hours-end').fill('17:00');
+      await page.getByTestId('hours-save').click();
+      await save.requested;
+      await section(page, 'Журнал дій').click();
+      await expect(page.getByTestId('login-info')).toHaveText(EXPIRED);
+    };
+
+    test('is told in place of the first message', async ({ page, context, mockBackend }) => {
+      const save = holdResponse(apiError(401, 'UNAUTHORIZED'));
+      await mockBackend(ADMIN, {
+        ...SALON_CARD,
+        'GET /admin/salons/s1/hours': apiOk({ days }),
+        [PUT_HOURS]: save.respond,
+        'GET /admin/audit': apiError(401, 'UNAUTHORIZED'),
+      });
+      await answerRenewal(context, () => RENEWAL_REFUSED);
+      await leaveAfterSaving(page, save);
+      await page.getByTestId('login-email').fill(ADMIN.email);
+
+      await save.release();
+
+      await expect(page.getByTestId('login-info')).toHaveText(UNDONE);
+      await expect(page.locator('p-message')).toHaveCount(1);
+      await expect(page.getByTestId('login-email')).toHaveValue(ADMIN.email);
+      await expect(page).toHaveURL(undoneUrl);
+    });
+
+    test('leaves a sign-in under way alone', async ({ page, context, mockBackend }) => {
+      const save = holdResponse(apiError(401, 'UNAUTHORIZED'));
+      let over = true;
+      await mockBackend(ADMIN, {
+        ...SALON_CARD,
+        'GET /admin/salons/s1/hours': apiOk({ days }),
+        [PUT_HOURS]: save.respond,
+        'GET /admin/audit': () => (over ? apiError(401, 'UNAUTHORIZED') : NO_ENTRIES),
+      });
+      await answerRenewal(context, () => RENEWAL_REFUSED);
+      await leaveAfterSaving(page, save);
+      await submitPassword(page, ADMIN.email);
+      await expect(page.getByTestId('login-totp')).toBeVisible();
+
+      await save.release();
+
+      await expect(page).toHaveURL(undoneUrl);
+      await expect(page.getByTestId('login-totp')).toBeVisible();
+      await expect(page.locator('p-message')).toHaveCount(0);
+      over = false;
+      await submitTotp(page, VALID_TOTP);
+      await expect(page.getByTestId('audit-empty')).toBeVisible();
+      await expect(page).toHaveURL(/\/audit-log$/);
+    });
+  });
+
   for (const { outage, answer, message } of OUTAGES) {
     test(`an edit form outlives a token that cannot be renewed: ${outage}`, async ({
       page,
@@ -800,9 +981,9 @@ test.describe('session', () => {
         expect(renewals).toHaveLength(3);
       } else {
         await expect(page).toHaveURL(
-          /\/login\?returnUrl=%2Fsalons%2Fs1%2Fprofile&reason=sessionExpired$/,
+          /\/login\?returnUrl=%2Fsalons%2Fs1%2Fprofile&reason=sessionExpiredUndone$/,
         );
-        await expect(page.getByTestId('login-info')).toHaveText(EXPIRED);
+        await expect(page.getByTestId('login-info')).toHaveText(UNDONE);
         expect(await storedSession(page)).toEqual({});
         expect(renewals).toHaveLength(1);
       }

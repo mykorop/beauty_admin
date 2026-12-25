@@ -36,7 +36,7 @@ function totpDigits(text: string): string {
 }
 
 /** Why the login screen was opened by the app itself rather than by the user. */
-type RedirectReason = 'notAdmin' | 'sessionExpired';
+type RedirectReason = 'notAdmin' | 'sessionExpired' | 'sessionExpiredUndone';
 
 @Component({
   selector: 'app-login-page',
@@ -85,9 +85,16 @@ export class LoginPage {
     return this.redirectReason() === 'notAdmin' ? this.i18n.t('login.error.notAdmin') : null;
   });
 
-  protected readonly infoMessage = computed<string | null>(() =>
-    !this.failure() && this.redirectReason() === 'sessionExpired' ? this.i18n.t('login.sessionExpired') : null,
-  );
+  protected readonly infoMessage = computed<string | null>(() => {
+    switch (this.failure() ? null : this.redirectReason()) {
+      case 'sessionExpired':
+        return this.i18n.t('login.sessionExpired');
+      case 'sessionExpiredUndone':
+        return this.i18n.t('login.sessionExpiredUndone');
+      default:
+        return null;
+    }
+  });
 
   protected readonly passwordForm = new FormGroup({
     email: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.email] }),
@@ -244,9 +251,16 @@ export class LoginPage {
   /**
    * A reason that comes while the page is open is news: the session that was to open the panel has
    * just ended. Whatever step the form was on, the next session starts from the password.
+   *
+   * Only that an action was not done is of the session that led here before: it can be refused
+   * after its page was left. It takes the place of the words for that session, if they still stand.
    */
   private startOverWithReason(): void {
     const reason = this.reasonInAddress();
+    if (reason === 'sessionExpiredUndone') {
+      this.redirectReason.update((standing) => standing && reason);
+      return;
+    }
     this.redirectReason.set(reason);
     if (reason) {
       this.failure.set(null);
