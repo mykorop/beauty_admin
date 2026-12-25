@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { Router } from '@angular/router';
-import { filter, map, type Observable } from 'rxjs';
+import { from, ignoreElements, map, type Observable, of, switchMap } from 'rxjs';
 import { masterPath } from '../../core/api/admin-api-url';
 import { type Master, MastersClient } from '../../core/api/masters.client';
 import type { CardScope } from '../../shared/profile-card/card-scope';
@@ -84,17 +84,22 @@ export class MasterCardAdapter implements CardAdapter<string, Master, null> {
    * here, so it sends nobody anywhere.
    */
   private readUnlessOnRoster(masterId: string): Observable<Master> {
-    return this.masters.get(masterId).pipe(
-      filter((master) => {
-        if (!master.salon?.current) {
-          return true;
-        }
-        void this.router.navigate(['/salons', master.salon.salonId, 'masters', master.masterId], {
-          replaceUrl: true,
-        });
-        return false;
-      }),
-    );
+    return this.masters
+      .get(masterId)
+      .pipe(
+        switchMap((master) =>
+          master.salon?.current
+            ? this.openInSalon(master.salon.salonId, master.masterId)
+            : of(master),
+        ),
+      );
+  }
+
+  /** Answers nothing, and fails when that card does not open: this one then stops loading. */
+  private openInSalon(salonId: string, masterId: string): Observable<never> {
+    return from(
+      this.router.navigate(['/salons', salonId, 'masters', masterId], { replaceUrl: true }),
+    ).pipe(ignoreElements());
   }
 }
 

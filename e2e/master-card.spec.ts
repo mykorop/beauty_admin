@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { apiError, apiOk } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { loseFiles } from './fixtures/lost-files';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 const PATCH = 'PATCH /admin/masters/m1';
@@ -248,6 +249,30 @@ test.describe('independent master card', () => {
       await expect(page.getByTestId('card-context')).toContainText('Beauty Lab');
     });
   }
+
+  test('does not go on loading when the file of the card inside the Ростер does not come', async ({
+    page,
+    mockBackend,
+  }) => {
+    let salon: object | null = null;
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/masters/m1': () => apiOk(master({ salon })),
+    });
+    await signIn(page, ADMIN, '/independent-masters/m1');
+    await expect(page.getByTestId('card-title')).toHaveText('Ion Popa');
+
+    salon = { ...formerSalon, current: true, leftAt: null };
+    await loseFiles(page, { after: 'app-shell' });
+    await page.reload();
+
+    await expect(page.getByTestId('card-failed')).toHaveText(
+      'Не вдалося завантажити дані. Оновіть сторінку.',
+    );
+    await expect(page.getByTestId('card-loading')).toHaveCount(0);
+    await expect(page.locator('.p-toast-message')).toContainText(['Сторінку не вдалося відкрити.']);
+    await expect(page).toHaveURL(/\/independent-masters\/m1/);
+  });
 
   test('shows why a Заблокований master is blocked, and still lets him be edited', async ({ page, mockBackend }) => {
     await mockBackend(ADMIN, {

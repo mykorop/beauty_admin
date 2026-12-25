@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   inject,
   Injector,
@@ -18,6 +19,7 @@ import { Message } from 'primeng/message';
 import { filter, fromEvent, merge } from 'rxjs';
 import { AuthFailure, type AuthFailureReason } from '../../core/auth/auth-failure';
 import { AuthService } from '../../core/auth/auth.service';
+import { PageOpener } from '../../core/navigation/page-opener';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { LanguageSwitcher } from '../../shared/language-switcher';
@@ -46,8 +48,10 @@ export class LoginPage {
   private readonly auth = inject(AuthService);
   private readonly i18n = inject(I18nService);
   private readonly router = inject(Router);
+  private readonly pages = inject(PageOpener);
   private readonly route = inject(ActivatedRoute);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** The field the step waits for: the password on one step, the code on the other. */
   private readonly awaitedField = viewChild<ElementRef<HTMLInputElement>>('awaitedField');
@@ -138,6 +142,11 @@ export class LoginPage {
     await this.attempt(async () => {
       await this.auth.confirmTotp(this.totpForm.controls.code.value);
       await this.openPanel();
+      // Still here: something led back to the form before the panel opened. The code is used up, and
+      // sending it again would read as a sign-in that failed.
+      if (!this.destroyRef.destroyed && this.step() === 'totp') {
+        this.backToPassword();
+      }
     });
   }
 
@@ -218,10 +227,14 @@ export class LoginPage {
     }
   }
 
-  /** The panel takes the place of the form in the history: Back does not lead to a form again. */
+  /**
+   * The panel takes the place of the form in the history: Back does not lead to a form again. If its
+   * files do not come, this never ends and the form stays busy until a full load takes it away: a
+   * code cannot be sent twice, and a password would end the session that is there.
+   */
   private async openPanel(): Promise<void> {
     const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
-    await this.router.navigateByUrl(safeReturnUrl(returnUrl), { replaceUrl: true });
+    await this.pages.open(safeReturnUrl(returnUrl));
   }
 
   private reasonInAddress(): RedirectReason | null {

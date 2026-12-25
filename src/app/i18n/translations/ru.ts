@@ -1032,6 +1032,8 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'error.INTERNAL_SERVER_ERROR': 'Ошибка на сервере. Попробуйте позже.',
   'error.HTTP_429': 'Слишком много запросов. Попробуйте позже.',
   'error.NETWORK_ERROR': 'Нет связи с сервером. Проверьте соединение.',
+  'error.PAGE_NOT_LOADED':
+    'Не удалось открыть страницу. Проверьте соединение и попробуйте ещё раз. Если не поможет, обновите страницу.',
 
   'appointments.action.cancel': 'Отменить Запись',
   'appointments.action.cancel.title': 'Отменить Запись',

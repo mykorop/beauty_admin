@@ -876,6 +876,36 @@ test.describe('the sign-in page over a live session', () => {
     await expect(page.getByTestId('admin-email')).toBeVisible();
   });
 
+  test('a sign-in that Back cuts short does not ask for the used code again', async ({
+    page,
+    mockBackend,
+  }) => {
+    const me = holdResponse(ME);
+    await mockBackend(ADMIN, { ...PANEL, 'GET /admin/me': me.respond });
+    await page.goto('/clients');
+    await expect(page).toHaveURL(/\/login\?returnUrl=%2Fclients$/);
+    // An older entry of this very page, as «Вийти» leaves one: Back to it loads nothing.
+    await page.evaluate(() => {
+      const here = location.pathname + location.search;
+      history.replaceState(null, '', '/login');
+      history.pushState(null, '', here);
+    });
+    await submitPassword(page, ADMIN.email);
+    await submitTotp(page, '123456');
+    await me.requested;
+
+    await page.goBack();
+
+    await expect(page.getByTestId('login-password')).toBeVisible();
+    await expect(page.getByTestId('login-totp')).toHaveCount(0);
+    await expect(page.getByTestId('login-error')).toHaveCount(0);
+    await me.release();
+    await submitPassword(page, ADMIN.email);
+    await submitTotp(page, '123456');
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page.getByTestId('admin-email')).toHaveText(ADMIN.email);
+  });
+
   for (const { address, opens } of [
     { address: '/login', opens: /\/dashboard$/ },
     { address: '/login?returnUrl=%2Fclients&reason=sessionExpired', opens: /\/clients$/ },

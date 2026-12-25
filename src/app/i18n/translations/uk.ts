@@ -1029,6 +1029,8 @@ export const UK_TRANSLATIONS = {
   'error.INTERNAL_SERVER_ERROR': 'Помилка на сервері. Спробуйте пізніше.',
   'error.HTTP_429': 'Забагато запитів. Спробуйте пізніше.',
   'error.NETWORK_ERROR': 'Немає зв’язку із сервером. Перевірте з’єднання.',
+  'error.PAGE_NOT_LOADED':
+    'Сторінку не вдалося відкрити. Перевірте з’єднання і спробуйте ще раз. Якщо не допоможе, оновіть сторінку.',
 
   'appointments.action.cancel': 'Скасувати Запис',
   'appointments.action.cancel.title': 'Скасувати Запис',

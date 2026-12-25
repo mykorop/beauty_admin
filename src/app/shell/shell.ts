@@ -16,6 +16,7 @@ import { environment } from '../../environments/environment';
 import { AdminSession } from '../core/auth/admin-session';
 import { AuthService } from '../core/auth/auth.service';
 import { LOGIN_PATH } from '../core/auth/session-expiry';
+import { PageOpener } from '../core/navigation/page-opener';
 import type { TranslationKey } from '../i18n/translations';
 import { TranslatePipe } from '../i18n/translate.pipe';
 import { LanguageSwitcher } from '../shared/language-switcher';
@@ -32,6 +33,7 @@ export class Shell {
   private readonly auth = inject(AuthService);
   private readonly session = inject(AdminSession);
   private readonly router = inject(Router);
+  private readonly pages = inject(PageOpener);
   private readonly document = inject(DOCUMENT);
 
   protected readonly sections = NAV_SECTIONS;
@@ -87,7 +89,7 @@ export class Shell {
     this.signingOut.set(true);
     await this.auth.signOut();
     this.session.clear();
-    await this.router.navigateByUrl(LOGIN_PATH);
+    await this.pages.leaveFor(LOGIN_PATH);
   }
 
   private async readTokenEmail(): Promise<void> {

@@ -7,8 +7,11 @@ import {
   NO_DETAILED_STATS,
   expect,
   signIn,
+  submitPassword,
+  submitTotp,
   test,
 } from './fixtures/app.fixture';
+import { loseFiles } from './fixtures/lost-files';
 import {
   exceptionOf,
   installSentryIngest,
@@ -196,6 +199,51 @@ test.describe('with a DSN', () => {
       .poll(() => ingest.events.slice(seen).map(exceptionOf))
       .toEqual(['Error: thrown after signing out']);
     expect(ingest.events[seen]?.user?.id).toBeUndefined();
+  });
+
+  test('a page whose file does not load is reported once, also after an accepted code', async ({
+    page,
+    context,
+    mockBackend,
+  }) => {
+    const ingest = await installSentryIngest(context);
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/audit': apiOk({ items: [], nextCursor: null }),
+    });
+    const notLoaded = expect.stringMatching(/^TypeError: /);
+    await page.goto('/audit-log');
+    await expect(page.getByTestId('login-email')).toBeVisible();
+    await expect.poll(() => ingest.transactions).toContain('/login/');
+    const files = await loseFiles(page, { after: 'app-root > *' });
+
+    await submitPassword(page, ADMIN.email);
+    await submitTotp(page, '123456');
+
+    // The second is of the full load that follows, whose first page does not come either.
+    await expect
+      .poll(() => ingest.events.map(exceptionOf), 'after an accepted code')
+      .toEqual([notLoaded, notLoaded]);
+    expect(ingest.events.map(({ request }) => request?.url)).toEqual([
+      `${SENTRY_E2E_URL}/login`,
+      `${SENTRY_E2E_URL}/audit-log`,
+    ]);
+    expect(ingest.events.map(({ user }) => user?.id)).toEqual([ADMIN_SUB, ADMIN_SUB]);
+
+    files.giveBack();
+    await page.reload();
+    await expect(page.getByTestId('audit-empty')).toBeVisible();
+    await expect.poll(() => ingest.transactions).toContain('/audit-log/');
+    const seen = ingest.events.length;
+    await loseFiles(page, { after: 'app-shell' });
+    await page.getByTestId('sidebar').getByRole('link', { name: 'Налаштування' }).click();
+    await expect(page.getByTestId('toast')).toContainText('Сторінку не вдалося відкрити.');
+    // Reported twice, it would stand here twice before the next error.
+    await throwInPage(page, 'thrown after the click');
+    await expect
+      .poll(() => ingest.events.slice(seen).map(exceptionOf), 'after a click')
+      .toEqual([notLoaded, 'Error: thrown after the click']);
+    expect(mechanismOf(ingest.events[seen])).toBe('auto.function.angular.error_handler');
   });
 });
 

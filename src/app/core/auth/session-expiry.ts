@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { Router } from '@angular/router';
+import { PageOpener } from '../navigation/page-opener';
 import { AuthService } from './auth.service';
 
 export const LOGIN_PATH = '/login';
@@ -17,6 +18,7 @@ export function isLoginUrl(url: string): boolean {
 export class SessionExpiry {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly pages = inject(PageOpener);
 
   // Shared, so a burst of refused requests produces one sign-out and one navigation.
   private inFlight: Promise<void> | null = null;
@@ -36,6 +38,10 @@ export class SessionExpiry {
     if (isLoginUrl(returnUrl)) {
       return;
     }
-    await this.router.navigate([LOGIN_PATH], { queryParams: { returnUrl, reason: 'sessionExpired' } });
+    await this.pages.leaveFor(
+      this.router.createUrlTree([LOGIN_PATH], {
+        queryParams: { returnUrl, reason: 'sessionExpired' },
+      }),
+    );
   }
 }

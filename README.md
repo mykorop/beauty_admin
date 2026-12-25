@@ -115,6 +115,7 @@ wins); never in a tracked file:
 ```
 src/app/core/auth/   Cognito sign-in (password → TOTP → role check) and sign-out, guard, session expiry
 src/app/core/api/    the one interceptor for /admin/* (token, envelope, error codes) + typed clients
+src/app/core/navigation/  a page whose file does not load: the message, and the full load instead
 src/app/core/monitoring/  Sentry: options, error handler, failed-request reporting, admin id, scrubbing
 src/app/i18n/        translation service, `t` pipe, uk / ru / ro dictionaries (key parity is tested)
                      and PrimeNG's own strings and the title of the browser tab worded from them
@@ -137,6 +138,9 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
 - Until the first page or the sign-in form opens, the window shows the loading sign of
   `src/index.html`: markup and CSS only, so it does not wait for a script. `App` takes it away then,
   or when the first page fails to load.
+- A navigation that fails is told and reported in one place, `tellPageNotLoaded`: whoever navigates
+  adds nothing. Where the old page must not stay (after a sign-in, at the end of a session), navigate
+  with `PageOpener`, which then loads the panel anew at that address (both in `src/app/core/navigation/`).
 - A button may be disabled while its request runs: `KeptFocus` (`src/app/shared/kept-focus.ts`) gives
   it the focus back afterwards. A screen moves the focus itself only when the button goes away or
   another control is to have it, at the latest in the render that enables the button again.

@@ -1070,6 +1070,8 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'error.INTERNAL_SERVER_ERROR': 'Eroare de server. Încercați mai târziu.',
   'error.HTTP_429': 'Prea multe cereri. Încercați mai târziu.',
   'error.NETWORK_ERROR': 'Nu există conexiune cu serverul. Verificați conexiunea.',
+  'error.PAGE_NOT_LOADED':
+    'Pagina nu a putut fi deschisă. Verificați conexiunea și încercați din nou. Dacă nu ajută, reîncărcați pagina.',
 
   'appointments.action.cancel': 'Anulează Programarea',
   'appointments.action.cancel.title': 'Anulează Programarea',
