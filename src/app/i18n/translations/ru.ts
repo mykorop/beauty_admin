@@ -25,9 +25,12 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
 
   'login.title': 'Вход для администратора',
   'login.email': 'Email',
+  'login.email.missing': 'Укажите email.',
+  'login.email.invalid': 'Проверьте email: адрес неполный или с ошибкой.',
   'login.password': 'Пароль',
   'login.password.show': 'Показать пароль',
   'login.password.hide': 'Скрыть пароль',
+  'login.password.missing': 'Укажите пароль.',
   'login.submit': 'Войти',
   'login.totp.title': 'Двухфакторная проверка',
   'login.totp.hint': 'Введите 6-значный код из приложения-аутентификатора.',

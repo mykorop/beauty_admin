@@ -197,7 +197,8 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
 - A field that keeps a form from being saved is marked and says why under it (`<app-field-error>`),
   and all three follow one rule, `isMarked` (`src/app/shared/marked-field.ts`): typed into, and wrong.
   So a stored value nobody touched never holds «Зберегти» back. What is always sent whole, a week, a
-  Ротація or a Відсутність, is marked wherever it is wrong. The limits stand in
+  Ротація or a Відсутність, is marked wherever it is wrong. The email and the password of a
+  sign-in are marked once left or sent, and do not hold «Увійти» back. The limits stand in
   `src/app/shared/field-limits.ts`, for the validator and the text alike, never in the attributes
   `min`, `max` or `maxlength`: that one cuts a pasted text without a word. The mark is
   `aria-invalid`, and `aria-describedby` names the text, which stands outside the `<label>`.

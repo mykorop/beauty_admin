@@ -136,6 +136,10 @@ body {
   .login-card .p-inputtext {
     min-height: 2.75rem;
   }
+  /* PrimeNG draws a wrong value as marked from its first letter; here it is marked once left. */
+  .login-card .p-inputtext:focus:not(.p-invalid) {
+    border-color: var(--p-inputtext-focus-border-color);
+  }
   /* The code is one field over six drawn boxes: a digit takes the width of a box and of the gap. */
   .login-code {
     --code-box: min(2.75rem, 11vw);

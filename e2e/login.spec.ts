@@ -9,6 +9,7 @@ import {
   signIn,
   submitPassword,
   submitTotp,
+  switchLanguage,
   test,
 } from './fixtures/app.fixture';
 import {
@@ -17,6 +18,7 @@ import {
   type CognitoAccount,
   RENEWAL_REFUSED,
 } from './fixtures/cognito-mock';
+import { expectMarked, expectUnmarked } from './fixtures/field';
 import { showAgain } from './fixtures/show-again';
 import { expireToken, storedSession } from './fixtures/stored-session';
 
@@ -44,6 +46,24 @@ function sentCodes(page: Page): string[] {
     if (code !== undefined) codes.push(code);
   });
   return codes;
+}
+
+/** What the page asks of Cognito from here on, in order, e.g. `InitiateAuth` for a password. */
+function askedOfCognito(page: Page): string[] {
+  const operations: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() !== 'POST' || !request.url().includes('cognito-idp')) return;
+    operations.push(request.headers()['x-amz-target'].split('.').pop()!);
+  });
+  return operations;
+}
+
+/** The two fields of the password step. */
+function passwordStep(page: Page): { email: Locator; password: Locator } {
+  return {
+    email: page.getByTestId('login-email'),
+    password: page.getByTestId('login-password').locator('input'),
+  };
 }
 
 /** Pastes `text` into the field. A made-up event pastes nothing by itself: the panel has to. */
@@ -110,6 +130,133 @@ test.describe('sign-in', () => {
     await submitPassword(page, ADMIN.email);
 
     await expect(page.getByTestId('login-error')).toHaveText('Забагато спроб. Спробуйте пізніше.');
+  });
+
+  test('a form with something missing or wrong is not sent and says what, at each field', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {});
+    const asked = askedOfCognito(page);
+    const { email, password } = passwordStep(page);
+    const submit = page.getByTestId('login-submit').getByRole('button');
+    await page.goto('/login');
+
+    // By a click: what is wrong first gets the focus.
+    await submit.click();
+    await expectMarked(email, 'Вкажіть email.');
+    await expectMarked(password, 'Вкажіть пароль.');
+    await expect(email).toBeFocused();
+    await expect(email).toHaveAccessibleName('Email');
+    await expect(password).toHaveAccessibleName('Пароль');
+
+    // By Enter, from a field that is right by now.
+    await password.fill('abc');
+    await expectUnmarked(password);
+    await password.press('Enter');
+    await expect(email).toBeFocused();
+    await expectMarked(email, 'Вкажіть email.');
+
+    await email.fill('not-an-email');
+    await email.press('Enter');
+    await expectMarked(email, 'Перевірте email: адреса неповна або з помилкою.');
+    await expect(email).toBeFocused();
+
+    await email.fill(ADMIN.email);
+    await expectUnmarked(email);
+    await password.fill('');
+    await email.press('Enter');
+    await expect(password).toBeFocused();
+    await expectMarked(password, 'Вкажіть пароль.');
+    expect(asked, 'nothing has been sent yet').toEqual([]);
+
+    await page.keyboard.type('correct-horse-battery');
+    await expectUnmarked(password);
+    await page.keyboard.press('Enter');
+    await expect(codeField(page)).toBeFocused();
+    expect(asked).toEqual(['InitiateAuth', 'RespondToAuthChallenge']);
+  });
+
+  test('a field says what is wrong once it is left, not while it is typed into', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {});
+    const { email, password } = passwordStep(page);
+    await page.goto('/login');
+    await page.addStyleTag({ content: '* { transition: none !important; }' });
+    const border = () => email.evaluate((field) => getComputedStyle(field).borderColor);
+    await email.focus();
+    const calm = await border();
+
+    await email.pressSequentially('not-an');
+    // The form has judged the text by now, and says nothing yet.
+    await expect(email).toHaveClass(/ng-invalid/);
+    await expect(email).toHaveClass(/ng-dirty/);
+    await expectUnmarked(email);
+    expect(await border()).toBe(calm);
+    await page.keyboard.press('Tab');
+    await expectMarked(email, 'Перевірте email: адреса неповна або з помилкою.');
+    expect(await border()).not.toBe(calm);
+    await expect(password).toBeFocused();
+    await expectUnmarked(password);
+
+    await page.keyboard.press('Tab');
+    await expectMarked(password, 'Вкажіть пароль.');
+  });
+
+  test('what a field says follows the language', async ({ page, mockBackend }) => {
+    await mockBackend(ADMIN, {});
+    const { email, password } = passwordStep(page);
+    await page.goto('/login');
+    await page.getByTestId('login-submit').click();
+    await expectMarked(email, 'Вкажіть email.');
+
+    for (const { language, passwordName, noEmail, wrongEmail, noPassword } of [
+      {
+        language: 'Русский',
+        passwordName: 'Пароль',
+        noEmail: 'Укажите email.',
+        wrongEmail: 'Проверьте email: адрес неполный или с ошибкой.',
+        noPassword: 'Укажите пароль.',
+      },
+      {
+        language: 'Română',
+        passwordName: 'Parolă',
+        noEmail: 'Indicați adresa de email.',
+        wrongEmail: 'Verificați adresa de email: este incompletă sau greșită.',
+        noPassword: 'Indicați parola.',
+      },
+    ]) {
+      await switchLanguage(page, language);
+      await expectMarked(email, noEmail);
+      await expectMarked(password, noPassword);
+      await expect(email).toHaveAccessibleName('Email');
+      await expect(password).toHaveAccessibleName(passwordName);
+      await email.fill('not-an-email');
+      await expectMarked(email, wrongEmail);
+      await email.fill('');
+    }
+  });
+
+  test('«Увійти» stays under the pointer when the press marks the field that was left', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {});
+    const { email, password } = passwordStep(page);
+    await page.goto('/login');
+    await email.fill('not-an-email');
+    const button = (await page.getByTestId('login-submit').getByRole('button').boundingBox())!;
+
+    // The email is left when the button goes down; at its very edge, where a move shows first.
+    await page.mouse.move(button.x + button.width / 2, button.y + 2);
+    await page.mouse.down();
+    await expectMarked(email, 'Перевірте email: адреса неповна або з помилкою.');
+    await page.mouse.up();
+
+    await expectMarked(password, 'Вкажіть пароль.');
+    await expect(email).toBeFocused();
   });
 
   test('a wrong TOTP code shows an error and does not let in', async ({ page, mockBackend }) => {
@@ -989,6 +1136,34 @@ test.describe('the sign-in page over a live session', () => {
       expect(revoked).toEqual([]);
     });
   }
+
+  test('a form with nothing in it leaves the session of another tab alone', async ({
+    page,
+    context,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, PANEL);
+    const revoked = await answerRevokeToken(context, () => REVOKED);
+    const otherTab = await context.newPage();
+    const asked = askedOfCognito(otherTab);
+    await otherTab.goto('/login');
+    const { email } = passwordStep(otherTab);
+    await expect(email).toBeVisible();
+    await signIn(page, ADMIN);
+    await expect(page.getByTestId('tile-salons-total')).toBeVisible();
+    const session = await storedSession(page);
+
+    await otherTab.getByTestId('login-submit').click();
+
+    await expectMarked(email, 'Вкажіть email.');
+    const refreshed = page.waitForResponse('**/admin/stats/basic**');
+    await page.getByTestId('dashboard-refresh').click();
+    await refreshed;
+    await expect(page).toHaveURL(/\/dashboard$/);
+    expect(await storedSession(page)).toEqual(session);
+    expect(asked).toEqual([]);
+    expect(revoked).toEqual([]);
+  });
 
   test('a form that gives way to the panel is not sent, and comes back if the backend refuses', async ({
     page,

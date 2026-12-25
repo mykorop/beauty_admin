@@ -22,7 +22,9 @@ import { AuthService } from '../../core/auth/auth.service';
 import { PageOpener } from '../../core/navigation/page-opener';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { FieldError } from '../../shared/field-error';
 import { LanguageSwitcher } from '../../shared/language-switcher';
+import { focusFirstMarked } from '../../shared/marked-field';
 import { safeReturnUrl } from './return-url';
 
 const TOTP_LENGTH = 6;
@@ -40,7 +42,15 @@ type RedirectReason = 'notAdmin' | 'sessionExpired' | 'sessionExpiredUndone';
 
 @Component({
   selector: 'app-login-page',
-  imports: [ReactiveFormsModule, Button, InputText, Message, TranslatePipe, LanguageSwitcher],
+  imports: [
+    ReactiveFormsModule,
+    Button,
+    InputText,
+    Message,
+    TranslatePipe,
+    LanguageSwitcher,
+    FieldError,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './login.page.html',
 })
@@ -127,8 +137,24 @@ export class LoginPage {
       .subscribe(() => this.startOverWithReason());
   }
 
-  protected async submitPassword(): Promise<void> {
-    if (this.passwordForm.invalid || this.busy()) {
+  /**
+   * Marked, with its text under it: once the field was left or the form was sent. Not by `isMarked`,
+   * which counts from the first letter: every address is wrong until it is typed to its end.
+   */
+  protected invalid(field: keyof typeof this.passwordForm.controls): boolean {
+    const control = this.passwordForm.controls[field];
+    return control.touched && control.invalid;
+  }
+
+  /** Of a form that is not ready it says what is wrong, and leaves Cognito and any session alone. */
+  protected async submitPassword(form: HTMLElement): Promise<void> {
+    if (this.busy()) {
+      return;
+    }
+    if (this.passwordForm.invalid) {
+      this.passwordForm.markAllAsTouched();
+      // Once the marks are drawn: that is what the first one is found by.
+      afterNextRender(() => focusFirstMarked(form), { injector: this.injector });
       return;
     }
 
