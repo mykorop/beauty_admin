@@ -15,7 +15,9 @@ import { auditSalonOf, AuditTargetKind } from './audit-target-kind';
 
 /**
  * «Історія» of a card: the Журнал дій rows about its profile, newest first. Read again every time
- * the tab opens, so an edit saved a moment ago on another tab is already here.
+ * the tab opens, so an edit saved a moment ago on another tab is already here, and while it is open
+ * whenever the card learns that something has happened to the profile (`LoadedCard.revision`): a
+ * Блокування or a масове скасування from the header, or what somebody else did before either.
  *
  * Shared by the cards of a Салон, a Майстер of either kind and a Клієнт — they read the same log and
  * must not word it differently. The card's scope says whose rows to ask for and on whose clock to
@@ -100,7 +102,9 @@ export class AuditHistory {
   protected readonly emptyKey = this.card.kind.copy.historyEmpty ?? 'history.empty';
 
   protected readonly history = feed({
-    query: () => this.audit,
+    // The revision makes it a new question: it drops a page on its way, which may be older than the
+    // change, and a refused one offers to be read again. `reload` would do neither.
+    query: () => ({ ...this.audit, revision: this.card.revision() }),
     read: ({ type, id }, cursor) => this.client.forTarget(type, id, cursor),
   });
   protected readonly isAsked = askedEntry(this.history);

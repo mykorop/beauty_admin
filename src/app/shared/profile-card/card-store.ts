@@ -35,6 +35,7 @@ export class CardStore {
 
   private adapter: CardAdapter<unknown, Versioned, unknown> | null = null;
   private readonly openings = signal(0);
+  private readonly revisions = signal(0);
   private readonly current = this.lifetime.state<Shown | null>(null);
   private readonly failed = this.lifetime.state<CardFailure | null>(null);
   /** The read in the background, one at a time. */
@@ -46,6 +47,8 @@ export class CardStore {
   readonly failure = this.failed.asReadonly();
   /** Which opening this is: another number for each, never one again. */
   readonly opening = this.openings.asReadonly();
+  /** `LoadedCard.revision`. It goes on from one opening to the next, but nothing late raises it. */
+  readonly revision = this.revisions.asReadonly();
 
   /**
    * Opens the card on the profile `ids` name, as `adapter` reads it — anew: nothing asked for
@@ -129,12 +132,13 @@ export class CardStore {
    * would go on under old values and an old `updatedAt`. Sent for the opening of the card, so a tab
    * left at once does not drop it. Nobody waits for it: a failure changes nothing and is not told.
    * Any other answer that becomes the card meanwhile is the newer one, and drops it; so does a later
-   * read of this kind.
+   * read of this kind. What moved the profile has already happened, so the revision grows at once.
    */
   refresh(): void {
     const shown = this.current();
     const read = shown && this.adapter?.reload(shown, { inBackground: true });
     if (read) {
+      this.revise();
       this.background.renew();
       this.background.run(read, { next: (profile) => this.show(() => profile) });
     }
@@ -151,6 +155,7 @@ export class CardStore {
         if (lasts()) {
           this.background.renew();
           this.show((profile) => fold(profile, answer));
+          this.revise();
         }
       }),
     );
@@ -193,6 +198,12 @@ export class CardStore {
       );
 
     return request.pipe(
+      // Not every action answers with the profile, and one whose answer was lost may be done.
+      tap({
+        next: () => lasts() && this.revise(),
+        error: (error: unknown) =>
+          error instanceof ApiError && error.mayBeDone && lasts() && this.revise(),
+      }),
       map((answer): ActionEnd<T> => ({ overtaken: false, answer })),
       readAnewOn(codes, readAnew),
     );
@@ -201,6 +212,10 @@ export class CardStore {
   /** The answer becomes the card — header and every tab — before the sender hears of it. */
   private accept(request: Observable<Versioned>): Observable<Versioned> {
     return this.change(request, (_profile, answer) => answer);
+  }
+
+  private revise(): void {
+    this.revisions.update((revisions) => revisions + 1);
   }
 
   private show(next: (profile: Versioned) => Versioned): void {

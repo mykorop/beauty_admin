@@ -7,6 +7,7 @@ import {
   AppointmentsClient,
   type VenueAppointment,
 } from '../../core/api/appointments.client';
+import { LOADED_CARD } from '../profile-card/loaded-card';
 import type { SentAction } from '../sent-action';
 import {
   AppointmentInteraction,
@@ -76,6 +77,8 @@ describe('AppointmentInteraction', () => {
   let readsAnew: { appointmentId: string; answer: Subject<AppointmentDetails> }[];
   let sent: jasmine.SpyObj<SentAction>;
   let action: Subject<AppointmentDetails>;
+  /** Has the number of future Записи on the card read again. */
+  let recount: jasmine.Spy;
   /** What came back to whoever sent the action. */
   let heard: string[];
 
@@ -95,6 +98,7 @@ describe('AppointmentInteraction', () => {
     openings = [];
     readsAnew = [];
     heard = [];
+    recount = jasmine.createSpy('readAgain');
     sent = jasmine.createSpyObj<SentAction>('SentAction', ['context', 'run', 'tell', 'refuse']);
     const client = jasmine.createSpyObj<AppointmentsClient>('AppointmentsClient', [
       'details',
@@ -112,6 +116,7 @@ describe('AppointmentInteraction', () => {
         provideZonelessChangeDetection(),
         { provide: AppointmentsClient, useValue: client },
         { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },
+        { provide: LOADED_CARD, useValue: { upcoming: { readAgain: recount } } },
         provideAppointmentInteraction(order),
       ],
     });
@@ -244,6 +249,37 @@ describe('AppointmentInteraction', () => {
       expect(worded()).toEqual(['EDIT_CONFLICT']);
       expect(row('a1')).toEqual(details('a1'));
       expect(interaction.opened()).toBeNull();
+    });
+  });
+
+  describe('has the card count its future Записи again', () => {
+    it('once an action has its answer, also when its list has gone by then', () => {
+      act();
+      expect(recount).not.toHaveBeenCalled();
+
+      interaction.show(null);
+      give(action, details('a1', { status: 'CANCELLED' }));
+
+      expect(recount).toHaveBeenCalledTimes(1);
+    });
+
+    it('once after a refusal that says the Запис is no longer as shown', () => {
+      act();
+      refuse('EDIT_CONFLICT');
+      give(readsAnew[0].answer, details('a1', CHANGED));
+
+      expect(recount).toHaveBeenCalledTimes(1);
+    });
+
+    it('after nothing else: a refusal of another kind, a Запис opened or closed, another list', () => {
+      act();
+      refuse('SLOT_UNAVAILABLE');
+      interaction.toggle('a2');
+      give(openings[1].answer, details('a2'));
+      interaction.toggle('a2');
+      interaction.show([details('a1')]);
+
+      expect(recount).not.toHaveBeenCalled();
     });
   });
 

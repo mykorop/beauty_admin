@@ -55,7 +55,8 @@ const refusedOutright = (error: unknown): boolean =>
  * The answer to a run is authoritative about what is left (`remaining` — the Записи the backend
  * refused plus whatever its cap left behind), so the count is taken from it rather than re-read.
  * A run that leaves something behind says so and invites another press: the action is idempotent.
- * A run whose answer is lost may have cancelled them all, so then the number is read again. One
+ * A run whose answer is lost may have cancelled them all, so then the number is read again. Either
+ * way the Записи listed on an open tab are read again too (`UpcomingCount.bulkCancels`). One
  * refused because the Блокування has been lifted meanwhile ends with the banner: the Записи of an
  * active profile are not cancelled all at once.
  *
@@ -149,7 +150,7 @@ export class UpcomingAppointments {
           tap({
             error: (error: unknown) => {
               if (!refusedOutright(error)) {
-                this.upcoming().read();
+                this.upcoming().bulkCancelled(null);
               }
             },
           }),
@@ -163,7 +164,7 @@ export class UpcomingAppointments {
       ),
     accept: (end) => {
       if (!end.overtaken) {
-        this.upcoming().set(end.answer.remaining);
+        this.upcoming().bulkCancelled(end.answer.remaining);
       }
     },
     toast: (end) => {

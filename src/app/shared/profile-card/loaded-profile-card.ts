@@ -255,6 +255,8 @@ export class LoadedProfileCard {
       context: computed(() => this.loaded().context),
       scope: this.scope,
       subject: computed(() => this.view().subject),
+      revision: this.store.revision,
+      upcoming: this.upcoming,
       update: (change, context) => this.store.update(change, context),
       reload: () => this.store.reload(),
       refresh: () => this.store.refresh(),

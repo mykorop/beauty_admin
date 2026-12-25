@@ -206,6 +206,73 @@ describe('CardStore, reading the profile again in the background', () => {
     expect(shown()).toEqual(OPENED);
   });
 
+  describe('tells whoever lists what has happened to the profile', () => {
+    /** Whether the revision has grown since the last look at it. */
+    let grown: () => boolean;
+
+    beforeEach(() => {
+      let seen = store.revision();
+      grown = () => {
+        const before = seen;
+        seen = store.revision();
+        return seen > before;
+      };
+    });
+
+    for (const [what, become] of overtakenBy) {
+      it(`of ${what}, once it has become the card`, () => {
+        store.refresh();
+        grown();
+
+        become();
+
+        expect(grown()).toBeTrue();
+      });
+    }
+
+    it('of an action that says so by a refresh, without waiting for the read', () => {
+      store.refresh();
+      expect(grown()).toBeTrue();
+
+      land(reads[0].answer, THEIRS);
+      expect(grown()).withContext('it was told already').toBeFalse();
+    });
+
+    it('of nothing before the answer, nor after a refusal', () => {
+      store.block('block', 'Spam').subscribe({ error: () => undefined });
+      expect(grown()).toBeFalse();
+
+      changes[0].error(new ApiError('INTERNAL_SERVER_ERROR', 'Down', 500));
+      expect(grown()).toBeFalse();
+    });
+
+    it('once of a lifting that is not sent, for the card shows no Блокування, but has it read', () => {
+      const opened = store.revision();
+      const told = jasmine.createSpyObj<SentAction>('SentAction', ['refuse']);
+      store
+        .attempt(store.block('unblock', 'Sorted out'), told, {
+          codes: ['PROFILE_NOT_BLOCKED'],
+          overtaken: () => 'refusal',
+        })
+        .subscribe();
+      expect(store.revision()).withContext('not before the read has ended').toBe(opened);
+
+      land(reads[0].answer, THEIRS);
+
+      expect(store.revision()).toBe(opened + 1);
+    });
+
+    it('of nothing that an earlier opening has sent', () => {
+      store.block('block', 'Spam').subscribe();
+      store.open(adapter, 's1');
+      grown();
+
+      land(changes[0], NEWER);
+
+      expect(grown()).toBeFalse();
+    });
+  });
+
   const blocked = (blockedAt: string) => ({ updatedAt: 'opened', blockedAt });
 
   it('sends a Блокування as one, also when the card shows by then that another stands', () => {
@@ -321,6 +388,44 @@ describe('CardStore, an action that somebody else may have taken first', () => {
     expect(reads).toHaveSize(0);
   });
 
+  it('is told to whoever lists what has happened to the profile, by its answer and by the read after a refusal', () => {
+    const opened = store.revision();
+    attempt();
+    expect(store.revision()).toBe(opened);
+    request.next('done');
+    const done = store.revision();
+    expect(done).toBeGreaterThan(opened);
+
+    request = new Subject();
+    attempt();
+    refuse();
+    expect(store.revision()).withContext('not before the read has ended').toBe(done);
+    land(BLOCKED);
+    expect(store.revision()).toBeGreaterThan(done);
+  });
+
+  it('is told also when its answer was lost, for it may be done, but not when it was refused', () => {
+    const opened = store.revision();
+    attempt();
+    refuse('VALIDATION_ERROR');
+    expect(store.revision()).toBe(opened);
+
+    request = new Subject();
+    attempt();
+    request.error(new ApiError('NETWORK_ERROR', 'Down', 0, undefined, true));
+    expect(store.revision()).toBeGreaterThan(opened);
+  });
+
+  it('is not told to the next opening of the card', () => {
+    attempt();
+    store.open(adapter, 's1');
+    const opened = store.revision();
+
+    request.next('done');
+
+    expect(store.revision()).toBe(opened);
+  });
+
   it('ends once the profile read again is past it, and is the card by then', () => {
     attempt();
     refuse();
@@ -366,12 +471,14 @@ describe('CardStore, an action that somebody else may have taken first', () => {
       ...blocking,
       overtaken: () => ({ refusedAs: 'BLOCKED_ANEW' }),
     };
+    const opened = store.revision();
     attempt(changed);
     refuse();
     land({ ...ACTIVE, updatedAt: 'theirs' });
 
     expect(heard).toEqual([REFUSED, 'active']);
     expect(sent.refuse).toHaveBeenCalledOnceWith('BLOCKED_ANEW');
+    expect(store.revision()).withContext('told once').toBe(opened + 1);
   });
 
   it('shows the profile it has read, also when the refusal stands', () => {

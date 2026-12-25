@@ -5,6 +5,7 @@ import type { Observable } from 'rxjs';
 import type { BlockDirection, ProfileReadOptions } from '../../core/api/profile.client';
 import type { TranslationParams } from '../../i18n/i18n.service';
 import type { TranslationKey } from '../../i18n/translations';
+import type { UpcomingCount } from '../appointments/upcoming-count';
 import type { DoneToast } from '../done-toast';
 import type { SentAction } from '../sent-action';
 import type { CardScope } from './card-scope';
@@ -172,6 +173,17 @@ export type LoadedCard<P, C> = {
   readonly scope: Signal<CardScope>;
   /** What the dialogs call the profile (`CardHeader`), and the toasts once its card has been left. */
   readonly subject: Signal<string>;
+  /**
+   * Grows whenever the card learns that something has happened to the profile: with each answer that
+   * becomes the card, each `refresh`, and each action through `attempt` that is done or may be. By it
+   * the open «Історія» is read anew. What a tab saves past the card, as a послуга, does not raise it.
+   */
+  readonly revision: Signal<number>;
+  /**
+   * How many Записи the profile still has ahead of it, as the header states it. An action over one
+   * of them has it read again; a масове скасування has the open list of them read again.
+   */
+  readonly upcoming: UpcomingCount;
   /**
    * Saves an edit of the Профіль under the `updatedAt` the card shows: if the owner saved since,
    * the backend refuses with `EDIT_CONFLICT` instead of overwriting that save.

@@ -7,13 +7,13 @@ import {
   type OnInit,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { Tag } from 'primeng/tag';
-import { filter, map, Subject, switchMap, tap } from 'rxjs';
+import { filter, map, skip, startWith, Subject, switchMap, tap } from 'rxjs';
 import {
   type Appointment,
   APPOINTMENT_STATUS_SEVERITY,
@@ -28,7 +28,7 @@ import { FilterDay } from '../filter-day';
 import { LoadFailed, retriedOn } from '../load-failed';
 import type { PeriodNote } from '../period';
 import { handedOverNote, PeriodNoteLine } from '../period-note';
-import { cardScope } from '../profile-card/loaded-card';
+import { LOADED_CARD } from '../profile-card/loaded-card';
 import { FocusOnChosen } from '../profile-picker/focus-on-chosen';
 import { nameInRows } from '../profile-picker/name-in-rows';
 import { pickerList } from '../profile-picker/picker-list';
@@ -59,7 +59,8 @@ import {
  * A Запис is never **made** here — there is no «new» button and no endpoint behind one: a Запис is
  * made by a Клієнт or by the business, never by the platform. Acting on one that exists is the
  * open card's own business (`app-appointment-details`); which Запис is open, its read and where an
- * action's answer lands belong to `AppointmentInteraction`, and every new window is a new list.
+ * action's answer lands belong to `AppointmentInteraction`, and every new window is a new list. So
+ * is the same window after a масове скасування from the card's header.
  *
  * Whose Записи these are, and on whose clock, is the card's scope; the filters live in the
  * address, so a view can be linked to.
@@ -260,7 +261,8 @@ import {
 export class AppointmentsTab implements OnInit {
   private readonly client = inject(AppointmentsClient);
   private readonly rosters = inject(SalonMastersClient);
-  private readonly scope = cardScope();
+  private readonly card = inject(LOADED_CARD);
+  private readonly scope = this.card.scope;
 
   protected readonly interaction: AppointmentInteraction<Appointment> = inject(AppointmentInteraction);
 
@@ -317,6 +319,8 @@ export class AppointmentsTab implements OnInit {
   private readonly timezone = signal('');
   protected readonly failed = signal(false);
   protected readonly retries = new Subject<void>();
+  /** Each масове скасування from now on. */
+  private readonly bulkCancels = toObservable(this.card.upcoming.bulkCancels).pipe(skip(1));
 
   protected readonly statusOptions = computed(() =>
     APPOINTMENT_STATUSES.map((value) => ({ value, label: this.i18n.t(`appointments.status.${value}`) })),
@@ -396,14 +400,21 @@ export class AppointmentsTab implements OnInit {
         tap(({ asked }) => {
           this.filters.set(asked);
           this.periodNote.set(handedOverNote(this.router));
+        }),
+        switchMap(({ asked }) =>
+          this.bulkCancels.pipe(
+            startWith(null),
+            map(() => asked),
+          ),
+        ),
+        // A new window starts the list over, and so does a масове скасування; the answer to the
+        // last question is dropped.
+        tap(() => {
           this.failed.set(false);
           this.interaction.show(null);
         }),
-        // A new window starts the list over; the answer to the old one is dropped.
-        switchMap(({ asked }) =>
-          this.client
-            .list(scope, toApiQuery(asked))
-            .pipe(retriedOn(this.retries, this.failed)),
+        switchMap((asked) =>
+          this.client.list(scope, toApiQuery(asked)).pipe(retriedOn(this.retries, this.failed)),
         ),
         takeUntilDestroyed(this.destroyRef),
       )

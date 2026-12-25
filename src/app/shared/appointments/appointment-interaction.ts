@@ -1,5 +1,14 @@
 import { inject, Injectable, InjectionToken, type Provider } from '@angular/core';
-import { catchError, map, mergeMap, type Observable, of, ReplaySubject, throwError } from 'rxjs';
+import {
+  catchError,
+  map,
+  mergeMap,
+  type Observable,
+  of,
+  ReplaySubject,
+  tap,
+  throwError,
+} from 'rxjs';
 import { EDIT_CONFLICT_CODE } from '../../core/api/api-error';
 import {
   type Appointment,
@@ -9,6 +18,7 @@ import {
   type VenueAppointment,
 } from '../../core/api/appointments.client';
 import { type CardFailure, cardFailure, listLevel } from '../profile-card/card-lifetime';
+import { LOADED_CARD } from '../profile-card/loaded-card';
 import { readAnewOn } from '../read-anew';
 import type { SentAction } from '../sent-action';
 import { followedMove } from './followed-move';
@@ -63,7 +73,9 @@ export const provideAppointmentInteraction = (order: AppointmentOrder): Provider
  * The row is redrawn from the Запис itself, on its opening too, and the list is never re-read:
  * under a «заброньовано» filter that would drop a Запис just cancelled from under its card. One that
  * has another start goes to its place among the rows shown (`inItsPlace`), also when it is out of the
- * period now, and the focus and the page follow it. Any other change leaves the row where it is.
+ * period now, and the focus and the page follow it. Any other change leaves the row where it is. What
+ * is read again is the number of future Записи, where the card states one: after an answer, and after
+ * a refusal that shows the Запис changed, for either may be about a Запис still ahead.
  *
  * Whose Записи these are, how they are fetched and how their rows are printed is the list's own — a
  * venue's window, a Клієнт's history by cursor, a platform day or window; the list only says in
@@ -79,6 +91,8 @@ export class AppointmentInteraction<R extends Appointment = Appointment> {
   private readonly client = inject(AppointmentsClient);
   private readonly order = inject(APPOINTMENT_ORDER);
   private readonly followMove = followedMove();
+  /** The card the list is a tab of; none on the platform's own screen. */
+  private readonly card = inject(LOADED_CARD, { optional: true });
 
   /** The list shown: a new one drops whatever the last one asked, its open Запис with it. */
   private readonly listScope = listLevel();
@@ -161,20 +175,23 @@ export class AppointmentInteraction<R extends Appointment = Appointment> {
   ): Observable<AppointmentDetails> {
     const answer = new ReplaySubject<AppointmentDetails>(1);
     const listLasts = this.listScope.thisOpening();
+    const countAgain = (): void => this.card?.upcoming.readAgain();
     // Never dropped, not even with the tab: a change the backend was asked for is not undone by
     // leaving, and its refusal is still worded wherever the administrator is by then.
     action
       .pipe(
-        readAnewOn(APPOINTMENT_STALE_CODES, (refusal) =>
-          this.showAsItIs(appointmentId, listLasts).pipe(
+        tap(countAgain),
+        readAnewOn(APPOINTMENT_STALE_CODES, (refusal) => {
+          countAgain();
+          return this.showAsItIs(appointmentId, listLasts).pipe(
             mergeMap((isShown) => {
               if (refusal.code === EDIT_CONFLICT_CODE) {
                 sent.refuse(isShown ? SHOWN_CHANGED_WORDING : refusal.code);
               }
               return throwError(() => refusal);
             }),
-          ),
-        ),
+          );
+        }),
       )
       .subscribe(answer);
     // The list hears it first, and only while it is the list the action was taken in.

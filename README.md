@@ -149,6 +149,12 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
   the whole profile (a deleted photo, a hidden review, a Майстер taken off the Ростер) calls
   `refresh()` of the loaded card (`src/app/shared/profile-card/`), which reads the profile again in
   the background. Without it the next save of «Профіль» goes under the old `updatedAt` and is refused.
+- What is done in the header of a card is read into the tab open under it by a signal of the loaded
+  card. «Історія» goes by `revision`, which grows with every answer that becomes the card, every
+  `refresh()`, and every action through `attempt` that is done or may be. «Записи» of a Салон or a
+  Незалежний майстер go only by `upcoming.bulkCancels`, a Масове скасування: a new list closes the
+  open Запис, so an action over one Запис does not raise it. Such an action calls
+  `upcoming.readAgain()` instead, and the number of future Записи in the header follows.
 - An action that no repeat can save, because its record is no longer as shown (changed, closed,
   gone, already done), has that record read anew, once, through `readAnewOn`
   (`src/app/shared/read-anew.ts`), as those over a Запис, a Відгук and a photo do. It stays busy

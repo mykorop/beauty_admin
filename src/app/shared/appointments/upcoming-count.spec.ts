@@ -93,13 +93,63 @@ describe('upcomingCount', () => {
     expect(state()).toEqual({ known: 3, last: 3, failed: false, reading: false });
   });
 
-  it('takes the number an action has left over a read sent before it', () => {
+  it('is not read again where nobody has asked for it', () => {
+    upcoming.readAgain();
+
+    expect(reads).toHaveSize(0);
+  });
+
+  const readBefore: [string, () => void][] = [
+    ['has come', () => answer(0, 3)],
+    ['is on its way', () => undefined],
+    ['could not be read', () => fail(0)],
+  ];
+  for (const [what, end] of readBefore) {
+    it(`is read again once it ${what}`, () => {
+      upcoming.read();
+      end();
+
+      upcoming.readAgain();
+      expect(reads).toHaveSize(2);
+
+      answer(1, 2);
+      expect(state()).toEqual({ known: 2, last: 2, failed: false, reading: false });
+    });
+  }
+
+  it('takes what a масове скасування has left over a read sent before it', () => {
     upcoming.read();
-    upcoming.set(30);
+    upcoming.bulkCancelled(30);
     expect(state()).toEqual({ known: 30, last: 30, failed: false, reading: false });
 
     answer(0, 230);
     expect(state()).toEqual({ known: 30, last: 30, failed: false, reading: false });
+  });
+
+  it('is read again after a масове скасування whose answer was lost', () => {
+    upcoming.read();
+    answer(0, 5);
+
+    upcoming.bulkCancelled(null);
+    expect(state()).toEqual({ known: null, last: 5, failed: false, reading: true });
+
+    answer(1, 1);
+    expect(state()).toEqual({ known: 1, last: 1, failed: false, reading: false });
+  });
+
+  it('tells every масове скасування to whoever lists the Записи, and nothing else', () => {
+    const told = upcoming.bulkCancels();
+    upcoming.read();
+    answer(0, 5);
+    upcoming.readAgain();
+    answer(1, 5);
+    expect(upcoming.bulkCancels()).toBe(told);
+
+    upcoming.bulkCancelled(1);
+    expect(upcoming.bulkCancels()).toBe(told + 1);
+
+    upcoming.bulkCancelled(null);
+    expect(upcoming.bulkCancels()).toBe(told + 2);
   });
 
   describe('in a dialog', () => {
@@ -121,7 +171,7 @@ describe('upcomingCount', () => {
       answer(0, 3);
       expect(state(stated)).toEqual({ known: 3, last: 3, failed: false, reading: false });
 
-      upcoming.set(1);
+      upcoming.bulkCancelled(1);
       expect(state(stated)).toEqual({ known: 1, last: 1, failed: false, reading: false });
     });
 
@@ -129,7 +179,7 @@ describe('upcomingCount', () => {
       answer(0, 3);
       const confirmed = state(stated);
 
-      upcoming.set(1);
+      upcoming.bulkCancelled(1);
       open.set(false);
       expect(state(stated)).toEqual(confirmed);
 
