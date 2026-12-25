@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { forkJoin, map, type Observable } from 'rxjs';
 import { type SalonMaster, SalonMastersClient } from '../../core/api/salon-masters.client';
 import { type Salon, SalonsClient } from '../../core/api/salons.client';
+import { profileCardLink } from '../../shared/profile-card-link';
 import type { CardScope } from '../../shared/profile-card/card-scope';
 import {
   type CardAdapter,
@@ -54,7 +55,12 @@ export class SalonMasterCardAdapter implements CardAdapter<SalonMasterIds, Salon
       },
       active: profile.status === 'ACTIVE',
       owner: profile.isOwner,
-      context: { kind: 'salon', salonId: context.salonId, name: context.name },
+      context: {
+        kind: 'salon',
+        salonId: context.salonId,
+        name: context.name,
+        presentCard: this.presentCard(profile),
+      },
       deleted: context.status === 'deleted' ? this.inDeletedSalon(profile) : null,
       blocked: null,
     };
@@ -69,6 +75,7 @@ export class SalonMasterCardAdapter implements CardAdapter<SalonMasterIds, Salon
       timezone: salon.timezone,
       // The link has no Видалений of its own: his Салон's is the one that makes it read-only.
       writable: salon.writable,
+      collaborationEnded: profile.status === 'INACTIVE',
       capabilities: {
         avatar: false,
         roster: null,
@@ -83,6 +90,16 @@ export class SalonMasterCardAdapter implements CardAdapter<SalonMasterIds, Salon
       // What he did; his Салон's Місце is the Салон card's to show.
       activity: { subjects: [{ kind: 'account', id: profile.masterId }], owner: null },
     };
+  }
+
+  /**
+   * A Майстер who has left has a card elsewhere: his own, which sends the reader on to his present
+   * Салон if he has joined one. An `INACTIVE` Власник-майстер is only off booking: he has not left.
+   */
+  private presentCard({ isOwner, status, masterId }: SalonMaster): string[] | null {
+    return !isOwner && status === 'INACTIVE'
+      ? profileCardLink('independentMaster', masterId)
+      : null;
   }
 
   /** The card's own banner offers the removal, so a Майстер who cannot be removed gets another. */

@@ -433,6 +433,8 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'salonMaster.tab.reviews': 'Отзывы',
   'salonMaster.backToRoster': 'К Списку мастеров',
   'salonMaster.inSalon': 'Мастер салона',
+  'salonMaster.formerInSalon': 'Бывший мастер салона',
+  'salonMaster.presentCard': 'Карточка Мастера',
   'salonMaster.notFound': 'Такого Мастера в Списке мастеров этого Салона нет.',
   'salonMaster.salonDeletedBanner':
     'Салон удалён — данные Мастера салона доступны только для просмотра; его можно только исключить из Списка мастеров.',

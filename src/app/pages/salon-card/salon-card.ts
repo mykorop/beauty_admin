@@ -23,6 +23,7 @@ export function salonScope(salon: Salon): CardScope {
     base,
     timezone: salon.timezone,
     writable: salon.status !== 'deleted',
+    collaborationEnded: false,
     capabilities: {
       avatar: false,
       roster: { salonId: salon.salonId },

@@ -55,6 +55,7 @@ export class MasterCardAdapter implements CardAdapter<string, Master, null> {
       base,
       timezone: profile.timezone,
       writable: profile.status !== 'deleted',
+      collaborationEnded: false,
       capabilities: {
         avatar: true,
         roster: null,

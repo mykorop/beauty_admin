@@ -55,7 +55,11 @@ const STATUS_KEYS: Record<Exclude<CalendarDayStatus, 'OPEN' | 'CUSTOM_HOURS'>, T
           [attr.aria-label]="'schedule.calendar.next' | t"
           (click)="monthChange.emit(shift(1))"
         ></button>
-        <span class="calendar-note text-xs text-muted">{{ 'schedule.calendar.note' | t }}</span>
+        @if (clientNote()) {
+          <span class="calendar-note text-xs text-muted" data-testid="calendar-note">{{
+            'schedule.calendar.note' | t
+          }}</span>
+        }
       </div>
 
       <div class="profile-table-scroll" tabindex="0" role="region" [attr.aria-label]="'schedule.calendar.title' | t">
@@ -118,6 +122,8 @@ export class ScheduleCalendar {
   readonly schedule = input.required<MasterSchedule>();
   /** The week the Майстер is trimmed to for a Клієнт — the Години роботи of his Салон. `null`: none. */
   readonly bounds = input<DayHours[] | null>(null);
+  /** Whether to say that this is what a Клієнт sees: untrue where no Клієнт can book him. */
+  readonly clientNote = input(true);
 
   /** The month the administrator asked for; the host reads its schedule and hands both back. */
   readonly monthChange = output<string>();

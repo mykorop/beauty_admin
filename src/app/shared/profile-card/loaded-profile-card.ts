@@ -105,10 +105,19 @@ const TAB_MATCH: IsActiveMatchOptions = {
     @if (header.context; as context) {
       @if (context.kind === 'salon') {
         <p class="profile-context -mt-2 mb-4 text-sm text-muted" data-testid="card-context">
-          {{ 'salonMaster.inSalon' | t }}
+          {{ (context.presentCard ? 'salonMaster.formerInSalon' : 'salonMaster.inSalon') | t }}
           <a class="font-medium hover:underline" [routerLink]="['/salons', context.salonId]">{{
             context.name || '—'
           }}</a>
+          @if (context.presentCard; as presentCard) {
+            ·
+            <a
+              class="font-medium hover:underline"
+              data-testid="card-present"
+              [routerLink]="presentCard"
+              >{{ 'salonMaster.presentCard' | t }}</a
+            >
+          }
         </p>
       } @else {
         <p class="profile-context -mt-2 mb-4 text-sm text-muted" data-testid="card-former-salon">

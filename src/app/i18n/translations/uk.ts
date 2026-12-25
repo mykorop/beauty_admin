@@ -432,6 +432,8 @@ export const UK_TRANSLATIONS = {
   'salonMaster.tab.reviews': 'Відгуки',
   'salonMaster.backToRoster': 'До Списку майстрів',
   'salonMaster.inSalon': 'Майстер салону',
+  'salonMaster.formerInSalon': 'Колишній майстер салону',
+  'salonMaster.presentCard': 'Картка Майстра',
   'salonMaster.notFound': 'Такого Майстра в Списку майстрів цього Салону немає.',
   'salonMaster.salonDeletedBanner':
     'Салон видалено — дані Майстра салону доступні лише для перегляду; його можна тільки вилучити зі Списку майстрів.',

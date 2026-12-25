@@ -196,9 +196,11 @@ import { SALON_MASTER_CARD } from './salon-master-card';
           </tbody>
         </table>
       </div>
-      <p class="mt-2 max-w-6xl text-xs text-muted" data-testid="copies-note">
-        {{ 'copies.note' | t }}
-      </p>
+      @if (!collaborationEnded()) {
+        <p class="mt-2 max-w-6xl text-xs text-muted" data-testid="copies-note">
+          {{ 'copies.note' | t }}
+        </p>
+      }
     } @else if (failed()) {
       <p class="text-muted" data-testid="copies-failed">{{ 'card.failed' | t }}</p>
     } @else {
@@ -227,6 +229,7 @@ export class SalonMasterServicesTab {
   protected readonly removing = signal<string | null>(null);
 
   protected readonly writable = computed(() => this.card.scope().writable);
+  protected readonly collaborationEnded = computed(() => this.card.scope().collaborationEnded);
 
   protected readonly available = computed(() =>
     servicesWithoutCopy(this.catalog(), this.copies() ?? [], this.i18n.locale()),

@@ -106,6 +106,7 @@ import { WeekHoursEditor, type WeekHoursSaveRequest } from './week-hours.editor'
         [month]="month()"
         [schedule]="schedule"
         [bounds]="bounds()"
+        [clientNote]="!collaborationEnded()"
         (monthChange)="months.next($event)"
       />
 
@@ -142,6 +143,7 @@ export class WorkingScheduleTab {
   protected readonly months = new Subject<string>();
 
   protected readonly writable = computed(() => this.scope().writable);
+  protected readonly collaborationEnded = computed(() => this.scope().collaborationEnded);
   /** A week nothing bounds shows one column and marks no day as sticking out. */
   protected readonly bounded = computed(() => this.bounds() !== null);
   /** Bounds that were never stored bound nothing — «не задано», not «зачинено». */

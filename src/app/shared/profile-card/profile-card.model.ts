@@ -14,11 +14,14 @@ export type Loaded<P, C> = { profile: P; context: C };
 export type TagSeverity = 'success' | 'secondary' | 'info' | 'warn' | 'danger';
 
 /**
- * The card a profile sits inside, as the header names it: the Салон a Майстер салону works in —
- * a link, for it is a card of its own — or the one a Незалежний майстер has since left.
+ * The card a profile sits inside, as the header names it: the Салон of a Майстер салону — a link,
+ * for it is a card of its own — or the one a Незалежний майстер has since left.
+ *
+ * `presentCard` is set on the card of a Майстер who has left the Салон, and leads to the one he has
+ * today; `null` while he is on its Ростер.
  */
 export type CardContext =
-  | { kind: 'salon'; salonId: string; name: string }
+  | { kind: 'salon'; salonId: string; name: string; presentCard: string[] | null }
   | { kind: 'formerSalon'; name: string; leftAt: string | null };
 
 /** Everything the card draws above its tabs, as one kind of profile describes itself. */

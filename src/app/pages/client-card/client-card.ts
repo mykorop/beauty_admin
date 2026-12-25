@@ -45,6 +45,7 @@ export class ClientCardAdapter implements CardAdapter<string, Client, null> {
       base: clientPath(profile.clientId),
       timezone: PLATFORM_TIME_ZONE,
       writable: profile.status !== 'deleted',
+      collaborationEnded: false,
       capabilities: {
         avatar: false,
         roster: null,

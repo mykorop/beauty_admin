@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { apiError, apiOk } from './fixtures/api-mock';
 import { ADMIN, expect, LANGUAGES, signIn, test } from './fixtures/app.fixture';
 
@@ -99,6 +100,45 @@ const NO_RECENT_INVITES = {
     note: 'Doar vizualizare: Invitațiile le trimite și le retrage Proprietarul salonului. Rândurile rămân 7 zile de la trimitere, apoi dispar.',
   },
 } as const;
+
+/** The line under the name on the card of a Майстер who has left, and the link to his own card. */
+const FORMER_MASTER = {
+  uk: { line: 'Колишній майстер салону Beauty Lab · Картка Майстра', link: 'Картка Майстра' },
+  ru: { line: 'Бывший мастер салона Beauty Lab · Карточка Мастера', link: 'Карточка Мастера' },
+  ro: { line: 'Fost maestru al salonului Beauty Lab · Fișa Maestrului', link: 'Fișa Maestrului' },
+} as const;
+
+/** Everything the tabs of a Майстер's card in this Салон read, for one state of his link. */
+const cardOf = (link: ReturnType<typeof master>) => ({
+  'GET /admin/me': ME,
+  'GET /admin/salons/s1': apiOk(salon()),
+  [`GET /admin/salons/s1/masters/${link.masterId}`]: apiOk(link),
+  'GET /admin/salons/s1/hours': apiOk({ days: [] }),
+  [`GET /admin/salons/s1/masters/${link.masterId}/schedule`]: apiOk({
+    weeklyHours: [{ dayOfWeek: 1, isOpen: true, slots: [{ start: '09:00', end: '18:00' }] }],
+    schedulePattern: null,
+    timeOff: [],
+    appointments: [],
+    todayDate: '2026-09-21',
+    timezone: 'Europe/Chisinau',
+  }),
+  'GET /admin/salons/s1/services': apiOk({ items: [], bookingCounts: {} }),
+  [`GET /admin/salons/s1/masters/${link.masterId}/services`]: apiOk({
+    items: [],
+    bookingCounts: {},
+  }),
+});
+
+/** The notes on what a Клієнт sees and books: under the calendar, then under the Копії послуг. */
+async function expectClientNotes(page: Page, count: 0 | 1): Promise<void> {
+  const tab = (path: string) => page.locator(`[data-testid="card-tab"][href*="/${path}"]`);
+  await tab('schedule').click();
+  await expect(page.getByTestId('schedule-calendar')).toBeVisible();
+  await expect(page.getByTestId('calendar-note')).toHaveCount(count);
+  await tab('services').click();
+  await expect(page.getByTestId('copies-empty')).toBeVisible();
+  await expect(page.getByTestId('copies-note')).toHaveCount(count);
+}
 
 const invite = (overrides: Record<string, unknown> = {}) => ({
   inviteId: 'i1',
@@ -374,6 +414,7 @@ test.describe('removal from the Ростер', () => {
 
     await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
     await expect(page.getByTestId('card-status')).toHaveText('Співпрацю завершено');
+    await expect(page.getByTestId('card-context')).toHaveText(FORMER_MASTER.uk.line);
     await expect(page.getByTestId('master-remove')).toHaveCount(0);
     expect(mock.bodies[`DELETE ${MASTER_PATH}`]).toEqual([
       { reason: 'Salon closed, master asked to be released' },
@@ -501,6 +542,97 @@ test.describe('removal from the Ростер', () => {
       await expect(page.getByTestId('master-remove')).toHaveCount(0);
     });
   }
+});
+
+test.describe('a Майстер whose collaboration has ended', () => {
+  for (const { code, name } of LANGUAGES) {
+    test(`is called a former one, and nothing says what a Клієнт sees of him, in ${name}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const { line, link } = FORMER_MASTER[code];
+      await mockBackend(ADMIN, cardOf(master({ status: 'INACTIVE' })));
+      await page.addInitScript(
+        (language) => localStorage.setItem('bookme.admin.language', language),
+        code,
+      );
+      await signIn(page, ADMIN, '/salons/s1/masters/m2/profile');
+
+      await expect(page.getByTestId('card-context')).toHaveText(line);
+      await expect(page.getByTestId('card-context').getByRole('link')).toHaveText([
+        'Beauty Lab',
+        link,
+      ]);
+      await expectClientNotes(page, 0);
+    });
+  }
+
+  test('leads to the card he has today: his own, or the one in his present Салон', async ({
+    page,
+    mockBackend,
+  }) => {
+    const own = {
+      ...salon(),
+      masterId: 'm2',
+      name: 'Ion Popa',
+      specialization: 'barber',
+      salon: {
+        salonId: 's1',
+        name: 'Beauty Lab',
+        status: 'active',
+        current: false,
+        joinedAt: '2026-02-01T09:00:00.000Z',
+        leftAt: '2026-07-01T12:00:00.000Z',
+      },
+    };
+    const joined = {
+      ...own.salon,
+      salonId: 's2',
+      name: 'Nail Studio',
+      current: true,
+      leftAt: null,
+    };
+    let reads = 0;
+    await mockBackend(ADMIN, {
+      ...cardOf(master({ status: 'INACTIVE' })),
+      'GET /admin/masters/m2': () => apiOk(reads++ === 0 ? own : { ...own, salon: joined }),
+      'GET /admin/salons/s2': apiOk(salon({ salonId: 's2', name: 'Nail Studio' })),
+      'GET /admin/salons/s2/masters/m2': apiOk(master()),
+    });
+    await signIn(page, ADMIN, '/salons/s1/masters/m2/profile');
+
+    await page.getByTestId('card-present').click();
+    await expect(page).toHaveURL(/\/independent-masters\/m2\/profile$/);
+    await expect(page.getByTestId('card-former-salon')).toContainText('Beauty Lab');
+
+    // He has joined another Салон since.
+    await page.goBack();
+    await page.getByTestId('card-present').click();
+    await expect(page).toHaveURL(/\/salons\/s2\/masters\/m2\/profile$/);
+    await expect(page.getByTestId('card-context')).toHaveText('Майстер салону Nail Studio');
+    await expect(page.getByTestId('card-present')).toHaveCount(0);
+  });
+
+  test('a working Майстер keeps his line and both notes', async ({ page, mockBackend }) => {
+    await mockBackend(ADMIN, cardOf(master()));
+    await signIn(page, ADMIN, '/salons/s1/masters/m2/profile');
+
+    await expect(page.getByTestId('card-context')).toHaveText('Майстер салону Beauty Lab');
+    await expect(page.getByTestId('card-present')).toHaveCount(0);
+    await expectClientNotes(page, 1);
+  });
+
+  test('the Власник-майстер who is off booking has not left, yet no Клієнт books him either', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, cardOf({ ...OWNER, status: 'INACTIVE' }));
+    await signIn(page, ADMIN, '/salons/s1/masters/s1/profile');
+
+    await expect(page.getByTestId('card-context')).toHaveText('Майстер салону Beauty Lab');
+    await expect(page.getByTestId('card-present')).toHaveCount(0);
+    await expectClientNotes(page, 0);
+  });
 });
 
 test.describe('salon invites', () => {

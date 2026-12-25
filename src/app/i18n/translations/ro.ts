@@ -437,6 +437,8 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'salonMaster.tab.reviews': 'Recenzii',
   'salonMaster.backToRoster': 'Înapoi la Lista maeștrilor',
   'salonMaster.inSalon': 'Maestru al salonului',
+  'salonMaster.formerInSalon': 'Fost maestru al salonului',
+  'salonMaster.presentCard': 'Fișa Maestrului',
   'salonMaster.notFound': 'Acest Maestru nu este în Lista maeștrilor acestui Salon.',
   'salonMaster.salonDeletedBanner':
     'Salonul este șters — datele Maestrului salonului sunt doar pentru vizualizare; el poate fi doar exclus din Lista maeștrilor.',
