@@ -2,7 +2,11 @@ import type { Page } from '@playwright/test';
 import { apiError, apiOk, type MockResponse, type MockRoutes } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, switchLanguage, test } from './fixtures/app.fixture';
 import { expectMarked } from './fixtures/field';
-import { expectFieldsNameTheirDay, expectTimeOffFieldsNamed } from './fixtures/schedule-fields';
+import {
+  expectFieldsNameTheirDay,
+  expectSplitDayWarned,
+  expectTimeOffFieldsNamed,
+} from './fixtures/schedule-fields';
 
 /**
  * The Каталог послуг and the Робочий графік of a Незалежний майстер — the same editors the Салон
@@ -453,6 +457,37 @@ test.describe('independent master working schedule', () => {
     await expect(
       page.getByLabel('понеділок, Відкриття', { exact: true }),
     ).toHaveAccessibleDescription('');
+  });
+
+  test('warns that saving a changed day of two windows leaves one, and keeps both of an untouched day', async ({
+    page,
+    mockBackend,
+  }) => {
+    const twoWindows = (dayOfWeek: number) => ({
+      dayOfWeek,
+      isOpen: true,
+      slots: [
+        { start: '09:00', end: '13:00' },
+        { start: '14:00', end: '18:00' },
+      ],
+    });
+    const stored = [closed(0), twoWindows(1), twoWindows(2), ...MASTER_WEEK.slice(3)];
+    const saved = [closed(0), open(1), ...stored.slice(2)];
+    const mock = await mockBackend(
+      ADMIN,
+      scheduleRoutes({
+        [SCHEDULE]: (url: URL) => schedule(url, stored),
+        [PUT_HOURS]: apiOk({ days: saved }),
+      }),
+    );
+    await signIn(page, ADMIN, '/independent-masters/m1/schedule');
+    await page.getByTestId('hours-edit').click();
+
+    await expectSplitDayWarned(page, editRow(page, 0), '09:00 – 13:00, 14:00 – 18:00');
+    await page.getByTestId('hours-save').click();
+
+    await expect(page.getByTestId('hours-form')).toHaveCount(0);
+    expect(mock.bodies[PUT_HOURS]).toEqual([{ masterHours: saved, seenHours: stored }]);
   });
 
   test('says which hour a day misses, and lets the day be closed without it', async ({

@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { apiError, apiOk, type MockRoutes } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
 import { expectMarked, expectUnmarked, paste } from './fixtures/field';
-import { expectFieldsNameTheirDay } from './fixtures/schedule-fields';
+import { expectFieldsNameTheirDay, expectSplitDayWarned } from './fixtures/schedule-fields';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 const PUT = 'PUT /admin/salons/s1/hours';
@@ -136,9 +136,31 @@ test.describe('salon hours editing', () => {
     for (const field of ['hours-open', 'hours-start', 'hours-end']) {
       await expect(tuesday.getByTestId(field)).toHaveAccessibleDescription(split);
     }
-    // A changed day is one window from here on, and nothing speaks of the others.
-    await tuesday.getByTestId('hours-end').fill('20:00');
-    await expect(tuesday.getByTestId('hours-end')).toHaveAccessibleDescription('');
+  });
+
+  test('warns that saving a changed day of two windows leaves one, typed back or not', async ({
+    page,
+    mockBackend,
+  }) => {
+    const twoWindows = (dayOfWeek: number) => ({ dayOfWeek, isOpen: true, slots: LUNCH_BREAK });
+    const rest = [twoWindows(3), closed(4), closed(5), closed(6)];
+    const stored = [closed(0), open(1), twoWindows(2), ...rest];
+    const saved = [closed(0), open(1), open(2, '09:00', '19:00'), ...rest];
+    const mock = await mockBackend(ADMIN, {
+      ...routes(apiOk({ days: saved })),
+      'GET /admin/salons/s1/hours': apiOk({ days: stored }),
+    });
+    await signIn(page, ADMIN, '/salons/s1/hours');
+    await page.getByTestId('hours-edit').click();
+
+    await expectSplitDayWarned(page, row(page, 1), '09:00 – 13:00, 14:00 – 19:00');
+    // Wednesday, which nobody touched, keeps both of its windows.
+    await expect(row(page, 2).getByTestId('hours-split')).toContainText('Вони збережуться');
+    await page.getByTestId('hours-save').click();
+
+    await expect(page.getByTestId('hours-form')).toHaveCount(0);
+    await expect(page.getByTestId('hours-day').nth(1)).toContainText('09:00 – 19:00');
+    expect(mock.bodies[PUT]).toEqual([{ salonHours: saved, seenHours: stored }]);
   });
 
   test('says under a day which hour it misses, and lets the day be closed without it', async ({

@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { switchLanguage } from './app.fixture';
 
 /** Monday first, as the rows of the week form stand. */
@@ -52,6 +52,53 @@ export async function expectFieldsNameTheirDay(page: Page): Promise<void> {
       }
     }
   }
+}
+
+/** What saving makes of a day stored with several windows, once it has been changed. */
+const splitDayWarnings = (windows: string) => ({
+  Русский: `После сохранения вместо ${windows} будет одно окно.`,
+  Română: `După salvare, în loc de ${windows} va fi un singur interval.`,
+  Українська: `Після збереження замість ${windows} буде одне вікно.`,
+});
+
+/**
+ * The week form is open and nobody has touched `day`, stored with several `windows`. Its closing
+ * time is changed, then typed back, so the day looks as it was opened: all the same the form says
+ * in every language that saving leaves one window, under the day and in the description of its
+ * fields. Closed, the day has no window to speak of. Leaves it changed and open, and the panel in
+ * Ukrainian.
+ */
+export async function expectSplitDayWarned(
+  page: Page,
+  day: Locator,
+  windows: string,
+): Promise<void> {
+  const note = day.getByTestId('hours-split');
+  const toggle = day.getByTestId('hours-open');
+  const end = day.getByTestId('hours-end');
+  const warnings = splitDayWarnings(windows);
+  await expect(note).toContainText(`(${windows}). Вони збережуться`);
+  await expect(note).not.toHaveClass(/text-warning/);
+
+  const stored = await end.inputValue();
+  await end.fill('17:30');
+  await expect(note).toHaveText(warnings.Українська);
+  await end.fill(stored);
+  for (const [language, warning] of Object.entries(warnings)) {
+    await switchLanguage(page, language);
+    await expect(note).toHaveText(warning);
+    await expect(note).toHaveClass(/text-warning/);
+    for (const field of [toggle, day.getByTestId('hours-start'), end]) {
+      // The Години роботи of the Салон may come first.
+      await expect(field).toHaveAccessibleDescription(new RegExp(`${warning}$`));
+    }
+  }
+
+  await toggle.uncheck();
+  await expect(note).toHaveCount(0);
+  await toggle.check();
+  await expect(note).toHaveText(warnings.Українська);
+  await expect(end).toHaveValue(stored);
 }
 
 /** What stands under the times of особливі години, and describes them after any error. */

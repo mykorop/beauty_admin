@@ -9,7 +9,7 @@ import {
 } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
 import { expectMarked } from './fixtures/field';
-import { expectFieldsNameTheirDay } from './fixtures/schedule-fields';
+import { expectFieldsNameTheirDay, expectSplitDayWarned } from './fixtures/schedule-fields';
 import { scrollOf } from './fixtures/scroll';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
@@ -248,6 +248,34 @@ test.describe('salon master working schedule', () => {
         'Години роботи Салону: Зачинено · поза Годинами роботи Салону',
       );
     }
+  });
+
+  test('warns that saving a changed day of two windows leaves one, and keeps both of an untouched day', async ({
+    page,
+    mockBackend,
+  }) => {
+    const twoWindows = (dayOfWeek: number) => ({
+      dayOfWeek,
+      isOpen: true,
+      slots: [
+        { start: '09:00', end: '13:00' },
+        { start: '14:00', end: '18:00' },
+      ],
+    });
+    const stored = [closed(0), twoWindows(1), twoWindows(2), ...MASTER_WEEK.slice(3)];
+    const saved = [closed(0), open(1), ...stored.slice(2)];
+    const mock = await mockBackend(
+      ADMIN,
+      routes({ [SCHEDULE]: (url: URL) => schedule(url, stored), [PUT]: apiOk({ days: saved }) }),
+    );
+    await signIn(page, ADMIN, TAB);
+    await page.getByTestId('hours-edit').click();
+
+    await expectSplitDayWarned(page, editRow(page, 0), '09:00 – 13:00, 14:00 – 18:00');
+    await page.getByTestId('hours-save').click();
+
+    await expect(page.getByTestId('hours-form')).toHaveCount(0);
+    expect(mock.bodies[PUT]).toEqual([{ masterHours: saved, seenHours: stored }]);
   });
 
   test('says which hour a day misses instead of measuring it, and lets the day be closed without it', async ({

@@ -321,6 +321,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'hours.edit.missingHour': 'Indicați începutul și sfârșitul.',
   'hours.edit.splitDay':
     'Sunt setate mai multe intervale ({{slots}}). Ele se păstrează până modificați această zi; după modificare rămâne un singur interval.',
+  'hours.edit.splitDay.changed': 'După salvare, în loc de {{slots}} va fi un singur interval.',
   'hours.edit.saved': 'Programul de lucru a fost salvat.',
   'hours.refusal.noOpenDay': 'Săptămâna trebuie să aibă cel puțin o zi deschisă.',
   'hours.refusal.shortWindow': '{{day}}: intervalul trebuie să dureze cel puțin 60 de minute.',

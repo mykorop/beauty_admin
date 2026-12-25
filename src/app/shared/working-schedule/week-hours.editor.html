@@ -79,13 +79,19 @@
             }
           </p>
         }
-        @if (row.split && !touched(row.dayOfWeek)) {
+        @if (row.split && week.at(row.dayOfWeek).controls.isOpen.value) {
+          @let changed = touched(row.dayOfWeek);
           <p
-            class="mt-1 text-xs text-muted"
+            class="mt-1 text-xs"
             data-testid="hours-split"
             [id]="'hours-split-' + row.dayOfWeek"
+            [class.text-warning]="changed"
+            [class.text-muted]="!changed"
           >
-            {{ 'hours.edit.splitDay' | t: { slots: row.split } }}
+            {{
+              (changed ? 'hours.edit.splitDay.changed' : 'hours.edit.splitDay')
+                | t: { slots: row.split }
+            }}
           </p>
         }
       </div>

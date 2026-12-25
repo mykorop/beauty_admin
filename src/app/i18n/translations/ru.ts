@@ -320,6 +320,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'hours.edit.missingHour': 'Укажите начало и конец.',
   'hours.edit.splitDay':
     'Задано несколько окон ({{slots}}). Они сохранятся, пока вы не измените этот день; после изменения останется одно окно.',
+  'hours.edit.splitDay.changed': 'После сохранения вместо {{slots}} будет одно окно.',
   'hours.edit.saved': 'Часы работы сохранены.',
   'hours.refusal.noOpenDay': 'В неделе должен быть хотя бы один открытый день.',
   'hours.refusal.shortWindow': '{{day}}: окно должно длиться не менее 60 минут.',

@@ -198,7 +198,10 @@ export class WeekHoursEditor implements OnInit {
     return day.controls.isOpen.value && day.invalid;
   }
 
-  /** A touched split day is one window from here on — the hint goes and so do the stored windows. */
+  /**
+   * A touched split day is one window from here on, also typed back to the span it was opened with:
+   * the note under it says from then on what saving will do.
+   */
   protected touched(dayOfWeek: number): boolean {
     this.value();
     return this.week.at(dayOfWeek).dirty;

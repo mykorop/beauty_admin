@@ -317,6 +317,7 @@ export const UK_TRANSLATIONS = {
   'hours.edit.missingHour': 'Вкажіть початок і кінець.',
   'hours.edit.splitDay':
     'Задано кілька вікон ({{slots}}). Вони збережуться, доки ви не зміните цей день; після зміни лишиться одне вікно.',
+  'hours.edit.splitDay.changed': 'Після збереження замість {{slots}} буде одне вікно.',
   'hours.edit.saved': 'Години роботи збережено.',
   'hours.refusal.noOpenDay': 'У тижні має бути хоча б один відкритий день.',
   'hours.refusal.shortWindow': '{{day}}: вікно має тривати щонайменше 60 хвилин.',
