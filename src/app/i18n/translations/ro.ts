@@ -1306,6 +1306,8 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'media.certificate.title': 'Șterge certificatul',
   'media.certificate.message':
     'Certificatul „{{name}}” va fi șters împreună cu scanul, iar fișierul va fi distrus definitiv. Proprietarul va primi o notificare cu motivul.',
+  'media.certificate.message.noScan':
+    'Certificatul „{{name}}” va fi șters definitiv. Proprietarul va primi o notificare cu motivul.',
   'media.certificate.gone': 'Certificatul a fost deja șters.',
   'media.auditField': 'Conținutul profilului',
   'media.field.image': 'Fotografie',

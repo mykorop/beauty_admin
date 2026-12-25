@@ -211,7 +211,9 @@ export class MediaTab {
   protected askCertificate(certificate: Certificate): void {
     this.removal.ask({
       titleKey: 'media.certificate.title',
-      messageKey: 'media.certificate.message',
+      messageKey: certificate.fileUrl
+        ? 'media.certificate.message'
+        : 'media.certificate.message.noScan',
       params: { name: certificateName(certificate) },
       destroy: (reason) =>
         this.client.deleteCertificate(this.scope(), certificate.certificateId, reason),

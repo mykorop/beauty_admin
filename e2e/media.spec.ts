@@ -6,7 +6,7 @@ import {
   type MockResponse,
   type MockRoutes,
 } from './fixtures/api-mock';
-import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { ADMIN, expect, signIn, switchLanguage, test } from './fixtures/app.fixture';
 import { mockPictures } from './fixtures/pictures';
 import { choose } from './fixtures/select';
 
@@ -219,6 +219,58 @@ test.describe('вкладка «Фото й сертифікати» Салон�
 
     await expect(page.getByTestId('media-certificates-empty')).toBeVisible();
     expect(mock.bodies['DELETE /admin/salons/s1/certificates/cert-1']).toEqual([{ reason: 'Підроблений документ' }]);
+  });
+
+  test('speaks of a scan and a file only before removing a certificate that has one', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salonCard()),
+      'GET /admin/salons/s1/media': apiOk(
+        salonMedia({
+          certificates: [
+            certificate(),
+            certificate({ certificateId: 'cert-2', title: 'QA Грамота', fileUrl: '' }),
+          ],
+        }),
+      ),
+    });
+    await signIn(page, ADMIN, '/salons/s1/media');
+
+    const QUESTIONS = [
+      {
+        language: 'Українська',
+        withScan:
+          'Сертифікат «Диплом перукаря» буде видалено разом зі сканом, а файл знищено назавжди. Власник отримає сповіщення з причиною.',
+        withoutScan:
+          'Сертифікат «QA Грамота» буде видалено назавжди. Власник отримає сповіщення з причиною.',
+      },
+      {
+        language: 'Русский',
+        withScan:
+          'Сертификат «Диплом перукаря» будет удалён вместе со сканом, а файл уничтожен навсегда. Владелец получит уведомление с причиной.',
+        withoutScan:
+          'Сертификат «QA Грамота» будет удалён навсегда. Владелец получит уведомление с причиной.',
+      },
+      {
+        language: 'Română',
+        withScan:
+          'Certificatul „Диплом перукаря” va fi șters împreună cu scanul, iar fișierul va fi distrus definitiv. Proprietarul va primi o notificare cu motivul.',
+        withoutScan:
+          'Certificatul „QA Грамота” va fi șters definitiv. Proprietarul va primi o notificare cu motivul.',
+      },
+    ];
+    for (const { language, withScan, withoutScan } of QUESTIONS) {
+      await switchLanguage(page, language);
+      for (const [index, question] of [withScan, withoutScan].entries()) {
+        await page.getByTestId('media-certificate-delete').nth(index).click();
+        await expect(page.getByTestId('reason-message')).toHaveText(question);
+        await page.getByTestId('reason-cancel').click();
+        await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+      }
+    }
   });
 
   test('keeps the dialog open with the reason as typed when the backend refuses', async ({ page, mockBackend }) => {
