@@ -11,6 +11,7 @@
 @import './appointments.css';
 @import './moderation.css';
 @import './scroll-cue.css';
+@import './table-headings.css';
 
 @theme inline {
   --color-canvas: var(--bm-bg);
@@ -400,6 +401,10 @@ body {
   .profile-table td,
   .profile-table th {
     overflow-wrap: break-word;
+  }
+  /* Inside: the frame of the table cuts what is drawn around a heading. */
+  .profile-table .p-datatable-sortable-column:focus-visible {
+    outline-offset: -3px;
   }
   .profile-table a {
     color: var(--bm-accent);

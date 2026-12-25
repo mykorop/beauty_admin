@@ -21,6 +21,8 @@
       &::after {
         content: '';
         position: sticky;
+        /* Over the headings that stay in sight too. */
+        z-index: 1;
         right: 0;
         justify-self: end;
         width: 3rem;

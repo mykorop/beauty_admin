@@ -277,6 +277,39 @@ test('a select reached by keyboard shows one focus frame around the whole contro
   await hasOneFocusFrame(state);
 });
 
+test('a column heading reached by keyboard draws its focus frame inside itself', async ({
+  page,
+  mockBackend,
+}) => {
+  const list = apiOk({ builtAt: '2026-09-20T10:00:00.000Z', items: [] });
+  await mockBackend(ADMIN, {
+    'GET /admin/me': ME,
+    'GET /admin/salons': list,
+    'GET /admin/masters': list,
+    'GET /admin/clients': list,
+  });
+  await signIn(page, ADMIN, '/salons');
+  for (const [path, count] of [
+    ['/salons', 7],
+    ['/independent-masters', 7],
+    ['/clients', 5],
+  ] as const) {
+    if (path !== '/salons') await page.goto(path);
+    const headings = page.getByRole('columnheader');
+    await expect(headings).toHaveCount(count);
+    await page.keyboard.press('Tab');
+    await headings.first().focus();
+    for (let index = 0; index < count; index += 1) {
+      const heading = headings.nth(index);
+      await expect(heading).toBeFocused();
+      await expect(heading).toHaveCSS('outline', 'rgb(245, 158, 12) solid 3px');
+      // The frame of the table cuts what is drawn around a heading.
+      await expect(heading).toHaveCSS('outline-offset', '-3px');
+      await page.keyboard.press('Tab');
+    }
+  }
+});
+
 for (const sample of samples) {
   test(`dashboard layout at ${sample.width}px in ${sample.language}`, async ({
     page,
