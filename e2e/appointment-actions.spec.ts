@@ -1,3 +1,4 @@
+import type { Locator, Page } from '@playwright/test';
 import {
   apiError,
   apiOk,
@@ -5,8 +6,18 @@ import {
   type MockResponse,
   type MockRoutes,
 } from './fixtures/api-mock';
-import { ADMIN, expect, LANGUAGES, signIn, switchLanguage, test } from './fixtures/app.fixture';
+import {
+  ADMIN,
+  expect,
+  goBackTo,
+  LANGUAGES,
+  signIn,
+  switchLanguage,
+  test,
+} from './fixtures/app.fixture';
+import { MARIA_ROUTES } from './fixtures/client';
 import { expectMarked, expectUnmarked, paste } from './fixtures/field';
+import { scrollOf, scrollPageTo } from './fixtures/scroll';
 
 /**
  * Дії над Записом from the card the Запис is read on: скасування with a mandatory reason, closing
@@ -157,8 +168,19 @@ const routes = (extra: MockRoutes = {}): MockRoutes => ({
   ...extra,
 });
 
+const toasts = (page: Page) => page.locator('.p-toast-message');
+const toggles = (page: Page) => page.getByTestId('appointment-row-toggle');
+/** What has the focus in the details of the open Запис. */
+const focusedInDetails = (page: Page) => page.getByTestId('appointment-details').locator(':focus');
+
+/** Enter on a button, once it can be pressed: a disabled one would not take the focus. */
+const pressEnter = async (button: Locator): Promise<void> => {
+  await expect(button).toBeEnabled();
+  await button.press('Enter');
+};
+
 /** Opens the Салон's tab and expands the one Запис on it. */
-async function openTheAppointment(page: import('@playwright/test').Page): Promise<void> {
+async function openTheAppointment(page: Page): Promise<void> {
   await signIn(page, ADMIN, '/salons/s1/appointments');
   await page.getByTestId('appointment-row').first().click();
   await expect(page.getByTestId('appointment-actions')).toBeVisible();
@@ -223,6 +245,7 @@ test.describe('cancelling a Запис', () => {
 
     // The code is worded, not shown raw, and nothing about the Запис is claimed to have changed.
     await expect(page.getByText('Запис уже скасовано. Оновіть сторінку.')).toBeVisible();
+    await expect(toasts(page)).toHaveCount(1);
     await expect(page.getByTestId('reason-dialog')).toBeVisible();
     await expect(page.getByTestId('reason-input')).toHaveValue('Салон не відповідає');
     await expect(page.getByTestId('appointment-row-status')).toHaveText('Заброньовано');
@@ -310,7 +333,7 @@ test.describe('moving a Запис', () => {
 
     // The dialog opens on the day the Запис is on — on the venue's clock, not the browser's.
     await expect(page.getByTestId('reschedule-day')).toHaveValue(DAY);
-    expect(asked.map((params) => params.get('date'))).toEqual([DAY]);
+    await expect.poll(() => asked.map((params) => params.get('date'))).toEqual([DAY]);
     await expect(page.getByTestId('reschedule-current')).toContainText('09:00');
     // The focus starts on the day, past that line: a screen reader reads it with the field.
     await expect(page.getByTestId('reschedule-day')).toHaveAccessibleDescription(/09:00/);
@@ -449,8 +472,247 @@ test.describe('moving a Запис', () => {
     await page.getByTestId('reschedule-confirm').click();
 
     await expect(page.getByText('Цей слот уже зайнятий. Оберіть інший.')).toBeVisible();
+    await expect(toasts(page)).toHaveCount(1);
     await expect(page.getByTestId('reschedule-dialog')).toBeVisible();
     await expect(page.getByTestId('appointment-row-when')).toContainText('09:00');
+  });
+});
+
+/** The hour every move below goes to: 14:00 in Chișinău, 04:00 in the browser. */
+const MOVED = `${DAY}T11:00:00Z`;
+/** A venue on a clock that is neither the browser's nor the platform's: the same hour is 15:00 there. */
+const TBILISI = { timezone: 'Asia/Tbilisi' };
+const slotInTbilisi = apiOk({
+  ...TBILISI,
+  slotOptions: [
+    {
+      date: DAY,
+      localTime: '15:00',
+      startAtUtc: MOVED,
+      utcOffset: '+04:00',
+      status: 'available',
+    },
+  ],
+});
+
+/** How each action is told, once the backend has agreed to it. */
+const TOLD = {
+  uk: {
+    CANCELLED: 'Запис скасовано.',
+    COMPLETED: 'Візит закрито як завершений.',
+    NO_SHOW: 'Візит закрито як «не з’явився».',
+    moved: 'Запис перенесено на 25 вер. 2026 р., 15:00.',
+  },
+  ru: {
+    CANCELLED: 'Запись отменена.',
+    COMPLETED: 'Визит закрыт как завершённый.',
+    NO_SHOW: 'Визит закрыт как «не явился».',
+    moved: 'Запись перенесена на 25 сент. 2026 г., 15:00.',
+  },
+  ro: {
+    CANCELLED: 'Programarea a fost anulată.',
+    COMPLETED: 'Vizita a fost închisă ca finalizată.',
+    NO_SHOW: 'Vizita a fost închisă ca neprezentare.',
+    moved: 'Programarea a fost mutată pe 25 sept. 2026, 15:00.',
+  },
+};
+
+test.describe('an action the backend has agreed to', () => {
+  for (const { code, name } of LANGUAGES) {
+    test(`is told by one toast, whichever it is: ${name}`, async ({ page, mockBackend }) => {
+      await page.addInitScript(
+        (language) => localStorage.setItem('bookme.admin.language', language),
+        code,
+      );
+      await mockBackend(
+        ADMIN,
+        routes({
+          [DETAILS]: apiOk(details(TBILISI)),
+          [SLOTS]: slotInTbilisi,
+          [RESCHEDULE]: apiOk(details({ ...TBILISI, startTime: MOVED })),
+          [STATUS]: (_, body) => apiOk(details({ ...TBILISI, ...(body as object) })),
+        }),
+      );
+      await openTheAppointment(page);
+
+      await page.getByTestId('appointment-action-reschedule').click();
+      await page.getByTestId('reschedule-slot').click();
+      await page.getByTestId('reschedule-confirm').click();
+      await expect(toasts(page)).toHaveText([TOLD[code].moved]);
+
+      for (const status of ['CANCELLED', 'COMPLETED', 'NO_SHOW'] as const) {
+        // The mock's list holds the Запис booked again, and the last toast is gone.
+        await page.reload();
+        await page.getByTestId('appointment-row').first().click();
+        await page.getByTestId(`appointment-action-${status}`).click();
+        await page.getByTestId('reason-input').fill('Салон не відповідає');
+        await page.getByTestId('reason-confirm').click();
+        await expect(toasts(page)).toHaveText([TOLD[code][status]]);
+      }
+    });
+  }
+});
+
+const CLOSED = 'Запис уже закритий — діяти над ним не можна.';
+
+/** As many Записи as asked for, `a1` first, each answering for itself. */
+const several = (count: number) => {
+  const ids = Array.from({ length: count }, (_, index) => `a${index + 1}`);
+  const rows = ids.map((appointmentId) =>
+    appointment({ appointmentId, venueName: 'Beauty Lab', timezone: 'Europe/Chisinau' }),
+  );
+  const answers: MockRoutes = {};
+  for (const appointmentId of ids) {
+    answers[`GET /admin/appointments/${appointmentId}`] = apiOk(details({ appointmentId }));
+    answers[`PATCH /admin/appointments/${appointmentId}`] = (_, body) =>
+      apiOk(details({ appointmentId, ...(body as object) }));
+  }
+  return { rows, answers };
+};
+
+const NOBODY = apiOk({ builtAt: SEEN, items: [] });
+
+/** Every list a Запис is opened in. */
+const LISTS: { name: string; path: string; routesOf: (rows: unknown[]) => MockRoutes }[] = [
+  {
+    name: '«Записи» of a card',
+    path: '/salons/s1/appointments',
+    routesOf: (rows) => ({ [SALON_LIST]: listOf(rows) }),
+  },
+  {
+    name: '«Записи» of a Клієнт',
+    path: '/clients/c1/appointments',
+    routesOf: (rows) => ({
+      ...MARIA_ROUTES,
+      'GET /admin/clients/c1/appointments': apiOk({ items: rows, nextCursor: null }),
+    }),
+  },
+  {
+    name: '/appointments',
+    path: '/appointments?salonId=s1',
+    routesOf: (rows) => ({
+      'GET /admin/salons': NOBODY,
+      'GET /admin/masters': NOBODY,
+      'GET /admin/clients': NOBODY,
+      'GET /admin/appointments': apiOk({ items: rows }),
+    }),
+  },
+];
+
+test.describe('the focus once the action has taken its button away', () => {
+  for (const { name, path, routesOf } of LISTS) {
+    test(`stays in the details of the Запис, and Tab goes on to the next row: ${name}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const { rows, answers } = several(4);
+      await mockBackend(ADMIN, routes({ ...routesOf(rows), ...answers }));
+      await signIn(page, ADMIN, path);
+      await toggles(page).first().focus();
+
+      for (const [row, status] of ['COMPLETED', 'NO_SHOW', 'CANCELLED'].entries()) {
+        await expect(toggles(page).nth(row)).toBeFocused();
+        await page.keyboard.press('Enter');
+        await pressEnter(page.getByTestId(`appointment-action-${status}`));
+        await expect(page.getByTestId('reason-input')).toBeFocused();
+        await page.keyboard.insertText('Салон не відповідає');
+        await pressEnter(page.getByTestId('reason-confirm'));
+
+        await expect(focusedInDetails(page)).toHaveText(CLOSED);
+        await expect(focusedInDetails(page)).toHaveCSS('outline-style', 'solid');
+        await page.keyboard.press('Tab');
+        await expect(toggles(page).nth(row + 1)).toBeFocused();
+      }
+    });
+  }
+
+  test('neither scrolls the page nor draws a frame after a mouse click', async ({
+    page,
+    mockBackend,
+  }) => {
+    const { rows, answers } = several(30);
+    await mockBackend(ADMIN, routes({ [SALON_LIST]: listOf(rows), ...answers }));
+    await signIn(page, ADMIN, '/salons/s1/appointments');
+    await page.getByTestId('appointment-row').nth(14).click();
+    const complete = page.getByTestId('appointment-action-COMPLETED');
+    await expect(complete).toBeEnabled();
+    // The buttons stand at the lower edge with only their upper part on the screen, so that whatever
+    // brings the focused element into view moves the page.
+    const below = await complete.evaluate((button) => {
+      const workspace = button.closest('main')!.getBoundingClientRect();
+      return button.getBoundingClientRect().top + 8 - workspace.bottom;
+    });
+    const place = Math.round((await scrollOf(page)) + below);
+    await scrollPageTo(page, place);
+    const { x, y } = (await complete.boundingBox())!;
+    await page.mouse.click(x + 8, y + 4);
+    await page.getByTestId('reason-input').pressSequentially('Прийшов');
+    await page.getByTestId('reason-confirm').click();
+
+    await expect(focusedInDetails(page)).toHaveText(CLOSED);
+    await expect(focusedInDetails(page)).toHaveCSS('outline-style', 'none');
+    expect(await scrollOf(page)).toBe(place);
+  });
+
+  test('is not pulled back by an answer that comes after another list was opened', async ({
+    page,
+    mockBackend,
+  }) => {
+    const { rows, answers } = several(2);
+    const late = holdResponse(apiOk(details({ status: 'CANCELLED' })));
+    await mockBackend(
+      ADMIN,
+      routes({ [SALON_LIST]: listOf(rows), ...answers, [STATUS]: late.respond }),
+    );
+    await signIn(page, ADMIN, '/salons/s1/appointments');
+    await toggles(page).first().press('Enter');
+    await pressEnter(page.getByTestId('appointment-action-CANCELLED'));
+    await expect(page.getByTestId('reason-input')).toBeFocused();
+    await page.keyboard.insertText('Салон не відповідає');
+    await pressEnter(page.getByTestId('reason-confirm'));
+    await late.requested;
+
+    const { from, to } = Object.fromEntries(new URL(page.url()).searchParams);
+    await goBackTo(page, `/salons/s1/appointments?from=${from}&to=${to}&status=BOOKED`);
+    await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+    // The place it would have gone back to went with the last list.
+    await expect(page.locator('main')).toBeFocused();
+    await toggles(page).nth(1).press('Enter');
+    await expect(page.getByTestId('appointment-actions')).toBeVisible();
+
+    await late.release();
+
+    await expect(toasts(page)).toHaveText([TOLD.uk.CANCELLED]);
+    await expect(toggles(page).nth(1)).toBeFocused();
+  });
+
+  test('is on «Перенести» again after a move, and in the details if the answer took that away too', async ({
+    page,
+    mockBackend,
+  }) => {
+    let status = 'BOOKED';
+    await mockBackend(
+      ADMIN,
+      routes({
+        [SLOTS]: slotsPage,
+        [RESCHEDULE]: () => apiOk(details({ startTime: MOVED, status })),
+      }),
+    );
+    await openTheAppointment(page);
+    const reschedule = page.getByTestId('appointment-action-reschedule');
+    const move = async () => {
+      await pressEnter(reschedule);
+      await expect(page.getByTestId('reschedule-day')).toBeFocused();
+      await pressEnter(page.getByTestId('reschedule-slot').filter({ hasText: '14:00' }));
+      await pressEnter(page.getByTestId('reschedule-confirm'));
+    };
+
+    await move();
+    await expect(reschedule).toBeFocused();
+
+    status = 'COMPLETED';
+    await move();
+    await expect(focusedInDetails(page)).toHaveText(CLOSED);
   });
 });
 

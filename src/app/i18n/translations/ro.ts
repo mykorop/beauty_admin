@@ -1202,16 +1202,19 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'appointments.action.cancel.message':
     'Programarea va fi anulată, intervalul se eliberează, iar Clientul ({{client}}) primește notificarea obișnuită de anulare.',
   'appointments.action.cancel.confirm': 'Anulează Programarea',
+  'appointments.action.cancel.done': 'Programarea a fost anulată.',
   'appointments.action.complete': 'Finalizată',
   'appointments.action.complete.title': 'Marchează ca finalizată',
   'appointments.action.complete.message':
     'Vizita Clientului {{client}} va fi închisă ca finalizată. Acțiunea nu poate fi anulată, iar intervalul rămâne ocupat.',
   'appointments.action.complete.confirm': 'Marchează finalizată',
+  'appointments.action.complete.done': 'Vizita a fost închisă ca finalizată.',
   'appointments.action.noShow': 'Nu s-a prezentat',
   'appointments.action.noShow.title': 'Marchează «nu s-a prezentat»',
   'appointments.action.noShow.message':
     'Vizita Clientului {{client}} va fi închisă ca «nu s-a prezentat». Acțiunea nu poate fi anulată, iar intervalul rămâne ocupat.',
   'appointments.action.noShow.confirm': 'Marchează «nu s-a prezentat»',
+  'appointments.action.noShow.done': 'Vizita a fost închisă ca neprezentare.',
   'appointments.action.reschedule': 'Reprogramează',
   'appointments.action.closed': 'Programarea este deja închisă — nu se mai poate acționa asupra ei.',
   'appointments.reschedule.title': 'Reprogramează Programarea',
@@ -1220,6 +1223,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'appointments.reschedule.noSlots': 'În această zi Maestrul nu lucrează sau nu există intervale libere.',
   'appointments.reschedule.slotsFailed': 'Nu am putut citi intervalele libere ale acestei zile.',
   'appointments.reschedule.confirm': 'Reprogramează',
+  'appointments.reschedule.done': 'Programarea a fost mutată pe {{when}}.',
   'reasonDialog.reasonOptional': 'Motiv (opțional)',
   'error.APPOINTMENT_ALREADY_CANCELLED': 'Programarea este deja anulată. Reîmprospătați pagina.',
   'error.APPOINTMENT_NOT_CANCELLABLE': 'Se poate anula doar o Programare rezervată.',
@@ -1291,6 +1295,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
     'Recenzia Clientului „{{client}}” va dispărea din toate fluxurile clienților, iar ratingul Salonului și al Maestrului va fi recalculat fără ea. Clientul nu va putea lăsa o recenzie nouă pentru aceeași Programare. Proprietarul și Administratorii care au acces la profilul Salonului vor primi o notificare cu motivul, exact așa cum îl scrieți. Maestrul și Clientul nu sunt anunțați separat.',
   'reviews.hide.message.independentMaster':
     'Recenzia Clientului „{{client}}” va dispărea din toate fluxurile clienților, iar ratingul Maestrului va fi recalculat fără ea. Clientul nu va putea lăsa o recenzie nouă pentru aceeași Programare. Maestrul va primi o notificare cu motivul, exact așa cum îl scrieți. Clientul nu este anunțat.',
+  'reviews.hide.done': 'Recenzia a fost ascunsă.',
   'reviews.hide.confirm': 'Ascunde',
   'reviews.hide.already': 'Recenzia este deja ascunsă.',
   'reviews.unhide.title': 'Readu recenzia',
@@ -1298,6 +1303,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
     'Recenzia Clientului „{{client}}” va reveni în fluxurile clienților, iar ratingul Salonului și al Maestrului va fi recalculat împreună cu ea.',
   'reviews.unhide.message.independentMaster':
     'Recenzia Clientului „{{client}}” va reveni în fluxurile clienților, iar ratingul Maestrului va fi recalculat împreună cu ea.',
+  'reviews.unhide.done': 'Recenzia a fost readusă.',
   'reviews.unhide.confirm': 'Readu',
   'reviews.unhide.already': 'Recenzia a fost deja readusă.',
   'reviews.auditField': 'Recenzie',

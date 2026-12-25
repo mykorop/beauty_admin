@@ -24,6 +24,7 @@ import { REASON_MAX_LENGTH } from '../field-limits';
 import { reasonControl } from '../field-rules';
 import { KEPT_KEYBOARD } from '../kept-keyboard';
 import { markedIn } from '../marked-field';
+import { returnedFocus } from '../returned-focus';
 
 let reasonInputSequence = 0;
 
@@ -126,8 +127,7 @@ let reasonInputSequence = 0;
 export class ReasonDialog {
   private readonly document = inject(DOCUMENT);
   private readonly reasonInput = viewChild<ElementRef<HTMLTextAreaElement>>('reasonInput');
-  private returnFocus: HTMLElement | null = null;
-  private returnRegion: HTMLElement | null = null;
+  private readonly returned = returnedFocus();
   private dialogElement: Element | null = null;
   readonly visible = model(false);
   readonly titleKey = input.required<TranslationKey>();
@@ -172,9 +172,7 @@ export class ReasonDialog {
     // Every opening starts blank: a reason typed for one action must not leak into the next.
     effect(() => {
       if (this.visible()) {
-        const active = this.document.activeElement;
-        this.returnFocus = active instanceof HTMLElement ? active : null;
-        this.returnRegion = this.returnFocus?.closest('main') ?? null;
+        this.returned.remember();
         this.reason.reset();
       }
     });
@@ -197,16 +195,13 @@ export class ReasonDialog {
   }
 
   protected restoreFocus(): void {
-    // A successful action may remove its trigger or navigate away. Never steal focus from
-    // another dialog (for example the масове скасування, opened while the Блокування fades out).
+    // Never steal focus from another dialog (for example the масове скасування, opened while the
+    // Блокування fades out).
     const anotherDialog = Array.from(this.document.querySelectorAll('[role="dialog"]')).some(
       (dialog) => dialog !== this.dialogElement,
     );
     if (anotherDialog) return;
-    const target = this.returnFocus?.isConnected ? this.returnFocus : this.returnRegion;
-    if (target?.isConnected) target.focus();
-    this.returnFocus = null;
-    this.returnRegion = null;
+    this.returned.giveBack();
   }
 
   protected confirm(): void {

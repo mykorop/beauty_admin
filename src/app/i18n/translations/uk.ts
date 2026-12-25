@@ -1159,16 +1159,19 @@ export const UK_TRANSLATIONS = {
   'appointments.action.cancel.message':
     'Запис буде скасовано, слот звільниться, а Клієнт ({{client}}) отримає звичайне сповіщення про скасування.',
   'appointments.action.cancel.confirm': 'Скасувати Запис',
+  'appointments.action.cancel.done': 'Запис скасовано.',
   'appointments.action.complete': 'Завершено',
   'appointments.action.complete.title': 'Позначити як завершений',
   'appointments.action.complete.message':
     'Візит Клієнта {{client}} буде закрито як завершений. Скасувати цю дію не можна, а слот лишиться зайнятим.',
   'appointments.action.complete.confirm': 'Позначити завершеним',
+  'appointments.action.complete.done': 'Візит закрито як завершений.',
   'appointments.action.noShow': 'Не з’явився',
   'appointments.action.noShow.title': 'Позначити «не з’явився»',
   'appointments.action.noShow.message':
     'Візит Клієнта {{client}} буде закрито як «не з’явився». Скасувати цю дію не можна, а слот лишиться зайнятим.',
   'appointments.action.noShow.confirm': 'Позначити «не з’явився»',
+  'appointments.action.noShow.done': 'Візит закрито як «не з’явився».',
   'appointments.action.reschedule': 'Перенести',
   'appointments.action.closed': 'Запис уже закритий — діяти над ним не можна.',
   'appointments.reschedule.title': 'Перенести Запис',
@@ -1177,6 +1180,7 @@ export const UK_TRANSLATIONS = {
   'appointments.reschedule.noSlots': 'Цього дня Майстер не працює або вільних слотів немає.',
   'appointments.reschedule.slotsFailed': 'Не вдалося прочитати вільні слоти цього дня.',
   'appointments.reschedule.confirm': 'Перенести',
+  'appointments.reschedule.done': 'Запис перенесено на {{when}}.',
   'reasonDialog.reasonOptional': 'Причина (необов’язково)',
   'error.APPOINTMENT_ALREADY_CANCELLED': 'Запис уже скасовано. Оновіть сторінку.',
   'error.APPOINTMENT_NOT_CANCELLABLE': 'Скасувати можна лише заброньований Запис.',
@@ -1248,6 +1252,7 @@ export const UK_TRANSLATIONS = {
     'Відгук Клієнта «{{client}}» зникне з усіх клієнтських стрічок, а рейтинг Салону й Майстра буде перераховано без нього. Клієнт не зможе залишити новий відгук на той самий Запис. Власник і Адміністратори, яким відкрито профіль Салону, отримають сповіщення з причиною — саме так, як ви її напишете. Окремо Майстра й Клієнта не сповіщають.',
   'reviews.hide.message.independentMaster':
     'Відгук Клієнта «{{client}}» зникне з усіх клієнтських стрічок, а рейтинг Майстра буде перераховано без нього. Клієнт не зможе залишити новий відгук на той самий Запис. Майстер отримає сповіщення з причиною — саме так, як ви її напишете. Клієнта не сповіщають.',
+  'reviews.hide.done': 'Відгук приховано.',
   'reviews.hide.confirm': 'Приховати',
   'reviews.hide.already': 'Відгук уже приховано.',
   'reviews.unhide.title': 'Повернути відгук',
@@ -1255,6 +1260,7 @@ export const UK_TRANSLATIONS = {
     'Відгук Клієнта «{{client}}» повернеться в клієнтські стрічки, а рейтинг Салону й Майстра буде перераховано разом із ним.',
   'reviews.unhide.message.independentMaster':
     'Відгук Клієнта «{{client}}» повернеться в клієнтські стрічки, а рейтинг Майстра буде перераховано разом із ним.',
+  'reviews.unhide.done': 'Відгук повернуто.',
   'reviews.unhide.confirm': 'Повернути',
   'reviews.unhide.already': 'Відгук уже повернуто.',
   'reviews.auditField': 'Відгук',

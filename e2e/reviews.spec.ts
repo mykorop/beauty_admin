@@ -49,6 +49,13 @@ const RATING_OF = {
 const ratingField = (page: Page) =>
   page.locator('label').filter({ has: page.getByTestId('reviews-filter-rating') });
 
+/** How the panel tells what it has done with a review. */
+const MODERATED = {
+  uk: { hidden: 'Відгук приховано.', returned: 'Відгук повернуто.' },
+  ru: { hidden: 'Отзыв скрыт.', returned: 'Отзыв возвращён.' },
+  ro: { hidden: 'Recenzia a fost ascunsă.', returned: 'Recenzia a fost readusă.' },
+};
+
 const NONE_FILTERED = {
   uk: 'Відгуків за цими фільтрами немає.',
   ru: 'Отзывов по этим фильтрам нет.',
@@ -716,6 +723,35 @@ test.describe('стрічка модерації відгуків', () => {
     await expect(page.getByTestId('review-state')).toHaveText('Видимий');
     expect(mock.bodies['POST /admin/reviews/r1/unhide']).toEqual([{}]);
   });
+
+  for (const { code, name } of LANGUAGES) {
+    test(`says that a review has been hidden, and that it has been returned: ${name}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const hidden = { hiddenAt: '2026-09-22T09:00:00.000Z', hiddenReason: 'Образи' };
+      await page.addInitScript((it) => localStorage.setItem('bookme.admin.language', it), code);
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/salons': SALONS,
+        'GET /admin/masters': MASTERS,
+        [REVIEWS]: apiOk({ items: [review()], nextCursor: null }),
+        'POST /admin/reviews/r1/hide': apiOk(review(hidden)),
+        'POST /admin/reviews/r1/unhide': apiOk(review()),
+      });
+      await signIn(page, ADMIN, '/reviews?salonId=s1');
+      const told = page.locator('.p-toast-message');
+
+      await page.getByTestId('review-hide').click();
+      await page.getByTestId('reason-input').fill('Образи');
+      await page.getByTestId('reason-confirm').click();
+      await expect(told).toHaveText([MODERATED[code].hidden]);
+
+      await page.getByTestId('review-unhide').click();
+      await page.getByTestId('reason-confirm').click();
+      await expect(told.filter({ hasText: MODERATED[code].returned })).toHaveCount(1);
+    });
+  }
 
   test('the names stay on the row after «Приховати» and after «Повернути»', async ({
     page,

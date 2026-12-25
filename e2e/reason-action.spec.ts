@@ -315,6 +315,7 @@ const CASES: ReasonActionCase[] = [
     answer: apiOk(details({ status: 'CANCELLED' })),
     open: (page) => openAppointment(page, 'CANCELLED'),
     reason: 'Салон не відповідає',
+    toast: 'Запис скасовано.',
     landed: (page) => expect(page.getByTestId('appointment-row-status')).toHaveText('Скасовано'),
   },
   {
@@ -325,6 +326,7 @@ const CASES: ReasonActionCase[] = [
     answer: apiOk(details({ status: 'COMPLETED' })),
     open: (page) => openAppointment(page, 'COMPLETED'),
     reason: 'Клієнт прийшов із запізненням',
+    toast: 'Візит закрито як завершений.',
     landed: (page) => expect(page.getByTestId('appointment-row-status')).toHaveText('Завершено'),
     refusal: {
       answer: apiError(409, 'EDIT_CONFLICT'),
@@ -341,6 +343,7 @@ const CASES: ReasonActionCase[] = [
     answer: apiOk(review(HIDDEN)),
     open: (page) => page.getByTestId('review-hide').click(),
     reason: 'Образи',
+    toast: 'Відгук приховано.',
     landed: (page) => expect(page.getByTestId('review-state')).toHaveText('Прихований'),
   },
   {
@@ -351,6 +354,7 @@ const CASES: ReasonActionCase[] = [
     answer: apiOk(review()),
     open: (page) => page.getByTestId('review-unhide').click(),
     reason: 'Помилково приховано',
+    toast: 'Відгук повернуто.',
     landed: (page) => expect(page.getByTestId('review-state')).toHaveText('Видимий'),
     refusal: {
       answer: apiError(409, 'REVIEW_MODERATION_RETRY_LATER'),
@@ -463,6 +467,7 @@ test.describe('дія з причиною', () => {
         await page.getByTestId('reason-confirm').click();
 
         await expect(page.getByText(refusal.worded)).toBeVisible();
+        await expect(page.locator('.p-toast-message')).toHaveCount(1);
         await expect(page.getByTestId('reason-dialog')).toBeVisible();
         await expect(page.getByTestId('reason-input')).toHaveValue(action.reason);
         // Ready to be sent again, as typed.

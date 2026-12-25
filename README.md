@@ -205,6 +205,10 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
 - A button may be disabled while its request runs: `KeptFocus` (`src/app/shared/kept-focus.ts`) gives
   it the focus back afterwards. A screen moves the focus itself only when the button goes away or
   another control is to have it, at the latest in the render that enables the button again.
+- The dialog of an action, `ReasonDialog` too, gives the focus back to the button it was opened from, by
+  `returnedFocus` (`src/app/shared/returned-focus.ts`). Where a success takes that button away, mark the
+  element round it that stays with `data-focus-region` and `tabindex="-1"`: it gets the focus instead of
+  the page, and Tab goes on from there, as in the details of a Запис.
 - A screen that loads tells a screen reader how each load has ended: `announceLoads`
   (`src/app/shared/announcer.ts`), or `Announcer.say` for a text of its own, as the total of a list.
   Both speak through one hidden `role="status"` in `App`, which is always there: a region that comes

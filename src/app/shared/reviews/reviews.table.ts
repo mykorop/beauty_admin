@@ -21,7 +21,6 @@ import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
 import { announceLoads } from '../announcer';
 import { clientName } from '../client-name';
-import { doneToasts } from '../done-toast';
 import { feed } from '../feed';
 import { FilterDay } from '../filter-day';
 import { FocusAddedRow } from '../focus-added-row';
@@ -92,7 +91,6 @@ export class ReviewsTable {
   private readonly client = inject(ReviewsClient);
   private readonly i18n = inject(I18nService);
   private readonly messages = inject(MessageService);
-  private readonly tell = doneToasts();
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
@@ -155,15 +153,18 @@ export class ReviewsTable {
             : throwError(() => error),
         ),
       ),
-    accept: ({ review, alreadyDone }) => {
+    accept: ({ review }) => {
       this.answered.update((answered) => new Map(answered).set(review.reviewId, review));
       this.moderated.emit();
+    },
+    toast: ({ review, alreadyDone }) => {
       if (alreadyDone) {
-        this.tell({
+        return {
           key: review.hiddenAt ? 'reviews.hide.already' : 'reviews.unhide.already',
           warn: true,
-        });
+        };
       }
+      return review.hiddenAt ? 'reviews.hide.done' : 'reviews.unhide.done';
     },
     reasonRequired: (review) => !review.hiddenAt,
   });

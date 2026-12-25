@@ -1163,16 +1163,19 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'appointments.action.cancel.message':
     'Запись будет отменена, слот освободится, а Клиент ({{client}}) получит обычное уведомление об отмене.',
   'appointments.action.cancel.confirm': 'Отменить Запись',
+  'appointments.action.cancel.done': 'Запись отменена.',
   'appointments.action.complete': 'Завершено',
   'appointments.action.complete.title': 'Отметить как завершённую',
   'appointments.action.complete.message':
     'Визит Клиента {{client}} будет закрыт как завершённый. Отменить это действие нельзя, а слот останется занятым.',
   'appointments.action.complete.confirm': 'Отметить завершённой',
+  'appointments.action.complete.done': 'Визит закрыт как завершённый.',
   'appointments.action.noShow': 'Не пришёл',
   'appointments.action.noShow.title': 'Отметить «не пришёл»',
   'appointments.action.noShow.message':
     'Визит Клиента {{client}} будет закрыт как «не пришёл». Отменить это действие нельзя, а слот останется занятым.',
   'appointments.action.noShow.confirm': 'Отметить «не пришёл»',
+  'appointments.action.noShow.done': 'Визит закрыт как «не явился».',
   'appointments.action.reschedule': 'Перенести',
   'appointments.action.closed': 'Запись уже закрыта — действовать над ней нельзя.',
   'appointments.reschedule.title': 'Перенести Запись',
@@ -1181,6 +1184,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'appointments.reschedule.noSlots': 'В этот день Мастер не работает или свободных слотов нет.',
   'appointments.reschedule.slotsFailed': 'Не удалось прочитать свободные слоты этого дня.',
   'appointments.reschedule.confirm': 'Перенести',
+  'appointments.reschedule.done': 'Запись перенесена на {{when}}.',
   'reasonDialog.reasonOptional': 'Причина (необязательно)',
   'error.APPOINTMENT_ALREADY_CANCELLED': 'Запись уже отменена. Обновите страницу.',
   'error.APPOINTMENT_NOT_CANCELLABLE': 'Отменить можно только забронированную Запись.',
@@ -1252,6 +1256,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
     'Отзыв Клиента «{{client}}» исчезнет из всех клиентских лент, а рейтинг Салона и Мастера будет пересчитан без него. Клиент не сможет оставить новый отзыв на ту же Запись. Владелец и Администраторы, которым открыт профиль Салона, получат уведомление с причиной — ровно так, как вы её напишете. Отдельно Мастера и Клиента не уведомляют.',
   'reviews.hide.message.independentMaster':
     'Отзыв Клиента «{{client}}» исчезнет из всех клиентских лент, а рейтинг Мастера будет пересчитан без него. Клиент не сможет оставить новый отзыв на ту же Запись. Мастер получит уведомление с причиной — ровно так, как вы её напишете. Клиента не уведомляют.',
+  'reviews.hide.done': 'Отзыв скрыт.',
   'reviews.hide.confirm': 'Скрыть',
   'reviews.hide.already': 'Отзыв уже скрыт.',
   'reviews.unhide.title': 'Вернуть отзыв',
@@ -1259,6 +1264,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
     'Отзыв Клиента «{{client}}» вернётся в клиентские ленты, а рейтинг Салона и Мастера будет пересчитан вместе с ним.',
   'reviews.unhide.message.independentMaster':
     'Отзыв Клиента «{{client}}» вернётся в клиентские ленты, а рейтинг Мастера будет пересчитан вместе с ним.',
+  'reviews.unhide.done': 'Отзыв возвращён.',
   'reviews.unhide.confirm': 'Вернуть',
   'reviews.unhide.already': 'Отзыв уже возвращён.',
   'reviews.auditField': 'Отзыв',

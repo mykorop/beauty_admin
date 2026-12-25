@@ -1,4 +1,3 @@
-import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -32,6 +31,7 @@ import { REASON_MAX_LENGTH } from '../field-limits';
 import { reasonControl } from '../field-rules';
 import { KEPT_KEYBOARD } from '../kept-keyboard';
 import { markedIn } from '../marked-field';
+import { returnedFocus } from '../returned-focus';
 import { formatVenueDateTime, venueDate, venueToday } from '../venue-date';
 
 /**
@@ -188,11 +188,9 @@ export class AppointmentRescheduleDialog {
   /** The chosen instant and the reason behind it — the body of the перенесення, already trimmed. */
   readonly confirmed = output<{ startDateTime: string; reason?: string }>();
 
-  private readonly document = inject(DOCUMENT);
   private readonly dayInput = viewChild<ElementRef<HTMLInputElement>>('dayInput');
   private readonly reasonInput = viewChild<ElementRef<HTMLTextAreaElement>>('reasonInput');
-  private returnFocus: HTMLElement | null = null;
-  private returnRegion: HTMLElement | null = null;
+  private readonly returned = returnedFocus();
   private readonly client = inject(AppointmentsClient);
   private readonly destroyRef = inject(DestroyRef);
   private readonly i18n = inject(I18nService);
@@ -224,9 +222,7 @@ export class AppointmentRescheduleDialog {
     // and forgets whatever the last opening had picked or typed.
     effect(() => {
       if (this.visible()) {
-        const active = this.document.activeElement;
-        this.returnFocus = active instanceof HTMLElement ? active : null;
-        this.returnRegion = this.returnFocus?.closest('main') ?? null;
+        this.returned.remember();
         this.reason.reset();
         this.picked.set(null);
         this.pickDay(this.startDay());
@@ -267,10 +263,7 @@ export class AppointmentRescheduleDialog {
   }
 
   protected restoreFocus(): void {
-    const target = this.returnFocus?.isConnected ? this.returnFocus : this.returnRegion;
-    if (target?.isConnected) target.focus();
-    this.returnFocus = null;
-    this.returnRegion = null;
+    this.returned.giveBack();
   }
 
   /** The Запис's own day on the venue's clock — where the dialog opens. */
