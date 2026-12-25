@@ -26,6 +26,13 @@ export const canRemoveFromRoster = (master: Pick<SalonMaster, 'isOwner' | 'statu
   !master.isOwner && master.status !== 'INACTIVE';
 
 /**
+ * Whether he has left the Салон, his collaboration ended. An `INACTIVE` Власник-майстер has not: he
+ * is only off booking.
+ */
+export const hasLeftSalon = (master: Pick<SalonMaster, 'isOwner' | 'status'>): boolean =>
+  !master.isOwner && master.status === 'INACTIVE';
+
+/**
  * How a Майстер салону's card reads and describes him — always inside his Салон: opened from the
  * Ростер and leading back to it. The Салон is read with him, and both land or the card fails: its
  * clock dates the card, and a Видалений Салон makes the card read-only.
@@ -99,12 +106,10 @@ export class SalonMasterCardAdapter implements CardAdapter<SalonMasterIds, Salon
 
   /**
    * A Майстер who has left has a card elsewhere: his own, which sends the reader on to his present
-   * Салон if he has joined one. An `INACTIVE` Власник-майстер is only off booking: he has not left.
+   * Салон if he has joined one.
    */
-  private presentCard({ isOwner, status, masterId }: SalonMaster): string[] | null {
-    return !isOwner && status === 'INACTIVE'
-      ? profileCardLink('independentMaster', masterId)
-      : null;
+  private presentCard(master: SalonMaster): string[] | null {
+    return hasLeftSalon(master) ? profileCardLink('independentMaster', master.masterId) : null;
   }
 
   /** The card's own banner offers the removal, so a Майстер who cannot be removed gets another. */

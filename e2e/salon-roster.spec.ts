@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { apiError, apiOk, type MockRoutes } from './fixtures/api-mock';
+import { apiError, apiOk, holdResponse, type MockRoutes } from './fixtures/api-mock';
 import { ADMIN, expect, LANGUAGES, signIn, test } from './fixtures/app.fixture';
 import { mockPictures } from './fixtures/pictures';
 import { choose } from './fixtures/select';
@@ -115,6 +115,25 @@ const FORMER_MASTER = {
   uk: { line: 'Колишній майстер салону Beauty Lab · Картка Майстра', link: 'Картка Майстра' },
   ru: { line: 'Бывший мастер салона Beauty Lab · Карточка Мастера', link: 'Карточка Мастера' },
   ro: { line: 'Fost maestru al salonului Beauty Lab · Fișa Maestrului', link: 'Fișa Maestrului' },
+} as const;
+
+/** The form of a Майстер who has left, for his Спеціалізація alone: why there is no Комісія in it. */
+const FORM_OF_A_FORMER_MASTER = {
+  uk: {
+    labels: ['Спеціалізація', 'Причина зміни (необов’язково)'],
+    commission: 'Співпрацю завершено — Комісію змінити не можна.',
+    chosen: 'Косметолог',
+  },
+  ru: {
+    labels: ['Специализация', 'Причина изменения (необязательно)'],
+    commission: 'Сотрудничество завершено — изменить Комиссию нельзя.',
+    chosen: 'Косметолог',
+  },
+  ro: {
+    labels: ['Specializare', 'Motivul modificării (opțional)'],
+    commission: 'Colaborarea s-a încheiat — Comisionul nu mai poate fi modificat.',
+    chosen: 'Cosmetolog',
+  },
 } as const;
 
 /** Everything the tabs of a Майстер's card in this Салон read, for one state of his link. */
@@ -416,6 +435,14 @@ test.describe('salon roster', () => {
 });
 
 test.describe('salon master editing', () => {
+  const LEFT_AT = '2026-09-22T09:00:00.000Z';
+  const LEFT = master({ status: 'INACTIVE', updatedAt: LEFT_AT });
+  /** Takes a new Спеціалізація from a form that knows that he has left, and refuses an older one. */
+  const savedSinceHeLeft: MockRoutes[string] = (_url, body) =>
+    (body as { updatedAt: string | null }).updatedAt === LEFT_AT
+      ? apiOk({ ...LEFT, specialization: 'cosmetologist' })
+      : apiError(409, 'EDIT_CONFLICT');
+
   test('sends a PATCH with only the changed fields and the `updatedAt` it saw — `null` included', async ({
     page,
     mockBackend,
@@ -533,6 +560,136 @@ test.describe('salon master editing', () => {
     await expect(page.getByTestId('edit-commissionPercent')).toHaveValue('45');
   });
 
+  for (const { code, name } of LANGUAGES) {
+    test(`offers no Комісія of a Майстер who has left and says why, and saves his Спеціалізація, in ${name}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const { labels, commission, chosen } = FORM_OF_A_FORMER_MASTER[code];
+      const mock = await mockBackend(ADMIN, {
+        ...cardOf(LEFT),
+        [`PATCH ${MASTER_PATH}`]: savedSinceHeLeft,
+      });
+      await page.addInitScript(
+        (language) => localStorage.setItem('bookme.admin.language', language),
+        code,
+      );
+      await signIn(page, ADMIN, '/salons/s1/masters/m2/profile');
+
+      await page.getByTestId('master-edit').click();
+      await expect(page.getByTestId('master-form').locator('label')).toHaveText(labels);
+      await expect(page.getByTestId('edit-commissionPercent')).toHaveCount(0);
+      await expect(page.getByTestId('commission-fixed')).toHaveText(commission);
+
+      await choose(page.getByTestId('edit-specialization'), chosen);
+      await page.getByTestId('edit-save').click();
+
+      await expect(page.getByTestId('field-specialization')).toHaveText(chosen);
+      // The card goes on showing the figure his past Записи are counted by.
+      await expect(page.getByTestId('field-commission')).toHaveText(/^40\s?%$/);
+      await expect
+        .poll(() => mock.bodies[`PATCH ${MASTER_PATH}`])
+        .toEqual([{ updatedAt: LEFT_AT, specialization: 'cosmetologist' }]);
+    });
+  }
+
+  test('a form opened before he left: the conflict first, and no Комісія once it is reloaded', async ({
+    page,
+    mockBackend,
+  }) => {
+    let reads = 0;
+    const mock = await mockBackend(ADMIN, {
+      ...cardOf(master()),
+      [`GET ${MASTER_PATH}`]: () => apiOk(reads++ === 0 ? master() : LEFT),
+      [`PATCH ${MASTER_PATH}`]: savedSinceHeLeft,
+    });
+    await signIn(page, ADMIN, '/salons/s1/masters/m2/profile');
+
+    await page.getByTestId('master-edit').click();
+    await page.getByTestId('edit-commissionPercent').fill('50');
+    await expect(page.getByTestId('commission-fixed')).toHaveCount(0);
+    await page.getByTestId('edit-save').click();
+    await expect(page.getByTestId('edit-conflict')).toBeVisible();
+    await page.getByTestId('edit-reload').click();
+
+    await expect(page.getByTestId('edit-conflict')).toHaveCount(0);
+    await expect(page.getByTestId('commission-fixed')).toBeVisible();
+    await expect(page.getByTestId('edit-commissionPercent')).toHaveCount(0);
+
+    await choose(page.getByTestId('edit-specialization'), 'Косметолог');
+    await page.getByTestId('edit-save').click();
+    await expect(page.getByTestId('master-form')).toHaveCount(0);
+    await expect
+      .poll(() => mock.bodies[`PATCH ${MASTER_PATH}`])
+      .toEqual([
+        { updatedAt: null, commissionPercent: 50 },
+        { updatedAt: LEFT_AT, specialization: 'cosmetologist' },
+      ]);
+  });
+
+  test('a wrong Комісія typed as the card learns that he has left does not hold the save back', async ({
+    page,
+    mockBackend,
+  }) => {
+    const late = holdResponse(apiOk(LEFT));
+    let reads = 0;
+    const mock = await mockBackend(ADMIN, {
+      ...cardOf(master()),
+      [`GET ${MASTER_PATH}`]: () => (reads++ === 0 ? apiOk(master()) : late.respond()),
+      [`PATCH ${MASTER_PATH}`]: savedSinceHeLeft,
+    });
+    await signIn(page, ADMIN, '/salons/s1/masters/m2/profile');
+
+    // The refused save makes the card read him again; the next form is open before the answer.
+    await page.getByTestId('master-edit').click();
+    await page.getByTestId('edit-commissionPercent').fill('50');
+    await page.getByTestId('edit-save').click();
+    await expect(page.getByTestId('edit-conflict')).toBeVisible();
+    await late.requested;
+    await page.getByTestId('edit-cancel').click();
+    await page.getByTestId('master-edit').click();
+    await choose(page.getByTestId('edit-specialization'), 'Косметолог');
+    await page.getByTestId('edit-commissionPercent').fill('150');
+    await expect(page.getByTestId('edit-save')).toBeDisabled();
+    await late.release();
+
+    await expect(page.getByTestId('commission-fixed')).toBeVisible();
+    await expect(page.getByTestId('edit-commissionPercent')).toHaveCount(0);
+    await page.getByTestId('edit-save').click();
+
+    await expect(page.getByTestId('field-specialization')).toHaveText('Косметолог');
+    await expect
+      .poll(() => mock.bodies[`PATCH ${MASTER_PATH}`])
+      .toEqual([
+        { updatedAt: null, commissionPercent: 50 },
+        { updatedAt: LEFT_AT, specialization: 'cosmetologist' },
+      ]);
+  });
+
+  for (const status of ['ACTIVE', 'INACTIVE']) {
+    test(`keeps the Комісія in the form of the Власник-майстер whose link is ${status}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const owner = master({ ...OWNER, status, updatedAt: LEFT_AT });
+      const mock = await mockBackend(ADMIN, {
+        ...cardOf(owner),
+        'PATCH /admin/salons/s1/masters/s1': apiOk({ ...owner, commissionPercent: 10 }),
+      });
+      await signIn(page, ADMIN, '/salons/s1/masters/s1/profile');
+
+      await page.getByTestId('master-edit').click();
+      await page.getByTestId('edit-commissionPercent').fill('10');
+      await expect(page.getByTestId('commission-fixed')).toHaveCount(0);
+      await page.getByTestId('edit-save').click();
+
+      await expect(page.getByTestId('field-commission')).toHaveText('10%');
+      await expect
+        .poll(() => mock.bodies['PATCH /admin/salons/s1/masters/s1'])
+        .toEqual([{ updatedAt: LEFT_AT, commissionPercent: 10 }]);
+    });
+  }
+
   test('has no status control, and no editing at all in a Видалений salon', async ({
     page,
     mockBackend,
@@ -607,7 +764,7 @@ test.describe('removal from the Ростер', () => {
       ...removable(),
       [`PATCH ${MASTER_PATH}`]: (_url, body) =>
         (body as { updatedAt: string | null }).updatedAt === REMOVED_AT
-          ? apiOk(master({ status: 'INACTIVE', commissionPercent: 50 }))
+          ? apiOk(master({ status: 'INACTIVE', specialization: 'cosmetologist' }))
           : apiError(409, 'EDIT_CONFLICT'),
     });
     await signIn(page, ADMIN, '/salons/s1/masters/m2/profile');
@@ -620,13 +777,13 @@ test.describe('removal from the Ростер', () => {
     await expect(page.getByTestId('card-status')).toHaveText('Співпрацю завершено');
     await expect(updatedAt).not.toHaveText(before);
     await page.getByTestId('master-edit').click();
-    await page.getByTestId('edit-commissionPercent').fill('50');
+    await choose(page.getByTestId('edit-specialization'), 'Косметолог');
     await page.getByTestId('edit-save').click();
 
     await expect(page.getByTestId('master-form')).toHaveCount(0);
     await expect
       .poll(() => mock.bodies[`PATCH ${MASTER_PATH}`])
-      .toEqual([{ updatedAt: REMOVED_AT, commissionPercent: 50 }]);
+      .toEqual([{ updatedAt: REMOVED_AT, specialization: 'cosmetologist' }]);
   });
 
   test('cancelling sends nothing and forgets what was typed', async ({ page, mockBackend }) => {

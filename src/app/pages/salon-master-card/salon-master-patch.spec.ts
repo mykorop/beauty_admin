@@ -41,6 +41,20 @@ describe('buildSalonMasterPatch', () => {
     expect(buildSalonMasterPatch(MASTER, value)).toEqual({});
   });
 
+  it('never carries the Комісія of a Майстер who has left, whatever was typed before he did', () => {
+    const left: SalonMaster = { ...MASTER, status: 'INACTIVE' };
+    const value = { specialization: 'cosmetologist', commissionPercent: 50 };
+
+    expect(buildSalonMasterPatch(left, value)).toEqual({ specialization: 'cosmetologist' });
+  });
+
+  it('carries the Комісія of the Власник-майстер who is off booking', () => {
+    const owner: SalonMaster = { ...MASTER, isOwner: true, status: 'INACTIVE' };
+    const value = { ...toSalonMasterFormValue(owner), commissionPercent: 50 };
+
+    expect(buildSalonMasterPatch(owner, value)).toEqual({ commissionPercent: 50 });
+  });
+
   it('never carries the horizon, whatever the form value holds: it is the Салон’s', () => {
     const value = { ...toSalonMasterFormValue(MASTER), bookingForwardDays: 60 } as never;
 

@@ -3,7 +3,7 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { SalonMaster } from '../../core/api/salon-masters.client';
 import type { Salon } from '../../core/api/salons.client';
-import { canRemoveFromRoster, SalonMasterCardAdapter } from './salon-master-card';
+import { canRemoveFromRoster, hasLeftSalon, SalonMasterCardAdapter } from './salon-master-card';
 
 describe('canRemoveFromRoster', () => {
   it('is true of a Майстер whose collaboration has not ended', () => {
@@ -18,6 +18,18 @@ describe('canRemoveFromRoster', () => {
   it('is false of the Власник-майстер, whatever his link says', () => {
     expect(canRemoveFromRoster({ isOwner: true, status: 'ACTIVE' })).toBeFalse();
     expect(canRemoveFromRoster({ isOwner: true, status: 'INACTIVE' })).toBeFalse();
+  });
+});
+
+describe('hasLeftSalon', () => {
+  it('is true of a Майстер whose collaboration has ended, and only then', () => {
+    expect(hasLeftSalon({ isOwner: false, status: 'INACTIVE' })).toBeTrue();
+    expect(hasLeftSalon({ isOwner: false, status: 'ACTIVE' })).toBeFalse();
+    expect(hasLeftSalon({ isOwner: false, status: 'PENDING' })).toBeFalse();
+  });
+
+  it('is false of the Власник-майстер: off booking he is still his Салон’s', () => {
+    expect(hasLeftSalon({ isOwner: true, status: 'INACTIVE' })).toBeFalse();
   });
 });
 

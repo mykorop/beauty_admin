@@ -1099,6 +1099,7 @@ export const UK_TRANSLATIONS = {
   'error.CLIENT_DELETED': 'Клієнта видалено — змінювати його не можна.',
   'error.ACTIVITY_PERIOD_TOO_LONG':
     'Без акаунта чи Місця журнал показує щонайбільше 31 день. Звузьте період або задайте акаунт чи Місце.',
+  'error.COLLABORATION_ENDED': 'Співпрацю завершено — Комісію змінити не можна.',
   'error.OWNER_MASTER_PROTECTED': 'Власника-майстра не можна вилучити зі Списку майстрів його Салону.',
   'error.MASTER_HAS_ACTIVE_APPOINTMENTS': 'У Майстра є активні Записи в цьому Салоні — спершу їх треба скасувати.',
   'error.ROSTER_HOURS_OUTSIDE_SALON_HOURS': 'Робочий графік Майстра салону виходить за нові Години роботи.',

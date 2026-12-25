@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  output,
+} from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ButtonDirective } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
@@ -16,13 +23,16 @@ import { NumberField } from '../../shared/number-field';
 import { loadedCard } from '../../shared/profile-card/loaded-card';
 import { specializationOptions } from '../../shared/specialization';
 import { buildSalonMasterPatch, toSalonMasterFormValue } from './salon-master-patch';
-import { SALON_MASTER_CARD } from './salon-master-card';
+import { hasLeftSalon, SALON_MASTER_CARD } from './salon-master-card';
 
 /**
  * Editing the link of a Майстер салону: спеціалізація and Комісія — and nothing else; there is no
  * status control here, and the horizon is the Салон's, changed on the Салон's card. Sends only what
  * changed, under the `updatedAt` the card shows (`null` for a link nobody edited yet); if the
  * Власник салону got there first, offers to reload instead of overwriting.
+ *
+ * Once a Майстер has left, nobody changes his Комісія: his past Записи are counted by it. The form
+ * then says so in place of the field.
  */
 @Component({
   selector: 'app-salon-master-form',
@@ -73,27 +83,33 @@ import { SALON_MASTER_CARD } from './salon-master-card';
         />
       }
 
-      <label class="pt-2 text-muted" for="edit-commissionPercent">{{
-        'master.field.commissionPercent' | t
-      }}</label>
-      <input
-        pInputText
-        id="edit-commissionPercent"
-        data-testid="edit-commissionPercent"
-        appNumberField="decimal"
-        formControlName="commissionPercent"
-        aria-describedby="edit-commissionPercent-error"
-        [readonly]="edit.busy()"
-        [invalid]="invalid('commissionPercent')"
-        [attr.aria-invalid]="invalid('commissionPercent')"
-      />
-      @if (invalid('commissionPercent')) {
-        <app-field-error
-          class="field-hint"
-          id="edit-commissionPercent-error"
-          key="field.error.percent"
-          [refusal]="edit.refusal('commissionPercent')"
+      @if (commissionFixed()) {
+        <p class="field-wide text-sm text-muted" data-testid="commission-fixed">
+          {{ 'error.COLLABORATION_ENDED' | t }}
+        </p>
+      } @else {
+        <label class="pt-2 text-muted" for="edit-commissionPercent">{{
+          'master.field.commissionPercent' | t
+        }}</label>
+        <input
+          pInputText
+          id="edit-commissionPercent"
+          data-testid="edit-commissionPercent"
+          appNumberField="decimal"
+          formControlName="commissionPercent"
+          aria-describedby="edit-commissionPercent-error"
+          [readonly]="edit.busy()"
+          [invalid]="invalid('commissionPercent')"
+          [attr.aria-invalid]="invalid('commissionPercent')"
         />
+        @if (invalid('commissionPercent')) {
+          <app-field-error
+            class="field-hint"
+            id="edit-commissionPercent-error"
+            key="field.error.percent"
+            [refusal]="edit.refusal('commissionPercent')"
+          />
+        }
       }
 
       <label class="pt-2 text-muted" for="edit-reason">{{ 'salon.edit.reason' | t }}</label>
@@ -179,6 +195,9 @@ export class SalonMasterForm {
     commissionPercent: new FormControl<number | null>(null, numberWithin(COMMISSION_PERCENT)),
   });
 
+  /** By the card as it stands: a read behind the open form may bring the end of the collaboration. */
+  protected readonly commissionFixed = computed(() => hasLeftSalon(this.profile()));
+
   /** The platform's list, and a stored value outside it as stored (`specializationOptions`). */
   protected readonly specializationOptions = computed(() =>
     specializationOptions(this.i18n, this.profile().specialization),
@@ -197,6 +216,15 @@ export class SalonMasterForm {
 
   constructor() {
     this.resetTo(this.profile());
+    // Out of the form, a wrong figure in it must not hold «Зберегти» back.
+    effect(() => {
+      const { commissionPercent } = this.form.controls;
+      if (this.commissionFixed()) {
+        commissionPercent.disable();
+      } else {
+        commissionPercent.enable();
+      }
+    });
   }
 
   protected invalid(control: keyof typeof this.form.controls): boolean {

@@ -1141,6 +1141,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'error.CLIENT_DELETED': 'Clientul a fost șters — nu poate fi modificat.',
   'error.ACTIVITY_PERIOD_TOO_LONG':
     'Fără un cont sau un Loc, jurnalul arată cel mult 31 de zile. Restrângeți perioada sau alegeți un cont ori un Loc.',
+  'error.COLLABORATION_ENDED': 'Colaborarea s-a încheiat — Comisionul nu mai poate fi modificat.',
   'error.OWNER_MASTER_PROTECTED': 'Proprietarul-maestru nu poate fi exclus din Lista maeștrilor propriului Salon.',
   'error.MASTER_HAS_ACTIVE_APPOINTMENTS': 'Maestrul are Programări active în acest Salon — mai întâi trebuie anulate.',
   'error.ROSTER_HOURS_OUTSIDE_SALON_HOURS': 'Programul unui Maestru al salonului iese din noul Program de lucru.',

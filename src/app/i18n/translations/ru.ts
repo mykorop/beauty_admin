@@ -1102,6 +1102,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'error.CLIENT_DELETED': 'Клиент удалён — изменять его нельзя.',
   'error.ACTIVITY_PERIOD_TOO_LONG':
     'Без аккаунта или Места журнал показывает не больше 31 дня. Сузьте период или задайте аккаунт или Место.',
+  'error.COLLABORATION_ENDED': 'Сотрудничество завершено — изменить Комиссию нельзя.',
   'error.OWNER_MASTER_PROTECTED': 'Владельца-мастера нельзя исключить из Списка мастеров его Салона.',
   'error.MASTER_HAS_ACTIVE_APPOINTMENTS': 'У Мастера есть активные Записи в этом Салоне — сначала их нужно отменить.',
   'error.ROSTER_HOURS_OUTSIDE_SALON_HOURS': 'Рабочий график Мастера салона выходит за новые Часы работы.',
