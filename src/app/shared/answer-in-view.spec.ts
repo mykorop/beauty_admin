@@ -30,7 +30,15 @@ class TakesFocus {
   imports: [AnswerInView, TakesFocus],
   template: `
     <button id="elsewhere"></button>
-    <div id="window" tabindex="-1" style="position: relative; height: 200px; overflow: auto">
+    <!--
+      No scroll anchoring: the font of the panel may arrive during a test, the empty line of the field
+      is then a pixel lower or higher, and the browser moves the window after it.
+    -->
+    <div
+      id="window"
+      tabindex="-1"
+      style="position: relative; height: 200px; overflow: auto; overflow-anchor: none"
+    >
       <form>
         <input style="display: block; box-sizing: border-box; height: 300px" />
         @if (answered()) {

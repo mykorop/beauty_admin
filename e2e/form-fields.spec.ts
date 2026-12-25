@@ -120,7 +120,10 @@ type FormCase = {
   routes: MockRoutes;
   /** The route of the save. */
   save: string;
-  /** Opens the form and changes it, so that it can be saved. */
+  /**
+   * Opens the form and changes it, so that it can be saved. A change that gives the form more fields
+   * waits for them: they are drawn a moment after it, and would look like a change made later.
+   */
   change: (page: Page) => Promise<void>;
   form: string;
   reason: string;
@@ -244,6 +247,7 @@ const FORMS: FormCase[] = [
     change: async (page) => {
       await page.getByTestId('rotation-edit').click();
       await page.getByTestId('rotation-length').fill('5');
+      await expect(page.getByTestId('rotation-day')).toHaveCount(5);
     },
     form: 'rotation-form',
     reason: 'rotation-reason',
@@ -258,6 +262,7 @@ const FORMS: FormCase[] = [
       const today = await page.getByTestId('calendar-day').first().getAttribute('data-date');
       await page.getByTestId('time-off-add').click();
       await page.getByTestId('time-off-type-CUSTOM_HOURS').check();
+      await expect(page.getByTestId('time-off-end')).toBeVisible();
       await fillDay(page.getByTestId('time-off-from'), today!);
       await fillDay(page.getByTestId('time-off-to'), today!);
     },
@@ -335,6 +340,8 @@ test.describe('поля форм', () => {
       await reason.fill('Owner asked');
       const sent = await heldBy(fields);
 
+      // An Enter does nothing while the button is still drawn disabled.
+      await expect(page.getByTestId(form.saveButton)).toBeEnabled();
       await reason.press('Enter');
       await refusal.requested;
 
