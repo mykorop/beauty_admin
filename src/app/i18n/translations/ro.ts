@@ -331,6 +331,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'hours.refusal.startAfterEnd': '{{day}}: deschiderea trebuie să fie înainte de închidere.',
   'hours.refusal.masterOutside':
     'Programul Maestrului {{master}} iese din noul Program de lucru ({{day}}). Modificați mai întâi programul lui.',
+  'hours.refusal.openSchedule': 'Deschide programul Maestrului',
   'hours.edit.bounds': 'Programul de lucru al Salonului: {{bounds}}',
   'hours.edit.outsideBounds': 'în afara Programului de lucru al Salonului',
   'hours.refusal.outsideBounds': '{{day}}: {{slot}} iese din Programul de lucru al Salonului ({{bounds}}).',

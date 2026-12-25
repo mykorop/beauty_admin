@@ -509,7 +509,7 @@ export class TimeOffSection {
     }
     switch (error.code) {
       case MASTER_HOURS_OUTSIDE_SALON_HOURS_CODE:
-        return wordHoursRefusals(this.i18n, error);
+        return wordHoursRefusals(this.i18n, error).map(({ text }) => text);
       case BOOKING_DATE_TOO_FAR_CODE:
         return [this.wordTooFar(error)];
       default:

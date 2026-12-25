@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { ButtonDirective } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
@@ -85,6 +86,7 @@ type DayGroup = ReturnType<typeof dayGroup>;
     HeldChoice,
     InputText,
     Message,
+    RouterLink,
     TranslatePipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -98,6 +100,11 @@ export class WeekHoursEditor implements OnInit {
   readonly stored = input.required<DayHours[]>();
   /** The week this one has to stay inside — the Години роботи of the Майстер's Салон. `null`: none. */
   readonly bounds = input<DayHours[] | null>(null);
+  /**
+   * The address of a Майстер's Робочий графік, for the Години роботи his own week may stand in the
+   * way of: the refusal links to it, in a new tab, so that the week typed here stays.
+   */
+  readonly masterScheduleLink = input<((masterId: string) => string[]) | null>(null);
   /** Writes the week and answers with it as stored. */
   readonly save = input.required<(request: WeekHoursSaveRequest) => Observable<DayHours[]>>();
   /** Reads the stored week anew. Brings nothing when that is refused, which is already a toast. */
@@ -162,9 +169,14 @@ export class WeekHoursEditor implements OnInit {
   /** The rules a refused week broke — not the Записи in its way, which the conflict names. */
   protected readonly refusals = computed(() => {
     const error = this.refused();
-    return error instanceof ApiError && !this.conflict() && !this.stale()
-      ? wordHoursRefusals(this.i18n, error)
-      : [];
+    if (!(error instanceof ApiError) || this.conflict() || this.stale()) {
+      return [];
+    }
+    const linkOf = this.masterScheduleLink();
+    return wordHoursRefusals(this.i18n, error).map(({ text, master }) => ({
+      text,
+      schedule: master && linkOf ? { link: linkOf(master.id), masterName: master.name } : null,
+    }));
   });
 
   constructor() {

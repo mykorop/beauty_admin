@@ -107,7 +107,10 @@ export const formatSlots = (slots: readonly TimeSlot[]): string =>
 export type HoursRefusal = {
   key: TranslationKey;
   dayOfWeek?: number;
+  /** The Майстер whose own week stands in the way, and his hours of that day when they are known. */
+  masterId?: string;
   masterName?: string;
+  masterHours?: string;
   /** The window that did not fit, and the windows it had to fit in. */
   slot?: string;
   bounds?: string;
@@ -118,6 +121,14 @@ const RULE_KEYS: Record<string, TranslationKey> = {
   'the week must have at least one open day': 'hours.refusal.noOpenDay',
   'slot must cover at least one hour': 'hours.refusal.shortWindow',
   'slot start must be earlier than end': 'hours.refusal.startAfterEnd',
+};
+
+/** A Майстер the new Години роботи leave outside. An older `admin-api` does not tell his `slots`. */
+type MasterOutside = {
+  masterId: string;
+  masterName: string;
+  dayOfWeek: number;
+  slots?: TimeSlot[];
 };
 
 type OutsideBoundsDetails = {
@@ -136,10 +147,12 @@ export function hoursRefusals(error: unknown): HoursRefusal[] {
     return [];
   }
   if (error.code === ROSTER_HOURS_OUTSIDE_SALON_HOURS_CODE) {
-    const masters = (error.details as { masters?: { masterName: string; dayOfWeek: number }[] } | undefined)?.masters;
-    return (masters ?? []).map(({ masterName, dayOfWeek }) => ({
+    const masters = (error.details as { masters?: MasterOutside[] } | undefined)?.masters;
+    return (masters ?? []).map(({ masterId, masterName, dayOfWeek, slots }) => ({
       key: 'hours.refusal.masterOutside',
+      masterId,
       masterName,
+      ...(slots?.length ? { masterHours: formatSlots(slots) } : {}),
       dayOfWeek,
     }));
   }

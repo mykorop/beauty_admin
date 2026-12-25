@@ -7,6 +7,7 @@ import { TranslatePipe } from '../../i18n/translate.pipe';
 import { ButtonDirective } from 'primeng/button';
 import { announceLoads } from '../../shared/announcer';
 import { loadedCard } from '../../shared/profile-card/loaded-card';
+import { masterCardLink } from '../../shared/profile-card-link';
 import { LoadFailed, retriedOn } from '../../shared/load-failed';
 import { WEEK_ORDER, weekdayName } from '../../shared/weekday';
 import { SALON_CARD } from './salon-card';
@@ -23,6 +24,7 @@ import { WeekHoursEditor, type WeekHoursSaveRequest } from '../../shared/working
         [stored]="stored"
         [save]="save"
         [reload]="reload"
+        [masterScheduleLink]="masterScheduleLink"
         (saved)="days.set($event)"
         (closed)="editing.set(false)"
       />
@@ -82,6 +84,11 @@ export class SalonHoursTab {
 
   protected readonly save = (request: WeekHoursSaveRequest) =>
     this.client.updateHours(this.card.profile().salonId, request).pipe(map((hours) => hours.days));
+
+  protected readonly masterScheduleLink = (masterId: string) => [
+    ...masterCardLink(masterId, this.card.profile().salonId),
+    'schedule',
+  ];
 
   /** The week as it is stored now, for the table as well. A refused read is already a toast. */
   protected readonly reload = () =>

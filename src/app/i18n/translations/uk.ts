@@ -326,6 +326,7 @@ export const UK_TRANSLATIONS = {
   'hours.refusal.startAfterEnd': '{{day}}: відкриття має бути раніше за закриття.',
   'hours.refusal.masterOutside':
     'Робочий графік Майстра {{master}} виходить за нові Години роботи ({{day}}). Спершу змініть його графік.',
+  'hours.refusal.openSchedule': 'Відкрити Робочий графік',
   'hours.edit.bounds': 'Години роботи Салону: {{bounds}}',
   'hours.edit.outsideBounds': 'поза Годинами роботи Салону',
   'hours.refusal.outsideBounds': '{{day}}: {{slot}} виходить за Години роботи Салону ({{bounds}}).',

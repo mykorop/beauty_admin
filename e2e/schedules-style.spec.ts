@@ -99,6 +99,22 @@ const routes: MockRoutes = {
       salonSlots: [{ start: '09:00', end: '18:00' }],
     },
   ),
+  'PUT /admin/salons/s1/hours': apiError(
+    409,
+    'ROSTER_HOURS_OUTSIDE_SALON_HOURS',
+    'Roster masters work outside the new salon hours',
+    {
+      masters: ['m2', 's1'].map((masterId) => ({
+        masterId,
+        masterName: NAME,
+        dayOfWeek: 1,
+        slots: [
+          { start: '09:00', end: '13:00' },
+          { start: '14:00', end: '18:00' },
+        ],
+      })),
+    },
+  ),
 };
 
 const appointment = {
@@ -298,6 +314,11 @@ for (const sample of samples) {
       await fits(page);
       await page.getByTestId('hours-edit').click();
       await fits(page);
+      await first.getByTestId('hours-start').fill('10:00');
+      await page.getByTestId('hours-save').click();
+      await expect(page.getByTestId('hours-refusal-schedule')).toHaveCount(2);
+      await fits(page);
+      if (sample.width === 390) await capture(page, info, 'roster-refusal');
       await page.goto('/independent-masters/m1/schedule');
       await expect(page.getByTestId('calendar-today')).toBeVisible();
       await fits(page);

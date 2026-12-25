@@ -330,6 +330,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'hours.refusal.startAfterEnd': '{{day}}: открытие должно быть раньше закрытия.',
   'hours.refusal.masterOutside':
     'Рабочий график Мастера {{master}} выходит за новые Часы работы ({{day}}). Сначала измените его график.',
+  'hours.refusal.openSchedule': 'Открыть Рабочий график',
   'hours.edit.bounds': 'Часы работы Салона: {{bounds}}',
   'hours.edit.outsideBounds': 'вне Часов работы Салона',
   'hours.refusal.outsideBounds': '{{day}}: {{slot}} выходит за Часы работы Салона ({{bounds}}).',

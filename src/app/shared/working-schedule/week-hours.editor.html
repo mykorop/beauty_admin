@@ -138,9 +138,23 @@
 
   @if (refusals().length > 0) {
     <p-message class="mt-4 block" severity="error" icon="pi pi-times-circle">
-      <ul>
+      <ul class="space-y-2">
         @for (refusal of refusals(); track $index) {
-          <li data-testid="hours-refusal">{{ refusal }}</li>
+          <li data-testid="hours-refusal">
+            {{ refusal.text }}
+            @if (refusal.schedule; as schedule) {
+              <a
+                class="underline underline-offset-4"
+                data-testid="hours-refusal-schedule"
+                target="_blank"
+                rel="noopener"
+                [routerLink]="schedule.link"
+                [attr.aria-label]="('hours.refusal.openSchedule' | t) + ': ' + schedule.masterName"
+                >{{ 'hours.refusal.openSchedule' | t
+                }}<i class="pi pi-external-link ml-1 text-xs" aria-hidden="true"></i
+              ></a>
+            }
+          </li>
         }
       </ul>
     </p-message>
