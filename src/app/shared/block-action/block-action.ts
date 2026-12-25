@@ -3,7 +3,7 @@ import { ButtonDirective } from 'primeng/button';
 import type { BlockDirection } from '../../core/api/profile.client';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
-import type { UpcomingCount } from '../appointments/upcoming-count';
+import { type UpcomingCount, upcomingInDialog } from '../appointments/upcoming-count';
 import { UpcomingUnknown } from '../appointments/upcoming-unknown';
 import type { BlockMessages } from '../profile-card/profile-card.model';
 import type { ReasonAction } from '../reason-dialog/reason-action';
@@ -70,10 +70,10 @@ const COPY: Record<BlockDirection, BlockCopy> = {
       <!-- In place before the number comes: a region that comes with its text is often not read. Not
       the Announcer's, which is outside this aria-modal dialog, where some browsers hide it. -->
       <div role="status">
-        @if (asked() === 'block' && upcoming(); as upcoming) {
-          @let count = upcoming.known();
+        @if (asked() === 'block' && stated(); as stated) {
+          @let count = stated.known();
           @if (count === null) {
-            <app-upcoming-unknown class="mt-2" [upcoming]="upcoming" />
+            <app-upcoming-unknown class="mt-2" [upcoming]="stated" />
           } @else if (count > 0) {
             <span class="mt-2 block font-medium text-warning" data-testid="block-upcoming">
               {{ 'block.upcoming' | t: { count } }}
@@ -122,6 +122,12 @@ export class BlockAction {
   protected readonly asked = linkedSignal<BlockDirection | null, BlockDirection>({
     source: () => this.action().asked(),
     computation: (asked, last) => asked ?? last?.value ?? 'block',
+  });
+
+  /** The number as the dialog states it: a Блокування has it read again as the dialog fades out. */
+  protected readonly stated = computed(() => {
+    const upcoming = this.upcoming();
+    return upcoming && upcomingInDialog(upcoming, () => this.action().open());
   });
 
   protected readonly openLabelKey = computed(() => COPY[this.offered()].open);

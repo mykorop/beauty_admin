@@ -1,4 +1,4 @@
-import { computed, inject, type Signal } from '@angular/core';
+import { computed, inject, linkedSignal, type Signal } from '@angular/core';
 import { AppointmentsClient } from '../../core/api/appointments.client';
 import { actionLevel } from '../profile-card/card-lifetime';
 import type { CardScope } from '../profile-card/card-scope';
@@ -65,5 +65,41 @@ export function upcomingCount(scope: Signal<CardScope>): UpcomingCount {
       reads.renew();
       take(count);
     },
+  };
+}
+
+/** What the number says at one moment. */
+type Stated = {
+  known: number | null;
+  last: number | null;
+  failed: boolean;
+  reading: boolean;
+};
+
+/**
+ * The number as a dialog states it: `upcoming` itself while the dialog is `open`, and what it stated
+ * last once it closes. The answer it closes on changes the number, or has it read again, while the
+ * dialog is still fading out, and it goes with the words it was confirmed with.
+ */
+export function upcomingInDialog(upcoming: UpcomingCount, open: () => boolean): UpcomingCount {
+  const stated = linkedSignal<{ open: boolean; now: Stated }, Stated>({
+    source: () => ({
+      open: open(),
+      now: {
+        known: upcoming.known(),
+        last: upcoming.last(),
+        failed: upcoming.failed(),
+        reading: upcoming.reading(),
+      },
+    }),
+    computation: ({ open, now }, before) => (open || !before ? now : before.value),
+  });
+  return {
+    known: computed(() => stated().known),
+    last: computed(() => stated().last),
+    failed: computed(() => stated().failed),
+    reading: computed(() => stated().reading),
+    read: upcoming.read,
+    set: upcoming.set,
   };
 }

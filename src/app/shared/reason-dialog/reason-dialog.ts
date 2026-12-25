@@ -43,6 +43,10 @@ let reasonInputSequence = 0;
  * performs it: it keeps `busy` true meanwhile and closes the dialog (`visible`) on success; on a
  * refusal it stays open with the reason as typed. While `busy` the reason is read-only, not
  * disabled: the dialog keeps the focus on it.
+ *
+ * A dialog that stays in the page fades out over the answer. PrimeNG leaves the title and the buttons
+ * as they were by then, but the text put into the dialog is its owner's and still follows the screen:
+ * the owner keeps what the dialog was confirmed with (`upcomingInDialog`), so its words do not change.
  */
 @Component({
   selector: 'app-reason-dialog',

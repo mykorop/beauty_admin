@@ -1,4 +1,4 @@
-import { computed, type Signal } from '@angular/core';
+import { computed, linkedSignal, type Signal } from '@angular/core';
 import type { Observable } from 'rxjs';
 import type { TranslationKey } from '../../i18n/translations';
 import { type DoneToast, doneToasts } from '../done-toast';
@@ -28,7 +28,7 @@ export type ReasonAction<S> = {
   readonly open: Signal<boolean>;
   /** The action is on its way: it cannot be confirmed twice, and the dialog cannot be dismissed. */
   readonly busy: Signal<boolean>;
-  /** Whether the dialog open now owes a reason. */
+  /** Whether the dialog owes a reason; kept once it closes, so its label does not flip as it fades out. */
   readonly reasonRequired: Signal<boolean>;
   /** Opens the dialog on `subject`, with nothing typed. */
   ask(subject: S): void;
@@ -67,6 +67,11 @@ export function reasonAction<S = void, T = unknown>(
       ? source.reasonRequired(subject)
       : (source.reasonRequired ?? true);
 
+  const reasonRequired = linkedSignal<{ subject: S } | null, boolean>({
+    source: opened,
+    computation: (shown, before) => (shown ? owed(shown.subject) : (before?.value ?? true)),
+  });
+
   const told = (answer: T, subject: S): DoneToast | null => {
     const toast = typeof source.toast === 'function' ? source.toast(answer, subject) : source.toast;
     return typeof toast === 'string' ? { key: toast } : (toast ?? null);
@@ -76,10 +81,7 @@ export function reasonAction<S = void, T = unknown>(
     asked: computed(() => opened()?.subject ?? null),
     open: computed(() => opened() !== null),
     busy: busy.asReadonly(),
-    reasonRequired: computed(() => {
-      const shown = opened();
-      return shown ? owed(shown.subject) : true;
-    }),
+    reasonRequired: reasonRequired.asReadonly(),
     ask: (subject) => {
       if (!busy()) {
         opened.set({ subject });

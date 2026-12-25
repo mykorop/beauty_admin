@@ -22,7 +22,7 @@ import { actionLevel } from '../profile-card/card-lifetime';
 import { cardScope } from '../profile-card/loaded-card';
 import { reasonAction } from '../reason-dialog/reason-action';
 import { ReasonDialog } from '../reason-dialog/reason-dialog';
-import type { UpcomingCount } from './upcoming-count';
+import { type UpcomingCount, upcomingInDialog } from './upcoming-count';
 import { UpcomingUnknown } from './upcoming-unknown';
 
 /**
@@ -108,9 +108,9 @@ const refusedOutright = (error: unknown): boolean =>
       <!-- What the run would do comes after the dialog has opened on the field below it, so it is
       announced: by a region of the dialog's own, as in the dialog of a Блокування. -->
       <div role="status">
-        @let count = upcoming().known();
+        @let count = stated().known();
         @if (count === null) {
-          <app-upcoming-unknown [upcoming]="upcoming()" />
+          <app-upcoming-unknown [upcoming]="stated()" />
         } @else if (count === 0) {
           {{ 'upcoming.none' | t }}
         } @else {
@@ -152,6 +152,11 @@ export class UpcomingAppointments {
         ? { key: 'upcoming.partial', params: { cancelled, remaining }, warn: true }
         : { key: cancelled > 0 ? 'upcoming.done' : 'upcoming.none', params: { cancelled } },
   });
+
+  /** The number as the dialog states it, also while it fades out; the banner has the number itself. */
+  protected readonly stated = computed(() =>
+    upcomingInDialog(this.upcoming(), this.cancelAll.open),
+  );
 
   /** None ahead is nothing to warn about; a number that could not be read may be any. */
   protected readonly showWarning = computed(

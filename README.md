@@ -207,6 +207,9 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
   without it a click on the dialog's text hands the keyboard to the page behind. The `pt` of
   `providePrimeNG` is no place for it: PrimeNG finds a dialog there by its class name, which a
   minified build shortens. In e2e `expectKeyboardKept` (`e2e/fixtures/dialog-keyboard.ts`) checks it.
+- A reason dialog that stays in the page once it closes fades out over the answer, and the text put
+  into it still follows the screen (`ReasonDialog` says why). Keep in it what it was confirmed with,
+  as `upcomingInDialog` does. In e2e `holdFade` (`e2e/fixtures/dialog-fade.ts`) makes the fade last.
 - `KeptScroll` (`src/app/shared/kept-scroll.ts`) keeps the scroll of every page of the shell for Back,
   Forward and the «До списку …» of a card. Any other navigation leaves the scroll alone; one whose page
   is read from its first row, as another page of a list, passes `info: SCROLL_TO.top`.

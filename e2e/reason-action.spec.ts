@@ -7,6 +7,7 @@ import {
   type MockRoutes,
 } from './fixtures/api-mock';
 import { ADMIN, expect, goBackTo, signIn, test } from './fixtures/app.fixture';
+import { holdFade } from './fixtures/dialog-fade';
 import { expectMarked, expectUnmarked, paste } from './fixtures/field';
 
 /**
@@ -469,6 +470,135 @@ test.describe('дія з причиною', () => {
         await refusal.untouched(page);
       });
     }
+  }
+});
+
+type FadingCase = Pick<
+  ReasonActionCase,
+  'name' | 'path' | 'action' | 'answer' | 'open' | 'landed'
+> & {
+  /** Made anew for each test: the count of the Записи differs from read to read. */
+  routes: () => MockRoutes;
+  /** What the answer would change in the dialog. */
+  says: string;
+  label: string;
+};
+
+const OWED = 'Причина (обов’язково)';
+const NOT_OWED = 'Причина (необов’язково)';
+
+/** A Салон whose future Записи are counted as `counts` answer, one a read. */
+const countedSalon = (overrides: Record<string, unknown>, counts: MockResponse[]) => () => {
+  const answers = [...counts];
+  return {
+    ...salonCardRoutes(overrides),
+    'GET /admin/salons/s1/appointments/upcoming-count': () => answers.shift()!,
+  };
+};
+
+const bannerCounts = (count: number) => (page: Page) =>
+  expect(page.getByTestId('card-upcoming-count')).toContainText(`Майбутніх Записів: ${count}.`);
+const turnedOff = (testId: string) => (page: Page) =>
+  expect(page.getByTestId(testId).locator('input')).not.toBeChecked();
+
+/** Every dialog that stays in the page as it closes, with words the answer would change. */
+const FADING: FadingCase[] = [
+  {
+    name: 'зняття Блокування',
+    path: '/salons/s1/profile',
+    routes: countedSalon(BLOCKED, [apiOk({ count: 0 })]),
+    action: 'POST /admin/salons/s1/unblock',
+    answer: apiOk(salon()),
+    open: (page) => page.getByTestId('block-open').click(),
+    says: 'Салон «Beauty Lab» знову зможе приймати Записи.',
+    label: OWED,
+    landed: status('Активний'),
+  },
+  {
+    name: 'Блокування з майбутніми Записами',
+    path: '/salons/s1/profile',
+    // One more is booked before the profile is Заблокований.
+    routes: countedSalon({}, [apiOk({ count: 2 }), apiOk({ count: 3 })]),
+    action: 'POST /admin/salons/s1/block',
+    answer: apiOk(salon(BLOCKED)),
+    open: (page) => page.getByTestId('block-open').click(),
+    says: 'Майбутніх Записів: 2. Блокування їх не скасовує',
+    label: OWED,
+    landed: bannerCounts(3),
+  },
+  {
+    name: 'Блокування, до якого Записи не порахувались',
+    path: '/salons/s1/profile',
+    routes: countedSalon({}, [apiError(500, 'INTERNAL_SERVER_ERROR'), apiOk({ count: 3 })]),
+    action: 'POST /admin/salons/s1/block',
+    answer: apiOk(salon(BLOCKED)),
+    open: (page) => page.getByTestId('block-open').click(),
+    says: 'Не вдалося дізнатися, скільки в профілю майбутніх Записів.',
+    label: OWED,
+    landed: bannerCounts(3),
+  },
+  {
+    name: 'Масове скасування',
+    path: '/salons/s1/profile',
+    routes: countedSalon(BLOCKED, [apiOk({ count: 3 }), apiOk({ count: 3 })]),
+    action: 'POST /admin/salons/s1/appointments/cancel-upcoming',
+    answer: apiOk({ cancelled: 2, failed: 1, remaining: 1 }),
+    open: (page) => page.getByTestId('upcoming-cancel-open').click(),
+    says: 'зараз їх 3',
+    label: OWED,
+    landed: bannerCounts(1),
+  },
+  {
+    name: '«SMS-сповіщення клієнтам»',
+    path: '/salons/s1/profile',
+    routes: () => salonCardRoutes({ smsNotificationsEnabled: true }),
+    action: 'PUT /admin/salons/s1/sms-notifications',
+    answer: apiOk(salon({ smsNotificationsEnabled: false })),
+    open: (page) => page.getByTestId('sms-notifications').locator('input').click(),
+    says: 'більше не отримуватимуть SMS',
+    label: NOT_OWED,
+    landed: turnedOff('sms-notifications'),
+  },
+  {
+    name: '«Українські номери (+380)»',
+    path: '/settings',
+    routes: () => ({
+      'GET /admin/me': ME,
+      'GET /admin/settings': apiOk({ ukrainianPhonesEnabled: true, updatedAt: null }),
+    }),
+    action: 'PUT /admin/settings/ukrainian-phones',
+    answer: apiOk({ ukrainianPhonesEnabled: false, updatedAt: '2026-09-22T10:00:00.000Z' }),
+    open: (page) => page.getByTestId('ukrainian-phones').locator('input').click(),
+    says: 'більше не пропонуватимуть +380',
+    label: NOT_OWED,
+    landed: turnedOff('ukrainian-phones'),
+  },
+];
+
+test.describe('дія з причиною, whose dialog fades out over the answer', () => {
+  for (const { name, path, routes, action, answer, open, says, label, landed } of FADING) {
+    test(`${name}: goes with the words it was confirmed with`, async ({ page, mockBackend }) => {
+      await mockBackend(ADMIN, { ...routes(), [action]: answer });
+      await signIn(page, ADMIN, path);
+      await open(page);
+      const dialog = page.getByTestId('reason-dialog');
+      const message = page.getByTestId('reason-message');
+      await expect(message).toContainText(says);
+      await expect(dialog.locator('label')).toHaveText(label);
+      const confirmed = await dialog.innerText();
+      await page.getByTestId('reason-input').fill('Телефоном');
+      const fade = await holdFade(page);
+      await page.getByTestId('reason-confirm').click();
+
+      // The screen behind the dialog has taken in all that the answer changed.
+      await fade.begun();
+      await landed(page);
+      await expect(message).toContainText(says);
+      await expect(dialog).toHaveText(confirmed, { useInnerText: true });
+
+      await fade.end();
+      await expect(dialog).toHaveCount(0);
+    });
   }
 });
 
