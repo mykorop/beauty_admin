@@ -180,12 +180,14 @@ export class SalonsClient {
   setSmsNotifications(
     salonId: string,
     request: { enabled: boolean; reason?: string },
+    context?: HttpContext,
   ): Observable<Salon> {
     const { enabled, reason } = request;
-    return this.http.put<Salon>(salonUrl(salonId, 'sms-notifications'), {
-      enabled,
-      ...withReason(reason),
-    });
+    return this.http.put<Salon>(
+      salonUrl(salonId, 'sms-notifications'),
+      { enabled, ...withReason(reason) },
+      { context },
+    );
   }
 
   /**

@@ -12,7 +12,7 @@ import { environment } from '../../../environments/environment';
 import { AuthService } from '../auth/auth.service';
 import { SessionExpiry } from '../auth/session-expiry';
 import { SessionNotRenewed } from '../auth/session-not-renewed';
-import { adminApiInterceptor, SILENT_ERROR_CODES } from './admin-api.interceptor';
+import { adminApiInterceptor, REFUSAL_ABOUT, SILENT_ERROR_CODES } from './admin-api.interceptor';
 import { ApiError } from './api-error';
 import { AppointmentsClient } from './appointments.client';
 import { StatsClient } from './stats.client';
@@ -29,12 +29,17 @@ describe('adminApiInterceptor', () => {
   let auth: jasmine.SpyObj<AuthService>;
   let sessionExpiry: jasmine.SpyObj<SessionExpiry>;
   let messages: jasmine.SpyObj<MessageService>;
+  /** The session every request of a test is made in, until the test ends it. */
+  let sessionLasts: boolean;
 
   beforeEach(() => {
-    auth = jasmine.createSpyObj<AuthService>('AuthService', ['getIdToken']);
+    sessionLasts = true;
+    auth = jasmine.createSpyObj<AuthService>('AuthService', ['getIdToken', 'thisSession']);
     auth.getIdToken.and.resolveTo('token-1');
-    sessionExpiry = jasmine.createSpyObj<SessionExpiry>('SessionExpiry', ['expire']);
+    auth.thisSession.and.returnValue(() => sessionLasts);
+    sessionExpiry = jasmine.createSpyObj<SessionExpiry>('SessionExpiry', ['expire', 'refusedLate']);
     sessionExpiry.expire.and.resolveTo();
+    sessionExpiry.refusedLate.and.resolveTo();
     messages = jasmine.createSpyObj<MessageService>('MessageService', ['add']);
 
     TestBed.configureTestingModule({
@@ -184,6 +189,50 @@ describe('adminApiInterceptor', () => {
 
     await refuse();
     expect(messages.add).toHaveBeenCalledTimes(1);
+  });
+
+  it('names whom a refusal is about, once the caller has a name for it', async () => {
+    let name: string | null = null;
+    const refuse = async (): Promise<void> => {
+      const context = new HttpContext().set(REFUSAL_ABOUT, () => name);
+      http.post(ME_URL, {}, { context }).subscribe({ error: () => undefined });
+      await flushPromises();
+      // Taken when the refusal comes: the page may have been left since the request was sent.
+      name = name === null ? 'Beauty Lab' : null;
+      backend
+        .expectOne(ME_URL)
+        .flush(
+          { success: false, error: { code: 'FORBIDDEN', message: 'no' } },
+          { status: 403, statusText: '' },
+        );
+    };
+
+    await refuse();
+    await refuse();
+
+    expect(messages.add.calls.allArgs().map(([{ summary, detail }]) => [summary, detail])).toEqual([
+      ['Помилка', 'Beauty Lab\nНедостатньо прав для цієї дії.'],
+      ['Помилка', 'Недостатньо прав для цієї дії.'],
+    ]);
+  });
+
+  it('tells a read that fails after a refusal which spoke of somebody else', async () => {
+    const context = new HttpContext().set(REFUSAL_ABOUT, () => 'Beauty Lab');
+    http.post(ME_URL, {}, { context }).subscribe({ error: () => undefined });
+    http.get(ME_URL).subscribe({ error: () => undefined });
+    await flushPromises();
+    const [action, read] = backend.match(ME_URL);
+    for (const request of [action, read]) {
+      request.flush(
+        { success: false, error: { code: 'INTERNAL_SERVER_ERROR', message: 'no' } },
+        { status: 500, statusText: '' },
+      );
+    }
+
+    expect(messages.add.calls.allArgs().map(([{ detail }]) => detail)).toEqual([
+      'Beauty Lab\nПомилка на сервері. Спробуйте пізніше.',
+      'Помилка на сервері. Спробуйте пізніше.',
+    ]);
   });
 
   describe('a path no record of ours has', () => {
@@ -602,6 +651,97 @@ describe('adminApiInterceptor', () => {
       ]);
     });
   }
+
+  describe('once the session a request was made in has ended', () => {
+    const unauthorized = { success: false, error: { code: 'UNAUTHORIZED', message: 'expired' } };
+    let error: unknown;
+
+    const post = async (): Promise<void> => {
+      http.post(ME_URL, {}).subscribe({ error: (value: unknown) => (error = value) });
+      await flushPromises();
+    };
+
+    beforeEach(() => (error = undefined));
+
+    afterEach(() => {
+      // Whatever the caller would ask next for another refusal, it asks nothing for this one.
+      expect((error as ApiError).code).toBe('UNAUTHORIZED');
+      expect(sessionExpiry.expire).not.toHaveBeenCalled();
+      expect(messages.add).not.toHaveBeenCalled();
+    });
+
+    for (const [token, whose] of [
+      ['token-2', 'a token, whoever is signed in by then'],
+      [null, 'none'],
+    ] as const) {
+      it(`does not send one that waited for ${whose}`, async () => {
+        let renewed!: (token: string | null) => void;
+        auth.getIdToken.and.returnValue(new Promise((resolve) => (renewed = resolve)));
+        await post();
+
+        sessionLasts = false;
+        renewed(token);
+        await flushPromises();
+
+        backend.expectNone(ME_URL);
+        expect(sessionExpiry.refusedLate.calls.allArgs()).toEqual([[{ undone: true }]]);
+      });
+    }
+
+    it('says nothing of a token that could not be renewed', async () => {
+      let fail!: (reason: unknown) => void;
+      auth.getIdToken.and.returnValue(new Promise((_, reject) => (fail = reject)));
+      await post();
+
+      sessionLasts = false;
+      fail(new SessionNotRenewed(new Error('NetworkError')));
+      await flushPromises();
+
+      backend.expectNone(ME_URL);
+      expect(sessionExpiry.refusedLate).not.toHaveBeenCalled();
+    });
+
+    it('asks for no other token after a 401', async () => {
+      await post();
+
+      sessionLasts = false;
+      backend.expectOne(ME_URL).flush(unauthorized, { status: 401, statusText: '' });
+      await flushPromises();
+
+      backend.expectNone(ME_URL);
+      expect(auth.getIdToken).toHaveBeenCalledTimes(1);
+      expect(sessionExpiry.refusedLate.calls.allArgs()).toEqual([[{ undone: true }]]);
+    });
+
+    it('does not send again one that waited for its second token', async () => {
+      await post();
+      let renewed!: (token: string) => void;
+      auth.getIdToken.and.returnValue(new Promise((resolve) => (renewed = resolve)));
+      backend.expectOne(ME_URL).flush(unauthorized, { status: 401, statusText: '' });
+      await flushPromises();
+
+      sessionLasts = false;
+      renewed('token-2');
+      await flushPromises();
+
+      backend.expectNone(ME_URL);
+      expect(sessionExpiry.refusedLate.calls.allArgs()).toEqual([[{ undone: true }]]);
+    });
+
+    it('tells no refusal', async () => {
+      await post();
+
+      sessionLasts = false;
+      backend
+        .expectOne(ME_URL)
+        .flush(
+          { success: false, error: { code: 'FORBIDDEN', message: 'no' } },
+          { status: 403, statusText: '' },
+        );
+
+      expect(sessionExpiry.refusedLate).not.toHaveBeenCalled();
+    });
+  });
 
   it('passes on any other failure to get a token as the bug it is', async () => {
     const bug = new TypeError('undefined is not a function');

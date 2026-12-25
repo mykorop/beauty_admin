@@ -2,13 +2,11 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { MessageService } from 'primeng/api';
 import { Button, ButtonDirective } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { Tag } from 'primeng/tag';
 import { catchError, defer, map, type Observable, throwError } from 'rxjs';
-import { refusalMessage } from '../../core/api/admin-api.interceptor';
 import { ApiError } from '../../core/api/api-error';
 import {
   REVIEW_REPEAT_CODES,
@@ -28,6 +26,7 @@ import { readPeriodNote } from '../period';
 import { PeriodNoteLine } from '../period-note';
 import { reasonAction } from '../reason-dialog/reason-action';
 import { ReasonDialog } from '../reason-dialog/reason-dialog';
+import type { SentAction } from '../sent-action';
 import { ShownNamePipe } from '../shown-name';
 import { formatVenueDateTime } from '../venue-date';
 import { ratedProfiles } from './rated-profiles';
@@ -90,7 +89,6 @@ export class ReviewsTable {
   /** Moderation is one address whatever feed the review was found in (`/admin/reviews/{id}/…`). */
   private readonly client = inject(ReviewsClient);
   private readonly i18n = inject(I18nService);
-  private readonly messages = inject(MessageService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
@@ -130,9 +128,9 @@ export class ReviewsTable {
 
   /**
    * Приховання, or its undoing, of the review the dialog is open on. It belongs to the list it was
-   * taken in: a new list — other filters, an answered «Оновити» — drops its answer, and its dialog
-   * with the reason typed in it. So its buttons wait while the feed is being read. Returning a review
-   * only undoes the platform's own decision, so it is owed no explanation.
+   * taken in: a new list — other filters, an answered «Оновити» — does not take its answer in, and
+   * closes its dialog with the reason typed in it. So its buttons wait while the feed is being read.
+   * Returning a review only undoes the platform's own decision, so it is owed no explanation.
    *
    * No retry can hide a review that is hidden already, by another administrator or in another tab,
    * nor return a returned one. So after such a refusal this one review is read anew, and taken in as
@@ -141,18 +139,19 @@ export class ReviewsTable {
    */
   protected readonly moderation = reasonAction({
     scope: this.reviews.scope,
-    run: (reason, review: Review) =>
+    run: (reason, review: Review, sent) =>
       (review.hiddenAt
-        ? this.client.unhide(review.reviewId, reason || undefined)
-        : this.client.hide(review.reviewId, reason)
+        ? this.client.unhide(review.reviewId, reason || undefined, sent.context())
+        : this.client.hide(review.reviewId, reason, sent.context())
       ).pipe(
         map((updated): ModerationOutcome => ({ review: updated, alreadyDone: false })),
         catchError((error: unknown) =>
           error instanceof ApiError && REVIEW_REPEAT_CODES.includes(error.code)
-            ? this.checkDone(review, error)
+            ? this.checkDone(review, error, sent)
             : throwError(() => error),
         ),
       ),
+    about: (review) => (review.clientDeleted ? null : review.clientName),
     accept: ({ review }) => {
       this.answered.update((answered) => new Map(answered).set(review.reviewId, review));
       this.moderated.emit();
@@ -205,7 +204,11 @@ export class ReviewsTable {
    * Reads the review anew, to see that it is already as asked. If the read fails, or does not show
    * that, the refusal stands, and is worded here: the interceptor has left it unsaid.
    */
-  private checkDone(asked: Review, refusal: ApiError): Observable<ModerationOutcome> {
+  private checkDone(
+    asked: Review,
+    refusal: ApiError,
+    sent: SentAction,
+  ): Observable<ModerationOutcome> {
     // `defer`: a review with a damaged `createdAt` cannot be looked for, which is a failed read too.
     return defer(() => this.client.readAnew(asked)).pipe(
       map((review): ModerationOutcome => {
@@ -216,7 +219,7 @@ export class ReviewsTable {
         return { review, alreadyDone: true };
       }),
       catchError(() => {
-        this.messages.add(refusalMessage(this.i18n, refusal.code));
+        sent.refuse(refusal.code);
         return throwError(() => refusal);
       }),
     );

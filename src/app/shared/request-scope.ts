@@ -20,7 +20,7 @@ export type ScopedAnswer<T> = {
 };
 
 /**
- * One level of the scope every answer of the panel is bound to. The levels nest: the opening of a
+ * One level of the scope every request of the panel is bound to. The levels nest: the opening of a
  * card, the list shown in it, the element open in that list.
  *
  * The screen keeps changing under a slow answer — the card reopens on another profile, the list is
@@ -28,10 +28,13 @@ export type ScopedAnswer<T> = {
  * for it, or nothing at all. A level opens anew with `renew`: the requests of its last opening and
  * of every level inside it are dropped — no answer, no refusal and no `done` of theirs is heard
  * again — and the state kept per opening of each of them starts over. The levels around it are
- * left as they are. Dropping an answer undoes nothing and claims nothing: what the backend did
- * stays done, and the next read shows it.
+ * left as they are.
  *
- * Made in an injection context; the level ends with it, and nothing asked in it is heard after.
+ * Dropping cancels the request, and nobody learns what became of it. That is right for a read. A
+ * change is better sent by `sentActions`: it goes on to its end, and only asks whether its opening
+ * still lasts (`thisOpening`).
+ *
+ * Made in an injection context; the level ends with it, and nothing it runs is heard after.
  */
 export class RequestScope {
   private readonly renewals = signal(0);
@@ -65,6 +68,15 @@ export class RequestScope {
   /** State that belongs to one opening: `initial` again whenever this level or one around it opens anew. */
   state<T>(initial: T): WritableSignal<T> {
     return linkedSignal({ source: this.opening, computation: () => initial });
+  }
+
+  /**
+   * The opening of this moment, for what is not dropped with it: says whether it still lasts. It is
+   * over once this level or one around it opens anew, on the same thing too, or ends.
+   */
+  thisOpening(): () => boolean {
+    const requests = this.current();
+    return () => !requests.closed;
   }
 
   /** Sends `request` for the current opening; `answer` hears of it only while it lasts. */

@@ -179,11 +179,12 @@ export class SalonMasterProfileTab {
    * with the status the answer brings, and reads the rest again: the link has another `updatedAt`.
    */
   protected readonly removal = reasonAction({
-    run: (reason) =>
+    run: (reason, _subject, sent) =>
       this.card.change(
-        this.masters.remove(this.salon().salonId, this.profile().masterId, reason),
+        this.masters.remove(this.salon().salonId, this.profile().masterId, reason, sent.context()),
         (master, { status }) => ({ ...master, status }),
       ),
+    about: () => this.card.subject(),
     accept: () => this.card.refresh(),
     toast: 'salonMaster.remove.done',
   });

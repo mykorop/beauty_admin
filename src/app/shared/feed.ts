@@ -71,7 +71,7 @@ export type Feed<T> = {
   listState<S>(initial: S): WritableSignal<S>;
   /**
    * The level of the list shown. What else is one list's own and asks the backend — an action over
-   * its rows — is bound here, so a new list drops its answer along with the list's own pages.
+   * its rows — is bound here, so its answer changes nothing in a new list.
    */
   readonly scope: RequestScope;
 };

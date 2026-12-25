@@ -1,3 +1,4 @@
+import type { HttpContext } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import { EMPTY, map, type Observable, tap } from 'rxjs';
 import { ApiError, EDIT_CONFLICT_CODE } from '../../core/api/api-error';
@@ -15,8 +16,8 @@ type Shown = Loaded<Versioned, unknown>;
  * and what it keeps — the profile, the refusal — starts over. The profile is written here and
  * nowhere else: by the read of the opening, by the answer to each change sent through here, which
  * becomes the card before the sender hears of it, and by a read in the background once the panel
- * knows that the profile has moved (`refresh`). The changes are cold: whoever sends one binds it to
- * the opening that asked.
+ * knows that the profile has moved (`refresh`). The changes are cold, and each belongs to the opening
+ * it was made for: an answer that comes after it still reaches the sender, and never the card.
  */
 @Injectable()
 export class CardStore {
@@ -55,13 +56,13 @@ export class CardStore {
    * Lays a Блокування, or lifts it — the way the dialog asked, whatever state the card has taken in
    * since it opened. Answers with the header the answer makes.
    */
-  block(direction: BlockDirection, reason: string): Observable<CardHeader> {
+  block(direction: BlockDirection, reason: string, context?: HttpContext): Observable<CardHeader> {
     const shown = this.current();
     const adapter = this.adapter;
     if (!shown || !adapter) {
       return EMPTY;
     }
-    const request = this.profiles[direction]<Versioned>(adapter.scope(shown), reason);
+    const request = this.profiles[direction]<Versioned>(adapter.scope(shown), reason, context);
     return this.accept(request).pipe(map((profile) => adapter.header({ ...shown, profile })));
   }
 
@@ -117,10 +118,13 @@ export class CardStore {
     request: Observable<T>,
     fold: (profile: Versioned, answer: T) => Versioned,
   ): Observable<T> {
+    const lasts = this.lifetime.thisOpening();
     return request.pipe(
       tap((answer) => {
-        this.background.renew();
-        this.show((profile) => fold(profile, answer));
+        if (lasts()) {
+          this.background.renew();
+          this.show((profile) => fold(profile, answer));
+        }
       }),
     );
   }

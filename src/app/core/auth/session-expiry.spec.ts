@@ -154,6 +154,48 @@ describe('SessionExpiry', () => {
     });
   });
 
+  describe('of an action whose session had ended before it was refused', () => {
+    const refuseLate = (): Promise<void> => expiry.refusedLate({ undone: true });
+
+    it('says that it was not done, and signs nobody out', async () => {
+      loginFile.settle(Opened);
+      await expireForRead();
+      auth.signOut.calls.reset();
+
+      await expiry.refusedLate({ undone: false });
+      expect(router.url).toBe(EXPIRED);
+      await refuseLate();
+
+      expect(router.url).toBe(UNDONE);
+      expect(auth.signOut).not.toHaveBeenCalled();
+    });
+
+    it('says it while the browser is still being signed out', async () => {
+      loginFile.settle(Opened);
+      const signedOut = held<void>();
+      auth.signOut.and.returnValue(signedOut.promise);
+
+      const ends = [expireForRead(), refuseLate()];
+      signedOut.settle();
+      await Promise.all(ends);
+
+      expect(router.url).toBe(UNDONE);
+    });
+
+    it('says nothing after «Вийти», nor of the next session', async () => {
+      loginFile.settle(Opened);
+      await router.navigateByUrl('/login');
+
+      await refuseLate();
+
+      expect(router.url).toBe('/login');
+      expect(auth.signOut).not.toHaveBeenCalled();
+      await router.navigateByUrl(CARD);
+      await expireForRead();
+      expect(router.url).toBe(EXPIRED);
+    });
+  });
+
   it('says it in a full load too, when the file of the sign-in form does not come', async () => {
     void expireForRead();
     await settled();

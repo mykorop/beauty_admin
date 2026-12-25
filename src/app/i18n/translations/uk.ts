@@ -1318,6 +1318,7 @@ export const UK_TRANSLATIONS = {
   'media.certificate.message.noScan':
     'Сертифікат «{{name}}» буде видалено назавжди. Власник отримає сповіщення з причиною.',
   'media.certificate.gone': 'Сертифікат уже видалено.',
+  'media.removed': 'Файл видалено.',
   'media.auditField': 'Вміст профілю',
   'media.field.image': 'Фото',
   'media.field.avatar': 'Аватар',

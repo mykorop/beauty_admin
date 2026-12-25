@@ -100,11 +100,16 @@ export class SalonProfileTab {
    * Салон the backend answers with; nothing changes on a refusal or a cancelled dialog.
    */
   protected readonly smsChange = reasonAction<boolean, Salon>({
-    run: (reason, enabled) =>
+    run: (reason, enabled, sent) =>
       this.card.change(
-        this.salons.setSmsNotifications(this.profile().salonId, { enabled, reason }),
+        this.salons.setSmsNotifications(
+          this.profile().salonId,
+          { enabled, reason },
+          sent.context(),
+        ),
         (_salon, answer) => answer,
       ),
+    about: () => this.card.subject(),
     toast: (_answer, enabled) => smsCopyOf(enabled).done,
     reasonRequired: false,
   });

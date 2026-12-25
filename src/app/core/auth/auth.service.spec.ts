@@ -274,6 +274,26 @@ describe('AuthService', () => {
     expect(request).not.toHaveBeenCalled();
   });
 
+  it('ends the session for this page at once, before the browser has let go of it', async () => {
+    answerCognito({ RevokeToken: () => answer(200) });
+    keepSession('session-1', 'refresh-1');
+    const lasts = auth.thisSession();
+    let ended = 0;
+    const listening = auth.signingOut.subscribe(() => ended++);
+    expect(lasts()).toBeTrue();
+
+    const signedOut = auth.signOut();
+
+    expect(lasts()).toBeFalse();
+    expect(ended).toBe(1);
+    expect(storedKeys()).not.toEqual([]);
+    await signedOut;
+    keepSession('session-2', 'refresh-2');
+    expect(lasts()).withContext('nor is the next session the same one').toBeFalse();
+    expect(auth.thisSession()()).toBeTrue();
+    listening.unsubscribe();
+  });
+
   for (const { title, rotated, revoked } of [
     { title: 'with the same refresh token', rotated: {}, revoked: ['refresh-1'] },
     {
@@ -323,6 +343,7 @@ describe('AuthService', () => {
         GetTokensFromRefreshToken: () => refreshing,
         RevokeToken: () => answer(200),
       });
+      const lasts = auth.thisSession();
       const idToken = auth.getIdToken();
       await settle();
 
@@ -333,6 +354,8 @@ describe('AuthService', () => {
       await settle();
 
       expect(storedKeys()).toEqual([]);
+      // The page still stands, and it is its requests that lead it to the sign-in form.
+      expect(lasts()).toBeTrue();
     });
 
     it('leaves the session alone that has come instead', async () => {

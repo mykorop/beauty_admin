@@ -69,8 +69,8 @@ export const REVIEW_REPEAT_CODES: readonly string[] = [
   'REVIEW_NOT_HIDDEN',
 ];
 
-const repeatUnsaid = (): HttpContext =>
-  new HttpContext().set(SILENT_ERROR_CODES, REVIEW_REPEAT_CODES);
+const repeatUnsaid = (context = new HttpContext()): HttpContext =>
+  context.set(SILENT_ERROR_CODES, REVIEW_REPEAT_CODES);
 
 /**
  * Відгуки as the panel reads and moderates them. There is deliberately nothing here that **edits**
@@ -113,20 +113,20 @@ export class ReviewsClient {
    * Приховати with a mandatory reason. Answers with the review, so the row that asked redraws from
    * the answer rather than from what it hoped the action did.
    */
-  hide(reviewId: string, reason: string): Observable<Review> {
+  hide(reviewId: string, reason: string, context?: HttpContext): Observable<Review> {
     return this.http.post<Review>(
       adminApiUrl(`/admin/reviews/${encodeURIComponent(reviewId)}/hide`),
       { reason },
-      { context: repeatUnsaid() },
+      { context: repeatUnsaid(context) },
     );
   }
 
   /** Its lighter twin: returning a review may say why, but need not. */
-  unhide(reviewId: string, reason?: string): Observable<Review> {
+  unhide(reviewId: string, reason?: string, context?: HttpContext): Observable<Review> {
     return this.http.post<Review>(
       adminApiUrl(`/admin/reviews/${encodeURIComponent(reviewId)}/unhide`),
       reason ? { reason } : {},
-      { context: repeatUnsaid() },
+      { context: repeatUnsaid(context) },
     );
   }
 }

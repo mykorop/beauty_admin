@@ -16,6 +16,11 @@ export class ToldRefusals {
     this.toldAt.set(code, performance.now());
   }
 
+  /** The toasts are cleared, so none of them says anything any more. */
+  forget(): void {
+    this.toldAt.clear();
+  }
+
   /** Less than a toast's life ago: that toast still stands, unless it was closed by hand. */
   toldRecently(code: string): boolean {
     const toldAt = this.toldAt.get(code);

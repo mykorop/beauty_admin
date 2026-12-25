@@ -1,20 +1,19 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { MessageService } from 'primeng/api';
 import { ButtonDirective } from 'primeng/button';
 import { catchError, map, type Observable, Subject, throwError } from 'rxjs';
-import { refusalMessage } from '../../core/api/admin-api.interceptor';
 import { ApiError } from '../../core/api/api-error';
 import { type Certificate, MediaClient, type ProfileMedia } from '../../core/api/media.client';
 import { I18nService, type TranslationParams } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
 import { announceLoads } from '../announcer';
-import { doneToasts } from '../done-toast';
 import { LoadFailed, retriedOn } from '../load-failed';
 import { reasonAction } from '../reason-dialog/reason-action';
 import { ReasonDialog } from '../reason-dialog/reason-dialog';
+import { listLevel } from '../profile-card/card-lifetime';
 import { LOADED_CARD } from '../profile-card/loaded-card';
+import type { SentAction } from '../sent-action';
 import { formatVenueDate } from '../venue-date';
 
 /** What a confirmation is about, how it words itself, and how to tell that its target is gone. */
@@ -25,7 +24,7 @@ type MediaAsk = {
   params?: TranslationParams;
   /** The photo or avatar about to be destroyed, with its caption; a certificate has none here. */
   picture?: { url: string; captionKey: TranslationKey };
-  destroy: (reason: string) => Observable<ProfileMedia>;
+  destroy: (reason: string, sent: SentAction) => Observable<ProfileMedia>;
   /** Whether `media` still holds what is to be destroyed. */
   heldBy: (media: ProfileMedia) => boolean;
   /** How it is told that it was gone before the removal. */
@@ -71,10 +70,9 @@ const certificateDay = (iso: string | null, locale: string): string =>
 export class MediaTab {
   private readonly client = inject(MediaClient);
   private readonly i18n = inject(I18nService);
-  private readonly messages = inject(MessageService);
-  private readonly tell = doneToasts();
   private readonly card = inject(LOADED_CARD);
   private readonly scope = this.card.scope;
+  private readonly tabIsOpen = listLevel().thisOpening();
 
   protected readonly writable = computed(() => this.scope().writable);
   /** Only a profile with an avatar of its own has one to destroy: an always-refusing button is worse. */
@@ -98,23 +96,28 @@ export class MediaTab {
    * save of «Профіль» would go under the old `updatedAt` and be refused.
    */
   protected readonly removal = reasonAction({
-    run: (reason, ask: MediaAsk) =>
-      ask.destroy(reason).pipe(
+    run: (reason, ask: MediaAsk, sent) =>
+      ask.destroy(reason, sent).pipe(
         map((media): RemovalOutcome => ({ media, alreadyGone: false })),
         catchError((error: unknown) =>
           error instanceof ApiError && error.code === 'NOT_FOUND'
-            ? this.checkGone(ask, error)
+            ? this.checkGone(ask, error, sent)
             : throwError(() => error),
         ),
       ),
-    accept: ({ media, alreadyGone }, { goneKey, movesProfile }) => {
+    about: () => this.card.subject(),
+    accept: ({ media }, { movesProfile }) => {
       this.media.set(media);
       if (movesProfile) {
         this.card.refresh();
       }
+    },
+    toast: ({ alreadyGone }, { goneKey }) => {
       if (alreadyGone) {
-        this.tell({ key: goneKey, warn: true });
+        return { key: goneKey, warn: true };
       }
+      // While the tab is open, the removal is seen on it.
+      return this.tabIsOpen() ? null : 'media.removed';
     },
   });
 
@@ -150,8 +153,12 @@ export class MediaTab {
    * fails or still holds it, the refusal stands, and is worded here: the interceptor has left it
    * unsaid.
    */
-  private checkGone(ask: MediaAsk, refusal: ApiError): Observable<RemovalOutcome> {
-    return this.client.readAnew(this.scope()).pipe(
+  private checkGone(
+    ask: MediaAsk,
+    refusal: ApiError,
+    sent: SentAction,
+  ): Observable<RemovalOutcome> {
+    return this.client.readAnew(this.scope(), sent.context()).pipe(
       map((media): RemovalOutcome => {
         if (ask.heldBy(media)) {
           throw refusal;
@@ -159,7 +166,7 @@ export class MediaTab {
         return { media, alreadyGone: true };
       }),
       catchError(() => {
-        this.messages.add(refusalMessage(this.i18n, refusal.code));
+        sent.refuse(refusal.code);
         return throwError(() => refusal);
       }),
     );
@@ -189,7 +196,8 @@ export class MediaTab {
       messageKey: 'media.photo.message',
       params: place,
       picture: { url: imageUrl, captionKey: 'media.photo.number' },
-      destroy: (reason) => this.client.deleteImage(this.scope(), imageUrl, reason),
+      destroy: (reason, sent) =>
+        this.client.deleteImage(this.scope(), imageUrl, reason, sent.context()),
       heldBy: ({ images }) => images.includes(imageUrl),
       goneKey: 'media.photo.gone',
       movesProfile: true,
@@ -201,7 +209,7 @@ export class MediaTab {
       titleKey: 'media.avatar.title',
       messageKey: 'media.avatar.message',
       picture: { url: avatarUrl, captionKey: 'media.avatar' },
-      destroy: (reason) => this.client.deleteAvatar(this.scope(), reason),
+      destroy: (reason, sent) => this.client.deleteAvatar(this.scope(), reason, sent.context()),
       // By its address: the owner may have put another one in its place.
       heldBy: (media) => media.avatarUrl === avatarUrl,
       goneKey: 'media.avatar.gone',
@@ -215,8 +223,13 @@ export class MediaTab {
         ? 'media.certificate.message'
         : 'media.certificate.message.noScan',
       params: { name: certificateName(certificate) },
-      destroy: (reason) =>
-        this.client.deleteCertificate(this.scope(), certificate.certificateId, reason),
+      destroy: (reason, sent) =>
+        this.client.deleteCertificate(
+          this.scope(),
+          certificate.certificateId,
+          reason,
+          sent.context(),
+        ),
       heldBy: ({ certificates }) =>
         certificates.some(({ certificateId }) => certificateId === certificate.certificateId),
       goneKey: 'media.certificate.gone',

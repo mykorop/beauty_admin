@@ -30,11 +30,19 @@ export class SessionExpiry {
 
   /** `undone`: the refused request was an action, and it is certain that nothing of it was done. */
   async expire({ undone }: { undone: boolean }): Promise<void> {
-    this.undone ||= undone;
     this.inFlight ??= this.signOutAndRedirect().finally(() => {
       this.inFlight = null;
       this.undone = false;
     });
+    await this.refusedLate({ undone });
+  }
+
+  /**
+   * The same for a request whose session had ended before it was refused. Nobody is signed out for
+   * it: somebody else may be signed in by then. After «Вийти» there is no reason to correct.
+   */
+  async refusedLate({ undone }: { undone: boolean }): Promise<void> {
+    this.undone ||= undone && this.inFlight !== null;
     await Promise.all([this.inFlight, undone && this.correctReason()]);
   }
 

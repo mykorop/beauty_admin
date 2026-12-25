@@ -1,6 +1,6 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { of, Subject } from 'rxjs';
+import { type Observable, of, Subject } from 'rxjs';
 import { ApiError, EDIT_CONFLICT_CODE } from '../../core/api/api-error';
 import { ProfileClient, type ProfileReadOptions } from '../../core/api/profile.client';
 import { CardLifetime } from './card-lifetime';
@@ -96,6 +96,23 @@ describe('CardStore, reading the profile again in the background', () => {
     expect(reads).toHaveSize(0);
   });
 
+  const outlasting: [string, () => Observable<unknown>][] = [
+    ['a Блокування', () => store.block('block', 'Spam')],
+    ['a part of the profile', () => store.change(sent(), (_profile, answer) => answer)],
+  ];
+  for (const [change, send] of outlasting) {
+    it(`does not take ${change} in once it has opened anew, on the same profile too`, () => {
+      let answered = false;
+      send().subscribe(() => (answered = true));
+      store.open(adapter, 's1');
+
+      land(changes[0], NEWER);
+
+      expect(answered).withContext('whoever sent it still hears of it').toBeTrue();
+      expect(shown()).toEqual(OPENED);
+    });
+  }
+
   it('changes nothing when the read fails', () => {
     store.refresh();
 
@@ -173,7 +190,7 @@ describe('CardStore, reading the profile again in the background', () => {
     store.block('block', 'Fraud').subscribe();
     store.block('unblock', 'Sorted out').subscribe();
 
-    expect(client.block).toHaveBeenCalledOnceWith(jasmine.anything(), 'Fraud');
-    expect(client.unblock).toHaveBeenCalledOnceWith(jasmine.anything(), 'Sorted out');
+    expect(client.block).toHaveBeenCalledOnceWith(jasmine.anything(), 'Fraud', undefined);
+    expect(client.unblock).toHaveBeenCalledOnceWith(jasmine.anything(), 'Sorted out', undefined);
   });
 });

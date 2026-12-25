@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, type HttpContext } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import type { Observable } from 'rxjs';
 import { adminApiUrl, salonPath } from './admin-api-url';
@@ -130,10 +130,15 @@ export class SalonMastersClient {
    * Вилучення з Ростеру — a heavy action, so the reason is mandatory. Works in a Видалений salon
    * too. There is nothing to read back but the ended link's status.
    */
-  remove(salonId: string, masterId: string, reason: string): Observable<{ status: SalonMasterStatus }> {
+  remove(
+    salonId: string,
+    masterId: string,
+    reason: string,
+    context?: HttpContext,
+  ): Observable<{ status: SalonMasterStatus }> {
     return this.http.delete<{ status: SalonMasterStatus }>(
       salonUrl(salonId, `masters/${encodeURIComponent(masterId)}`),
-      { body: { reason } },
+      { body: { reason }, context },
     );
   }
 

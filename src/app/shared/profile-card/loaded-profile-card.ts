@@ -187,7 +187,9 @@ export class LoadedProfileCard {
 
   /** Блокування, or its lifting — whichever way the dialog asks. */
   protected readonly block = reasonAction({
-    run: (reason, direction: BlockDirection) => this.store.block(direction, reason),
+    run: (reason, direction: BlockDirection, sent) =>
+      this.store.block(direction, reason, sent.context()),
+    about: () => this.view().subject,
     toast: (header) => (header.blocked ? 'block.done' : 'unblock.done'),
   });
 
@@ -228,6 +230,7 @@ export class LoadedProfileCard {
       profile: computed(() => this.loaded().profile),
       context: computed(() => this.loaded().context),
       scope: this.scope,
+      subject: computed(() => this.view().subject),
       update: (change) => this.store.update(change),
       reload: () => this.store.reload(),
       refresh: () => this.store.refresh(),

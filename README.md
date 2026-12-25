@@ -149,6 +149,12 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
   the whole profile (a deleted photo, a hidden review, a Майстер taken off the Ростер) calls
   `refresh()` of the loaded card (`src/app/shared/profile-card/`), which reads the profile again in
   the background. Without it the next save of «Профіль» goes under the old `updatedAt` and is refused.
+- An action sent through `reasonAction`, or by itself through `sentActions`
+  (`src/app/shared/sent-action.ts`), goes on to its end when its page is left: the outcome is told
+  wherever the administrator is by then, with the name of whom it was about, and changes nothing on
+  the page shown. For a refusal to be named too, its request takes `sent.context()`. Nothing of it
+  outlives the session (`AuthService.thisSession`): after «Вийти» it is neither sent nor told. What is
+  sent with `RequestScope.run`, as the saves of `concurrentEdit` are, is cancelled with its page.
 - U+00A0 joins a number to its currency or short unit («400 MDL», «45 хв», «/ год»), so that no line
   ends between the two: `\u00a0` in a dictionary or in TypeScript, `&nbsp;` in a template.
   `translations.spec.ts` fails a text with an ordinary space between a parameter and its unit. In e2e

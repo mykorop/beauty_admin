@@ -11,7 +11,7 @@ import {
 } from 'aws-amplify/auth';
 import { cognitoUserPoolsTokenProvider } from 'aws-amplify/auth/cognito';
 import { Hub } from 'aws-amplify/utils';
-import { filter, fromEvent } from 'rxjs';
+import { filter, fromEvent, Subject } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { forgetAdmin, identifyAdmin } from '../monitoring/sentry';
 import { AuthFailure, toAuthFailure } from './auth-failure';
@@ -73,6 +73,12 @@ export class AuthService {
   private readonly revocation = inject(TokenRevocation);
   /** The sessions ended here or in another tab, as `sessionOf` names them. */
   private readonly endedSessions = new Set<string>();
+
+  /** How many times this page has signed out; `thisSession` tells one session from the next by it. */
+  private signOuts = 0;
+  private readonly signOutBegins = new Subject<void>();
+  /** This page signs out: told before anything else of it is done. */
+  readonly signingOut = this.signOutBegins.asObservable();
 
   /** Another tab has taken the session out of this browser, or the storage was emptied. */
   readonly endedElsewhere = fromEvent<StorageEvent>(inject(DOCUMENT).defaultView!, 'storage').pipe(
@@ -150,12 +156,21 @@ export class AuthService {
    * Every way out passes here — the header button, an expired session, a refused role — so this is
    * also where Sentry stops putting the admin's id on events.
    *
+   * An action may outlive the page it was taken on, but not this (`thisSession`).
+   */
+  async signOut(): Promise<void> {
+    this.signOuts++;
+    this.signOutBegins.next();
+    await this.endStoredSession();
+  }
+
+  /**
    * The session leaves this browser first, for every tab, and only then is Cognito told, which
    * nobody waits for. Amplify's own `signOut` does it the other way round: on a line that answers
    * nothing the session would stay, and a late answer would clear the session of whoever signed in
    * meanwhile.
    */
-  async signOut(): Promise<void> {
+  private async endStoredSession(): Promise<void> {
     forgetAdmin();
     const tokens = await cognitoUserPoolsTokenProvider.authTokenStore.loadTokens();
     const session = sessionOf(tokens?.accessToken);
@@ -169,14 +184,25 @@ export class AuthService {
   }
 
   /**
+   * The session of this moment, for whatever goes on after the page it was begun on: says whether it
+   * still lasts. Once it does not, nothing of it may be sent, under the token of whoever is signed in
+   * by then, nor told on the sign-in form or to the next administrator.
+   */
+  thisSession(): () => boolean {
+    const signOuts = this.signOuts;
+    return () => this.signOuts === signOuts;
+  }
+
+  /**
    * A token refresh under way in this tab during a sign-out, here or in another one, stores its
-   * answer afterwards: it goes again.
+   * answer afterwards: it goes again. Nobody signs out of this page by that. If it still stands, its
+   * requests find no session and lead it to the sign-in form, as an expired one does.
    */
   private async endRevivedSession(): Promise<void> {
     const tokens = await cognitoUserPoolsTokenProvider.authTokenStore.loadTokens();
     const session = sessionOf(tokens?.accessToken);
     if (session && this.endedSessions.has(session)) {
-      await this.signOut();
+      await this.endStoredSession();
     }
   }
 

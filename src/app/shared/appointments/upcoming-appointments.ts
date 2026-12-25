@@ -20,7 +20,7 @@ import { AppointmentsClient } from '../../core/api/appointments.client';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
 import { actionLevel } from '../profile-card/card-lifetime';
-import { cardScope } from '../profile-card/loaded-card';
+import { LOADED_CARD } from '../profile-card/loaded-card';
 import { reasonAction } from '../reason-dialog/reason-action';
 import { ReasonDialog } from '../reason-dialog/reason-dialog';
 import { type UpcomingCount, upcomingInDialog } from './upcoming-count';
@@ -124,7 +124,7 @@ const refusedOutright = (error: unknown): boolean =>
 })
 export class UpcomingAppointments {
   private readonly client = inject(AppointmentsClient);
-  private readonly scope = cardScope();
+  private readonly card = inject(LOADED_CARD);
   private readonly document = inject(DOCUMENT);
   private readonly cancelButton = viewChild<ElementRef<HTMLButtonElement>>('cancelButton');
 
@@ -140,8 +140,9 @@ export class UpcomingAppointments {
   /** The масове скасування itself: every Запис ahead, with one reason. */
   protected readonly cancelAll = reasonAction({
     scope: actionLevel(),
-    run: (reason) =>
-      this.client.cancelUpcoming(this.scope(), reason).pipe(
+    about: () => this.card.subject(),
+    run: (reason, _subject, sent) =>
+      this.client.cancelUpcoming(this.card.scope(), reason, sent.context()).pipe(
         tap({
           error: (error: unknown) => {
             if (!refusedOutright(error)) {

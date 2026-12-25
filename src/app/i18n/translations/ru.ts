@@ -1322,6 +1322,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'media.certificate.message.noScan':
     'Сертификат «{{name}}» будет удалён навсегда. Владелец получит уведомление с причиной.',
   'media.certificate.gone': 'Сертификат уже удалён.',
+  'media.removed': 'Файл удалён.',
   'media.auditField': 'Содержимое профиля',
   'media.field.image': 'Фото',
   'media.field.avatar': 'Аватар',

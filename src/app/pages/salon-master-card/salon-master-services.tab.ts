@@ -254,8 +254,8 @@ export class SalonMasterServicesTab {
    */
   protected readonly removal = reasonAction({
     reasonRequired: false,
-    run: (reason, copy: MasterService) =>
-      this.client.remove(this.salonId, this.masterId, copy.serviceId, reason).pipe(
+    run: (reason, copy: MasterService, sent) =>
+      this.client.remove(this.salonId, this.masterId, copy.serviceId, reason, sent.context()).pipe(
         map(() => ({ alreadyGone: false })),
         catchError((error: unknown) =>
           error instanceof ApiError && error.code === 'NOT_FOUND'
@@ -263,6 +263,7 @@ export class SalonMasterServicesTab {
             : throwError(() => error),
         ),
       ),
+    about: () => this.card.subject(),
     accept: (_, copy) => this.drop(copy.serviceId),
     toast: ({ alreadyGone }, copy) => (alreadyGone ? copyGoneToast(copy) : 'copies.removed'),
   });

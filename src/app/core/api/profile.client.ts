@@ -32,12 +32,12 @@ export class ProfileClient {
    * Блокування, and its lifting — both heavy actions, so both carry a mandatory reason. The refusals
    * they can earn (a Видалений profile, a Майстер on a Ростер, the repeat codes) are ordinary toasts.
    */
-  block<P>(scope: CardScope, reason: string): Observable<P> {
-    return this.http.post<P>(adminApiUrl(`${scope.base}/block`), { reason });
+  block<P>(scope: CardScope, reason: string, context?: HttpContext): Observable<P> {
+    return this.http.post<P>(adminApiUrl(`${scope.base}/block`), { reason }, { context });
   }
 
-  unblock<P>(scope: CardScope, reason: string): Observable<P> {
-    return this.http.post<P>(adminApiUrl(`${scope.base}/unblock`), { reason });
+  unblock<P>(scope: CardScope, reason: string, context?: HttpContext): Observable<P> {
+    return this.http.post<P>(adminApiUrl(`${scope.base}/unblock`), { reason }, { context });
   }
 
   /**

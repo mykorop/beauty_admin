@@ -27,6 +27,13 @@ import { REFUSAL_LIFE_MS, ToldRefusals } from './told-refusals';
 export const SILENT_ERROR_CODES = new HttpContextToken<readonly string[] | 'all'>(() => []);
 
 /**
+ * Whom the request of an action is about, by name, for its refusal: told after the page was left, it
+ * would not say what was not done. `null` while the page stands, and for an action about nobody.
+ * Asked when the refusal has come.
+ */
+export const REFUSAL_ABOUT = new HttpContextToken<() => string | null>(() => () => null);
+
+/**
  * For a request that is no GET and still changes nothing, as one that only starts a count: without
  * an answer it fails like a read, because there is nothing that may be saved.
  */
@@ -92,14 +99,21 @@ const noSuchRecordError = (): ApiError => new ApiError('NOT_FOUND', 'Path names 
 const sessionExpiredError = (): ApiError => new ApiError('UNAUTHORIZED', 'Session expired', UNAUTHORIZED);
 
 /**
- * The toast a refusal is worded as. Also for the rare refusal the panel finds out on its own — a
- * record a re-read no longer finds — so that it reads exactly like the backend's.
+ * The toast a refusal is worded as, under the name it is `about` if there is one. Also for the rare
+ * refusal the panel finds out on its own — a record a re-read no longer finds — so that it reads
+ * exactly like the backend's.
  */
-export function refusalMessage(i18n: I18nService, code: string): ToastMessageOptions {
+export function refusalMessage(
+  i18n: I18nService,
+  code: string,
+  about: string | null = null,
+): ToastMessageOptions {
+  const reason = i18n.errorMessage(code);
   return {
     severity: 'error',
     summary: i18n.t('error.title'),
-    detail: i18n.errorMessage(code),
+    // The toast keeps the line break (`pre-line`).
+    detail: about ? `${about}\n${reason}` : reason,
     life: REFUSAL_LIFE_MS,
   };
 }
@@ -112,6 +126,10 @@ export function refusalMessage(i18n: I18nService, code: string): ToastMessageOpt
  * feedback; of an action it says that it was not done. When Cognito could not be asked for a token,
  * the request is not sent and fails like any other. Of a write that was sent and got no answer the
  * toast says that it may be saved (`ApiError.mayBeDone`); its code stays the same.
+ *
+ * A request belongs to the session it was made in (`AuthService.thisSession`). Once that has ended, a
+ * request that still waits for a token is not sent, whoever is signed in by then, no refusal is told,
+ * and the caller hears `UNAUTHORIZED` instead of it, so that nothing further is asked for its sake.
  *
  * A path that names no record is refused as `NOT_FOUND` here, and nothing is sent.
  *
@@ -134,13 +152,16 @@ export const adminApiInterceptor: HttpInterceptorFn = (req, next) => {
   const undone = req.method !== 'GET';
   const write = req.method !== 'GET' && !req.context.get(CHANGES_NOTHING);
   let writeSent = false;
+  const sessionLasts = auth.thisSession();
   const expireSession = (): Observable<never> =>
-    from(sessionExpiry.expire({ undone })).pipe(switchMap(() => throwError(sessionExpiredError)));
+    from(
+      sessionLasts() ? sessionExpiry.expire({ undone }) : sessionExpiry.refusedLate({ undone }),
+    ).pipe(switchMap(() => throwError(sessionExpiredError)));
 
   const send = (options: { forceRefresh: boolean }): Observable<HttpEvent<unknown>> =>
     from(auth.getIdToken(options)).pipe(
       switchMap((token) => {
-        if (!token) {
+        if (!token || !sessionLasts()) {
           return expireSession();
         }
         // Asked now, not once it has failed: when the line breaks on the way, the browser is offline
@@ -156,7 +177,9 @@ export const adminApiInterceptor: HttpInterceptorFn = (req, next) => {
 
   return answer.pipe(
     catchError((error: unknown) =>
-      isUnauthorizedResponse(error) ? send({ forceRefresh: true }) : throwError(() => error),
+      isUnauthorizedResponse(error) && sessionLasts()
+        ? send({ forceRefresh: true })
+        : throwError(() => error),
     ),
     catchError((error: unknown) => (isUnauthorizedResponse(error) ? expireSession() : throwError(() => error))),
     catchError((error: unknown) => {
@@ -168,6 +191,9 @@ export const adminApiInterceptor: HttpInterceptorFn = (req, next) => {
       ) {
         return throwError(() => error);
       }
+      if (!sessionLasts()) {
+        return throwError(sessionExpiredError);
+      }
       const apiError = error instanceof ApiError ? error : toApiError(error, writeSent);
       const wordedAs = apiError.mayBeDone ? MAY_BE_DONE_WORDING : apiError.code;
       const silentCodes = req.context.get(SILENT_ERROR_CODES);
@@ -177,8 +203,12 @@ export const adminApiInterceptor: HttpInterceptorFn = (req, next) => {
         silentCodes.includes(apiError.code);
       const repeated = req.method === 'GET' && refusals.toldRecently(wordedAs);
       if (!silent && !repeated) {
-        refusals.record(wordedAs);
-        messages.add(refusalMessage(i18n, wordedAs));
+        const about = req.context.get(REFUSAL_ABOUT)();
+        // One that names somebody says nothing of the page shown now.
+        if (!about) {
+          refusals.record(wordedAs);
+        }
+        messages.add(refusalMessage(i18n, wordedAs, about));
       }
       return throwError(() => apiError);
     }),

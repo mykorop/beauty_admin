@@ -137,16 +137,19 @@ export function cardRoutes(tabs: readonly CardTab[]): Routes {
  * miss: a tab exists only inside a loaded card, and a new opening builds every tab anew.
  *
  * Nothing outside writes the profile. Every change of it is a request made here whose answer
- * becomes the card — header and every tab — before the sender hears of it. The requests are cold:
- * whoever sends one binds it to the opening that asked (the reason action and the concurrent edit
- * do), so an answer that lands after the card has moved on is dropped, whichever profile it is
- * about. Only `refresh` sends at once, and the card binds it itself.
+ * becomes the card — header and every tab — before the sender hears of it. The requests are cold, and
+ * the card binds each to the opening it was made in: an answer that lands after the card has moved on
+ * leaves it alone, whichever profile it is about. Whether the sender still hears of it is the
+ * sender's: an action goes on to its end (`sentActions`), a concurrent edit is dropped. Only
+ * `refresh` sends at once.
  */
 export type LoadedCard<P, C> = {
   readonly profile: Signal<P>;
   /** What the profile sits inside: the Салон of a Майстер салону; `null` for every other kind. */
   readonly context: Signal<C>;
   readonly scope: Signal<CardScope>;
+  /** What the dialogs call the profile (`CardHeader`), and the toasts once its card has been left. */
+  readonly subject: Signal<string>;
   /**
    * Saves an edit of the Профіль under the `updatedAt` the card shows: if the owner saved since,
    * the backend refuses with `EDIT_CONFLICT` instead of overwriting that save.

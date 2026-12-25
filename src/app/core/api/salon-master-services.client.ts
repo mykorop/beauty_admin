@@ -111,12 +111,13 @@ export class SalonMasterServicesClient {
     masterId: string,
     serviceId: string,
     reason: string,
+    context = new HttpContext(),
   ): Observable<{ removed: true; serviceId: string }> {
     return this.http.delete<{ removed: true; serviceId: string }>(
       copiesUrl(salonId, masterId, serviceId),
       {
         body: reason ? { reason } : undefined,
-        context: new HttpContext().set(SILENT_ERROR_CODES, ['NOT_FOUND']),
+        context: context.set(SILENT_ERROR_CODES, ['NOT_FOUND']),
       },
     );
   }

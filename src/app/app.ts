@@ -1,8 +1,12 @@
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, NavigationError, Router, RouterOutlet } from '@angular/router';
+import { MessageService } from 'primeng/api';
 import { Toast } from 'primeng/toast';
 import { filter, take } from 'rxjs';
+import { ToldRefusals } from './core/api/told-refusals';
+import { AuthService } from './core/auth/auth.service';
 import { Announcer } from './shared/announcer';
 
 @Component({
@@ -37,5 +41,15 @@ export class App {
         take(1),
       )
       .subscribe(() => loadingSign?.remove());
+
+    // What is still on screen may name a profile, and the sign-in form is anybody's to see.
+    const messages = inject(MessageService);
+    const refusals = inject(ToldRefusals);
+    inject(AuthService)
+      .signingOut.pipe(takeUntilDestroyed())
+      .subscribe(() => {
+        messages.clear();
+        refusals.forget();
+      });
   }
 }

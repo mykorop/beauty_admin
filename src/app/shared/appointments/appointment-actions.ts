@@ -1,13 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  DestroyRef,
-  inject,
-  input,
-  signal,
-} from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { ButtonDirective } from 'primeng/button';
 import {
   AppointmentsClient,
@@ -16,9 +7,11 @@ import {
 } from '../../core/api/appointments.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
-import { doneToasts } from '../done-toast';
+import type { DoneToast } from '../done-toast';
+import { actionLevel } from '../profile-card/card-lifetime';
 import { reasonAction } from '../reason-dialog/reason-action';
 import { ReasonDialog } from '../reason-dialog/reason-dialog';
+import { sentActions } from '../sent-action';
 import { ShownNamePipe } from '../shown-name';
 import type { TranslationKey } from '../../i18n/translations';
 import { formatVenueDateTime } from '../venue-date';
@@ -167,9 +160,8 @@ export class AppointmentActions {
 
   private readonly client = inject(AppointmentsClient);
   private readonly interaction = inject(AppointmentInteraction);
-  private readonly destroyRef = inject(DestroyRef);
   private readonly i18n = inject(I18nService);
-  private readonly tell = doneToasts();
+  private readonly send = sentActions(actionLevel());
 
   /**
    * The Місце the Запис was made in may be changed: a Заблокований one is changed like an active
@@ -193,16 +185,21 @@ export class AppointmentActions {
    * dialog and tells the success.
    */
   protected readonly statusChange = reasonAction({
-    run: (reason, offer: StatusOffer) =>
+    run: (reason, offer: StatusOffer, sent) =>
       this.interaction.act(
-        this.client.updateStatus(this.details().appointmentId, {
-          status: offer.status,
-          // The card the administrator is looking at: a Запис that moved since is refused rather
-          // than overwritten, and the toast says to reload.
-          updatedAt: this.details().updatedAt,
-          ...(reason ? { reason } : {}),
-        }),
+        this.client.updateStatus(
+          this.details().appointmentId,
+          {
+            status: offer.status,
+            // The card the administrator is looking at: a Запис that moved since is refused rather
+            // than overwritten, and the toast says to reload.
+            updatedAt: this.details().updatedAt,
+            ...(reason ? { reason } : {}),
+          },
+          sent.context(),
+        ),
       ),
+    about: () => this.details().clientName,
     toast: (_answer, offer) => offer.doneKey,
     reasonRequired: (offer) => offer.reasonRequired,
   });
@@ -223,27 +220,29 @@ export class AppointmentActions {
       return;
     }
     this.moving.set(true);
-    // The list takes the answer in whether or not this card is still open; the card only ends its
-    // own wait and tells the success, and stops listening once it is gone.
-    this.interaction
-      .act(
-        this.client.reschedule(this.details().appointmentId, {
-          ...request,
-          updatedAt: this.details().updatedAt,
-        }),
-      )
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: ({ startTime, timezone }) => {
-          this.moving.set(false);
+    const sent = this.send(this.details().clientName);
+    const moved = ({ startTime, timezone }: AppointmentDetails): DoneToast => ({
+      key: 'appointments.reschedule.done',
+      // On the clock of the Запис, as its details and the hour picked in the dialog.
+      params: { when: formatVenueDateTime(startTime, this.i18n.locale(), timezone) },
+    });
+    // As in `statusChange`: the list takes the answer in by itself.
+    sent.run(
+      this.interaction.act(
+        this.client.reschedule(
+          this.details().appointmentId,
+          { ...request, updatedAt: this.details().updatedAt },
+          sent.context(),
+        ),
+      ),
+      {
+        next: (updated) => {
           this.rescheduling.set(false);
-          this.tell({
-            key: 'appointments.reschedule.done',
-            // On the clock of the Запис, as its details and the hour picked in the dialog.
-            params: { when: formatVenueDateTime(startTime, this.i18n.locale(), timezone) },
-          });
+          sent.tell(moved(updated));
         },
-        error: () => this.moving.set(false),
-      });
+        late: (updated) => sent.tell(moved(updated)),
+        done: () => this.moving.set(false),
+      },
+    );
   }
 }

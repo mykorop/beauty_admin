@@ -256,10 +256,15 @@ export class AppointmentsClient {
    * Скасовано / завершено / не з'явився. Answers with the whole Запис, so the row that asked can
    * redraw from the answer rather than from what it hoped the action did.
    */
-  updateStatus(appointmentId: string, change: AppointmentStatusChange): Observable<AppointmentDetails> {
+  updateStatus(
+    appointmentId: string,
+    change: AppointmentStatusChange,
+    context?: HttpContext,
+  ): Observable<AppointmentDetails> {
     return this.http.patch<AppointmentDetails>(
       adminApiUrl(`/admin/appointments/${encodeURIComponent(appointmentId)}`),
       change,
+      { context },
     );
   }
 
@@ -267,10 +272,12 @@ export class AppointmentsClient {
   reschedule(
     appointmentId: string,
     request: AppointmentRescheduleRequest,
+    context?: HttpContext,
   ): Observable<AppointmentDetails> {
     return this.http.patch<AppointmentDetails>(
       adminApiUrl(`/admin/appointments/${encodeURIComponent(appointmentId)}/reschedule`),
       request,
+      { context },
     );
   }
 
@@ -285,10 +292,15 @@ export class AppointmentsClient {
    * Every future Запис of the profile called off with one reason. Allowed over a Видалений profile
    * — that is the profile the exception exists for.
    */
-  cancelUpcoming(scope: CardScope, reason: string): Observable<BulkCancelResult> {
+  cancelUpcoming(
+    scope: CardScope,
+    reason: string,
+    context?: HttpContext,
+  ): Observable<BulkCancelResult> {
     return this.http.post<BulkCancelResult>(
       adminApiUrl(`${scope.base}/appointments/cancel-upcoming`),
       { reason },
+      { context },
     );
   }
 

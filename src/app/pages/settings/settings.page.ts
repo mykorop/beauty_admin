@@ -70,7 +70,10 @@ export class SettingsPage {
    * settings the backend answers with; nothing changes on a refusal or a cancelled dialog.
    */
   protected readonly ukrainianPhonesChange = reasonAction<boolean, PlatformSettings>({
-    run: (reason, enabled) => this.client.setUkrainianPhones({ enabled, reason }),
+    run: (reason, enabled, sent) =>
+      this.client.setUkrainianPhones({ enabled, reason }, sent.context()),
+    // The platform's own setting: it is about no profile.
+    about: () => null,
     accept: (settings) => this.settings.set(settings),
     toast: (_settings, enabled) => ukrainianPhonesCopyOf(enabled).done,
     reasonRequired: false,

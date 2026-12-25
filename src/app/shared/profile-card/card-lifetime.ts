@@ -18,8 +18,8 @@ export function cardFailure(error: unknown): CardFailure {
  * profile an answer is about cannot tell whether the answer still belongs on the card — only the
  * opening that asked for it can. A new opening drops every request of the last one, and of every
  * list and element its tabs showed in it: no answer, no refusal and no `done` of theirs reaches the
- * card again, and the state the card keeps per opening starts over. Dropping an answer undoes
- * nothing and claims nothing: what the backend did stays done, and the next read shows it.
+ * card again, and the state the card keeps per opening starts over. An action sent by `sentActions`
+ * is not dropped: it goes on to its end and is told wherever the administrator is by then.
  *
  * Provided by the card (`ProfileCard`) next to its own state, so it lives as long as the card does.
  */
@@ -32,9 +32,9 @@ export class CardLifetime extends RequestScope {
 }
 
 /**
- * The level of a list: inside the opening of the card it is shown on, so a new opening drops what
- * the list asked — or a level of its own on a screen that is no card. Made in the list's injection
- * context, and ends with it.
+ * The level of a list, or of a tab: inside the opening of the card it is shown on, so a new opening
+ * drops what the list asked — or a level of its own on a screen that is no card. Made in the
+ * injection context of the list or the tab, and ends with it.
  */
 export function listLevel(): RequestScope {
   return inject(CardLifetime, { optional: true })?.nested() ?? new RequestScope();
@@ -42,9 +42,9 @@ export function listLevel(): RequestScope {
 
 /**
  * The level an action or an edit is bound to: the opening of the card it is taken on itself, not a
- * level inside it — a new opening drops the answer, while a tab left in the meantime does not, so
- * the card still takes in what the backend did. On a screen that is no card, a level of its own,
- * made in the injection context of whoever acts and ending with it.
+ * level inside it — after a new opening the card does not take the answer in, while a tab left in the
+ * meantime changes nothing, so the card still takes in what the backend did. On a screen that is no
+ * card, a level of its own, made in the injection context of whoever acts and ending with it.
  */
 export function actionLevel(): RequestScope {
   return inject(CardLifetime, { optional: true }) ?? new RequestScope();

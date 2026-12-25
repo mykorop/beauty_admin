@@ -6,15 +6,30 @@ import {
   type MockResponse,
   type MockRoutes,
 } from './fixtures/api-mock';
-import { ADMIN, expect, goBackTo, signIn, test } from './fixtures/app.fixture';
+import {
+  ADMIN,
+  EMPTY_STATS,
+  expect,
+  goBackTo,
+  LANGUAGES,
+  NO_DETAILED_STATS,
+  signIn,
+  submitPassword,
+  submitTotp,
+  test,
+} from './fixtures/app.fixture';
+import { answerRenewal, VALID_TOTP } from './fixtures/cognito-mock';
 import { holdFade } from './fixtures/dialog-fade';
 import { expectMarked, expectUnmarked, paste } from './fixtures/field';
+import { expireToken } from './fixtures/stored-session';
 
 /**
  * Every «дія з причиною» behaves the same, whatever it acts on: while it is on its way nothing can
  * confirm it again and nothing closes its dialog; the backend agreeing closes the dialog, says so
  * where the action has words for it, and the screen shows the answer at once; a refusal leaves the
- * dialog open with the reason as typed, to be corrected and sent again.
+ * dialog open with the reason as typed, to be corrected and sent again. Once its page has been left
+ * the outcome is told wherever the administrator is by then, with the name of whom it was about; so
+ * is a moved Запис, which has a dialog of its own.
  *
  * Each action's own suite covers what it sends and most refusals. This one runs every action
  * through the same steps, and adds what is theirs alone to cover: an answer held by the mock and let
@@ -257,6 +272,10 @@ type ReasonActionCase = {
   reason: string;
   /** How the success is told, for the actions that tell it. */
   toast?: string;
+  /** How it is told once the page has been left, for the one that says nothing on its own page. */
+  toastOnceLeft?: string;
+  /** Whom it is about, as it is told once the page has been left. */
+  named: string;
   /** What the answer changed on screen. */
   landed: (page: Page) => Promise<void>;
   /** A refusal no other suite covers for this action yet, and what it left alone. */
@@ -276,6 +295,7 @@ const CASES: ReasonActionCase[] = [
     open: (page) => page.getByTestId('block-open').click(),
     reason: 'Spam',
     toast: 'Профіль заблоковано.',
+    named: 'Beauty Lab',
     landed: status('Заблокований'),
   },
   {
@@ -291,6 +311,7 @@ const CASES: ReasonActionCase[] = [
     open: (page) => page.getByTestId('block-open').click(),
     reason: 'Spam',
     toast: 'Профіль заблоковано.',
+    named: 'Ion Popa',
     landed: status('Заблокований'),
     refusal: {
       answer: apiError(409, 'PROFILE_ALREADY_BLOCKED'),
@@ -307,6 +328,7 @@ const CASES: ReasonActionCase[] = [
     open: (page) => page.getByTestId('block-open').click(),
     reason: 'Documents received',
     toast: 'Блокування знято.',
+    named: 'Maria Rusu',
     landed: status('Активний'),
     refusal: {
       answer: apiError(409, 'PROFILE_NOT_BLOCKED'),
@@ -323,6 +345,7 @@ const CASES: ReasonActionCase[] = [
     open: (page) => page.getByTestId('upcoming-cancel-open').click(),
     reason: 'Салон заблоковано',
     toast: 'Скасовано Записів: 3.',
+    named: 'Beauty Lab',
     landed: (page) => expect(page.getByTestId('card-upcoming-banner')).toHaveCount(0),
   },
   {
@@ -334,6 +357,7 @@ const CASES: ReasonActionCase[] = [
     open: (page) => openAppointment(page, 'CANCELLED'),
     reason: 'Салон не відповідає',
     toast: 'Запис скасовано.',
+    named: 'Maria Client',
     landed: (page) => expect(page.getByTestId('appointment-row-status')).toHaveText('Скасовано'),
   },
   {
@@ -345,6 +369,7 @@ const CASES: ReasonActionCase[] = [
     open: (page) => openAppointment(page, 'COMPLETED'),
     reason: 'Клієнт прийшов із запізненням',
     toast: 'Візит закрито як завершений.',
+    named: 'Maria Client',
     landed: (page) => expect(page.getByTestId('appointment-row-status')).toHaveText('Завершено'),
     refusal: {
       answer: apiError(409, 'EDIT_CONFLICT'),
@@ -362,6 +387,7 @@ const CASES: ReasonActionCase[] = [
     open: (page) => page.getByTestId('review-hide').click(),
     reason: 'Образи',
     toast: 'Відгук приховано.',
+    named: 'Maria Client',
     landed: (page) => expect(page.getByTestId('review-state')).toHaveText('Прихований'),
   },
   {
@@ -373,6 +399,7 @@ const CASES: ReasonActionCase[] = [
     open: (page) => page.getByTestId('review-unhide').click(),
     reason: 'Помилково приховано',
     toast: 'Відгук повернуто.',
+    named: 'Maria Client',
     landed: (page) => expect(page.getByTestId('review-state')).toHaveText('Видимий'),
     refusal: {
       answer: apiError(409, 'REVIEW_MODERATION_RETRY_LATER'),
@@ -392,6 +419,8 @@ const CASES: ReasonActionCase[] = [
     answer: apiOk(media([OTHER_PHOTO])),
     open: (page) => page.getByTestId('media-photo-delete').first().click(),
     reason: 'Порушує правила платформи',
+    toastOnceLeft: 'Файл видалено.',
+    named: 'Beauty Lab',
     landed: (page) => expect(page.getByTestId('media-photo')).toHaveCount(1),
   },
   {
@@ -409,6 +438,7 @@ const CASES: ReasonActionCase[] = [
     open: (page) => page.getByTestId('copy-remove').click(),
     reason: 'Салон просив телефоном',
     toast: 'Копію прибрано.',
+    named: 'Ion Popa',
     landed: (page) => expect(page.getByTestId('copies-empty')).toBeVisible(),
     refusal: {
       answer: apiError(409, 'SALON_DELETED'),
@@ -434,6 +464,7 @@ const CASES: ReasonActionCase[] = [
     open: (page) => page.getByTestId('master-remove').click(),
     reason: 'Salon closed',
     toast: 'Майстра вилучено зі Списку майстрів.',
+    named: 'Ion Popa',
     landed: status('Співпрацю завершено'),
   },
 ];
@@ -705,6 +736,366 @@ test.describe('the reason itself', () => {
   });
 });
 
+const confirmWith = async (page: Page, reason: string): Promise<void> => {
+  await page.getByTestId('reason-input').fill(reason);
+  await page.getByTestId('reason-confirm').click();
+};
+
+type LeftCase = Pick<ReasonActionCase, 'name' | 'path' | 'action' | 'answer'> & {
+  routes: () => MockRoutes;
+  /** Opens the dialog and confirms it. */
+  press: (page: Page) => Promise<void>;
+  told: string;
+  /** `null` for the one whose sentence is enough. */
+  named: string | null;
+};
+
+const LEFT: LeftCase[] = [
+  ...CASES.map((action) => ({
+    ...action,
+    routes: () => action.routes,
+    press: async (page: Page) => {
+      await action.open(page);
+      await confirmWith(page, action.reason);
+    },
+    told: (action.toast ?? action.toastOnceLeft)!,
+  })),
+  {
+    name: '«SMS-сповіщення клієнтам»',
+    path: '/salons/s1/profile',
+    routes: () => salonCardRoutes({ smsNotificationsEnabled: true }),
+    action: 'PUT /admin/salons/s1/sms-notifications',
+    answer: apiOk(salon({ smsNotificationsEnabled: false })),
+    press: async (page) => {
+      await page.getByTestId('sms-notifications').locator('input').click();
+      await confirmWith(page, 'Телефоном');
+    },
+    told: 'SMS-сповіщення вимкнено.',
+    named: 'Beauty Lab',
+  },
+  {
+    name: '«Українські номери (+380)»',
+    path: '/settings',
+    routes: () => ({
+      'GET /admin/me': ME,
+      'GET /admin/settings': apiOk({ ukrainianPhonesEnabled: true, updatedAt: null }),
+    }),
+    action: 'PUT /admin/settings/ukrainian-phones',
+    answer: apiOk({ ukrainianPhonesEnabled: false, updatedAt: '2026-09-22T10:00:00.000Z' }),
+    press: async (page) => {
+      await page.getByTestId('ukrainian-phones').locator('input').click();
+      await confirmWith(page, 'Телефоном');
+    },
+    told: 'Українські номери вимкнено.',
+    named: null,
+  },
+  {
+    name: 'перенесення Запису',
+    path: '/salons/s1/appointments',
+    routes: () => ({
+      ...appointmentRoutes(),
+      'GET /admin/appointments/a1/available-slots': apiOk({
+        timezone: 'Europe/Chisinau',
+        slotOptions: [
+          {
+            date: '2026-09-25',
+            localTime: '14:00',
+            startAtUtc: '2026-09-25T11:00:00Z',
+            utcOffset: '+03:00',
+            status: 'available',
+          },
+        ],
+      }),
+    }),
+    action: 'PATCH /admin/appointments/a1/reschedule',
+    answer: apiOk(details({ startTime: '2026-09-25T11:00:00Z' })),
+    press: async (page) => {
+      await page.getByTestId('appointment-row').first().click();
+      await page.getByTestId('appointment-action-reschedule').click();
+      await page.getByTestId('reschedule-slot').click();
+      await page.getByTestId('reschedule-confirm').click();
+    },
+    told: 'Запис перенесено на 25 вер. 2026 р., 14:00.',
+    named: 'Maria Client',
+  },
+];
+
+const toasts = (page: Page) => page.locator('.p-toast-message');
+const NO_ENTRIES = apiOk({ items: [], nextCursor: null });
+
+/** Leaves the page of an action for another section, as «Назад» does. */
+const leave = async (page: Page): Promise<void> => {
+  await goBackTo(page, '/audit-log');
+  await expect(page.getByTestId('audit-empty')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+};
+
+test.describe('an action whose page is left before its answer', () => {
+  for (const left of LEFT) {
+    for (const { ends, answer, told } of [
+      { ends: 'done', answer: left.answer, told: [left.told, left.named] },
+      {
+        ends: 'refused',
+        answer: apiError(500, 'INTERNAL_SERVER_ERROR'),
+        told: ['Помилка', left.named, 'Помилка на сервері. Спробуйте пізніше.'],
+      },
+    ]) {
+      test(`${left.name}: ${ends}, it is told once on the next page, with the name`, async ({
+        page,
+        mockBackend,
+      }) => {
+        const held = holdResponse(answer);
+        const mock = await mockBackend(ADMIN, {
+          ...left.routes(),
+          [left.action]: held.respond,
+          'GET /admin/audit': NO_ENTRIES,
+        });
+        await signIn(page, ADMIN, left.path);
+        await left.press(page);
+        await held.requested;
+
+        await leave(page);
+        expect(await toasts(page).count()).toBe(0);
+        await held.release();
+
+        await expect(toasts(page)).toHaveText([told.filter((line) => line !== null).join(' ')]);
+        expect(mock.bodies[left.action]).toHaveLength(1);
+      });
+    }
+  }
+
+  const BLOCK = 'POST /admin/salons/s1/block';
+  const TOLD = {
+    uk: ['Профіль заблоковано.', 'Помилка', 'Профіль уже заблоковано. Оновіть сторінку.'],
+    ru: ['Профиль заблокирован.', 'Ошибка', 'Профиль уже заблокирован. Обновите страницу.'],
+    ro: ['Profilul a fost blocat.', 'Eroare', 'Profilul este deja blocat. Reîncărcați pagina.'],
+  };
+  for (const { code, name } of LANGUAGES) {
+    const [done, title, refused] = TOLD[code];
+    for (const { ends, answer, told } of [
+      { ends: 'done', answer: apiOk(salon(BLOCKED)), told: `${done} Beauty Lab` },
+      {
+        ends: 'refused',
+        answer: apiError(409, 'PROFILE_ALREADY_BLOCKED'),
+        told: `${title} Beauty Lab ${refused}`,
+      },
+    ]) {
+      test(`Блокування: ${ends}, «Назад» to the list tells it in ${name}`, async ({
+        page,
+        mockBackend,
+      }) => {
+        await page.addInitScript(
+          (language) => localStorage.setItem('bookme.admin.language', language),
+          code,
+        );
+        const held = holdResponse(answer);
+        await mockBackend(ADMIN, {
+          ...salonCardRoutes(),
+          'GET /admin/salons': apiOk({
+            builtAt: '2026-09-20T10:00:00.000Z',
+            items: [{ ...salon(), city: 'Chișinău', cityCode: '0100000' }],
+          }),
+          [BLOCK]: held.respond,
+        });
+        await signIn(page, ADMIN, '/salons');
+        await page.getByTestId('salon-name').click();
+        await page.getByTestId('block-open').click();
+        await confirmWith(page, 'Spam');
+        await held.requested;
+
+        await page.goBack();
+        await expect(page.getByTestId('salon-name')).toHaveText('Beauty Lab');
+        await held.release();
+
+        await expect(toasts(page)).toHaveText([told]);
+      });
+    }
+  }
+
+  // The card is still there, so its toasts are what they are on it. A Відгук belongs to its list, and
+  // of a photo that is gone nothing is seen on another tab.
+  for (const { name, path, told } of [
+    {
+      name: 'приховання Відгуку',
+      path: '/salons/s1/reviews',
+      told: 'Відгук приховано. Maria Client',
+    },
+    {
+      name: 'скасування Запису',
+      path: '/salons/s1/appointments',
+      told: 'Запис скасовано.',
+    },
+    {
+      name: 'перенесення Запису',
+      path: '/salons/s1/appointments',
+      told: 'Запис перенесено на 25 вер. 2026 р., 14:00.',
+    },
+    { name: 'Видалення вмісту', path: '/salons/s1/media', told: 'Файл видалено.' },
+    { name: 'Блокування Салону', path: '/salons/s1/profile', told: 'Профіль заблоковано.' },
+  ]) {
+    test(`${name}: told on another tab of the card`, async ({ page, mockBackend }) => {
+      const left = LEFT.find((action) => action.name === name)!;
+      const held = holdResponse(left.answer);
+      await mockBackend(ADMIN, {
+        ...salonCardRoutes(),
+        ...left.routes(),
+        [left.action]: held.respond,
+        'GET /admin/audit': NO_ENTRIES,
+      });
+      await signIn(page, ADMIN, path);
+      await left.press(page);
+      await held.requested;
+
+      await goBackTo(page, '/salons/s1/history');
+      await expect(page.getByTestId('history-empty')).toBeVisible();
+      await held.release();
+
+      await expect(toasts(page)).toHaveText([told]);
+    });
+  }
+
+  /** Lets the token run out, and holds the answer to its renewal until it is let go. */
+  const holdRenewal = async (page: Page) => {
+    let letGo!: () => void;
+    const released = new Promise<void>((resolve) => (letGo = resolve));
+    const asked = await answerRenewal(page.context(), () => released.then(() => 'usual' as const));
+    await expireToken(page);
+    return { asked: () => expect.poll(() => asked.length).toBe(1), letGo };
+  };
+
+  test('is sent and told although it still waited for its token', async ({ page, mockBackend }) => {
+    const mock = await mockBackend(ADMIN, {
+      ...salonCardRoutes({}, 2),
+      [BLOCK]: apiOk(salon(BLOCKED)),
+      'GET /admin/audit': NO_ENTRIES,
+    });
+    await signIn(page, ADMIN, '/salons/s1/profile');
+    await page.getByTestId('block-open').click();
+    await expect(page.getByTestId('block-upcoming')).toContainText('2');
+    const renewal = await holdRenewal(page);
+    await confirmWith(page, 'Spam');
+    await renewal.asked();
+
+    await goBackTo(page, '/audit-log');
+    await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+    expect(mock.bodies[BLOCK]).toBeUndefined();
+    renewal.letGo();
+
+    await expect(toasts(page)).toHaveText(['Профіль заблоковано. Beauty Lab']);
+    expect(mock.bodies[BLOCK]).toEqual([{ reason: 'Spam' }]);
+  });
+
+  test.describe('ends with the session', () => {
+    const DASHBOARD: MockRoutes = {
+      'GET /admin/stats/basic': EMPTY_STATS,
+      'GET /admin/stats/detailed': NO_DETAILED_STATS,
+      'GET /admin/audit': NO_ENTRIES,
+    };
+
+    const signOut = async (page: Page): Promise<void> => {
+      await page.getByTestId('sign-out').click();
+      await expect(page.getByTestId('login-email')).toBeVisible();
+    };
+
+    /** Signs in on the form that is open, in the same page: a new one would remember nothing. */
+    const signInAgain = async (page: Page): Promise<void> => {
+      await submitPassword(page, ADMIN.email);
+      await expect(page.getByTestId('login-totp')).toBeVisible();
+      expect(await toasts(page).count(), 'nothing on the form').toBe(0);
+      await submitTotp(page, VALID_TOTP);
+      await expect(page.getByTestId('tile-salons-total')).toBeVisible();
+    };
+
+    for (const name of ['Блокування Салону', 'скасування Запису', 'перенесення Запису']) {
+      const left = LEFT.find((action) => action.name === name)!;
+      for (const { ends, answer } of [
+        { ends: 'done', answer: left.answer },
+        { ends: 'refused', answer: apiError(500, 'INTERNAL_SERVER_ERROR') },
+        { ends: 'refused for its token', answer: apiError(401, 'UNAUTHORIZED') },
+      ]) {
+        for (const when of ['on the sign-in form', 'after the next sign-in']) {
+          test(`${name}: ${ends} ${when}, it is not told`, async ({ page, mockBackend }) => {
+            const held = holdResponse(answer);
+            const mock = await mockBackend(ADMIN, {
+              ...left.routes(),
+              ...DASHBOARD,
+              [left.action]: held.respond,
+            });
+            await signIn(page, ADMIN, left.path);
+            await left.press(page);
+            await held.requested;
+            await leave(page);
+            await signOut(page);
+
+            if (when === 'on the sign-in form') {
+              await held.release();
+              await signInAgain(page);
+            } else {
+              await signInAgain(page);
+              await held.release();
+            }
+            // A read of the page's own, drawn after the late answer had its chance.
+            await page.getByTestId('sidebar').getByRole('link', { name: 'Журнал дій' }).click();
+            await expect(page.getByTestId('audit-empty')).toBeVisible();
+
+            expect(await toasts(page).count()).toBe(0);
+            expect(mock.bodies[left.action], 'nor sent again').toHaveLength(1);
+          });
+        }
+      }
+    }
+
+    test('one that still waited for its token is not sent', async ({ page, mockBackend }) => {
+      const mock = await mockBackend(ADMIN, {
+        ...salonCardRoutes({}, 2),
+        ...DASHBOARD,
+        [BLOCK]: apiOk(salon(BLOCKED)),
+      });
+      await signIn(page, ADMIN, '/salons/s1/profile');
+      await page.getByTestId('block-open').click();
+      await expect(page.getByTestId('block-upcoming')).toContainText('2');
+      const renewal = await holdRenewal(page);
+      await confirmWith(page, 'Spam');
+      await renewal.asked();
+      await goBackTo(page, '/audit-log');
+      await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+
+      await signOut(page);
+      renewal.letGo();
+      await signInAgain(page);
+
+      expect(await toasts(page).count()).toBe(0);
+      expect(mock.bodies[BLOCK]).toBeUndefined();
+    });
+
+    test('its toast goes with «Вийти»', async ({ page, mockBackend }) => {
+      // The toast of a refusal stays for 8 s. Here it stays until it is taken away.
+      await page.addInitScript(() => {
+        const start = window.setTimeout.bind(window) as (...args: unknown[]) => number;
+        window.setTimeout = ((run: unknown, after?: number, ...rest: unknown[]) =>
+          start(run, after === 8000 ? 2 ** 30 : after, ...rest)) as typeof setTimeout;
+      });
+      const held = holdResponse(apiError(500, 'INTERNAL_SERVER_ERROR'));
+      await mockBackend(ADMIN, {
+        ...salonCardRoutes(),
+        [BLOCK]: held.respond,
+        'GET /admin/audit': NO_ENTRIES,
+      });
+      await signIn(page, ADMIN, '/salons/s1/profile');
+      await page.getByTestId('block-open').click();
+      await confirmWith(page, 'Spam');
+      await held.requested;
+      await leave(page);
+      await held.release();
+      await expect(toasts(page)).toContainText(['Beauty Lab']);
+
+      await signOut(page);
+
+      await expect(toasts(page)).toHaveCount(0);
+    });
+  });
+});
+
 test.describe('дія з причиною, answered after the card moved on', () => {
   test('a Видалення вмісту leaves the next Салон’s content and its dialog alone', async ({
     page,
@@ -748,7 +1139,7 @@ test.describe('дія з причиною, answered after the card moved on', ()
     await expect(page.getByTestId('media-photo')).toHaveCount(2);
   });
 
-  test('a Масове скасування tells the next Салон nothing and leaves its count alone', async ({
+  test('a Масове скасування names its own Салон and leaves the next one’s count and dialog alone', async ({
     page,
     mockBackend,
   }) => {
@@ -774,13 +1165,88 @@ test.describe('дія з причиною, answered after the card moved on', ()
     await expect(page.getByTestId('card-upcoming-count')).toContainText('2');
     await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
 
+    // This Салон's own confirmation, open while the late answer lands.
+    await page.getByTestId('upcoming-cancel-open').click();
+    await page.getByTestId('reason-input').fill('Інша причина');
+
     await lateRun.release();
-    // A read of this card's own, drawn after the late answer had its chance. A toast would still
-    // be up then — counted at once, since waiting for none would only wait it out.
-    await page.locator('a[data-testid="card-tab"][href$="/history"]').click();
-    await expect(page.getByTestId('history-empty')).toBeVisible();
-    expect(await page.getByText('Скасовано Записів: 3.').count()).toBe(0);
+
+    await expect(toasts(page)).toHaveText(['Скасовано Записів: 3. Beauty Lab']);
+    await expect(page.getByTestId('reason-dialog')).toContainText('2');
+    await expect(page.getByTestId('reason-input')).toHaveValue('Інша причина');
+    await expect(page.getByTestId('reason-confirm')).toBeEnabled();
+    await page.getByTestId('reason-cancel').click();
     await expect(page.getByTestId('card-upcoming-count')).toContainText('2');
     await expect(page.getByTestId('upcoming-cancel-open')).toBeEnabled();
+  });
+
+  test('«SMS-сповіщення клієнтам» names its own Салон and leaves the next one alone', async ({
+    page,
+    mockBackend,
+  }) => {
+    const lateChange = holdResponse(apiOk(salon({ smsNotificationsEnabled: true })));
+    await mockBackend(ADMIN, {
+      ...salonCardRoutes({ smsNotificationsEnabled: false }),
+      'GET /admin/salons/s2': apiOk(salon({ ...NAIL_STUDIO, smsNotificationsEnabled: false })),
+      'PUT /admin/salons/s1/sms-notifications': lateChange.respond,
+    });
+    await signIn(page, ADMIN, '/salons/s1/profile');
+    const sms = page.getByTestId('sms-notifications').locator('input');
+    await sms.click();
+    await confirmWith(page, 'Телефоном');
+    await lateChange.requested;
+
+    await goBackTo(page, '/salons/s2/profile');
+    await expect(page.getByTestId('card-title')).toHaveText('Nail Studio');
+    await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+    await sms.click();
+    await page.getByTestId('reason-input').fill('Інша причина');
+
+    await lateChange.release();
+
+    await expect(toasts(page)).toHaveText(['SMS-сповіщення увімкнено. Beauty Lab']);
+    await expect(page.getByTestId('reason-input')).toHaveValue('Інша причина');
+    await expect(page.getByTestId('reason-confirm')).toBeEnabled();
+    await page.getByTestId('reason-cancel').click();
+    await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+    await expect(sms).not.toBeChecked();
+    await expect(page.getByTestId('card-title')).toHaveText('Nail Studio');
+  });
+
+  test('a removal from the Ростер names its own Майстер and leaves the next one alone', async ({
+    page,
+    mockBackend,
+  }) => {
+    const lateRemoval = holdResponse(apiOk({ status: 'INACTIVE' }));
+    await mockBackend(ADMIN, {
+      ...salonCardRoutes(),
+      'GET /admin/salons/s1/masters/m2': apiOk(salonMaster()),
+      'GET /admin/salons/s1/masters/m3': apiOk(
+        salonMaster({ masterId: 'm3', masterName: 'Olga Rusu' }),
+      ),
+      'DELETE /admin/salons/s1/masters/m2': lateRemoval.respond,
+    });
+    await signIn(page, ADMIN, '/salons/s1/masters/m2/profile');
+    await page.getByTestId('master-remove').click();
+    await confirmWith(page, 'Салон просив телефоном');
+    await lateRemoval.requested;
+
+    await goBackTo(page, '/salons/s1/masters/m3/profile');
+    await expect(page.getByTestId('card-title')).toHaveText('Olga Rusu');
+    await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+    const status = await page.getByTestId('card-status').innerText();
+    await page.getByTestId('master-remove').click();
+    await page.getByTestId('reason-input').fill('Інша причина');
+
+    await lateRemoval.release();
+
+    await expect(toasts(page)).toHaveText(['Майстра вилучено зі Списку майстрів. Ion Popa']);
+    await expect(page.getByTestId('reason-input')).toHaveValue('Інша причина');
+    await expect(page.getByTestId('reason-confirm')).toBeEnabled();
+    await page.getByTestId('reason-cancel').click();
+    await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+    await expect(page.getByTestId('card-title')).toHaveText('Olga Rusu');
+    await expect(page.getByTestId('card-status')).toHaveText(status);
+    await expect(page.getByTestId('master-remove')).toBeVisible();
   });
 });

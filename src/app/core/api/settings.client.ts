@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, type HttpContext } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import type { Observable } from 'rxjs';
 import { adminApiUrl } from './admin-api-url';
@@ -28,11 +28,15 @@ export class PlatformSettingsClient {
    * «Українські номери (+380)» set to `enabled` — the whole state, not a toggle — with the optional
    * reason the Журнал records. Answers with the settings as they now are.
    */
-  setUkrainianPhones(request: { enabled: boolean; reason?: string }): Observable<PlatformSettings> {
+  setUkrainianPhones(
+    request: { enabled: boolean; reason?: string },
+    context?: HttpContext,
+  ): Observable<PlatformSettings> {
     const { enabled, reason } = request;
-    return this.http.put<PlatformSettings>(adminApiUrl('/admin/settings/ukrainian-phones'), {
-      enabled,
-      ...withReason(reason),
-    });
+    return this.http.put<PlatformSettings>(
+      adminApiUrl('/admin/settings/ukrainian-phones'),
+      { enabled, ...withReason(reason) },
+      { context },
+    );
   }
 }

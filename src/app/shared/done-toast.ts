@@ -17,15 +17,17 @@ export const SAVED_TOAST: DoneToast = { key: 'salon.edit.saved' };
 /**
  * Tells a success the way every action and every form of the panel tells it: a short toast, or a
  * warning that stays longer when the answer says the change fell short. A refusal is not told here
- * — the interceptor has worded it already. Made in an injection context.
+ * — the interceptor has worded it already. `about` stands under the sentence: whom the change is
+ * about, where the page does not say it. Made in an injection context.
  */
-export function doneToasts(): (toast: DoneToast) => void {
+export function doneToasts(): (toast: DoneToast, about?: string | null) => void {
   const messages = inject(MessageService);
   const i18n = inject(I18nService);
-  return ({ key, params, warn }) =>
+  return ({ key, params, warn }, about) =>
     messages.add({
       severity: warn ? 'warn' : 'success',
       summary: i18n.t(key, params),
+      detail: about ?? undefined,
       life: warn ? 8000 : 4000,
     });
 }
