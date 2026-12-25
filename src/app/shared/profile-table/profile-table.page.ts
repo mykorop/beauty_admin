@@ -19,6 +19,7 @@ import {
   type ProfileStatusFilter,
   type ProfileTableState,
 } from './profile-table-state';
+import { ShownDashboard } from './shown-dashboard';
 
 /** One whole listing as `admin-api` hands it over, with the moment it was built from the table. */
 export type ProfileList<Row> = { items: Row[]; builtAt: string };
@@ -68,6 +69,7 @@ export abstract class ProfileTablePage<Row extends ProfileRow, Sort extends keyo
   protected readonly router = inject(Router);
   protected readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly shownDashboard = inject(ShownDashboard);
 
   protected readonly pageSizes = [...PAGE_SIZES];
 
@@ -228,12 +230,19 @@ export abstract class ProfileTablePage<Row extends ProfileRow, Sort extends keyo
     });
   }
 
+  /** «Оновити» asks once; an opening may ask twice, not to contradict the dashboard before it. */
+  private ask(refresh: boolean): Observable<ProfileList<Row>> {
+    return refresh
+      ? this.fetch({ refresh })
+      : this.shownDashboard.rebuiltIfOlder((options) => this.fetch(options));
+  }
+
   private load(refresh: boolean): void {
     this.loading.set(true);
     this.failed.set(false);
     // A refresh outruns whatever load is still in flight; the older answer must not land after it.
     this.loadSubscription?.unsubscribe();
-    this.loadSubscription = this.fetch({ refresh })
+    this.loadSubscription = this.ask(refresh)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (list) => {

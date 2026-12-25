@@ -181,6 +181,35 @@ test.describe('a list that arrives late', () => {
     });
   }
 
+  test('is shown where it was left when it is older than the dashboard and rebuilt', async ({
+    page,
+    mockBackend,
+  }) => {
+    const rebuilt = holdResponse(LISTING);
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/stats/basic': EMPTY_STATS,
+      'GET /admin/stats/detailed': NO_DETAILED_STATS,
+      'GET /admin/salons': (url) =>
+        url.searchParams.get('refresh') === 'true'
+          ? rebuilt.respond()
+          : // Five minutes older than the dashboard of `EMPTY_STATS`.
+            apiOk({ builtAt: '2026-09-20T09:55:00.000Z', items: PROFILES }),
+    });
+    await signIn(page, ADMIN, `/salons${BY_NAME}`);
+    await expect(page.getByTestId('salon-row')).toHaveCount(25);
+    await scrollPageTo(page, 400);
+
+    await menuLink(page, 'Дашборд').click();
+    await expect(page.getByTestId('dashboard-built-at')).toBeVisible();
+    await page.goBack();
+    await rebuilt.requested;
+    await rebuilt.release();
+
+    await expect(page.getByTestId('salon-row')).toHaveCount(25);
+    await expect.poll(() => scrollOf(page)).toBe(400);
+  });
+
   test('keeps its place through a second way out and back', async ({ page, mockBackend }) => {
     const { late, row } = await comeBack(page, mockBackend);
 

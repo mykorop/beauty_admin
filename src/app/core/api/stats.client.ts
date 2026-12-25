@@ -154,8 +154,8 @@ export class StatsClient {
   private readonly http = inject(HttpClient);
 
   /**
-   * Базові показники. The backend tallies them from the very listings the three tables are served
-   * from, so `refresh` rebuilds those — the dashboard and the lists come back fresh together.
+   * Базові показники. This route tallies them from its own copy of the three listings, and
+   * `refresh` rebuilds that copy alone: the lists behind the tables keep the age they had.
    */
   basic(options: { refresh?: boolean } = {}): Observable<BasicStats> {
     return this.http.get<BasicStats>(adminApiUrl('/admin/stats/basic'), {

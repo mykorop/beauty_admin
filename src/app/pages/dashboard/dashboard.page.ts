@@ -8,6 +8,7 @@ import { StatsClient, type BasicStats } from '../../core/api/stats.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { formatBuiltAt } from '../../shared/built-at';
+import { ShownDashboard } from '../../shared/profile-table/shown-dashboard';
 import { dashboardGroups } from './dashboard-tiles';
 import { DetailedStatsSection } from './detailed-stats.section';
 
@@ -15,11 +16,11 @@ import { DetailedStatsSection } from './detailed-stats.section';
  * «Базові показники» — the screen the Адміністратор платформи lands on after signing in: the size
  * of the platform in four groups of four figures, and every figure a way into the list behind it.
  *
- * The backend tallies them from the very listings the three tables are served from, so a figure and
- * the list it opens can never disagree, and «Оновити» refreshes both at once — being the landing
- * screen, this is also what pays for those listings now, before any table is opened. What the tiles
- * mean and where they lead is `dashboard-tiles.ts`, which has the spec. Below them sits the
- * Детальна статистика (`detailed-stats.section.ts`), which is computed only on demand.
+ * The backend tallies them by the rules of the three tables, but their route has its own copy of the
+ * listings, and «Оновити» rebuilds only that copy. So `ShownDashboard` is told how old the figures
+ * on the screen are, and a list opened after them is rebuilt when it is older. What the tiles mean
+ * and where they lead is `dashboard-tiles.ts`, which has the spec. Below them sits the Детальна
+ * статистика (`detailed-stats.section.ts`), which is computed only on demand.
  */
 @Component({
   selector: 'app-dashboard-page',
@@ -32,6 +33,7 @@ export class DashboardPage {
   private readonly client = inject(StatsClient);
   private readonly i18n = inject(I18nService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly shownDashboard = inject(ShownDashboard);
 
   private readonly stats = signal<BasicStats | null>(null);
   protected readonly loading = signal(false);
@@ -65,6 +67,7 @@ export class DashboardPage {
       .subscribe({
         next: (stats) => {
           this.stats.set(stats);
+          this.shownDashboard.record(stats.builtAt);
           this.loading.set(false);
         },
         // The interceptor has already worded the refusal as a toast; figures already shown stay.
