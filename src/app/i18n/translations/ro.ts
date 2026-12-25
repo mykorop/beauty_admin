@@ -1189,12 +1189,16 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'media.certificate.credentialId': 'Număr: {{value}}',
   'media.certificate.verification': 'Link de verificare',
   'media.delete': 'Șterge',
+  'media.photo.number': 'Fotografia {{number}} din {{total}}',
+  'media.photo.delete': 'Șterge fotografia {{number}} din {{total}}',
   'media.photo.title': 'Șterge fotografia',
   'media.photo.message':
     'Fotografia va dispărea din galeria profilului, iar fișierul va fi distrus definitiv. Proprietarul va primi o notificare cu motivul.',
   'media.avatar.title': 'Șterge avatarul',
   'media.avatar.message':
     'Avatarul va dispărea din profil, iar fișierul va fi distrus definitiv. Proprietarul va primi o notificare cu motivul.',
+  'media.certificate.delete': 'Șterge certificatul „{{name}}”',
+  'media.certificate.deleteNumbered': 'Șterge certificatul „{{name}}” ({{number}} din {{total}})',
   'media.certificate.title': 'Șterge certificatul',
   'media.certificate.message':
     'Certificatul „{{name}}” va fi șters împreună cu scanul, iar fișierul va fi distrus definitiv. Proprietarul va primi o notificare cu motivul.',

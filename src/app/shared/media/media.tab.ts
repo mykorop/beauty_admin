@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ButtonDirective } from 'primeng/button';
 import { catchError, EMPTY, type Observable } from 'rxjs';
 import { type Certificate, MediaClient, type ProfileMedia } from '../../core/api/media.client';
-import { I18nService } from '../../i18n/i18n.service';
+import { I18nService, type TranslationParams } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
 import { reasonAction } from '../reason-dialog/reason-action';
@@ -15,10 +15,15 @@ import { formatVenueDate } from '../venue-date';
 type MediaAsk = {
   titleKey: TranslationKey;
   messageKey: TranslationKey;
-  /** What the sentence names: a certificate's title, or the file itself. */
-  name: string;
+  /** What the texts name: the number of a photo, the title of a certificate. */
+  params?: TranslationParams;
+  /** The photo or avatar about to be destroyed, with its caption; a certificate has none here. */
+  picture?: { url: string; captionKey: TranslationKey };
   destroy: (reason: string) => Observable<ProfileMedia>;
 };
+
+const certificateName = (certificate: Certificate): string =>
+  certificate.title || certificate.certificateId;
 
 /**
  * «Фото й сертифікати» of a Салон or of a Незалежний майстер: the gallery, the avatar and the
@@ -69,9 +74,12 @@ export class MediaTab {
   protected readonly certificates = computed(() => {
     const locale = this.i18n.locale();
     const timezone = this.scope().timezone;
+    const certificates = this.media()?.certificates;
     return (
-      this.media()?.certificates.map((certificate) => ({
+      certificates?.map((certificate) => ({
         certificate,
+        name: certificateName(certificate),
+        removeLabel: this.removeLabel(certificate, certificates),
         dates: this.i18n.t(
           certificate.expiresAt ? 'media.certificate.period' : 'media.certificate.issued',
           {
@@ -94,15 +102,30 @@ export class MediaTab {
       .subscribe((media) => this.media.set(media));
   }
 
+  /** An owner may give several certificates one title; those are told apart by a number. */
+  private removeLabel(certificate: Certificate, all: Certificate[]): string {
+    const name = certificateName(certificate);
+    const namesakes = all.filter((other) => certificateName(other) === name);
+    return namesakes.length > 1
+      ? this.i18n.t('media.certificate.deleteNumbered', {
+          name,
+          number: namesakes.indexOf(certificate) + 1,
+          total: namesakes.length,
+        })
+      : this.i18n.t('media.certificate.delete', { name });
+  }
+
   protected imageUnavailable(url: string): void {
     this.unavailableImages.update((urls) => new Set([...urls, url]));
   }
 
-  protected askPhoto(imageUrl: string): void {
+  /** `place` is where the photo stands in the gallery as shown, counted from 1. */
+  protected askPhoto(imageUrl: string, place: { number: number; total: number }): void {
     this.removal.ask({
       titleKey: 'media.photo.title',
       messageKey: 'media.photo.message',
-      name: imageUrl,
+      params: place,
+      picture: { url: imageUrl, captionKey: 'media.photo.number' },
       destroy: (reason) => this.client.deleteImage(this.scope(), imageUrl, reason),
     });
   }
@@ -111,7 +134,7 @@ export class MediaTab {
     this.removal.ask({
       titleKey: 'media.avatar.title',
       messageKey: 'media.avatar.message',
-      name: avatarUrl,
+      picture: { url: avatarUrl, captionKey: 'media.avatar' },
       destroy: (reason) => this.client.deleteAvatar(this.scope(), reason),
     });
   }
@@ -120,7 +143,7 @@ export class MediaTab {
     this.removal.ask({
       titleKey: 'media.certificate.title',
       messageKey: 'media.certificate.message',
-      name: certificate.title || certificate.certificateId,
+      params: { name: certificateName(certificate) },
       destroy: (reason) =>
         this.client.deleteCertificate(this.scope(), certificate.certificateId, reason),
     });

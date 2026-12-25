@@ -99,6 +99,18 @@ const masterCard = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+/** Lets every picture load, but for the addresses in `broken`. */
+async function mockPictures(page: Page, broken: string[] = []): Promise<void> {
+  await page.route('https://res.cloudinary.com/**', (route) =>
+    broken.includes(route.request().url())
+      ? route.fulfill({ status: 404, body: '' })
+      : route.fulfill({
+          contentType: 'image/svg+xml',
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240"><rect width="320" height="240" fill="#579bb1"/></svg>',
+        }),
+  );
+}
+
 test.describe('вкладка «Фото й сертифікати» Салону', () => {
   test('shows the gallery and the certificates, and warns that deleting is final', async ({ page, mockBackend }) => {
     await mockBackend(ADMIN, {
@@ -154,6 +166,44 @@ test.describe('вкладка «Фото й сертифікати» Салон�
     await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
     await expect(page.getByTestId('media-photo')).toHaveCount(1);
     expect(mock.bodies['DELETE /admin/salons/s1/images']).toEqual([{ imageUrl: PHOTO, reason: 'Чуже фото' }]);
+  });
+
+  test('shows in the dialog the very photo it is about to destroy, with its number', async ({ page, mockBackend }) => {
+    await mockPictures(page);
+    const mock = await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salonCard()),
+      'GET /admin/salons/s1/media': apiOk(salonMedia()),
+      'DELETE /admin/salons/s1/images': apiOk(salonMedia({ images: [PHOTO] })),
+    });
+    await signIn(page, ADMIN, '/salons/s1/media');
+
+    await page.getByTestId('media-photo-delete').nth(1).click();
+
+    const picture = page.getByTestId('reason-message').getByRole('figure', { name: 'Фото 2 з 2' });
+    await expect(picture.locator('img')).toBeVisible();
+    await expect(picture.locator('img')).toHaveAttribute('src', OTHER_PHOTO);
+
+    await page.getByTestId('reason-input').fill('Чуже фото');
+    await page.getByTestId('reason-confirm').click();
+    await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+    expect(mock.bodies['DELETE /admin/salons/s1/images']).toEqual([{ imageUrl: OTHER_PHOTO, reason: 'Чуже фото' }]);
+  });
+
+  test('still numbers in the dialog a photo that does not load', async ({ page, mockBackend }) => {
+    await mockPictures(page, [OTHER_PHOTO]);
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salonCard()),
+      'GET /admin/salons/s1/media': apiOk(salonMedia()),
+    });
+    await signIn(page, ADMIN, '/salons/s1/media');
+
+    await page.getByTestId('media-photo-delete').nth(1).click();
+
+    const picture = page.getByTestId('reason-message').getByRole('figure', { name: 'Фото 2 з 2' });
+    await expect(picture).toContainText('Зображення недоступне');
+    await expect(picture.locator('img')).toHaveCount(0);
   });
 
   test('destroys a certificate together with its scan', async ({ page, mockBackend }) => {
@@ -231,6 +281,7 @@ test.describe('вкладка «Фото й сертифікати» Салон�
 
 test.describe('вкладка «Фото й сертифікати» Незалежного майстра', () => {
   test('shows the avatar and destroys it with a reason', async ({ page, mockBackend }) => {
+    await mockPictures(page);
     const mock = await mockBackend(ADMIN, {
       'GET /admin/me': ME,
       'GET /admin/masters/m1': apiOk(masterCard()),
@@ -243,6 +294,9 @@ test.describe('вкладка «Фото й сертифікати» Незал�
     await expect(page.getByTestId('media-avatar-image')).toHaveAttribute('src', AVATAR);
     await page.getByTestId('media-avatar-delete').click();
     await expect(page.getByTestId('reason-message')).toContainText('знищено назавжди');
+    const picture = page.getByTestId('reason-message').getByRole('figure', { name: 'Аватар' }).locator('img');
+    await expect(picture).toBeVisible();
+    await expect(picture).toHaveAttribute('src', AVATAR);
     await page.getByTestId('reason-input').fill('Невідповідне зображення');
     await page.getByTestId('reason-confirm').click();
 
@@ -250,6 +304,51 @@ test.describe('вкладка «Фото й сертифікати» Незал�
     // The gallery is untouched: one asset per decision.
     await expect(page.getByTestId('media-photo')).toHaveCount(1);
     expect(mock.bodies['DELETE /admin/masters/m1/avatar']).toEqual([{ reason: 'Невідповідне зображення' }]);
+  });
+
+  test('gives every photo and every «Видалити» a name of its own', async ({ page, mockBackend }) => {
+    const brokenScan = SCAN.replace('c.jpg', 'broken.jpg');
+    await mockPictures(page, [OTHER_PHOTO, brokenScan]);
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/masters/m1': apiOk(masterCard()),
+      'GET /admin/masters/m1/media': apiOk({
+        avatarUrl: AVATAR,
+        images: [PHOTO, OTHER_PHOTO],
+        certificates: [
+          certificate(),
+          certificate({ certificateId: 'cert-2', title: 'Курс манікюру', fileUrl: brokenScan }),
+          // An owner may give two certificates one title.
+          certificate({ certificateId: 'cert-3', title: 'Курс манікюру', fileUrl: '' }),
+        ],
+      }),
+    });
+
+    await signIn(page, ADMIN, '/independent-masters/m1/media');
+
+    await expect(page.getByTestId('media-unavailable')).toHaveCount(2);
+    const tab = page.locator('app-media');
+    for (const name of [
+      'Аватар',
+      'Фото 1 з 2',
+      'Фото 2 з 2 Зображення недоступне',
+      'Диплом перукаря',
+      'Курс манікюру Зображення недоступне',
+    ]) {
+      await expect(tab.getByRole('link', { name, exact: true })).toHaveCount(1);
+    }
+    const removals = [
+      'Видалити аватар',
+      'Видалити фото 1 з 2',
+      'Видалити фото 2 з 2',
+      'Видалити сертифікат «Диплом перукаря»',
+      'Видалити сертифікат «Курс манікюру» (1 з 2)',
+      'Видалити сертифікат «Курс манікюру» (2 з 2)',
+    ];
+    for (const name of removals) {
+      await expect(tab.getByRole('button', { name, exact: true })).toHaveCount(1);
+    }
+    await expect(tab.getByRole('button')).toHaveCount(removals.length);
   });
 
   test('shows a certificate that has no scan as such', async ({ page, mockBackend }) => {

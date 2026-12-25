@@ -23,6 +23,7 @@
             [alt]="'media.avatar' | t"
           />
           @if (unavailableImages().has(avatarUrl)) {
+            <span class="sr-only">{{ 'media.avatar' | t }}</span>
             <span class="media-unavailable" data-testid="media-unavailable">{{
               'media.unavailable' | t
             }}</span>
@@ -37,6 +38,7 @@
             data-testid="media-avatar-delete"
             [outlined]="true"
             [label]="'media.delete' | t"
+            [attr.aria-label]="'media.avatar.title' | t"
             [disabled]="removal.busy()"
             (click)="askAvatar(avatarUrl)"
           ></button>
@@ -50,6 +52,7 @@
     @if (media.images.length > 0) {
       <ul class="media-gallery" data-testid="media-gallery">
         @for (imageUrl of media.images; track imageUrl) {
+          @let place = { number: $index + 1, total: $count };
           <li class="media-photo-card" data-testid="media-photo">
             <a [href]="imageUrl" target="_blank" rel="noopener">
               <img
@@ -58,9 +61,10 @@
                 [src]="imageUrl"
                 [hidden]="unavailableImages().has(imageUrl)"
                 (error)="imageUnavailable(imageUrl)"
-                [alt]="'media.gallery' | t"
+                [alt]="'media.photo.number' | t: place"
               />
               @if (unavailableImages().has(imageUrl)) {
+                <span class="sr-only">{{ 'media.photo.number' | t: place }}</span>
                 <span class="media-unavailable" data-testid="media-unavailable">{{
                   'media.unavailable' | t
                 }}</span>
@@ -76,8 +80,9 @@
                 data-testid="media-photo-delete"
                 [outlined]="true"
                 [label]="'media.delete' | t"
+                [attr.aria-label]="'media.photo.delete' | t: place"
                 [disabled]="removal.busy()"
-                (click)="askPhoto(imageUrl)"
+                (click)="askPhoto(imageUrl, place)"
               ></button>
             }
           </li>
@@ -105,9 +110,10 @@
                     [src]="row.certificate.fileUrl"
                     [hidden]="unavailableImages().has(row.certificate.fileUrl)"
                     (error)="imageUnavailable(row.certificate.fileUrl)"
-                    [alt]="row.certificate.title"
+                    [alt]="row.name"
                   />
                   @if (unavailableImages().has(row.certificate.fileUrl)) {
+                    <span class="sr-only">{{ row.name }}</span>
                     <span class="media-unavailable" data-testid="media-unavailable">{{
                       'media.unavailable' | t
                     }}</span>
@@ -160,6 +166,7 @@
                   data-testid="media-certificate-delete"
                   [outlined]="true"
                   [label]="'media.delete' | t"
+                  [attr.aria-label]="row.removeLabel"
                   [disabled]="removal.busy()"
                   (click)="askCertificate(row.certificate)"
                 ></button>
@@ -195,6 +202,27 @@
     (visibleChange)="$event || removal.dismiss()"
     (confirmed)="removal.confirm($event)"
   >
-    {{ asked.messageKey | t: { name: asked.name } }}
+    <div class="flex flex-wrap gap-4">
+      @if (asked.picture; as picture) {
+        <figure class="w-32 shrink-0">
+          @if (unavailableImages().has(picture.url)) {
+            <span class="media-unavailable h-32 w-full" data-testid="media-unavailable">{{
+              'media.unavailable' | t
+            }}</span>
+          } @else {
+            <img
+              class="h-32 w-full rounded border border-divider object-contain"
+              [src]="picture.url"
+              (error)="imageUnavailable(picture.url)"
+              alt=""
+            />
+          }
+          <figcaption class="mt-1 text-center text-xs text-muted">
+            {{ picture.captionKey | t: asked.params }}
+          </figcaption>
+        </figure>
+      }
+      <p class="min-w-0 flex-1 basis-56">{{ asked.messageKey | t: asked.params }}</p>
+    </div>
   </app-reason-dialog>
 }
