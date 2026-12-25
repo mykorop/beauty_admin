@@ -389,7 +389,8 @@ export const UK_TRANSLATIONS = {
   'timeOff.skipped': 'крім: {{dates}}',
   'timeOff.empty': 'Цього місяця Відсутностей немає.',
   'timeOff.remove': 'Видалити',
-  'timeOff.remove.confirmText': 'Зникнуть усі дати цього періоду.',
+  'timeOff.remove.confirmText':
+    'Зникнуть усі дати цього періоду. Ці дні знову стануть доступними для Записів.',
   'timeOff.created': 'Відсутність створено.',
   'timeOff.removed': 'Відсутність видалено.',
   'timeOff.issue.dates': 'Вкажіть обидві дати.',
@@ -401,6 +402,9 @@ export const UK_TRANSLATIONS = {
   'timeOff.issue.shortWindow': 'Вікно має тривати щонайменше 60 хвилин.',
   'timeOff.issue.window': 'Початок вікна має бути раніше за кінець.',
   'timeOff.refusal.tooFar': 'Період має закінчитися до {{date}} включно.',
+  'timeOff.overlap':
+    'На ці дні вже подано: {{absences}}. На спільних днях ({{dates}}) лишиться тільки нова Відсутність. Замінене не повернеться, навіть якщо її видалити.',
+  'timeOff.overlap.confirm': 'Замінити',
   'timeOff.conflict':
     'У цьому періоді вже є активні Записи: {{count}} ({{dates}}). Відсутність нічого не скасовує — Записи лишаться, нових на ці дні не буде.',
   'timeOff.conflict.hours':
@@ -410,6 +414,7 @@ export const UK_TRANSLATIONS = {
   'audit.action.salon.master.time-off.create': 'Створення Відсутності Майстра',
   'audit.action.salon.master.time-off.remove': 'Видалення Відсутності Майстра',
   'error.TIME_OFF_HAS_APPOINTMENTS': 'У цьому періоді вже є активні Записи.',
+  'error.TIME_OFF_OVERLAPS': 'На ці дні вже подано іншу Відсутність.',
   'scheduleChange.conflict':
     'Заброньовані Записи опиняться поза робочим часом: {{count}} ({{dates}}). Зміна нічого не скасовує — Записи лишаться, Клієнтів не буде повідомлено.',
   'scheduleChange.conflict.confirm': 'Все одно зберегти',

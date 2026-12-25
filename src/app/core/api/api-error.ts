@@ -32,6 +32,12 @@ export const MASTER_HOURS_OUTSIDE_SALON_HOURS_CODE = 'MASTER_HOURS_OUTSIDE_SALON
 /** Live Записи stand inside a Відсутність; `details` names the days, and the same request confirms it. */
 export const TIME_OFF_HAS_APPOINTMENTS_CODE = 'TIME_OFF_HAS_APPOINTMENTS';
 
+/**
+ * Another Відсутність holds dates of a new one; `details` names each one there and the shared dates,
+ * and the same request confirms it by their `groupId`s. It comes before the one about Записи.
+ */
+export const TIME_OFF_OVERLAPS_CODE = 'TIME_OFF_OVERLAPS';
+
 /** A date is further ahead than a business may plan; `details.maxDate` is the last one it may take. */
 export const BOOKING_DATE_TOO_FAR_CODE = 'BOOKING_DATE_TOO_FAR';
 
@@ -70,6 +76,7 @@ export const ROTATION_REFUSAL_CODES: readonly string[] = [
  * or the last day it may end on.
  */
 export const TIME_OFF_REFUSAL_CODES: readonly string[] = [
+  TIME_OFF_OVERLAPS_CODE,
   TIME_OFF_HAS_APPOINTMENTS_CODE,
   MASTER_HOURS_OUTSIDE_SALON_HOURS_CODE,
   BOOKING_DATE_TOO_FAR_CODE,

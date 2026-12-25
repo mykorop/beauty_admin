@@ -6,11 +6,13 @@ import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
 import type { AppointmentsConflict } from './appointments-conflict';
 import { formatCalendarDate } from './time-off';
+import { nameAbsences, type TimeOffOverlap } from './time-off-overlap';
 
 /**
  * Live Записи standing in the way of a change of the Робочий графік, named on the spot: how many,
- * on which days, and the button that sends the same change again over them. The host says which
- * change it is — in its own sentence and button — and sends it: this only asks. Nothing is
+ * on which days — or the older Відсутності a new one would replace, each by its type, hours and
+ * period — and the button that sends the same change again over them. The host says which
+ * change it is — in its own sentence and button — and sends it: this only asks. No Запис is
  * cancelled on either answer, and no Клієнт is told.
  */
 @Component({
@@ -21,7 +23,7 @@ import { formatCalendarDate } from './time-off';
   template: `
     <p-message class="block" severity="warn" icon="pi pi-exclamation-triangle">
       <div [attr.data-testid]="testId() + '-conflict'">
-        <p>{{ message() | t: { count: conflict().appointmentCount, dates: dates() } }}</p>
+        <p>{{ message() | t: messageParams() }}</p>
         <button
           pButton
           type="button"
@@ -41,8 +43,8 @@ import { formatCalendarDate } from './time-off';
 export class AppointmentsConflictView {
   private readonly i18n = inject(I18nService);
 
-  readonly conflict = input.required<AppointmentsConflict>();
-  /** The host's sentence, with `{{count}}` and `{{dates}}`. */
+  readonly conflict = input.required<AppointmentsConflict | TimeOffOverlap>();
+  /** The host's sentence, with `{{dates}}` and `{{count}}`, or `{{absences}}` instead of the count. */
   readonly message = input.required<TranslationKey>();
   readonly confirmLabel = input.required<TranslationKey>();
   readonly busy = input(false);
@@ -51,7 +53,7 @@ export class AppointmentsConflictView {
   /** `<testId>-conflict` on the sentence, `<testId>-confirm` on the button. */
   readonly testId = input.required<string>();
 
-  /** The administrator has seen the Записи, and makes the change with them left where they are. */
+  /** The administrator has seen what is named, and makes the change: Записи stay where they are. */
   readonly confirm = output<void>();
 
   protected readonly dates = computed(() => {
@@ -59,5 +61,14 @@ export class AppointmentsConflictView {
     return this.conflict()
       .dates.map((date) => formatCalendarDate(date, locale))
       .join(', ');
+  });
+  protected readonly messageParams = computed(() => {
+    const conflict = this.conflict();
+    return {
+      dates: this.dates(),
+      ...('timeOff' in conflict
+        ? { absences: nameAbsences(this.i18n, conflict.timeOff) }
+        : { count: conflict.appointmentCount }),
+    };
   });
 }

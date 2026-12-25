@@ -767,6 +767,57 @@ test.describe('independent master working schedule', () => {
     await expect(warning).toBeVisible();
   });
 
+  test('names the Відсутність a new one would replace, and replaces it only after «Замінити»', async ({
+    page,
+    mockBackend,
+  }) => {
+    const CREATE = 'POST /admin/masters/m1/time-off';
+    const mock = await mockBackend(
+      ADMIN,
+      scheduleRoutes({
+        [SCHEDULE]: (url: URL) => schedule(url, MASTER_WEEK, '2026-12-24'),
+        [CREATE]: (_url: URL, body: unknown) => {
+          const { timeOff } = body as { timeOff: { replaceGroupIds?: string[] } };
+          return timeOff.replaceGroupIds?.includes('g7')
+            ? {
+                status: 201,
+                body: apiOk({ groupId: 'g9', slots: [], createdAt: '', ...timeOff }).body,
+              }
+            : apiError(409, 'TIME_OFF_OVERLAPS', 'Held by another absence', {
+                dates: ['2027-01-05'],
+                timeOff: [
+                  {
+                    groupId: 'g7',
+                    type: 'CUSTOM_HOURS',
+                    fromDate: '2027-01-05',
+                    toDate: '2027-01-05',
+                    slots: [{ start: '06:00', end: '09:00' }],
+                    createdAt: '2026-12-01T08:00:00.000Z',
+                  },
+                ],
+              });
+        },
+      }),
+    );
+    await signIn(page, ADMIN, '/independent-masters/m1/schedule');
+
+    await page.getByTestId('time-off-add').click();
+    await page.getByTestId('time-off-from').fill('2027-01-05');
+    await page.getByTestId('time-off-to').fill('2027-01-05');
+    await page.getByTestId('time-off-save').click();
+    await expect(page.getByTestId('time-off-overlap-conflict')).toContainText(
+      'На ці дні вже подано: Особливі години 06:00 – 09:00, 5 січ. 2027 р. На спільних днях (5 січ. 2027 р.) лишиться тільки нова Відсутність.',
+    );
+    await page.getByTestId('time-off-overlap-confirm').click();
+
+    await expect(page.getByTestId('time-off-form')).toHaveCount(0);
+    const timeOff = { type: 'DAY_OFF', fromDate: '2027-01-05', toDate: '2027-01-05' };
+    expect(mock.bodies[CREATE]).toEqual([
+      { timeOff },
+      { timeOff: { ...timeOff, replaceGroupIds: ['g7'] } },
+    ]);
+  });
+
   test('says over his Записи that особливі години take new ones within the window', async ({
     page,
     mockBackend,

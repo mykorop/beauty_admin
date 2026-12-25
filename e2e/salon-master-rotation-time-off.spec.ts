@@ -151,6 +151,73 @@ const backend = (
   return { state, day, schedule, routes };
 };
 
+const MORNING: Group = {
+  groupId: 'morning',
+  type: 'CUSTOM_HOURS',
+  fromDate: '2027-01-05',
+  toDate: '2027-01-05',
+  slots: [{ start: '06:00', end: '09:00' }],
+  createdAt: '2026-12-01T08:00:00.000Z',
+};
+const VACATION: Group = {
+  groupId: 'vacation',
+  type: 'DAY_OFF',
+  fromDate: '2027-01-10',
+  toDate: '2027-01-20',
+  slots: [],
+  createdAt: '2026-12-01T08:00:00.000Z',
+};
+
+const datesOf = ({ fromDate, toDate, skippedDates }: Record<string, unknown>): string[] => {
+  const dates: string[] = [];
+  for (let date = String(fromDate); date <= String(toDate); date = addDays(date, 1)) {
+    dates.push(date);
+  }
+  return dates.filter((date) => !(skippedDates as string[] | undefined)?.includes(date));
+};
+
+/**
+ * Files a Відсутність as admin-api does: first refuses while one that `replaceGroupIds` does not name
+ * stands on its dates, then while Записи stand there, and in the end leaves each replaced one its
+ * other days. `booked` — the dates that hold a Запис.
+ */
+const filing =
+  (state: { timeOff: Group[] | null }, booked: string[] = []) =>
+  (_url: URL, body: unknown): MockResponse => {
+    type Filed = Record<string, unknown> & { replaceGroupIds?: string[] };
+    const { timeOff: asked } = body as { timeOff: Filed };
+    const { replaceGroupIds = [], allowExistingAppointments, ...timeOff } = asked;
+    const dates = datesOf(timeOff);
+    const held = state.timeOff ?? [];
+    const standing = held.filter((group) => datesOf(group).some((date) => dates.includes(date)));
+    if (standing.some(({ groupId }) => !replaceGroupIds.includes(groupId))) {
+      return apiError(409, 'TIME_OFF_OVERLAPS', 'Held by another absence', {
+        dates: dates.filter((date) => standing.some((group) => datesOf(group).includes(date))),
+        timeOff: standing,
+      });
+    }
+    const inTheWay = dates.filter((date) => booked.includes(date));
+    if (inTheWay.length > 0 && !allowExistingAppointments) {
+      return apiError(409, 'TIME_OFF_HAS_APPOINTMENTS', 'Booked appointments in range', {
+        dates: inTheWay,
+        appointmentCount: inTheWay.length,
+        appointments: [],
+      });
+    }
+    const filed = { groupId: 'g9', slots: [], createdAt: '', ...timeOff };
+    const left = held.flatMap((group) => {
+      const lost = datesOf(group).filter((date) => dates.includes(date));
+      if (lost.length === 0) {
+        return [group];
+      }
+      return lost.length === datesOf(group).length
+        ? []
+        : [{ ...group, skippedDates: [...((group['skippedDates'] as string[]) ?? []), ...lost] }];
+    });
+    state.timeOff = [...left, filed];
+    return { status: 201, body: apiOk(filed).body };
+  };
+
 /** The grid starts on a Monday; cell 7 is the Monday of its second week — today. */
 const cell = (page: Page, index: number) => page.getByTestId('calendar-day').nth(index);
 const rotationDay = (page: Page, index: number) => page.getByTestId('rotation-day').nth(index);
@@ -1022,6 +1089,194 @@ test.describe('salon master Відсутності', () => {
     ]);
   });
 
+  test('names the Відсутність that stands on the dates, and replaces it only after «Замінити»', async ({
+    page,
+    mockBackend,
+  }) => {
+    const { state, routes } = backend({ today: '2026-12-24', timeOff: () => [MORNING] });
+    const mock = await mockBackend(ADMIN, routes({ [TIME_OFF]: filing(state) }));
+    await signIn(page, ADMIN, TAB);
+    const question = page.getByTestId('time-off-overlap-conflict');
+    const fileFifth = async () => {
+      await page.getByTestId('time-off-add').click();
+      await page.getByTestId('time-off-from').fill('2027-01-05');
+      await page.getByTestId('time-off-to').fill('2027-01-05');
+      await page.getByTestId('time-off-save').click();
+    };
+
+    await fileFifth();
+    await expect(question).toBeVisible();
+    // Asked in the form, not also told as a toast, and the Записи are not asked about yet.
+    await expect(page.locator('.p-toast-message')).toHaveCount(0);
+    await expect(page.getByTestId('time-off-conflict')).toHaveCount(0);
+    for (const [language, text, button] of [
+      [
+        'Русский',
+        'На эти дни уже подано: Особые часы 06:00 – 09:00, 5 янв. 2027 г. На общих днях (5 янв. 2027 г.) останется только новое Отсутствие. Заменённое не вернётся, даже если его удалить.',
+        'Заменить',
+      ],
+      [
+        'Română',
+        'Pentru aceste zile există deja: Ore speciale 06:00 – 09:00, 5 ian. 2027. În zilele comune (5 ian. 2027) rămâne doar noua Absență. Ce a fost înlocuit nu revine, nici dacă o ștergeți.',
+        'Înlocuiește',
+      ],
+      [
+        'Українська',
+        'На ці дні вже подано: Особливі години 06:00 – 09:00, 5 січ. 2027 р. На спільних днях (5 січ. 2027 р.) лишиться тільки нова Відсутність. Замінене не повернеться, навіть якщо її видалити.',
+        'Замінити',
+      ],
+    ]) {
+      await switchLanguage(page, language);
+      await expect(question.locator('p')).toHaveText(text);
+      await expect(page.getByTestId('time-off-overlap-confirm')).toHaveText(button);
+    }
+
+    // Leaving the question leaves what stands there.
+    await page.getByTestId('time-off-cancel').click();
+    await expect(page.getByTestId('time-off-form')).toHaveCount(0);
+    await expect(page.getByTestId('time-off-type')).toContainText('Особливі години');
+
+    await fileFifth();
+    await page.getByTestId('time-off-overlap-confirm').click();
+    await expect(page.getByTestId('time-off-form')).toHaveCount(0);
+    await expect(page.getByTestId('time-off-type')).toHaveText('Вихідний');
+    const timeOff = { type: 'DAY_OFF', fromDate: '2027-01-05', toDate: '2027-01-05' };
+    expect(mock.bodies[TIME_OFF]).toEqual([
+      { timeOff },
+      { timeOff },
+      { timeOff: { ...timeOff, replaceGroupIds: ['morning'] } },
+    ]);
+  });
+
+  test('asks about the Записи after the Відсутність it replaces, and keeps the first answer', async ({
+    page,
+    mockBackend,
+  }) => {
+    const { state, routes } = backend({ today: '2026-12-24', timeOff: () => [VACATION] });
+    const mock = await mockBackend(ADMIN, routes({ [TIME_OFF]: filing(state, ['2027-01-15']) }));
+    await signIn(page, ADMIN, TAB);
+    const overlap = page.getByTestId('time-off-overlap-conflict');
+    const appointments = page.getByTestId('time-off-conflict');
+
+    await page.getByTestId('time-off-add').click();
+    await page.getByTestId('time-off-from').fill('2027-01-15');
+    await page.getByTestId('time-off-to').fill('2027-01-15');
+    await page.getByTestId('time-off-save').click();
+    await expect(overlap).toContainText('Відпустка, 10 січ. 2027 р. – 20 січ. 2027 р. На спільних');
+    await expect(appointments).toHaveCount(0);
+
+    await page.getByTestId('time-off-overlap-confirm').click();
+    await expect(appointments).toContainText('активні Записи: 1 (15 січ. 2027 р.)');
+    await expect(overlap).toHaveCount(0);
+    expect(state.timeOff).toEqual([VACATION]);
+
+    // «Створити» confirms no Записи: they are asked about again, and the first answer still holds.
+    await page.getByTestId('time-off-save').click();
+    await expect.poll(() => mock.bodies[TIME_OFF]?.length).toBe(3);
+    await expect(appointments).toBeVisible();
+    await expect(overlap).toHaveCount(0);
+
+    await page.getByTestId('time-off-confirm').click();
+    await expect(page.getByTestId('time-off-form')).toHaveCount(0);
+    // The older one keeps its other days.
+    await expect(row(page, 0).getByTestId('time-off-skipped')).toHaveText('крім: 15 січ. 2027 р.');
+    await expect(row(page, 1).getByTestId('time-off-type')).toHaveText('Вихідний');
+    const timeOff = { type: 'DAY_OFF', fromDate: '2027-01-15', toDate: '2027-01-15' };
+    const replaceGroupIds = ['vacation'];
+    expect(mock.bodies[TIME_OFF]).toEqual([
+      { timeOff },
+      { timeOff: { ...timeOff, replaceGroupIds } },
+      { timeOff: { ...timeOff, replaceGroupIds } },
+      { timeOff: { ...timeOff, replaceGroupIds, allowExistingAppointments: true } },
+    ]);
+  });
+
+  test('asks again about a Відсутність filed after the question, and with both answers given sends both', async ({
+    page,
+    mockBackend,
+  }) => {
+    const { state, routes } = backend({ today: '2026-12-24', timeOff: () => [VACATION] });
+    const file = filing(state, ['2027-01-15']);
+    const mock = await mockBackend(
+      ADMIN,
+      routes({
+        [TIME_OFF]: (url, body) => {
+          // Somebody else files one just before the repeat that confirms the Записи.
+          const { timeOff } = body as { timeOff: Record<string, unknown> };
+          if (timeOff['allowExistingAppointments'] && state.timeOff?.length === 1) {
+            state.timeOff = [MORNING, VACATION];
+          }
+          return file(url, body);
+        },
+      }),
+    );
+    await signIn(page, ADMIN, TAB);
+    const overlap = page.getByTestId('time-off-overlap-conflict');
+
+    await page.getByTestId('time-off-add').click();
+    await page.getByTestId('time-off-from').fill('2027-01-05');
+    await page.getByTestId('time-off-to').fill('2027-01-15');
+    await page.getByTestId('time-off-save').click();
+    await expect(overlap).toContainText('вже подано: Відпустка, 10 січ.');
+    await page.getByTestId('time-off-overlap-confirm').click();
+    await page.getByTestId('time-off-confirm').click();
+
+    await expect(overlap).toContainText(
+      'вже подано: Особливі години 06:00 – 09:00, 5 січ. 2027 р.; Відпустка, 10 січ. 2027 р. – 20 січ. 2027 р. На спільних',
+    );
+    await page.getByTestId('time-off-overlap-confirm').click();
+    await expect(page.getByTestId('time-off-form')).toHaveCount(0);
+    expect(mock.bodies[TIME_OFF]?.at(-1)).toEqual({
+      timeOff: {
+        type: 'DAY_OFF',
+        fromDate: '2027-01-05',
+        toDate: '2027-01-15',
+        replaceGroupIds: ['morning', 'vacation'],
+        allowExistingAppointments: true,
+      },
+    });
+  });
+
+  test('takes no answer about what it replaces over to other dates or to a form opened anew', async ({
+    page,
+    mockBackend,
+  }) => {
+    const { state, routes } = backend({ today: '2026-12-24', timeOff: () => [VACATION] });
+    const mock = await mockBackend(ADMIN, routes({ [TIME_OFF]: filing(state, ['2027-01-15']) }));
+    await signIn(page, ADMIN, TAB);
+    const overlap = page.getByTestId('time-off-overlap-conflict');
+
+    await page.getByTestId('time-off-add').click();
+    await page.getByTestId('time-off-from').fill('2027-01-15');
+    await page.getByTestId('time-off-to').fill('2027-01-15');
+    await page.getByTestId('time-off-save').click();
+    await page.getByTestId('time-off-overlap-confirm').click();
+    await expect(page.getByTestId('time-off-conflict')).toBeVisible();
+
+    // The Відпустка was agreed to for one day: a longer Відсутність asks about it anew.
+    await page.getByTestId('time-off-to').fill('2027-01-16');
+    await expect(page.getByTestId('time-off-conflict')).toHaveCount(0);
+    await page.getByTestId('time-off-save').click();
+    await expect(overlap).toContainText('(15 січ. 2027 р., 16 січ. 2027 р.)');
+    const timeOff = { type: 'DAY_OFF', fromDate: '2027-01-15', toDate: '2027-01-16' };
+    expect(mock.bodies[TIME_OFF]?.at(-1)).toEqual({ timeOff });
+    await page.getByTestId('time-off-from').fill('2027-01-16');
+    await expect(overlap).toHaveCount(0);
+
+    // The same dates in a form that was left after the answer and opened again.
+    await page.getByTestId('time-off-from').fill('2027-01-15');
+    await page.getByTestId('time-off-save').click();
+    await page.getByTestId('time-off-overlap-confirm').click();
+    await expect(page.getByTestId('time-off-conflict')).toBeVisible();
+    await page.getByTestId('time-off-cancel').click();
+    await page.getByTestId('time-off-add').click();
+    await page.getByTestId('time-off-from').fill('2027-01-15');
+    await page.getByTestId('time-off-to').fill('2027-01-16');
+    await page.getByTestId('time-off-save').click();
+    await expect(overlap).toBeVisible();
+    expect(mock.bodies[TIME_OFF]?.at(-1)).toEqual({ timeOff });
+  });
+
   test('says over the Записи that особливі години take new ones within the window, a Вихідний and a Відпустка none', async ({
     page,
     mockBackend,
@@ -1319,6 +1574,9 @@ test.describe('salon master Відсутності', () => {
 
     await expect(cell(page, 8)).toHaveAttribute('data-status', 'DAY_OFF');
     await row(page, 0).getByTestId('time-off-remove').click();
+    await expect(row(page, 0)).toContainText(
+      'Зникнуть усі дати цього періоду. Ці дні знову стануть доступними для Записів.',
+    );
     // Asking is not removing.
     expect(mock.bodies[REMOVE]).toBeUndefined();
     await row(page, 0).getByTestId('time-off-remove-cancel').click();

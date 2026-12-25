@@ -7,7 +7,7 @@ import type {
 } from '../../core/api/master-schedule.model';
 import type { TranslationKey } from '../../i18n/translations';
 import { MAX_TIME_OFF_DAYS, MIN_WORKING_SLOT_MINUTES } from '../field-limits';
-import { toMinutes } from './week-hours';
+import { formatSlots, toMinutes } from './week-hours';
 
 /**
  * What the form offers: only choices that differ in effect. A `BLOCKED` closes whole days exactly
@@ -39,6 +39,13 @@ export function timeOffTypeKey(
     ? 'timeOff.type.vacation'
     : TIME_OFF_TYPE_KEYS[group.type];
 }
+
+/** The hours still worked, of особливі години only: every other Відсутність closes whole days. */
+export const timeOffHours = ({
+  type,
+  slots,
+}: Pick<TimeOffGroup, 'type' | 'slots'>): string | null =>
+  type === 'CUSTOM_HOURS' && slots.length > 0 ? formatSlots(slots) : null;
 
 /** `start` / `end` — the window still worked; they only count for особливі години. */
 export type TimeOffFormValue = {

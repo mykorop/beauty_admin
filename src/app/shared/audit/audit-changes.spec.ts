@@ -425,6 +425,34 @@ describe('auditChangeLinesOf', () => {
     ).toEqual([`Відсутність | ${text('')} | ${text(' · крім: 23 січ. 2027 р.')}`]);
   });
 
+  it('names beside a new Відсутність each one it replaced: what it was, and what is left of it', () => {
+    const dayOff = { type: 'DAY_OFF', fromDate: '2027-01-15', toDate: '2027-01-16', slots: [] };
+    const vacation = { type: 'DAY_OFF', fromDate: '2027-01-10', toDate: '2027-01-15', slots: [] };
+    const hours = {
+      type: 'CUSTOM_HOURS',
+      fromDate: '2027-01-16',
+      toDate: '2027-01-16',
+      slots: [{ start: '06:00', end: '09:00' }],
+      reason: 'Training',
+    };
+
+    expect(
+      read({ action: 'salon.master.time-off.create', targetType: 'master' }, [
+        {
+          field: 'timeOff.a',
+          before: vacation,
+          after: { ...vacation, skippedDates: ['2027-01-15'] },
+        },
+        { field: 'timeOff.b', before: null, after: dayOff },
+        { field: 'timeOff.c', before: hours, after: null },
+      ]),
+    ).toEqual([
+      'Відсутність | Відпустка · 10 січ. 2027 р. – 15 січ. 2027 р. | Відпустка · 10 січ. 2027 р. – 15 січ. 2027 р. · крім: 15 січ. 2027 р.',
+      'Відсутність | — | Відпустка · 15 січ. 2027 р. – 16 січ. 2027 р.',
+      'Відсутність | Особливі години · 16 січ. 2027 р. · 06:00 – 09:00 · Training | —',
+    ]);
+  });
+
   it('names a Заблокований проміжок of several days by its own name, not as a Відпустка', () => {
     const blocked = {
       type: 'BLOCKED',

@@ -36,6 +36,12 @@ export type TimeOffRequest = {
   slots?: TimeSlot[];
   /** The reason the Майстер's own apps show — not the Журнал's. */
   reason?: string;
+  /**
+   * The `groupId` of each Відсутність the administrator has seen on these dates and agreed to
+   * replace there. Only on repeats after the refusal that named them: a panel that has asked nothing
+   * sends nothing an older `admin-api` would refuse.
+   */
+  replaceGroupIds?: string[];
   /** The administrator has seen the Записи standing in the range; nothing is cancelled either way. */
   allowExistingAppointments?: boolean;
 };

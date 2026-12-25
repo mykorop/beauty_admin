@@ -42,10 +42,11 @@ import {
   OFFERED_TIME_OFF_TYPES,
   type OfferedTimeOffType,
   TIME_OFF_TYPE_KEYS,
+  timeOffHours,
   timeOffIssue,
   timeOffTypeKey,
 } from './time-off';
-import { formatSlots } from './week-hours';
+import { type TimeOffOverlap, timeOffOverlap } from './time-off-overlap';
 
 /** The issues of the window still worked; every other one is of the dates. */
 const WINDOW_ISSUES: readonly TranslationKey[] = [
@@ -61,7 +62,8 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
  * is, and why. Filed over a range of dates and removed whole, through the `create` and `remove` it
  * was handed: whether the Майстер works in a Салон only decides who the form says will see the
  * reason. Filing a Відсутність cancels nothing — Записи standing in the range are named, and the
- * administrator confirms over them.
+ * administrator confirms over them. An older Відсутність on its dates is named before that, and is
+ * replaced on them only after a yes: `admin-api` asks both, one after the other.
  */
 @Component({
   selector: 'app-time-off-section',
@@ -230,6 +232,18 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
           />
         }
 
+        @if (overlap(); as overlap) {
+          <app-appointments-conflict
+            class="mt-4"
+            testId="time-off-overlap"
+            message="timeOff.overlap"
+            confirmLabel="timeOff.overlap.confirm"
+            [conflict]="overlap"
+            [busy]="filing()"
+            [held]="!canSave()"
+            (confirm)="replace(overlap)"
+          />
+        }
         @if (conflict(); as conflict) {
           <app-appointments-conflict
             class="mt-4"
@@ -461,6 +475,10 @@ export class TimeOffSection {
   /** A filing or a removal is on its way: no other is begun, and only its own place shows it. */
   protected readonly busy = computed(() => this.filing() || this.dropping() !== null);
   private readonly refused = signal<unknown>(null);
+  /** The older Відсутності agreed to be replaced, by `groupId`, until the one typed changes. */
+  private replacing: string[] = [];
+  /** The last request went over the Записи in the range. */
+  private lastConfirmed = false;
 
   protected readonly rows = computed(() => {
     const locale = this.i18n.locale();
@@ -470,8 +488,7 @@ export class TimeOffSection {
       skipped:
         group.skippedDates?.map((date) => formatCalendarDate(date, locale)).join(', ') || null,
       typeKey: timeOffTypeKey(group),
-      slots:
-        group.type === 'CUSTOM_HOURS' && group.slots.length > 0 ? formatSlots(group.slots) : null,
+      slots: timeOffHours(group),
       reason: group.reason ?? null,
     }));
   });
@@ -500,6 +517,7 @@ export class TimeOffSection {
       !this.busy() && this.issue() === null && !this.reasonMarked() && !this.auditReasonMarked(),
   );
 
+  protected readonly overlap = computed(() => timeOffOverlap(this.refused()));
   protected readonly conflict = computed(() => appointmentsConflict(this.refused()));
 
   protected readonly refusals = computed(() => {
@@ -518,12 +536,13 @@ export class TimeOffSection {
   });
 
   constructor() {
-    // What was refused was another Відсутність: once it changes, the refusal no longer describes it.
-    // Neither reason has a part in what is refused.
+    // What was refused was another Відсутність: once it changes, the refusal no longer describes it,
+    // and what was agreed to was agreed for that one. Neither reason has a part in what is refused.
     const { reason, auditReason, ...absence } = this.form.controls;
-    merge(...Object.values(absence).map((control) => control.valueChanges)).subscribe(() =>
-      this.refused.set(null),
-    );
+    merge(...Object.values(absence).map((control) => control.valueChanges)).subscribe(() => {
+      this.refused.set(null);
+      this.replacing = [];
+    });
     reportUnsaved(
       computed(() => {
         this.value();
@@ -553,8 +572,13 @@ export class TimeOffSection {
     const { auditReason, ...value } = this.form.getRawValue();
     this.filing.set(true);
     this.refused.set(null);
+    this.lastConfirmed = confirmed;
     this.create()({
-      timeOff: { ...buildTimeOff(value), ...withAllowedAppointments(confirmed) },
+      timeOff: {
+        ...buildTimeOff(value),
+        ...(this.replacing.length > 0 ? { replaceGroupIds: this.replacing } : {}),
+        ...withAllowedAppointments(confirmed),
+      },
       reason: auditReason.trim() || undefined,
     })
       .pipe(finalize(() => this.filing.set(false)))
@@ -571,6 +595,15 @@ export class TimeOffSection {
         // Any other refusal has already been worded as a toast; the form stays as typed.
         error: (error: unknown) => this.refused.set(error),
       });
+  }
+
+  /**
+   * The same request again, over the older Відсутності the administrator has seen. One that somebody
+   * files after the question about the Записи is asked about too, and that answer stays given.
+   */
+  protected replace({ timeOff }: TimeOffOverlap): void {
+    this.replacing = timeOff.map(({ groupId }) => groupId);
+    this.submit(this.lastConfirmed);
   }
 
   private wordTooFar(refusal: ApiError): string {

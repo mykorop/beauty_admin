@@ -393,7 +393,8 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'timeOff.skipped': 'кроме: {{dates}}',
   'timeOff.empty': 'В этом месяце Отсутствий нет.',
   'timeOff.remove': 'Удалить',
-  'timeOff.remove.confirmText': 'Исчезнут все даты этого периода.',
+  'timeOff.remove.confirmText':
+    'Исчезнут все даты этого периода. Эти дни снова станут доступны для Записей.',
   'timeOff.created': 'Отсутствие создано.',
   'timeOff.removed': 'Отсутствие удалено.',
   'timeOff.issue.dates': 'Укажите обе даты.',
@@ -405,6 +406,9 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'timeOff.issue.shortWindow': 'Окно должно длиться не менее 60 минут.',
   'timeOff.issue.window': 'Начало окна должно быть раньше конца.',
   'timeOff.refusal.tooFar': 'Период должен закончиться до {{date}} включительно.',
+  'timeOff.overlap':
+    'На эти дни уже подано: {{absences}}. На общих днях ({{dates}}) останется только новое Отсутствие. Заменённое не вернётся, даже если его удалить.',
+  'timeOff.overlap.confirm': 'Заменить',
   'timeOff.conflict':
     'В этом периоде уже есть активные Записи: {{count}} ({{dates}}). Отсутствие ничего не отменяет — Записи останутся, новых на эти дни не будет.',
   'timeOff.conflict.hours':
@@ -414,6 +418,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'audit.action.salon.master.time-off.create': 'Создание Отсутствия Мастера',
   'audit.action.salon.master.time-off.remove': 'Удаление Отсутствия Мастера',
   'error.TIME_OFF_HAS_APPOINTMENTS': 'В этом периоде уже есть активные Записи.',
+  'error.TIME_OFF_OVERLAPS': 'На эти дни уже подано другое Отсутствие.',
   'scheduleChange.conflict':
     'Забронированные Записи окажутся вне рабочего времени: {{count}} ({{dates}}). Изменение ничего не отменяет — Записи останутся, Клиенты не получат уведомлений.',
   'scheduleChange.conflict.confirm': 'Всё равно сохранить',

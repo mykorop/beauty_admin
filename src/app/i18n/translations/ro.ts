@@ -394,7 +394,8 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'timeOff.skipped': 'cu excepția: {{dates}}',
   'timeOff.empty': 'Nu există Absențe în această lună.',
   'timeOff.remove': 'Șterge',
-  'timeOff.remove.confirmText': 'Vor dispărea toate datele acestei perioade.',
+  'timeOff.remove.confirmText':
+    'Vor dispărea toate datele acestei perioade. Aceste zile vor fi din nou disponibile pentru Programări.',
   'timeOff.created': 'Absența a fost creată.',
   'timeOff.removed': 'Absența a fost ștearsă.',
   'timeOff.issue.dates': 'Indicați ambele date.',
@@ -406,6 +407,9 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'timeOff.issue.shortWindow': 'Intervalul trebuie să dureze cel puțin 60 de minute.',
   'timeOff.issue.window': 'Începutul intervalului trebuie să fie înainte de sfârșit.',
   'timeOff.refusal.tooFar': 'Perioada trebuie să se încheie până la {{date}} inclusiv.',
+  'timeOff.overlap':
+    'Pentru aceste zile există deja: {{absences}}. În zilele comune ({{dates}}) rămâne doar noua Absență. Ce a fost înlocuit nu revine, nici dacă o ștergeți.',
+  'timeOff.overlap.confirm': 'Înlocuiește',
   'timeOff.conflict':
     'În această perioadă există deja Programări active: {{count}} ({{dates}}). Absența nu anulează nimic — Programările rămân, iar altele noi în aceste zile nu vor fi.',
   'timeOff.conflict.hours':
@@ -415,6 +419,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'audit.action.salon.master.time-off.create': 'Crearea unei Absențe a Maestrului',
   'audit.action.salon.master.time-off.remove': 'Ștergerea unei Absențe a Maestrului',
   'error.TIME_OFF_HAS_APPOINTMENTS': 'În această perioadă există deja Programări active.',
+  'error.TIME_OFF_OVERLAPS': 'Pentru aceste zile există deja o altă Absență.',
   'scheduleChange.conflict':
     'Programările rezervate vor ajunge în afara orelor de lucru: {{count}} ({{dates}}). Modificarea nu anulează nimic — Programările rămân, iar Clienții nu vor fi anunțați.',
   'scheduleChange.conflict.confirm': 'Salvează oricum',
