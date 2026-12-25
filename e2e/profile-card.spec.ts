@@ -473,6 +473,85 @@ test.describe('кожна картка профілю', () => {
   }
 });
 
+/**
+ * Addresses whose id is no id, and what `admin-api` would answer the card that asked for it: API
+ * Gateway decodes the path and resolves its dots before it chooses the route, so where the result
+ * is a route at all, the answer is not the record the card is about.
+ */
+const NO_IDS: { address: string; notFound: string; answers?: MockRoutes }[] = [
+  {
+    address: '/salons/..%2Fappointments%2Fa1',
+    notFound: 'Салон не знайдено.',
+    answers: { 'GET /admin/salons/..%2Fappointments%2Fa1': bookedDetails() },
+  },
+  {
+    address: '/independent-masters/..%2Fsalons%2Fs1%2Fmasters%2Fm1',
+    notFound: 'Незалежного майстра не знайдено.',
+    answers: { 'GET /admin/masters/..%2Fsalons%2Fs1%2Fmasters%2Fm1': apiOk(salonMaster()) },
+  },
+  {
+    address: '/salons/s1/masters/..%2F..%2Fs2%2Fmasters%2Fm2',
+    notFound: 'Такого Майстра в Списку майстрів цього Салону немає.',
+    answers: {
+      'GET /admin/salons/s1': apiOk(salon()),
+      'GET /admin/salons/s1/masters/..%2F..%2Fs2%2Fmasters%2Fm2': apiOk(salonMaster()),
+    },
+  },
+  {
+    address: '/salons/s1%3F/masters/m1',
+    notFound: 'Такого Майстра в Списку майстрів цього Салону немає.',
+    answers: {
+      'GET /admin/salons/s1%3F': apiOk(salon()),
+      'GET /admin/salons/s1%3F/masters/m1': apiOk(salon()),
+    },
+  },
+  {
+    address: '/clients/..%2Fappointments%2Fa1',
+    notFound: 'Клієнта не знайдено.',
+    answers: { 'GET /admin/clients/..%2Fappointments%2Fa1': bookedDetails() },
+  },
+  {
+    address: '/clients/..%2Fsalons%2Fs1',
+    notFound: 'Клієнта не знайдено.',
+    answers: { 'GET /admin/clients/..%2Fsalons%2Fs1': apiOk(salon()) },
+  },
+  {
+    address: '/clients/c1%3Fx',
+    notFound: 'Клієнта не знайдено.',
+    answers: { 'GET /admin/clients/c1%3Fx': apiOk(client()) },
+  },
+  {
+    // A parameter written into the segment takes the place of its id: here with nothing.
+    address: '/clients/c1;clientId=',
+    notFound: 'Клієнта не знайдено.',
+    answers: { 'GET /admin/clients/': NO_PROFILES },
+  },
+  { address: '/clients/..%252Fsalons%252Fs1', notFound: 'Клієнта не знайдено.' },
+  { address: '/clients/a%2Fb', notFound: 'Клієнта не знайдено.' },
+  { address: '/clients/%00', notFound: 'Клієнта не знайдено.' },
+];
+
+test.describe('картка за адресою, де id — не id', () => {
+  for (const { address, notFound, answers } of NO_IDS) {
+    test(`${address} is not found, asks for nothing and offers nothing`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const mock = await mockBackend(ADMIN, { 'GET /admin/me': ME, ...answers });
+      // Where the panel is hosted, the web server refuses `%2F` in the address of a page, but not in
+      // the query of the sign-in: this is how a link could lead here.
+      await signIn(page, ADMIN, `/login?returnUrl=${encodeURIComponent(address)}`);
+
+      await expect(page.getByTestId('card-not-found')).toHaveText(notFound);
+      await expect(page.getByTestId('card-title')).toHaveCount(0);
+      await expect(page.getByTestId('block-open')).toHaveCount(0);
+      await expect(page.getByTestId('upcoming-cancel-open')).toHaveCount(0);
+      await expect(page.locator('.p-toast-message')).toHaveCount(0);
+      expect(Object.keys(mock.bodies)).toEqual(['GET /admin/me']);
+    });
+  }
+});
+
 type LoadingTab = {
   card: string;
   /** The card's own address; its tabs hang below it. */

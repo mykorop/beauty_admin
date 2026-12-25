@@ -34,6 +34,16 @@ const BOOKME_CLIENT_HEADERS = { 'X-BookMe-Client': `admin/${version} (web)` };
 
 const UNAUTHORIZED = 401;
 
+/**
+ * A path whose id, made up in the panel's own address, is no id: `..%2Fsalons%2F<id>`, `<id>%3F`,
+ * `..` or nothing at all. API Gateway decodes a path before it chooses the route, and dots are
+ * resolved on the way, so it would read another record than the one asked for. No id of ours needs
+ * encoding, so any `%` is refused, not only the signs known to do harm. A later endpoint must
+ * therefore carry a free text, such as an email or a phone, in `params` or the body, never in its
+ * path.
+ */
+const NAMES_NO_RECORD = /%|\/\.*(\/|$)/;
+
 type ErrorEnvelope = { success: false; error: { code: string; message: string; details?: unknown } };
 
 function isSuccessEnvelope(body: unknown): body is { success: true; data: unknown } {
@@ -62,6 +72,8 @@ function toApiError(error: HttpErrorResponse | SessionNotRenewed): ApiError {
   return new ApiError(`HTTP_${error.status}`, error.message, error.status);
 }
 
+const noSuchRecordError = (): ApiError => new ApiError('NOT_FOUND', 'Path names no record', 404);
+
 const sessionExpiredError = (): ApiError => new ApiError('UNAUTHORIZED', 'Session expired', UNAUTHORIZED);
 
 /**
@@ -84,6 +96,8 @@ export function refusalMessage(i18n: I18nService, code: string): ToastMessageOpt
  * or the backend the retry, the session is over, and the login screen — not a toast — is the
  * feedback. When Cognito could not be asked for a token, the request is not sent and fails like any
  * other.
+ *
+ * A path that names no record is refused as `NOT_FOUND` here, and nothing is sent.
  *
  * A failed read whose code was told moments ago adds no second toast (`ToldRefusals`). The answer
  * to an action is told every time: nothing else says that the action was refused.
@@ -109,7 +123,11 @@ export const adminApiInterceptor: HttpInterceptorFn = (req, next) => {
       ),
     );
 
-  return send({ forceRefresh: false }).pipe(
+  const answer = NAMES_NO_RECORD.test(req.url.slice(environment.adminApiUrl.length))
+    ? throwError(noSuchRecordError)
+    : send({ forceRefresh: false });
+
+  return answer.pipe(
     catchError((error: unknown) =>
       isUnauthorizedResponse(error) ? send({ forceRefresh: true }) : throwError(() => error),
     ),

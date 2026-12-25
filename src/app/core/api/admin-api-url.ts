@@ -1,6 +1,9 @@
 import { environment } from '../../../environments/environment';
 
-/** A path of `admin-api`, ids already encoded — e.g. `/admin/salons/s1/media`. */
+/**
+ * A path of `admin-api`, ids already encoded — e.g. `/admin/salons/s1/media`. An id that encoding
+ * changes is none of ours: `adminApiInterceptor` refuses its path.
+ */
 export type AdminPath = `/admin/${string}`;
 
 /** Absolute URL of an `admin-api` path, e.g. `adminApiUrl('/admin/me')`. */

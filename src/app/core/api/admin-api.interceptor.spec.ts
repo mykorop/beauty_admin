@@ -159,6 +159,77 @@ describe('adminApiInterceptor', () => {
     expect(messages.add).not.toHaveBeenCalled();
   });
 
+  describe('a path no record of ours has', () => {
+    const recordUrl = (id: string): string => `${environment.adminApiUrl}/admin/clients/${id}`;
+
+    const ask = async (url: string, silent: string[] = []): Promise<unknown> => {
+      const context = new HttpContext().set(SILENT_ERROR_CODES, silent);
+      let error: unknown;
+      http.get(url, { context }).subscribe({ error: (value: unknown) => (error = value) });
+      await flushPromises();
+      return error;
+    };
+
+    for (const id of [
+      '..%2Fsalons%2Fs1',
+      '..%2fsalons%2fs1',
+      '..%5Csalons%5Cs1',
+      'c1%3Frefresh%3Dtrue',
+      'c1%23x',
+      '%00',
+      '..%252Fsalons%252Fs1',
+      '%252E%252E',
+      '.',
+      '..',
+      '...',
+      '../appointments',
+      '',
+      '/masters/m1',
+    ]) {
+      it(`answers «${id}» as not found, without a request or a token`, async () => {
+        const error = await ask(recordUrl(id), ['NOT_FOUND']);
+
+        backend.expectNone(() => true);
+        expect(auth.getIdToken).not.toHaveBeenCalled();
+        expect(error).toBeInstanceOf(ApiError);
+        expect((error as ApiError).code).toBe('NOT_FOUND');
+        expect((error as ApiError).status).toBe(404);
+        expect(messages.add).not.toHaveBeenCalled();
+      });
+    }
+
+    it('words it like the backend’s own NOT_FOUND where the caller does not', async () => {
+      await ask(recordUrl('..%2Fsalons%2Fs1/media'));
+
+      expect(messages.add).toHaveBeenCalledOnceWith(
+        jasmine.objectContaining({ severity: 'error', detail: 'Не знайдено.' }),
+      );
+    });
+
+    for (const path of [
+      '/admin/clients/0b9f3a52-7c1e-4d0a-9a53-2f6f3c1d8e77',
+      '/admin/salons/s1/masters/m1/time-off/2026-12-20',
+    ]) {
+      it(`sends ${path}`, async () => {
+        await ask(environment.adminApiUrl + path);
+
+        backend.expectOne(environment.adminApiUrl + path).flush({ success: true, data: null });
+        expect(messages.add).not.toHaveBeenCalled();
+      });
+    }
+
+    it('sends any text beside the path, in `params`', async () => {
+      const url = `${environment.adminApiUrl}/admin/reviews`;
+      const params = { salonId: '../clients/c1?x#y%2F' };
+      http.get(url, { params }).subscribe();
+      await flushPromises();
+
+      const request = backend.expectOne((sent) => sent.url === url);
+      expect(request.request.params.get('salonId')).toBe(params.salonId);
+      request.flush({ success: true, data: null });
+    });
+  });
+
   it('reports a transport failure as NETWORK_ERROR', async () => {
     let error: unknown;
     http.get(ME_URL).subscribe({ error: (value: unknown) => (error = value) });

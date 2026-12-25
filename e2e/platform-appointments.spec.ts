@@ -950,6 +950,35 @@ test.describe('Кого пропонують Салон, Майстер і Кл�
     await expect(person).toHaveText('Невідомий Клієнт');
   });
 
+  test('a Салон of the address whose id is no id is not asked for its Ростер', async ({
+    page,
+    mockBackend,
+  }) => {
+    // API Gateway would read it as `/admin/clients/c1/masters`: another path than the one asked.
+    const roster = 'GET /admin/salons/..%2Fclients%2Fc1/masters';
+    const asked: URLSearchParams[] = [];
+    const mock = await mockBackend(
+      ADMIN,
+      routes({
+        [roster]: ROSTER,
+        [LIST]: (url) => {
+          asked.push(url.searchParams);
+          return apiError(404, 'NOT_FOUND');
+        },
+      }),
+    );
+
+    await signIn(page, ADMIN, '/appointments?salonId=..%2Fclients%2Fc1');
+
+    await expect(page.getByTestId('appointments-failed')).toBeVisible();
+    await expect(page.getByTestId('appointments-scope-salon').getByRole('combobox')).toHaveText(
+      'Невідомий Салон',
+    );
+    // In the query it is a value like any other, and it reaches the backend whole.
+    expect(asked.map((params) => params.get('salonId'))).toEqual(['../clients/c1']);
+    expect(mock.bodies[roster]).toBeUndefined();
+  });
+
   test('a Клієнт is found by all that the Клієнти list finds him by', async ({
     page,
     mockBackend,
