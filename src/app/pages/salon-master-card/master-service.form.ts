@@ -123,7 +123,12 @@ import {
           </ng-template>
         </p-select>
         @if (invalid('serviceId')) {
-          <app-field-error class="field-hint" id="copy-service-error" key="field.error.choice" />
+          <app-field-error
+            class="field-hint"
+            id="copy-service-error"
+            key="field.error.choice"
+            [refusal]="edit.refusal('serviceId')"
+          />
         }
       }
 
@@ -149,6 +154,7 @@ import {
             id="copy-duration-error"
             key="field.error.wholeNumber"
             [params]="limits.durationMinutes"
+            [refusal]="edit.refusal('durationMinutes')"
           />
         }
         @if (catalogValues(); as catalog) {
@@ -177,7 +183,12 @@ import {
           <span class="text-muted" data-testid="copy-currency">{{ currency() }}</span>
         </div>
         @if (invalid('price')) {
-          <app-field-error class="mt-1" id="copy-price-error" key="field.error.price" />
+          <app-field-error
+            class="mt-1"
+            id="copy-price-error"
+            key="field.error.price"
+            [refusal]="edit.refusal('price')"
+          />
         }
         @if (catalogValues(); as catalog) {
           <p class="mt-1 text-xs text-muted" data-testid="copy-catalog-price">

@@ -7,7 +7,8 @@ import { expectMarked, expectUnmarked, paste } from './fixtures/field';
  * What every form of the panel owes its fields, whatever it edits: a reason longer than the Журнал
  * takes is not cut, but marked and held back; and while a save is on its way nothing in the form can
  * be changed, for it would be lost with the answer, nor does the focus go anywhere. Once refused, the
- * form is as open as before.
+ * form is as open as before. In the forms of one record a field that the refusal names is marked,
+ * until any field changes.
  *
  * What each form says under its own fields its own suite covers.
  */
@@ -123,6 +124,11 @@ type FormCase = {
   form: string;
   reason: string;
   saveButton: string;
+  /**
+   * The field `change` types into, and its name in the body. Only of the forms that mark what the
+   * backend has refused: the week, the Ротація and the Відсутність say it in the form as a whole.
+   */
+  refused?: { field: string; sentAs: string };
 };
 
 const FORMS: FormCase[] = [
@@ -138,6 +144,7 @@ const FORMS: FormCase[] = [
     form: 'profile-form',
     reason: 'edit-reason',
     saveButton: 'edit-save',
+    refused: { field: 'edit-bufferMinutes', sentAs: 'bufferMinutes' },
   },
   {
     name: 'профіль Незалежного майстра',
@@ -159,6 +166,7 @@ const FORMS: FormCase[] = [
     form: 'profile-form',
     reason: 'edit-reason',
     saveButton: 'edit-save',
+    refused: { field: 'edit-bufferMinutes', sentAs: 'bufferMinutes' },
   },
   {
     name: 'Майстер салону',
@@ -172,6 +180,7 @@ const FORMS: FormCase[] = [
     form: 'master-form',
     reason: 'edit-reason',
     saveButton: 'edit-save',
+    refused: { field: 'edit-commissionPercent', sentAs: 'commissionPercent' },
   },
   {
     name: 'позиція Каталогу послуг',
@@ -188,6 +197,7 @@ const FORMS: FormCase[] = [
     form: 'service-form',
     reason: 'service-reason',
     saveButton: 'service-save',
+    refused: { field: 'service-price', sentAs: 'price' },
   },
   {
     name: 'Копія майстра',
@@ -205,6 +215,7 @@ const FORMS: FormCase[] = [
     form: 'copy-form',
     reason: 'copy-reason',
     saveButton: 'copy-save',
+    refused: { field: 'copy-price', sentAs: 'price' },
   },
   {
     name: 'тижневі години',
@@ -363,6 +374,48 @@ test.describe('поля форм', () => {
           checked: (await choice.getAttribute('type')) === 'radio' || !checked,
         });
       }
+    });
+  }
+
+  for (const { name, refused, ...form } of FORMS) {
+    if (!refused) {
+      continue;
+    }
+    test(`${name}: a field the backend refuses is marked and has the focus, one it does not have changes nothing`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const refusals = ['_root', refused.sentAs];
+      const mock = await mockBackend(ADMIN, {
+        ...form.routes,
+        // Of a field too: a rule the panel has no words for.
+        [form.save]: () =>
+          apiError(422, 'VALIDATION_ERROR', 'Validation failed', {
+            body: { [refusals.shift()!]: ['Said in words the panel does not know'] },
+          }),
+      });
+      await signIn(page, ADMIN, form.path);
+      await form.change(page);
+      const field = page.getByTestId(refused.field);
+      const save = page.getByTestId(form.saveButton);
+      const typed = await field.inputValue();
+
+      await save.click();
+      await expect(page.locator('.p-toast-message')).toContainText('Дані не пройшли перевірку.');
+      await expect(save).toBeEnabled();
+      await expectUnmarked(field);
+      await expect(page.getByTestId(form.form).locator('app-field-error')).toHaveCount(0);
+
+      await save.click();
+      await expectMarked(field, 'Перевірте значення');
+      await expect(field).toBeFocused();
+      await expect(field).toHaveValue(typed);
+      await expect(save).toBeDisabled();
+
+      await field.fill('20');
+      await expectUnmarked(field);
+      await expect(save).toBeEnabled();
+      expect(mock.bodies[form.save]).toHaveLength(2);
     });
   }
 });

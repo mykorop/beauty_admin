@@ -22,6 +22,7 @@
       id="edit-name-error"
       key="field.error.requiredText"
       [params]="limits.name"
+      [refusal]="edit.refusal('name')"
     />
   }
 
@@ -43,6 +44,7 @@
       id="edit-description-error"
       key="field.error.optionalText"
       [params]="limits.description"
+      [refusal]="edit.refusal('description')"
     />
   }
 
@@ -65,6 +67,7 @@
       id="edit-addressStreet-error"
       key="field.error.requiredText"
       [params]="limits.addressStreet"
+      [refusal]="edit.refusal('addressStreet')"
     />
   }
 
@@ -87,6 +90,7 @@
       id="edit-addressHouseNumber-error"
       key="field.error.requiredText"
       [params]="limits.addressHouseNumber"
+      [refusal]="edit.refusal('addressHouseNumber')"
     />
   }
 
@@ -107,7 +111,12 @@
       [attr.aria-invalid]="invalid('addressCityCode')"
     />
     @if (invalid('addressCityCode')) {
-      <app-field-error class="mt-1" id="edit-addressCityCode-error" key="field.error.cityCode" />
+      <app-field-error
+        class="mt-1"
+        id="edit-addressCityCode-error"
+        key="field.error.cityCode"
+        [refusal]="edit.refusal('addressCityCode')"
+      />
     }
     <p class="mt-1 text-xs text-muted">
       {{ 'salon.edit.cityCodeHint' | t: { city: salon.addressCity || '—' } }}
@@ -133,6 +142,7 @@
       class="field-hint"
       id="edit-addressZipCode-error"
       key="field.error.postalCode"
+      [refusal]="edit.refusal('addressZipCode')"
     />
   }
 
@@ -151,7 +161,12 @@
       [attr.aria-invalid]="invalid('phone')"
     />
     @if (invalid('phone')) {
-      <app-field-error class="mt-1" id="edit-phone-error" key="field.error.phone" />
+      <app-field-error
+        class="mt-1"
+        id="edit-phone-error"
+        key="field.error.phone"
+        [refusal]="edit.refusal('phone')"
+      />
     }
     <p class="mt-1 text-xs text-muted">{{ 'salon.edit.phoneHint' | t }}</p>
   </div>
@@ -187,6 +202,7 @@
       id="edit-bufferMinutes-error"
       key="field.error.wholeNumber"
       [params]="limits.bufferMinutes"
+      [refusal]="edit.refusal('bufferMinutes')"
     />
   }
 
@@ -210,6 +226,7 @@
       id="edit-bookingForwardDays-error"
       key="field.error.wholeNumber"
       [params]="limits.bookingForwardDays"
+      [refusal]="edit.refusal('bookingForwardDays')"
     />
   }
 
@@ -228,7 +245,12 @@
       [attr.aria-invalid]="invalid('brandColor')"
     />
     @if (invalid('brandColor')) {
-      <app-field-error class="mt-1" id="edit-brandColor-error" key="field.error.brandColor" />
+      <app-field-error
+        class="mt-1"
+        id="edit-brandColor-error"
+        key="field.error.brandColor"
+        [refusal]="edit.refusal('brandColor')"
+      />
     }
     <p class="mt-1 text-xs text-muted">{{ 'salon.edit.brandColorHint' | t }}</p>
   </div>

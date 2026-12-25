@@ -124,6 +124,107 @@ describe('concurrentEdit, over a value the form would refuse', () => {
   });
 });
 
+describe('concurrentEdit, refused by the backend', () => {
+  let form: FormGroup<{ name: FormControl<string>; bufferMinutes: FormControl<number | null> }>;
+  let edit: ConcurrentEdit<Patch, Typed>;
+  let sent: (Patch | null)[];
+  let refusal: ApiError | null;
+
+  const open = (place: Place | null): void => {
+    sent = [];
+    form = new FormGroup({
+      name: new FormControl('', { nonNullable: true, validators: Validators.required }),
+      bufferMinutes: new FormControl<number | null>(null),
+    });
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: MessageService, useValue: jasmine.createSpyObj('MessageService', ['add']) },
+      ],
+    });
+    edit = TestBed.runInInjectionContext(() =>
+      concurrentEdit<Place, Typed, Patch>({
+        form,
+        current: signal(place),
+        changes: changesOf,
+        save: (changes) => {
+          sent.push(changes);
+          return refusal ? throwError(() => refusal) : of(OPENED);
+        },
+        reload: () => of(OPENED),
+        fill: () => undefined,
+        saved: () => undefined,
+      }),
+    );
+    form.reset({ name: place?.name ?? '', bufferMinutes: place?.bufferMinutes ?? null });
+  };
+
+  beforeEach(() => {
+    refusal = new ApiError('VALIDATION_ERROR', 'Validation failed', 422, {
+      body: { name: ['Links are not allowed in a name'] },
+    });
+  });
+
+  it('marks the field that `details.body` names, keeps what was typed and is held back', () => {
+    open(OPENED);
+    expect(edit.refusal('name')).toBeNull();
+    type(form.controls.name, 'lab.md');
+    expect(edit.canSave()).toBeTrue();
+
+    edit.save();
+
+    expect(edit.refusal('name')).toBe('field.error.noLinks');
+    expect(edit.refusal('bufferMinutes')).toBeNull();
+    expect(form.getRawValue()).toEqual({ name: 'lab.md', bufferMinutes: 10 });
+    expect(edit.canSave()).toBeFalse();
+    expect(edit.conflict()).toBeFalse();
+    expect(edit.busy()).toBeFalse();
+  });
+
+  it('marks a field that was not typed into, and opens once another one changes', () => {
+    open(OPENED);
+    type(form.controls.bufferMinutes, 25);
+    edit.save();
+    expect(edit.refusal('name')).toBe('field.error.noLinks');
+    expect(edit.canSave()).toBeFalse();
+
+    refusal = null;
+    type(form.controls.bufferMinutes, 30);
+
+    expect(edit.refusal('name')).toBeNull();
+    expect(edit.canSave()).toBeTrue();
+    edit.save();
+    expect(sent).toEqual([{ bufferMinutes: 25 }, { bufferMinutes: 30 }]);
+  });
+
+  it('stays open when the refusal names no field of the form', () => {
+    refusal = new ApiError('VALIDATION_ERROR', 'Validation failed', 422, {
+      body: { _root: ['at least one profile field is required'] },
+    });
+    open(OPENED);
+    type(form.controls.bufferMinutes, 25);
+
+    edit.save();
+
+    expect(isMarked(form)).toBeFalse();
+    expect(edit.canSave()).toBeTrue();
+  });
+
+  it('sends a new record again only once something in it has changed', () => {
+    open(null);
+    type(form.controls.name, 'lab.md');
+    edit.save();
+    expect(edit.refusal('name')).toBe('field.error.noLinks');
+
+    edit.save();
+    expect(sent.length).toBe(1);
+
+    type(form.controls.name, 'Lab');
+    edit.save();
+    expect(sent.length).toBe(2);
+  });
+});
+
 describe('concurrentEdit, when the record is replaced under the open form', () => {
   let place: WritableSignal<Place>;
   let form: FormGroup<{ name: FormControl<string>; bufferMinutes: FormControl<number | null> }>;

@@ -69,6 +69,7 @@ import { SALON_MASTER_CARD } from './salon-master-card';
           class="field-hint"
           id="edit-specialization-error"
           key="field.error.choice"
+          [refusal]="edit.refusal('specialization')"
         />
       }
 
@@ -91,6 +92,7 @@ import { SALON_MASTER_CARD } from './salon-master-card';
           class="field-hint"
           id="edit-commissionPercent-error"
           key="field.error.percent"
+          [refusal]="edit.refusal('commissionPercent')"
         />
       }
 

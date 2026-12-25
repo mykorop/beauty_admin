@@ -12,9 +12,11 @@ import type { TranslationKey } from '../i18n/translations';
   imports: [TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block text-xs text-danger' },
-  template: `{{ key() | t: params() }}`,
+  template: `{{ refusal() ?? key() | t: params() }}`,
 })
 export class FieldError {
   readonly key = input.required<TranslationKey>();
   readonly params = input<TranslationParams>();
+  /** How the backend has refused the field: said instead, for its own rule has let the value by. */
+  readonly refusal = input<TranslationKey | null>(null);
 }

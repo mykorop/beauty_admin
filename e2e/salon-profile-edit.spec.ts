@@ -1,4 +1,4 @@
-import { apiError, apiOk } from './fixtures/api-mock';
+import { apiError, apiOk, holdResponse } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, switchLanguage, test } from './fixtures/app.fixture';
 import { expectMarked, expectUnmarked, paste } from './fixtures/field';
 
@@ -372,6 +372,222 @@ test.describe('salon profile editing', () => {
     expect(mock.bodies[PATCH]).toEqual([
       { updatedAt: SEEN_UPDATED_AT, addressStreet: 'Strada Pușkin', addressCityCode: '0300000' },
     ]);
+  });
+
+  test('says at every field the backend refused why, in the language of the panel', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salon()),
+      [PATCH]: apiError(422, 'VALIDATION_ERROR', 'Validation failed', {
+        body: {
+          phone: ['phone must be a full Moldovan or Ukrainian number'],
+          name: ['Links are not allowed in a name', 'A name may not use the BookMe brand'],
+          description: ['Only Instagram, Facebook or TikTok links are allowed'],
+          addressStreet: ['An address may not use the BookMe brand'],
+          addressHouseNumber: ['Phone numbers are not allowed in an address'],
+          addressCityCode: ['must identify a supported Moldova city'],
+          addressZipCode: ['addressZipCode must belong to addressCityCode'],
+        },
+      }),
+    });
+    await signIn(page, ADMIN, '/salons/s1/profile');
+    await page.getByTestId('profile-edit').click();
+    const typed = {
+      name: 'bookme.md',
+      description: 'See lux.md',
+      addressStreet: 'BookMe',
+      addressHouseNumber: '069 123 456',
+      addressCityCode: '9999999',
+      addressZipCode: 'MD-3100',
+      phone: '+373 60 123 456',
+    };
+    for (const [field, value] of Object.entries(typed)) {
+      await input(page, field).fill(value);
+    }
+    await input(page, 'phone').press('Enter');
+
+    await expect(page.locator('.p-toast-message')).toContainText('Дані не пройшли перевірку.');
+    // The first of them on screen, not in the answer.
+    await expect(input(page, 'name')).toBeFocused();
+    for (const [language, texts] of [
+      [
+        'Українська',
+        {
+          name: 'Посилання в назві чи імені не дозволені',
+          description: 'Посилання дозволені лише на Instagram, Facebook або TikTok',
+          addressStreet: 'Не можна використовувати «BookMe» в адресі',
+          addressHouseNumber: 'Номер телефону в адресі не дозволений',
+          addressCityCode: 'Такого коду немає в переліку населених пунктів.',
+          addressZipCode: 'Індекс не належить цьому населеному пункту.',
+          phone: 'Вкажіть повний номер, наприклад +373 60 123 456.',
+        },
+      ],
+      [
+        'Русский',
+        {
+          name: 'Ссылки в названии или имени не допускаются',
+          description: 'Разрешены только ссылки на Instagram, Facebook или TikTok',
+          addressStreet: 'Нельзя использовать «BookMe» в адресе',
+          addressHouseNumber: 'Номер телефона в адресе не допускается',
+          addressCityCode: 'Такого кода нет в списке населённых пунктов.',
+          addressZipCode: 'Индекс не принадлежит этому населённому пункту.',
+          phone: 'Укажите полный номер, например +373 60 123 456.',
+        },
+      ],
+      [
+        'Română',
+        {
+          name: 'Linkurile nu sunt permise în nume',
+          description: 'Sunt permise doar linkuri către Instagram, Facebook sau TikTok',
+          addressStreet: 'BookMe nu poate fi folosit în adresă',
+          addressHouseNumber: 'Numerele de telefon nu sunt permise în adresă',
+          addressCityCode: 'Acest cod nu există în lista localităților.',
+          addressZipCode: 'Codul poștal nu aparține acestei localități.',
+          phone: 'Indicați numărul complet, de exemplu +373 60 123 456.',
+        },
+      ],
+    ] as const) {
+      await switchLanguage(page, language);
+      for (const [field, text] of Object.entries(texts)) {
+        await expectMarked(input(page, field), text);
+      }
+    }
+    for (const [field, value] of Object.entries(typed)) {
+      await expect(input(page, field)).toHaveValue(value);
+    }
+    await expect(page.getByTestId('edit-save')).toBeDisabled();
+
+    // Wrong by the field's own rule now, and said so; the other marks have gone with the change.
+    await input(page, 'name').fill('');
+    await expectMarked(input(page, 'name'), 'Câmp obligatoriu, cel mult 80 de caractere.');
+    await expectUnmarked(input(page, 'phone'));
+  });
+
+  test('a city and a postal code that do not fit mark the postal code, until either is corrected', async ({
+    page,
+    mockBackend,
+  }) => {
+    const mock = await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salon()),
+      [PATCH]: apiError(400, 'BAD_REQUEST', 'Postal code does not belong to the selected city', {
+        body: { addressZipCode: ['Postal code does not belong to the selected city'] },
+      }),
+    });
+    await signIn(page, ADMIN, '/salons/s1/profile');
+    await page.getByTestId('profile-edit').click();
+    const city = input(page, 'addressCityCode');
+    const postalCode = input(page, 'addressZipCode');
+    const save = page.getByTestId('edit-save');
+    const expectRefused = async () => {
+      await expectMarked(postalCode, 'Індекс не належить цьому населеному пункту.');
+      await expect(postalCode).toBeFocused();
+      await expectUnmarked(city);
+      await expect(save).toBeDisabled();
+    };
+
+    // The postal code alone, corrected by either of the two.
+    await postalCode.fill('MD-3100');
+    await save.click();
+    await expect(page.locator('.p-toast-message')).toContainText('Некоректний запит.');
+    await expectRefused();
+    await postalCode.fill('MD-2001');
+    await expectUnmarked(postalCode);
+    await expect(save).toBeEnabled();
+
+    await save.click();
+    await expectRefused();
+    await city.fill('0300000');
+    await expectUnmarked(postalCode);
+    await expect(save).toBeEnabled();
+
+    // The city alone: the refused postal code is the stored one, which nobody typed.
+    await postalCode.fill('MD-2012');
+    await save.click();
+    await expectRefused();
+    await expect(city).toHaveValue('0300000');
+    await postalCode.fill('MD-3100');
+    await expectUnmarked(postalCode);
+    await expect(save).toBeEnabled();
+
+    expect(mock.bodies[PATCH]).toEqual([
+      { updatedAt: SEEN_UPDATED_AT, addressZipCode: 'MD-3100' },
+      { updatedAt: SEEN_UPDATED_AT, addressZipCode: 'MD-2001' },
+      { updatedAt: SEEN_UPDATED_AT, addressCityCode: '0300000' },
+    ]);
+  });
+
+  test('a refusal that comes while «Заблокувати» is open marks the field and leaves the focus there', async ({
+    page,
+    mockBackend,
+  }) => {
+    const refusal = holdResponse(
+      apiError(422, 'VALIDATION_ERROR', 'Validation failed', {
+        body: { name: ['Links are not allowed in a name'] },
+      }),
+    );
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salon()),
+      'GET /admin/salons/s1/appointments/upcoming-count': apiOk({ count: 0 }),
+      [PATCH]: refusal.respond,
+    });
+    await signIn(page, ADMIN, '/salons/s1/profile');
+    await page.getByTestId('profile-edit').click();
+    await input(page, 'name').fill('lab.md');
+    await page.getByTestId('edit-save').click();
+    await refusal.requested;
+    await page.getByTestId('block-open').click();
+    // The dialog puts it there once it stands open; before that it would take it back by itself.
+    await expect(page.getByTestId('reason-input')).toBeFocused();
+
+    await refusal.release();
+
+    await expect(input(page, 'name')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByTestId('reason-input')).toBeFocused();
+  });
+
+  test('a refusal that comes after the form was left is told and breaks nothing', async ({
+    page,
+    mockBackend,
+  }) => {
+    const refusal = holdResponse(
+      apiError(422, 'VALIDATION_ERROR', 'Validation failed', {
+        body: { name: ['Links are not allowed in a name'] },
+      }),
+    );
+    const errors: string[] = [];
+    page.on('console', (message) => {
+      // The browser's own line about the 422 is no error of the panel.
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+        errors.push(message.text());
+      }
+    });
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salon()),
+      'GET /admin/audit': apiOk({ items: [], nextCursor: null }),
+      [PATCH]: refusal.respond,
+    });
+    await signIn(page, ADMIN, '/salons/s1/profile');
+    await page.getByTestId('profile-edit').click();
+    await input(page, 'name').fill('lab.md');
+    await page.getByTestId('edit-save').click();
+    await refusal.requested;
+    await page.getByTestId('card-tab').filter({ hasText: 'Історія' }).click();
+    await expect(page.getByTestId('history-empty')).toBeVisible();
+
+    await refusal.release();
+
+    await expect(page.locator('.p-toast-message')).toContainText('Дані не пройшли перевірку.');
+    await page.getByTestId('card-tab').filter({ hasText: 'Профіль' }).click();
+    await page.getByTestId('profile-edit').click();
+    await expect(input(page, 'name')).toHaveValue('Beauty Lab');
+    await expectUnmarked(input(page, 'name'));
+    expect(errors).toEqual([]);
   });
 
   test('says whose sign-in address the email is, and that the phone is the salon’s contact number', async ({

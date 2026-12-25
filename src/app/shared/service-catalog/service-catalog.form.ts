@@ -100,6 +100,7 @@ const withStored = (values: readonly string[], stored: string | undefined): read
           id="service-name-error"
           key="field.error.requiredText"
           [params]="limits.name"
+          [refusal]="edit.refusal('name')"
         />
       }
 
@@ -123,6 +124,7 @@ const withStored = (values: readonly string[], stored: string | undefined): read
           id="service-description-error"
           key="field.error.optionalText"
           [params]="limits.description"
+          [refusal]="edit.refusal('description')"
         />
       }
 
@@ -151,7 +153,12 @@ const withStored = (values: readonly string[], stored: string | undefined): read
         }"
       />
       @if (invalid('category')) {
-        <app-field-error class="field-hint" id="service-category-error" key="field.error.choice" />
+        <app-field-error
+          class="field-hint"
+          id="service-category-error"
+          key="field.error.choice"
+          [refusal]="edit.refusal('category')"
+        />
       }
 
       <label class="pt-2 text-muted" for="service-duration">{{
@@ -174,6 +181,7 @@ const withStored = (values: readonly string[], stored: string | undefined): read
           id="service-duration-error"
           key="field.error.wholeNumber"
           [params]="limits.durationMinutes"
+          [refusal]="edit.refusal('durationMinutes')"
         />
       }
 
@@ -201,7 +209,12 @@ const withStored = (values: readonly string[], stored: string | undefined): read
         />
       </div>
       @if (invalid('price')) {
-        <app-field-error class="field-hint" id="service-price-error" key="field.error.price" />
+        <app-field-error
+          class="field-hint"
+          id="service-price-error"
+          key="field.error.price"
+          [refusal]="edit.refusal('price')"
+        />
       }
       @if (current()?.priceUnit === 'PER_HOUR') {
         <p class="field-hint text-xs text-muted">{{ 'services.form.perHourHint' | t }}</p>

@@ -1,6 +1,7 @@
 import {
   afterNextRender,
   computed,
+  DestroyRef,
   ElementRef,
   inject,
   Injector,
@@ -13,10 +14,12 @@ import { filter, map, type Observable } from 'rxjs';
 import { refusalMessage } from '../core/api/admin-api.interceptor';
 import { ApiError, EDIT_CONFLICT_CODE } from '../core/api/api-error';
 import { I18nService } from '../i18n/i18n.service';
+import type { TranslationKey } from '../i18n/translations';
 import { type DoneToast, doneToasts, SAVED_TOAST } from './done-toast';
 import { reasonControl } from './field-rules';
 import { focusFirstMarked, markedIn } from './marked-field';
 import { actionLevel } from './profile-card/card-lifetime';
+import { markRefused, refusalIn } from './refused-fields';
 
 const NOT_FOUND_CODE = 'NOT_FOUND';
 
@@ -60,11 +63,13 @@ export type ConcurrentEditSource<V, F, P extends object> = {
 };
 
 /** A form edited under `updatedAt`, as its buttons and its conflict banner draw it. */
-export type ConcurrentEdit<P> = {
+export type ConcurrentEdit<P, F = unknown> = {
   /** The optional reason typed beside the form; sent trimmed, or not at all. */
   readonly reason: FormControl<string>;
   /** The reason is longer than the Журнал takes. */
   readonly reasonMarked: Signal<boolean>;
+  /** How the backend has refused a field, in words to say under it, until any field changes. */
+  refusal(field: Extract<keyof F, string>): TranslationKey | null;
   /** What a save would send: the changes against `current` — `null` on a new one, sent whole. */
   readonly changes: Signal<P | null>;
   /** A save or a reload is on its way. The fields take nothing meanwhile: it would be lost. */
@@ -92,8 +97,9 @@ export type ConcurrentEdit<P> = {
  * Only what changed is sent, under the `updatedAt` the form is open on, so a save made in between
  * is refused with `EDIT_CONFLICT` instead of being overwritten: the form then says so, and saves
  * nothing more until it is reloaded — the reload drops what was typed and opens it on the fresh
- * record. Any other refusal leaves everything as typed; the interceptor has already worded it. A
- * save that lands is told, and the form is done with it.
+ * record. Any other refusal leaves everything as typed; the interceptor has already worded it, and
+ * the fields it names are marked (`markRefused`), with the focus in the first. A save that lands is
+ * told, and the form is done with it.
  *
  * On a new record a press over a wrong or an empty field sends nothing: it marks every such field
  * and moves the focus to the first.
@@ -109,13 +115,14 @@ export type ConcurrentEdit<P> = {
  */
 export function concurrentEdit<V, F, P extends object>(
   source: ConcurrentEditSource<V, F, P>,
-): ConcurrentEdit<P> {
+): ConcurrentEdit<P, F> {
   const level = actionLevel();
   const tell = doneToasts();
   const messages = inject(MessageService);
   const i18n = inject(I18nService);
   const injector = inject(Injector);
   const host = inject<ElementRef<HTMLElement>>(ElementRef, { optional: true });
+  const destroyRef = inject(DestroyRef);
   const busy = level.state(false);
   /** A save lost the race; only a reload gets over it. */
   const refused = level.state(false);
@@ -165,16 +172,37 @@ export function concurrentEdit<V, F, P extends object>(
     source.gone?.(current);
   };
 
+  /** Once the marks are drawn: that is what the first one is found by. */
+  const focusMarked = (element: HTMLElement): void => {
+    afterNextRender(() => focusFirstMarked(element), { injector });
+  };
+
   /** Tells what keeps a new record from being sent. */
   const markAll = (): void => {
     source.form.markAllAsDirty();
-    // Once the marks are drawn: that is what the first one is found by.
-    afterNextRender(() => host && focusFirstMarked(host.nativeElement), { injector });
+    if (host) {
+      focusMarked(host.nativeElement);
+    }
+  };
+
+  /**
+   * Tells what the backend refused. The form may have been left since the save, or the focus taken
+   * out of it, as by «Заблокувати»: it is not brought back then.
+   */
+  const showRefusedFields = (error: unknown): void => {
+    if (markRefused(source.form, error) && host && !destroyRef.destroyed) {
+      const element = host.nativeElement;
+      const { activeElement, body } = element.ownerDocument;
+      if (activeElement === body || element.contains(activeElement)) {
+        focusMarked(element);
+      }
+    }
   };
 
   return {
     reason,
     reasonMarked,
+    refusal: (field) => refusalIn(source.form.get(field)),
     changes,
     busy: busy.asReadonly(),
     conflict,
@@ -205,6 +233,7 @@ export function concurrentEdit<V, F, P extends object>(
             return;
           }
           refused.set(refusedWith(error, EDIT_CONFLICT_CODE));
+          showRefusedFields(error);
         },
         done: () => busy.set(false),
       });

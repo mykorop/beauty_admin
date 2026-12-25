@@ -584,6 +584,80 @@ test.describe('independent master profile editing', () => {
     await expect(page.getByTestId('edit-save')).toBeDisabled();
   });
 
+  test('says at the field why the backend refused a value, and keeps what was typed', async ({
+    page,
+    mockBackend,
+  }) => {
+    const rule = (field: string, message: string) =>
+      apiError(422, 'VALIDATION_ERROR', 'Validation failed', { body: { [field]: [message] } });
+    const cases = [
+      {
+        field: 'name',
+        typed: 'ion.md',
+        answer: rule('name', 'Links are not allowed in a name'),
+        said: 'Посилання в назві чи імені не дозволені',
+      },
+      {
+        field: 'name',
+        typed: 'Ion 069123456',
+        answer: rule('name', 'Phone numbers are not allowed in a name'),
+        said: 'Номер телефону в назві чи імені не дозволений',
+      },
+      {
+        field: 'name',
+        typed: 'BookMe',
+        answer: rule('name', 'A name may not use the BookMe brand'),
+        said: 'Не можна використовувати «BookMe» у назві чи імені',
+      },
+      {
+        field: 'description',
+        typed: 'See ion.md',
+        answer: rule('description', 'Only Instagram, Facebook or TikTok links are allowed'),
+        said: 'Посилання дозволені лише на Instagram, Facebook або TikTok',
+      },
+      {
+        field: 'addressCityCode',
+        typed: '9999999',
+        answer: rule('addressCityCode', 'must identify a supported Moldova city'),
+        said: 'Такого коду немає в переліку населених пунктів.',
+      },
+      {
+        field: 'addressZipCode',
+        typed: 'MD-3100',
+        answer: apiError(400, 'BAD_REQUEST', 'Bad request', {
+          body: { addressZipCode: ['Postal code does not belong to the selected city'] },
+        }),
+        said: 'Індекс не належить цьому населеному пункту.',
+      },
+    ];
+    let saves = 0;
+    const mock = await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/masters/m1': apiOk(master()),
+      [PATCH]: () => cases[saves++].answer,
+    });
+    await signIn(page, ADMIN, '/independent-masters/m1/profile');
+    await page.getByTestId('profile-edit').click();
+    const save = page.getByTestId('edit-save');
+
+    for (const { field, typed, said } of cases) {
+      const stored = await input(page, field).inputValue();
+      await input(page, field).fill(typed);
+      await expectUnmarked(input(page, field));
+      await save.click();
+
+      await expectMarked(input(page, field), said);
+      await expect(input(page, field)).toBeFocused();
+      await expect(input(page, field)).toHaveValue(typed);
+      await expect(save).toBeDisabled();
+      await input(page, field).fill(stored);
+      await expectUnmarked(input(page, field));
+    }
+    expect(mock.bodies[PATCH]).toEqual(
+      cases.map(({ field, typed }) => ({ updatedAt: SEEN_UPDATED_AT, [field]: typed })),
+    );
+  });
+
   test('sends a changed specialization and the optional reason', async ({ page, mockBackend }) => {
     const mock = await mockBackend(ADMIN, {
       'GET /admin/me': ME,

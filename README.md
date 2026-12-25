@@ -205,12 +205,17 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
   the browser and turns «7,5» into 75.
 - A field that keeps a form from being saved is marked and says why under it (`<app-field-error>`),
   and all three follow one rule, `isMarked` (`src/app/shared/marked-field.ts`): typed into, and wrong.
-  So a stored value nobody touched never holds «Зберегти» back. What is always sent whole, a week, a
+  So a stored value nobody touched does not hold «Зберегти» back. What is always sent whole, a week, a
   Ротація or a Відсутність, is marked wherever it is wrong. The email and the password of a
   sign-in are marked once left or sent, and do not hold «Увійти» back. The limits stand in
   `src/app/shared/field-limits.ts`, for the validator and the text alike, never in the attributes
   `min`, `max` or `maxlength`: that one cuts a pasted text without a word. The mark is
   `aria-invalid`, and `aria-describedby` names the text, which stands outside the `<label>`.
+- `isMarked` also counts a field the backend has refused, a stored one nobody touched too:
+  `concurrentEdit` marks those that `details.body` names, until any field of the form changes (the
+  reason for the Журнал is none of them). `[refusal]="edit.refusal('…')"` on the field's
+  `<app-field-error>` words it. A rule only the backend judges gets its message and its sentence in
+  `src/app/shared/refused-fields.ts`; without them the field says «Перевірте значення».
 - While a form is being sent its fields take nothing and keep the focus: `[readonly]`, and on a
   checkbox or a radio `[appHeldChoice]` (`src/app/shared/held-choice.ts`). They are not disabled.
 - A week and a Ротація are sent whole, so a save also names what its form was filled with

@@ -274,6 +274,50 @@ test.describe('salon service catalog', () => {
     ]);
   });
 
+  test('a new service whose name the backend refuses is sent again only once something changes', async ({
+    page,
+    mockBackend,
+  }) => {
+    const POST = `POST ${SERVICES_PATH}`;
+    let saves = 0;
+    const mock = await mockBackend(ADMIN, {
+      ...base([]),
+      [POST]: () =>
+        saves++ === 0
+          ? apiError(422, 'VALIDATION_ERROR', 'Validation failed', {
+              body: { name: ['Links are not allowed in a name'] },
+            })
+          : {
+              status: 201,
+              body: apiOk(service({ masterCopyCount: 0, masterCopies: [] })).body,
+            },
+    });
+    await signIn(page, ADMIN, '/salons/s1/services');
+    await page.getByTestId('service-new').click();
+    const name = page.getByTestId('service-name');
+    const save = page.getByTestId('service-save');
+    await name.fill('hair.cut');
+    await choose(page.getByTestId('service-category'), 'Стрижки');
+    await page.getByTestId('service-duration').fill('30');
+    await page.getByTestId('service-price').fill('500');
+    await save.click();
+
+    await expectMarked(name, 'Посилання в назві чи імені не дозволені');
+    await expect(name).toBeFocused();
+    await expect(page.getByTestId('service-price')).toHaveValue('500');
+    await save.click();
+    await expect(name).toBeFocused();
+
+    await name.fill('Haircut');
+    await expectUnmarked(name);
+    await save.click();
+    await expect(page.getByTestId('service-row')).toHaveCount(1);
+    expect(mock.bodies[POST]).toEqual([
+      expect.objectContaining({ name: 'hair.cut' }),
+      expect.objectContaining({ name: 'Haircut' }),
+    ]);
+  });
+
   test('stops a name longer than 100 characters or of spaces alone and a long description, and cuts none', async ({
     page,
     mockBackend,

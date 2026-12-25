@@ -1,11 +1,13 @@
 import { computed, type Signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { type AbstractControl, FormArray, FormGroup } from '@angular/forms';
+import { refusalIn } from './refused-fields';
 
 /**
  * A field is marked, has its text under it and holds «Зберегти» back by this one rule: it was typed
  * into, and what stands there breaks a rule of the field. A stored value nobody touched does none
  * of the three, whatever it is: an edit sends only what changed, and the backend checks only that.
+ * What it has refused all the same (`markRefused`) is marked, typed into or not.
  *
  * Of a form: whether any of its fields is marked. Its own `invalid` and `dirty` do not say it, they
  * may come from two different fields.
@@ -13,14 +15,14 @@ import { type AbstractControl, FormArray, FormGroup } from '@angular/forms';
 export function isMarked(control: AbstractControl): boolean {
   return control instanceof FormGroup || control instanceof FormArray
     ? Object.values<AbstractControl>(control.controls).some(isMarked)
-    : control.invalid && control.dirty;
+    : refusalIn(control) !== null || (control.invalid && control.dirty);
 }
 
-/** `isMarked`, followed as the field or the form is typed into. */
+/** `isMarked`, followed as the field or the form is typed into, and as the backend refuses it. */
 export function markedIn(control: AbstractControl): Signal<boolean> {
-  const typed = toSignal(control.valueChanges);
+  const changed = toSignal(control.events);
   return computed(() => {
-    typed();
+    changed();
     return isMarked(control);
   });
 }
