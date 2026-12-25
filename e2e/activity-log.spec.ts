@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { apiError, apiOk, holdResponse, type MockResponse } from './fixtures/api-mock';
 import { ADMIN, expect, LANGUAGES, signIn, test } from './fixtures/app.fixture';
-import { expectSteadyFilter } from './fixtures/select';
+import { choose, expectSteadyFilter } from './fixtures/select';
 import { answerSentryPages, SENTRY_ORG } from './fixtures/sentry-ingest';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
@@ -31,6 +31,9 @@ const entry = (overrides: Record<string, unknown> = {}) => ({
   sentryEventId: null,
   ...overrides,
 });
+
+const ACCOUNT_ID = 'f3c4a8e2-00d1-7025-1b9f-8e2d4c6a0b13';
+const PLACE_ID = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
 
 const pageOf = (items: unknown[], nextCursor: string | null = null): MockResponse =>
   apiOk({ items, nextCursor });
@@ -472,14 +475,14 @@ test.describe('activity log screen', () => {
     await expect(page.getByTestId('activity-period-today')).toHaveCount(0);
     await expect(page.getByTestId('activity-filter-reset')).toBeVisible();
 
-    // Anything else is the account's id.
-    await page.getByTestId('activity-filter-account').fill('client-sub-1');
+    // An id is asked for as one.
+    await page.getByTestId('activity-filter-account').fill(ACCOUNT_ID);
     await page.getByTestId('activity-filter-account').press('Enter');
-    await expect.poll(asked).toEqual({ actorId: 'client-sub-1' });
+    await expect.poll(asked).toEqual({ actorId: ACCOUNT_ID });
 
-    await page.getByTestId('activity-filter-place').fill('salon-2');
+    await page.getByTestId('activity-filter-place').fill(PLACE_ID);
     await page.getByTestId('activity-filter-place').press('Enter');
-    await expect.poll(asked).toEqual({ actorId: 'client-sub-1', placeId: 'salon-2' });
+    await expect.poll(asked).toEqual({ actorId: ACCOUNT_ID, placeId: PLACE_ID });
 
     await page.getByTestId('activity-filter-role').click();
     await page.getByRole('option', { name: 'Без входу' }).click();
@@ -491,15 +494,15 @@ test.describe('activity log screen', () => {
     await page.getByRole('option', { name: 'Скасування Запису Клієнтом' }).click();
 
     await expect.poll(asked).toEqual({
-      actorId: 'client-sub-1',
-      placeId: 'salon-2',
+      actorId: ACCOUNT_ID,
+      placeId: PLACE_ID,
       role: 'anonymous',
       outcome: 'failed',
       service: 'admin-api',
       route: 'PATCH /client/appointments/{appointmentId}/cancel',
     });
-    await expect(page).toHaveURL(/account=client-sub-1/);
-    await expect(page).toHaveURL(/place=salon-2/);
+    await expect(page).toHaveURL(new RegExp(`account=${ACCOUNT_ID}`));
+    await expect(page).toHaveURL(new RegExp(`place=${PLACE_ID}`));
     await expect(page).toHaveURL(/role=anonymous/);
     await expect(page).toHaveURL(/outcome=failed/);
     await expect(page).toHaveURL(/service=admin-api/);
@@ -508,8 +511,8 @@ test.describe('activity log screen', () => {
     // A select cleared on its own leaves the address; the rest stay.
     await page.getByTestId('activity-filter-outcome').locator('.p-select-clear-icon').click();
     await expect.poll(asked).toEqual({
-      actorId: 'client-sub-1',
-      placeId: 'salon-2',
+      actorId: ACCOUNT_ID,
+      placeId: PLACE_ID,
       role: 'anonymous',
       service: 'admin-api',
       route: 'PATCH /client/appointments/{appointmentId}/cancel',
@@ -524,6 +527,161 @@ test.describe('activity log screen', () => {
     await expect(page.getByTestId('activity-filter-place')).toHaveValue('');
     await expect(page.getByTestId('activity-period-today')).toBeVisible();
     await expect(page.getByTestId('activity-filter-reset')).toHaveCount(0);
+  });
+
+  for (const { field, applied, asked, refused, hint, id, askedById } of [
+    {
+      field: 'account',
+      applied: 'ana@example.com',
+      asked: { account: 'ana@example.com' },
+      refused: ['Мілана Шостак', 'Шостак', 'Popescu'],
+      hint: 'Не застосовано: тут потрібен id або email. За ім’ям шукайте в «Клієнтах» чи «Незалежних майстрах», Власника й Майстра салону — через його Салон: у картці є «Активність».',
+      id: ACCOUNT_ID,
+      askedById: { actorId: ACCOUNT_ID },
+    },
+    {
+      field: 'place',
+      applied: 'salon-2',
+      asked: { placeId: 'salon-2' },
+      refused: ['Мілана Шостак', 'Шостак', 'Popescu', 'ana@example.com'],
+      hint: 'Не застосовано: тут потрібен id. За назвою чи ім’ям шукайте в «Салонах» або «Незалежних майстрах»: у картці є «Активність».',
+      id: PLACE_ID,
+      askedById: { placeId: PLACE_ID },
+    },
+  ]) {
+    test(`leaves a name typed into the ${field} filter where it is, says what the field takes, and asks for nothing`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const seen: Record<string, string>[] = [];
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        [ACTIVITY]: (url) => {
+          seen.push(Object.fromEntries(url.searchParams));
+          return pageOf([entry()]);
+        },
+      });
+      await signIn(page, ADMIN, `/activity-log?${field}=${applied}`);
+      await expect(page.getByTestId('activity-row')).toHaveCount(1);
+      const input = page.getByTestId(`activity-filter-${field}`);
+      const said = page.getByTestId('activity-refused');
+      await expect(said).toHaveText('');
+
+      for (const typed of refused) {
+        await input.fill(typed);
+        await input.press('Tab');
+
+        await expect(input).toHaveValue(typed);
+        await expect(said).toHaveText(hint);
+        await expect(input).toHaveAttribute('aria-invalid', 'true');
+        await expect(input).toHaveAccessibleDescription(hint);
+        // The filter applied before stays, in the address and in what is shown.
+        await expect(page).toHaveURL(new RegExp(`\\?${field}=${applied}$`));
+        await expect(page.getByTestId('activity-row')).toHaveCount(1);
+      }
+
+      await input.fill(`  ${id} `);
+      await input.press('Enter');
+
+      await expect(page).toHaveURL(new RegExp(`\\?${field}=${id}$`));
+      await expect(input).toHaveValue(id);
+      await expect(input).toHaveAttribute('aria-invalid', 'false');
+      await expect(said).toHaveText('');
+      await expect.poll(() => seen).toEqual([asked, askedById]);
+
+      await input.fill(refused[0]);
+      await input.press('Enter');
+      await expect(said).toHaveText(hint);
+      await input.fill('');
+      await input.press('Enter');
+
+      await expect(page).toHaveURL(/\/activity-log$/);
+      await expect(input).toHaveValue('');
+      await expect(said).toHaveText('');
+      await expect.poll(() => seen).toEqual([asked, askedById, {}]);
+    });
+  }
+
+  for (const { code } of LANGUAGES) {
+    test(`shows the whole of what an empty account or Місце filter takes, in ${code}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.addInitScript((it) => localStorage.setItem('bookme.admin.language', it), code);
+      await mockBackend(ADMIN, { 'GET /admin/me': ME, [ACTIVITY]: pageOf([entry()]) });
+      await signIn(page, ADMIN, '/activity-log');
+      await expect(page.getByTestId('activity-row')).toHaveCount(1);
+
+      for (const field of ['account', 'place']) {
+        const { needed, room } = await page
+          .getByTestId(`activity-filter-${field}`)
+          .evaluate(async (input: HTMLInputElement) => {
+            await document.fonts.ready;
+            const { font, paddingLeft, paddingRight } = getComputedStyle(input);
+            const context = document.createElement('canvas').getContext('2d')!;
+            context.font = font;
+            return {
+              needed: context.measureText(input.placeholder).width,
+              room: input.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight),
+            };
+          });
+        expect(needed).toBeGreaterThan(0);
+        expect(room, field).toBeGreaterThanOrEqual(needed);
+      }
+    });
+  }
+
+  test('a refused name outlasts another filter, and goes with «Скинути фільтри», with Back and with the menu', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, { 'GET /admin/me': ME, [ACTIVITY]: pageOf([entry()]) });
+    await signIn(page, ADMIN, `/activity-log?place=${PLACE_ID}`);
+    await expect(page.getByTestId('activity-row')).toHaveCount(1);
+    const account = page.getByTestId('activity-filter-account');
+    const place = page.getByTestId('activity-filter-place');
+    const hints = page.getByTestId('activity-refused').locator('app-field-error');
+
+    await account.fill('Мілана Шостак');
+    await account.press('Enter');
+    await place.fill('Beauty Lab');
+    await place.press('Enter');
+    await expect(hints).toHaveCount(2);
+
+    await choose(page.getByTestId('activity-filter-role'), 'Клієнт');
+    await expect(page).toHaveURL(/role=client/);
+    await expect(account).toHaveValue('Мілана Шостак');
+    await expect(place).toHaveValue('Beauty Lab');
+    await expect(hints).toHaveCount(2);
+
+    // Back brings the filters of before, and each field shows its own.
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`\\?place=${PLACE_ID}$`));
+    await expect(hints).toHaveCount(0);
+    await expect(account).toHaveValue('');
+    await expect(place).toHaveValue(PLACE_ID);
+
+    // The press that leaves the field brings the hint, which must not move the button from under it.
+    await account.fill('Шостак');
+    await page.getByTestId('activity-filter-reset').hover();
+    await page.mouse.down();
+    await expect(hints).toHaveCount(1);
+    await page.mouse.up();
+    await expect(page).toHaveURL(/\/activity-log$/);
+    await expect(account).toHaveValue('');
+    await expect(place).toHaveValue('');
+    await expect(hints).toHaveCount(0);
+
+    await choose(page.getByTestId('activity-filter-role'), 'Клієнт');
+    await expect(page).toHaveURL(/role=client/);
+    await account.fill('Шостак');
+    await account.press('Enter');
+    await expect(hints).toHaveCount(1);
+    await page.getByTestId('sidebar').getByRole('link', { name: 'Журнал активності' }).click();
+    await expect(page).toHaveURL(/\/activity-log$/);
+    await expect(account).toHaveValue('');
+    await expect(hints).toHaveCount(0);
   });
 
   test('reopens a copied link with every filter, an action the dictionaries do not word included', async ({

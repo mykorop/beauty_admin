@@ -617,8 +617,12 @@ export const UK_TRANSLATIONS = {
   'activityLog.periodKept': 'Показано все, що журнал зберігає (90 днів). Задайте період, щоб звузити.',
   'activityLog.filter.account': 'Акаунт',
   'activityLog.filter.accountPlaceholder': 'id або email',
+  'activityLog.filter.accountRefused':
+    'Не застосовано: тут потрібен id або email. За ім’ям шукайте в «Клієнтах» чи «Незалежних майстрах», Власника й Майстра салону — через його Салон: у картці є «Активність».',
   'activityLog.filter.place': 'Місце',
   'activityLog.filter.placePlaceholder': 'id Салону чи Незалежного майстра',
+  'activityLog.filter.placeRefused':
+    'Не застосовано: тут потрібен id. За назвою чи ім’ям шукайте в «Салонах» або «Незалежних майстрах»: у картці є «Активність».',
   'activityLog.filter.role': 'Роль',
   'activityLog.filter.outcome': 'Результат',
   'activityLog.filter.service': 'Сервіс',

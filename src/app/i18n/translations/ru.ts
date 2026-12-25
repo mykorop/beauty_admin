@@ -619,8 +619,12 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'activityLog.periodKept': 'Показано всё, что журнал хранит (90 дней). Задайте период, чтобы сузить.',
   'activityLog.filter.account': 'Аккаунт',
   'activityLog.filter.accountPlaceholder': 'id или email',
+  'activityLog.filter.accountRefused':
+    'Не применено: здесь нужен id или email. По имени ищите в «Клиентах» или «Независимых мастерах», Владельца и Мастера салона — через его Салон: в карточке есть «Активность».',
   'activityLog.filter.place': 'Место',
   'activityLog.filter.placePlaceholder': 'id Салона или Независимого мастера',
+  'activityLog.filter.placeRefused':
+    'Не применено: здесь нужен id. По названию или имени ищите в «Салонах» или «Независимых мастерах»: в карточке есть «Активность».',
   'activityLog.filter.role': 'Роль',
   'activityLog.filter.outcome': 'Результат',
   'activityLog.filter.service': 'Сервис',

@@ -625,8 +625,12 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'activityLog.periodKept': 'Se afișează tot ce păstrează jurnalul (90 de zile). Alegeți o perioadă pentru a restrânge.',
   'activityLog.filter.account': 'Cont',
   'activityLog.filter.accountPlaceholder': 'id sau email',
+  'activityLog.filter.accountRefused':
+    'Nu s-a aplicat: aici este nevoie de un id sau de un email. După nume căutați în „Clienți” sau „Maeștri independenți”, iar pe Proprietar și pe Maestrul salonului prin Salonul lor: în fișă există „Activitate”.',
   'activityLog.filter.place': 'Locul',
   'activityLog.filter.placePlaceholder': 'id-ul Salonului sau al Maestrului independent',
+  'activityLog.filter.placeRefused':
+    'Nu s-a aplicat: aici este nevoie de un id. După denumire sau nume căutați în „Saloane” sau „Maeștri independenți”: în fișă există „Activitate”.',
   'activityLog.filter.role': 'Rol',
   'activityLog.filter.outcome': 'Rezultat',
   'activityLog.filter.service': 'Serviciu',

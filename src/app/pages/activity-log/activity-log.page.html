@@ -44,6 +44,9 @@
       type="text"
       class="w-72"
       data-testid="activity-filter-account"
+      aria-describedby="activity-account-refused"
+      [invalid]="refused().account !== null"
+      [attr.aria-invalid]="refused().account !== null"
       [placeholder]="'activityLog.filter.accountPlaceholder' | t"
       [value]="filters().account ?? ''"
       (change)="setTyped('account', $event)"
@@ -54,8 +57,11 @@
     <input
       pInputText
       type="text"
-      class="w-64"
+      class="w-96"
       data-testid="activity-filter-place"
+      aria-describedby="activity-place-refused"
+      [invalid]="refused().place !== null"
+      [attr.aria-invalid]="refused().place !== null"
       [placeholder]="'activityLog.filter.placePlaceholder' | t"
       [value]="filters().place ?? ''"
       (change)="setTyped('place', $event)"
@@ -132,6 +138,24 @@
       [label]="'auditLog.filter.reset' | t"
       (click)="resetFilters()"
     ></button>
+  }
+</div>
+<!-- Below both rows of filters. Between them it would push the lower one down in the middle of the
+     press that leaves a field, and that press would be lost. -->
+<div role="status" data-testid="activity-refused">
+  @if (refused().account !== null) {
+    <app-field-error
+      class="mb-4"
+      id="activity-account-refused"
+      key="activityLog.filter.accountRefused"
+    />
+  }
+  @if (refused().place !== null) {
+    <app-field-error
+      class="mb-4"
+      id="activity-place-refused"
+      key="activityLog.filter.placeRefused"
+    />
   }
 </div>
 <app-period-note [note]="periodNote()" />

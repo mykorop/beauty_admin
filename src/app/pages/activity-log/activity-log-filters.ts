@@ -131,6 +131,31 @@ function applyChange(
   return { filters: parseActivityLogFilters(params), note };
 }
 
+/** The filters typed by hand, with no list to choose from. */
+export type TypedFilter = 'account' | 'place';
+
+/**
+ * What every id of an account or a Місце looks like: a Cognito `sub` or a `randomUUID()`. Only the
+ * shape is checked, since a `sub` has it without keeping to the rules of a UUID.
+ */
+const ID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
+
+/**
+ * Whether what was typed into the field of a filter can be applied: an id, for an account an email
+ * too, what is applied already, or nothing at all. The address is read more freely, so that a link
+ * with an id of any shape opens; but another word typed by hand is a name, and asked for as an id
+ * it would be answered as somebody who did nothing.
+ */
+export function takesTyped(filters: ActivityLogFilters, name: TypedFilter, typed: string): boolean {
+  const value = typed.trim();
+  return (
+    value === '' ||
+    value === filters[name] ||
+    ID.test(value) ||
+    (name === 'account' && isEmail(value) && parseAccount(value) !== null)
+  );
+}
+
 /**
  * What the log shows while no end of a period is set: today — or, for an account or a Місце, whose
  * log the backend reads whole, all it keeps. `null` once a period is set.

@@ -8,8 +8,10 @@ import {
   NO_ACTIVITY_LOG_FILTERS,
   openPeriod,
   parseActivityLogFilters,
+  takesTyped,
   toApiFilters,
   toQueryParams,
+  type TypedFilter,
 } from './activity-log-filters';
 
 const params = (values: Record<string, string>) => ({
@@ -201,6 +203,48 @@ describe('changeNote', () => {
     expect(changeNote(current, { from: '' })).toBeNull();
     expect(changeNote(current, { role: 'client' })).toBeNull();
     expect(changeNote(filters({ from: '2026-09-10' }), { to: '2026-09-21' })).toBeNull();
+  });
+});
+
+describe('takesTyped', () => {
+  const ID = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
+  // Cognito's ids have the shape of a UUID and break its rules.
+  const COGNITO_ID = 'f3c4a8e2-00d1-7025-1b9f-8e2d4c6a0b13';
+  const takes = (name: TypedFilter, typed: string) =>
+    takesTyped(NO_ACTIVITY_LOG_FILTERS, name, typed);
+
+  it('takes an id in either field, spaces around it included', () => {
+    for (const id of [ID, COGNITO_ID, ID.toUpperCase(), `  ${ID} `]) {
+      expect(takes('account', id)).withContext(id).toBeTrue();
+      expect(takes('place', id)).withContext(id).toBeTrue();
+    }
+  });
+
+  it('takes an email for an account alone', () => {
+    expect(takes('account', ' Ana@Example.com ')).toBeTrue();
+    expect(takes('place', 'ana@example.com')).toBeFalse();
+    expect(takes('account', 'ana rusu@example.com')).toBeFalse();
+    expect(takes('account', `${'a'.repeat(250)}@example.com`)).toBeFalse();
+  });
+
+  it('refuses a name, in one word or two and in any alphabet', () => {
+    for (const typed of ['Мілана Шостак', 'Шостак', 'Popescu', 'salon-2', ID.slice(1), `${ID}0`]) {
+      expect(takes('account', typed)).withContext(typed).toBeFalse();
+      expect(takes('place', typed)).withContext(typed).toBeFalse();
+    }
+  });
+
+  it('takes an emptied field', () => {
+    expect(takes('account', '')).toBeTrue();
+    expect(takes('place', '   ')).toBeTrue();
+  });
+
+  it('takes back the id a link brought, whatever its shape', () => {
+    const linked = filters({ account: 'client-sub-1', place: 'salon-2' });
+
+    expect(takesTyped(linked, 'account', ' client-sub-1 ')).toBeTrue();
+    expect(takesTyped(linked, 'place', 'salon-2')).toBeTrue();
+    expect(takesTyped(linked, 'account', 'salon-2')).toBeFalse();
   });
 });
 

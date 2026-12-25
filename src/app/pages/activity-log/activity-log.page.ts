@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Button, ButtonDirective } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
-import { map } from 'rxjs';
+import { filter, map } from 'rxjs';
 import {
   ACTIVITY_OUTCOMES,
   ACTIVITY_ROLE_FILTERS,
@@ -21,6 +21,7 @@ import {
   activityRouteLabel,
 } from '../../shared/activity/activity-wording';
 import { chosenLabel } from '../../shared/chosen-label';
+import { FieldError } from '../../shared/field-error';
 import { FilterDay } from '../../shared/filter-day';
 import type { PeriodNote } from '../../shared/period';
 import { handedOverNote, PeriodNoteLine } from '../../shared/period-note';
@@ -36,9 +37,16 @@ import {
   NO_ACTIVITY_LOG_FILTERS,
   openPeriod,
   parseActivityLogFilters,
+  takesTyped,
   toApiFilters,
   toQueryParams,
+  type TypedFilter,
 } from './activity-log-filters';
+
+/** The input of a typed filter while it holds a text the filter does not take. */
+type RefusedFields = Record<TypedFilter, HTMLInputElement | null>;
+
+const NOTHING_REFUSED: RefusedFields = { account: null, place: null };
 
 /**
  * «Журнал активності»: every change anybody made on the platform and every request that failed,
@@ -53,6 +61,7 @@ import {
     ActivityTable,
     Button,
     ButtonDirective,
+    FieldError,
     FilterDay,
     FormsModule,
     InputText,
@@ -129,16 +138,40 @@ export class ActivityLogPage {
   });
   protected readonly chosenLabel = chosenLabel;
 
+  /**
+   * The fields that keep a text which is not applied; the page says why. No filter holds that text,
+   * so no binding takes it off the screen: `dropRefused` does.
+   */
+  protected readonly refused = signal(NOTHING_REFUSED);
+
+  constructor() {
+    // Back and the menu bring other filters, and the fields show those. A filter chosen on the page
+    // is applied beside a refused text, which goes on waiting to be corrected: only the page's own
+    // navigations are relative to its route.
+    this.route.queryParamMap
+      .pipe(
+        filter(() => this.router.currentNavigation()?.extras.relativeTo !== this.route),
+        takeUntilDestroyed(),
+      )
+      .subscribe((params) => this.dropRefused(parseActivityLogFilters(params)));
+  }
+
   protected setFilter(change: ActivityLogFilterChange): void {
     this.navigate(changeFilters(this.filters(), change), changeNote(this.filters(), change));
   }
 
   /**
-   * A typed account or Місце, once the input is left. The input is set to what the filter became —
-   * trimmed, or empty for a value no account has — since the address may not change at all.
+   * A typed account or Місце, once the input is left. What the field does not take stays in it and
+   * leaves the filter as it was. Otherwise the input is set to what the filter became, trimmed,
+   * since the address may not change at all.
    */
-  protected setTyped(name: 'account' | 'place', event: Event): void {
+  protected setTyped(name: TypedFilter, event: Event): void {
     const input = event.target as HTMLInputElement;
+    const taken = takesTyped(this.filters(), name, input.value);
+    this.refused.update((refused) => ({ ...refused, [name]: taken ? null : input }));
+    if (!taken) {
+      return;
+    }
     const next = changeFilters(this.filters(), { [name]: input.value });
     input.value = next[name] ?? '';
     this.navigate(next);
@@ -150,7 +183,19 @@ export class ActivityLogPage {
   }
 
   protected resetFilters(): void {
+    this.dropRefused(NO_ACTIVITY_LOG_FILTERS);
     this.navigate(NO_ACTIVITY_LOG_FILTERS);
+  }
+
+  private dropRefused(filters: ActivityLogFilters): void {
+    const { account, place } = this.refused();
+    if (account) {
+      account.value = filters.account ?? '';
+    }
+    if (place) {
+      place.value = filters.place ?? '';
+    }
+    this.refused.set(NOTHING_REFUSED);
   }
 
   private navigate(filters: ActivityLogFilters, info: PeriodNote | null = null): void {
