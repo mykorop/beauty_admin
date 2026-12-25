@@ -213,6 +213,10 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
   `aria-invalid`, and `aria-describedby` names the text, which stands outside the `<label>`.
 - While a form is being sent its fields take nothing and keep the focus: `[readonly]`, and on a
   checkbox or a radio `[appHeldChoice]` (`src/app/shared/held-choice.ts`). They are not disabled.
+- A week and a Ротація are sent whole, so a save also names what its form was filled with
+  (`seenHours`, `seenPattern`, `null` for no Ротація), exactly as `admin-api` answered it: the form
+  reads an old row in its own way, and that reading would be refused for good. Once something else is
+  stored, the save is refused with `EDIT_CONFLICT`, and the form waits for «Перезавантажити».
 - No component unit tests (see the spec): logic gets a Karma spec, screens get a Playwright spec.
 - The admin account and its TOTP are set up by hand — this panel can only answer a TOTP challenge,
   not enrol a device. From `bookme-backend`: `bash tools/create-admin.sh` (what it does and why:

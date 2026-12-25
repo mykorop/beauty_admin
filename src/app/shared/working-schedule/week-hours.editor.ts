@@ -28,6 +28,7 @@ import { markedIn } from '../marked-field';
 import { WEEK_ORDER, weekdayName } from '../weekday';
 import { appointmentsConflict } from './appointments-conflict';
 import { AppointmentsConflictView } from './appointments-conflict.view';
+import { EditConflictView, isEditConflict } from './edit-conflict.view';
 import { wordHoursRefusals } from './hours-refusal-wording';
 import {
   buildHoursWeek,
@@ -38,11 +39,13 @@ import {
 } from './week-hours';
 
 /**
- * The whole resulting week, all seven days, and the optional Журнал reason. With
+ * The whole resulting week, all seven days, and the optional Журнал reason. `seenHours` is the week
+ * the editor was filled with, as it was read: it is saved over no other. With
  * `allowExistingAppointments` it is saved over the Записи it leaves standing, once they were seen.
  */
 export type WeekHoursSaveRequest = {
   days: DayHours[];
+  seenHours: DayHours[];
   reason?: string;
   allowExistingAppointments?: boolean;
 };
@@ -65,6 +68,10 @@ type DayGroup = ReturnType<typeof dayGroup>;
  * Записи would no longer fit — the Майстер's, or for Години роботи anyone's on the Ростер — is
  * refused over them: they are named here, and the same week is saved over them once the
  * administrator confirms. Nothing is cancelled.
+ *
+ * What is typed is compared with the week the editor was filled with, and saved over that one alone.
+ * Once somebody else has changed it, the editor says so and saves nothing more until it is filled
+ * anew.
  */
 @Component({
   selector: 'app-week-hours-editor',
@@ -72,6 +79,7 @@ type DayGroup = ReturnType<typeof dayGroup>;
     ReactiveFormsModule,
     AppointmentsConflictView,
     ButtonDirective,
+    EditConflictView,
     FieldError,
     HeldChoice,
     InputText,
@@ -91,6 +99,8 @@ export class WeekHoursEditor implements OnInit {
   readonly bounds = input<DayHours[] | null>(null);
   /** Writes the week and answers with it as stored. */
   readonly save = input.required<(request: WeekHoursSaveRequest) => Observable<DayHours[]>>();
+  /** Reads the stored week anew. Brings nothing when that is refused, which is already a toast. */
+  readonly reload = input.required<() => Observable<DayHours[]>>();
   readonly savedMessage = input<TranslationKey>('hours.edit.saved');
 
   readonly saved = output<DayHours[]>();
@@ -107,10 +117,12 @@ export class WeekHoursEditor implements OnInit {
   private readonly refused = signal<unknown>(null);
 
   private readonly value = toSignal(this.week.valueChanges, { initialValue: null });
+  /** What the form was filled with: `stored` may be read anew under it. */
+  private readonly opened = signal<DayHours[]>([]);
 
   protected readonly rows = computed(() => {
     const locale = this.i18n.locale();
-    const stored = this.stored();
+    const stored = this.opened();
     return WEEK_ORDER.map((dayOfWeek) => {
       const slots = stored.find((day) => day.dayOfWeek === dayOfWeek && day.isOpen)?.slots ?? [];
       return {
@@ -129,7 +141,7 @@ export class WeekHoursEditor implements OnInit {
       return null;
     }
     const touched = new Set(this.week.controls.flatMap((day, dayOfWeek) => (day.dirty ? [dayOfWeek] : [])));
-    return buildHoursWeek(this.stored(), this.week.getRawValue(), touched);
+    return buildHoursWeek(this.opened(), this.week.getRawValue(), touched);
   });
 
   /** Only a hint: the save stays open, and the domain answers for the rule. */
@@ -138,8 +150,11 @@ export class WeekHoursEditor implements OnInit {
     return new Set(daysOutsideBounds(this.week.getRawValue(), this.bounds()));
   });
 
+  /** Somebody else has changed the week since the form was filled; only filling it anew helps. */
+  protected readonly stale = computed(() => isEditConflict(this.refused()));
+
   protected readonly canSave = computed(
-    () => !this.busy() && this.days() !== null && !this.reasonMarked(),
+    () => !this.busy() && !this.stale() && this.days() !== null && !this.reasonMarked(),
   );
 
   protected readonly conflict = computed(() => appointmentsConflict(this.refused()));
@@ -147,7 +162,9 @@ export class WeekHoursEditor implements OnInit {
   /** The rules a refused week broke — not the Записи in its way, which the conflict names. */
   protected readonly refusals = computed(() => {
     const error = this.refused();
-    return error instanceof ApiError && !this.conflict() ? wordHoursRefusals(this.i18n, error) : [];
+    return error instanceof ApiError && !this.conflict() && !this.stale()
+      ? wordHoursRefusals(this.i18n, error)
+      : [];
   });
 
   constructor() {
@@ -161,6 +178,7 @@ export class WeekHoursEditor implements OnInit {
   }
 
   ngOnInit(): void {
+    this.opened.set(this.stored());
     for (const day of toWeekFormValue(this.stored())) {
       this.week.push(dayGroup(day), { emitEvent: false });
     }
@@ -200,6 +218,7 @@ export class WeekHoursEditor implements OnInit {
     this.refused.set(null);
     this.save()({
       days,
+      seenHours: this.opened(),
       reason: this.reason.value.trim() || undefined,
       allowExistingAppointments: confirmed,
     })
@@ -217,6 +236,18 @@ export class WeekHoursEditor implements OnInit {
         // Any other refusal has already been worded as a toast; the form stays as typed.
         error: (error: unknown) =>
           this.refused.set(error instanceof ApiError && HOURS_REFUSAL_CODES.includes(error.code) ? error : null),
+      });
+  }
+
+  /** Drops the week as typed and fills the form with the one stored now. The reason stays. */
+  protected fillAnew(): void {
+    this.busy.set(true);
+    this.reload()()
+      .pipe(finalize(() => this.busy.set(false)))
+      .subscribe((stored) => {
+        this.opened.set(stored);
+        this.week.reset(toWeekFormValue(stored));
+        this.refused.set(null);
       });
   }
 }

@@ -44,19 +44,26 @@ export class WorkingScheduleClient {
   }
 
   /**
-   * The whole resulting week, all seven days. A week the domain refuses — outside the Години роботи
-   * of the Салон above all, or over the Записи it would leave standing — is worded by the editor
-   * itself, so those codes are left to the caller.
+   * The whole resulting week, all seven days, and the one it is saved over, exactly as `read` or the
+   * last save answered it: the backend refuses once another is stored. A week the domain refuses —
+   * outside the Години роботи of the Салон above all, or over the Записи it would leave standing —
+   * is worded by the editor itself, so those codes are left to the caller.
    */
   updateHours(
     scope: CardScope,
-    request: { days: DayHours[]; reason?: string; allowExistingAppointments?: boolean },
+    request: {
+      days: DayHours[];
+      seenHours: DayHours[];
+      reason?: string;
+      allowExistingAppointments?: boolean;
+    },
   ): Observable<{ days: DayHours[] }> {
-    const { days, reason, allowExistingAppointments } = request;
+    const { days, seenHours, reason, allowExistingAppointments } = request;
     return this.http.put<{ days: DayHours[] }>(
       adminApiUrl(`${scope.base}/hours`),
       {
         masterHours: days,
+        seenHours,
         ...withReason(reason),
         ...withAllowedAppointments(allowExistingAppointments),
       },
@@ -65,22 +72,26 @@ export class WorkingScheduleClient {
   }
 
   /**
-   * Sets the Ротація, or clears it with `pattern: null` — one call for both. Answers with it as
-   * stored. A cycle refused over the Записи it would leave standing is worded by the form itself.
+   * Sets the Ротація, or clears it with `pattern: null` — one call for both. `seenPattern` is the one
+   * it is saved over, exactly as `read` or the last save answered it, `null` for none: the backend
+   * refuses once another is stored. Answers with it as stored. That refusal, and a cycle refused
+   * over the Записи it would leave standing, are worded by the form itself.
    */
   updateSchedulePattern(
     scope: CardScope,
     request: {
       pattern: SchedulePattern | null;
+      seenPattern: SchedulePattern | null;
       reason?: string;
       allowExistingAppointments?: boolean;
     },
   ): Observable<{ schedulePattern: SchedulePattern | null }> {
-    const { pattern, reason, allowExistingAppointments } = request;
+    const { pattern, seenPattern, reason, allowExistingAppointments } = request;
     return this.http.put<{ schedulePattern: SchedulePattern | null }>(
       adminApiUrl(`${scope.base}/schedule-pattern`),
       {
         pattern: pattern && { patternType: 'CYCLE', ...pattern },
+        seenPattern,
         ...withReason(reason),
         ...withAllowedAppointments(allowExistingAppointments),
       },

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { map, Subject } from 'rxjs';
+import { catchError, EMPTY, map, Subject, tap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SalonsClient, type SalonDayHours } from '../../core/api/salons.client';
 import { I18nService } from '../../i18n/i18n.service';
@@ -19,7 +19,13 @@ import { WeekHoursEditor, type WeekHoursSaveRequest } from '../../shared/working
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (editing() && days(); as stored) {
-      <app-week-hours-editor [stored]="stored" [save]="save" (saved)="days.set($event)" (closed)="editing.set(false)" />
+      <app-week-hours-editor
+        [stored]="stored"
+        [save]="save"
+        [reload]="reload"
+        (saved)="days.set($event)"
+        (closed)="editing.set(false)"
+      />
     } @else if (week(); as week) {
       @if (scope().writable) {
         <div class="mb-3 flex max-w-xl justify-end">
@@ -76,6 +82,14 @@ export class SalonHoursTab {
 
   protected readonly save = (request: WeekHoursSaveRequest) =>
     this.client.updateHours(this.card.profile().salonId, request).pipe(map((hours) => hours.days));
+
+  /** The week as it is stored now, for the table as well. A refused read is already a toast. */
+  protected readonly reload = () =>
+    this.client.hours(this.card.profile().salonId).pipe(
+      map((hours) => hours.days),
+      tap((days) => this.days.set(days)),
+      catchError(() => EMPTY),
+    );
 
   protected readonly week = computed(() => {
     const days = this.days();

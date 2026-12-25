@@ -388,7 +388,9 @@ test.describe('independent master working schedule', () => {
 
     // The other six were sent as closed: days off now, and no longer days nobody has set.
     await expect(days).toHaveText(['09:00 – 18:00', ...Array(6).fill('Не работает')]);
-    await expect.poll(() => mock.bodies[PUT_HOURS]).toEqual([{ masterHours: saved }]);
+    await expect
+      .poll(() => mock.bodies[PUT_HOURS])
+      .toEqual([{ masterHours: saved, seenHours: [] }]);
   });
 
   test('reads a day missing from a week that has others as a day off', async ({
@@ -437,7 +439,7 @@ test.describe('independent master working schedule', () => {
       '08:00 – 19:00',
     );
     expect(mock.bodies[PUT_HOURS]).toEqual([
-      { masterHours: saved, reason: 'Master asked by phone' },
+      { masterHours: saved, seenHours: MASTER_WEEK, reason: 'Master asked by phone' },
     ]);
   });
 
@@ -463,7 +465,7 @@ test.describe('independent master working schedule', () => {
     await monday.getByTestId('hours-open').uncheck();
     await save.click();
     await expect(weekRow(page, 0).getByTestId('schedule-day-master')).toContainText('Не працює');
-    expect(mock.bodies[PUT_HOURS]).toEqual([{ masterHours: saved }]);
+    expect(mock.bodies[PUT_HOURS]).toEqual([{ masterHours: saved, seenHours: MASTER_WEEK }]);
   });
 
   test('saves over the Записи his new week leaves standing only the week they were named for', async ({
@@ -520,9 +522,13 @@ test.describe('independent master working schedule', () => {
       open(6, '10:00', '16:00'),
     ];
     expect(mock.bodies[PUT_HOURS]).toEqual([
-      { masterHours: week('14:00') },
-      { masterHours: week('15:00') },
-      { masterHours: week('15:00'), allowExistingAppointments: true },
+      { masterHours: week('14:00'), seenHours: MASTER_WEEK },
+      { masterHours: week('15:00'), seenHours: MASTER_WEEK },
+      {
+        masterHours: week('15:00'),
+        seenHours: MASTER_WEEK,
+        allowExistingAppointments: true,
+      },
     ]);
   });
 
@@ -610,6 +616,7 @@ test.describe('independent master working schedule', () => {
           cycleLength: 3,
           workingOffsets: [0, 1],
         },
+        seenPattern: null,
         reason: 'Master asked by phone',
       },
     ]);

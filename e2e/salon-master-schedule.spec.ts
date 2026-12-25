@@ -221,7 +221,9 @@ test.describe('salon master working schedule', () => {
     await page.getByTestId('hours-save').click();
 
     await expect(page.getByTestId('hours-form')).toHaveCount(0);
-    expect(mock.bodies[PUT]).toEqual([{ masterHours: saved, reason: 'Master asked by phone' }]);
+    expect(mock.bodies[PUT]).toEqual([
+      { masterHours: saved, seenHours: MASTER_WEEK, reason: 'Master asked by phone' },
+    ]);
     await expect(weekRow(page, 0).getByTestId('schedule-day-master')).toContainText('11:00 – 17:00');
     await expect(weekRow(page, 5).getByTestId('schedule-day-outside')).toHaveCount(0);
     await expect(cell(page, 7).getByTestId('calendar-day-hours')).toHaveText('11:00 – 17:00');
@@ -254,7 +256,7 @@ test.describe('salon master working schedule', () => {
     await editRow(page, 0).getByTestId('hours-open').uncheck();
     await save.click();
     await expect(page.getByTestId('hours-form')).toHaveCount(0);
-    expect(mock.bodies[PUT]).toEqual([{ masterHours: saved }]);
+    expect(mock.bodies[PUT]).toEqual([{ masterHours: saved, seenHours: MASTER_WEEK }]);
   });
 
   test('words the domain’s refusal of hours outside the Години роботи, and keeps the form as typed', async ({
@@ -359,8 +361,13 @@ test.describe('salon master working schedule', () => {
     await expect(weekRow(page, 0).getByTestId('schedule-day-master')).toContainText('10:00 – 14:00');
     await expect(page.locator('.p-toast-message')).toContainText('Тижневі години збережено.');
     expect(mock.bodies[PUT]).toEqual([
-      { masterHours: saved },
-      { masterHours: saved, reason: 'Master asked by phone', allowExistingAppointments: true },
+      { masterHours: saved, seenHours: MASTER_WEEK },
+      {
+        masterHours: saved,
+        seenHours: MASTER_WEEK,
+        reason: 'Master asked by phone',
+        allowExistingAppointments: true,
+      },
     ]);
   });
 

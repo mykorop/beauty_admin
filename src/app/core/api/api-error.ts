@@ -44,10 +44,12 @@ export const BOOKING_DATE_TOO_FAR_CODE = 'BOOKING_DATE_TOO_FAR';
 export const SCHEDULE_CHANGE_HAS_APPOINTMENTS_CODE = 'SCHEDULE_CHANGE_HAS_APPOINTMENTS';
 
 /**
- * Refusals of a weekly-hours save the editor words itself: the broken rule their `details` carry,
- * rule by rule, or the Записи in the way. The clients leave them to the caller instead of a toast.
+ * Refusals of a weekly-hours save the editor words itself: a week changed since the editor was
+ * filled, the broken rule their `details` carry, rule by rule, or the Записи in the way. The clients
+ * leave them to the caller instead of a toast.
  */
 export const HOURS_REFUSAL_CODES: readonly string[] = [
+  EDIT_CONFLICT_CODE,
   VALIDATION_ERROR_CODE,
   ROSTER_HOURS_OUTSIDE_SALON_HOURS_CODE,
   MASTER_HOURS_OUTSIDE_SALON_HOURS_CODE,
@@ -55,10 +57,13 @@ export const HOURS_REFUSAL_CODES: readonly string[] = [
 ];
 
 /**
- * Refusals of a Ротація its form words itself: the Записи the new cycle would leave standing — once
- * the backend checks a Ротація against them, which it does not yet.
+ * Refusals of a Ротація its form words itself: one changed since the form was filled, or the Записи
+ * the new cycle would leave standing.
  */
-export const ROTATION_REFUSAL_CODES: readonly string[] = [SCHEDULE_CHANGE_HAS_APPOINTMENTS_CODE];
+export const ROTATION_REFUSAL_CODES: readonly string[] = [
+  EDIT_CONFLICT_CODE,
+  SCHEDULE_CHANGE_HAS_APPOINTMENTS_CODE,
+];
 
 /**
  * Refusals of a Відсутність its form words itself: what is in the way, the window that sticks out,

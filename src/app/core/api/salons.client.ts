@@ -181,19 +181,26 @@ export class SalonsClient {
   }
 
   /**
-   * The whole resulting week, all seven days. A week the domain refuses is worded by the form
-   * itself — rule by rule, master by master, and the Записи of the whole Ростер it would leave
-   * standing — so those codes are left to the caller.
+   * The whole resulting week, all seven days, and the one it is saved over, exactly as `hours` or
+   * the last save answered it: the backend refuses once another is stored. A week the domain refuses
+   * is worded by the form itself — rule by rule, master by master, and the Записи of the whole
+   * Ростер it would leave standing — so those codes are left to the caller.
    */
   updateHours(
     salonId: string,
-    request: { days: SalonDayHours[]; reason?: string; allowExistingAppointments?: boolean },
+    request: {
+      days: SalonDayHours[];
+      seenHours: SalonDayHours[];
+      reason?: string;
+      allowExistingAppointments?: boolean;
+    },
   ): Observable<SalonHours> {
-    const { days, reason, allowExistingAppointments } = request;
+    const { days, seenHours, reason, allowExistingAppointments } = request;
     return this.http.put<SalonHours>(
       salonUrl(salonId, 'hours'),
       {
         salonHours: days,
+        seenHours,
         ...withReason(reason),
         ...withAllowedAppointments(allowExistingAppointments),
       },

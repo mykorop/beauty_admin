@@ -118,6 +118,10 @@
     />
   }
 
+  @if (stale()) {
+    <app-edit-conflict class="mt-4" testId="hours" [busy]="busy()" (reload)="fillAnew()" />
+  }
+
   @if (refusals().length > 0) {
     <p-message class="mt-4 block" severity="error" icon="pi pi-times-circle">
       <ul>
@@ -135,7 +139,7 @@
       data-testid="hours-save"
       [label]="'salon.edit.save' | t"
       [disabled]="!canSave()"
-      [loading]="busy()"
+      [loading]="busy() && !stale()"
     ></button>
     <button
       pButton

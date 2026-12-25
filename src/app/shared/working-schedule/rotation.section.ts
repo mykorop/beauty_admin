@@ -27,16 +27,19 @@ import { markedIn } from '../marked-field';
 import { NumberField } from '../number-field';
 import { appointmentsConflict } from './appointments-conflict';
 import { AppointmentsConflictView } from './appointments-conflict.view';
+import { EditConflictView, isEditConflict } from './edit-conflict.view';
 import { buildRotation, type RotationField, rotationIssues, toRotationForm } from './rotation';
 import { rotationLeavesNoDay } from './schedule-calendar';
 import { formatCalendarDate } from './time-off';
 
 /**
- * The Ротація to store — `null` clears it — and the optional Журнал reason. With
+ * The Ротація to store — `null` clears it — and the optional Журнал reason. `seenPattern` is the one
+ * the form was filled with, as it was read, `null` for none: it is stored over no other. With
  * `allowExistingAppointments` it is stored over the Записи it leaves standing, once they were seen.
  */
 export type RotationSaveRequest = {
   pattern: SchedulePattern | null;
+  seenPattern: SchedulePattern | null;
   reason?: string;
   allowExistingAppointments?: boolean;
 };
@@ -55,6 +58,7 @@ export type RotationSaveRequest = {
     ReactiveFormsModule,
     AppointmentsConflictView,
     ButtonDirective,
+    EditConflictView,
     FieldError,
     HeldChoice,
     InputText,
@@ -189,6 +193,10 @@ export type RotationSaveRequest = {
           />
         }
 
+        @if (stale()) {
+          <app-edit-conflict class="mt-4" testId="rotation" [busy]="busy()" (reload)="fillAnew()" />
+        }
+
         <div class="flex flex-wrap gap-2 pt-4">
           <button
             pButton
@@ -196,9 +204,9 @@ export type RotationSaveRequest = {
             data-testid="rotation-save"
             [label]="'salon.edit.save' | t"
             [disabled]="!canSave()"
-            [loading]="busy()"
+            [loading]="busy() && !stale()"
           ></button>
-          @if (pattern()) {
+          @if (filledWith()) {
             <button
               pButton
               type="button"
@@ -206,7 +214,7 @@ export type RotationSaveRequest = {
               data-testid="rotation-remove"
               [outlined]="true"
               [label]="'rotation.remove' | t"
-              [disabled]="busy() || reasonMarked()"
+              [disabled]="busy() || stale() || reasonMarked()"
               (click)="store(null)"
             ></button>
           }
@@ -267,6 +275,8 @@ export class RotationSection {
   /** Stores the Ротація — or clears it — and answers with it as stored. */
   readonly save =
     input.required<(request: RotationSaveRequest) => Observable<SchedulePattern | null>>();
+  /** Reads the stored Ротація anew. Brings nothing when that is refused, which is already a toast. */
+  readonly reload = input.required<() => Observable<SchedulePattern | null>>();
 
   readonly saved = output<SchedulePattern | null>();
 
@@ -282,6 +292,8 @@ export class RotationSection {
   /** Longer than any cycle, so a day marked stays marked while the length is being retyped. */
   private readonly working = signal<boolean[]>([]);
   private readonly value = toSignal(this.form.valueChanges, { initialValue: null });
+  /** The Ротація the form was filled with: `pattern` may be read anew under it. */
+  protected readonly filledWith = signal<SchedulePattern | null>(null);
 
   protected readonly editing = signal(false);
   protected readonly busy = signal(false);
@@ -302,8 +314,14 @@ export class RotationSection {
   private readonly built = computed(() => buildRotation(this.typed()));
   private readonly issues = computed(() => rotationIssues(this.typed()));
 
+  /**
+   * Somebody else has changed the Ротація since the form was filled: it is neither stored nor
+   * removed until the form is filled anew.
+   */
+  protected readonly stale = computed(() => isEditConflict(this.refused()));
+
   protected readonly canSave = computed(
-    () => !this.busy() && this.built() !== null && !this.reasonMarked(),
+    () => !this.busy() && !this.stale() && this.built() !== null && !this.reasonMarked(),
   );
 
   /** Only a warning, about the cycle on screen: the save stays open. */
@@ -357,11 +375,26 @@ export class RotationSection {
   }
 
   protected open(): void {
-    const { anchorDate, cycleLength, working } = toRotationForm(this.pattern(), this.todayDate());
-    this.form.reset({ anchorDate, cycleLength, reason: '' });
+    this.fill(this.pattern());
+    this.form.controls.reason.reset();
+    this.editing.set(true);
+  }
+
+  /** Drops the cycle as typed and fills the form with the one stored now. The reason stays. */
+  protected fillAnew(): void {
+    this.busy.set(true);
+    this.reload()()
+      .pipe(finalize(() => this.busy.set(false)))
+      .subscribe((stored) => this.fill(stored));
+  }
+
+  private fill(pattern: SchedulePattern | null): void {
+    const { anchorDate, cycleLength, working } = toRotationForm(pattern, this.todayDate());
+    this.filledWith.set(pattern);
+    this.form.controls.anchorDate.reset(anchorDate);
+    this.form.controls.cycleLength.reset(cycleLength);
     this.working.set(working);
     this.refused.set(null);
-    this.editing.set(true);
   }
 
   protected toggle(offset: number): void {
@@ -385,13 +418,14 @@ export class RotationSection {
   }
 
   protected store(pattern: SchedulePattern | null, confirmed = false): void {
-    if (this.busy() || this.reasonMarked()) {
+    if (this.busy() || this.stale() || this.reasonMarked()) {
       return;
     }
     this.busy.set(true);
     this.refused.set(null);
     this.save()({
       pattern,
+      seenPattern: this.filledWith(),
       reason: this.form.controls.reason.value.trim() || undefined,
       allowExistingAppointments: confirmed,
     })
@@ -406,8 +440,8 @@ export class RotationSection {
           this.saved.emit(stored);
           this.editing.set(false);
         },
-        // Записи in the way are named here; any other refusal has already been worded as a toast.
-        // Either way the form stays as typed.
+        // Записи in the way, and a Ротація changed meanwhile, are named here; any other refusal has
+        // already been worded as a toast. Either way the form stays as typed.
         error: (error: unknown) => this.refused.set(error),
       });
   }

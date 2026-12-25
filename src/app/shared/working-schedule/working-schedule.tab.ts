@@ -1,7 +1,19 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ButtonDirective } from 'primeng/button';
-import { catchError, EMPTY, forkJoin, map, Subject, switchMap, tap } from 'rxjs';
+import {
+  catchError,
+  defer,
+  EMPTY,
+  filter,
+  forkJoin,
+  map,
+  type Observable,
+  Subject,
+  switchMap,
+  take,
+  tap,
+} from 'rxjs';
 import type { DayHours, MasterSchedule, SchedulePattern } from '../../core/api/master-schedule.model';
 import { WorkingScheduleClient } from '../../core/api/working-schedule.client';
 import { I18nService } from '../../i18n/i18n.service';
@@ -44,6 +56,7 @@ import { WeekHoursEditor, type WeekHoursSaveRequest } from './week-hours.editor'
           [stored]="schedule.weeklyHours"
           [bounds]="bounds()"
           [save]="save"
+          [reload]="reloadWeek"
           (saved)="weekSaved($event)"
           (closed)="editing.set(false)"
         />
@@ -103,6 +116,7 @@ import { WeekHoursEditor, type WeekHoursSaveRequest } from './week-hours.editor'
         [writable]="writable()"
         [bookable]="!collaborationEnded()"
         [save]="saveRotation"
+        [reload]="reloadRotation"
         (saved)="rotationSaved($event)"
       />
 
@@ -151,6 +165,8 @@ export class WorkingScheduleTab {
   protected readonly months = new Subject<string>();
   /** The month on its way, until it is read or refused; `null` — none is. */
   protected readonly reading = signal<string | null>(null);
+  /** How the last of `months` ended: the schedule shown since, or `null` when it was refused. */
+  private readonly answered = new Subject<MasterSchedule | null>();
   /**
    * What was saved since a month was last asked for. That read may have begun before the save and
    * still bring the old week or Ротація, so this is laid over its answer.
@@ -192,6 +208,12 @@ export class WorkingScheduleTab {
       .updateSchedulePattern(this.scope(), request)
       .pipe(map((stored) => stored.schedulePattern));
 
+  protected readonly reloadWeek = () =>
+    this.readAgain().pipe(map(({ weeklyHours }) => weeklyHours));
+
+  protected readonly reloadRotation = () =>
+    this.readAgain().pipe(map(({ schedulePattern }) => schedulePattern));
+
   protected readonly createTimeOff = (request: TimeOffCreateRequest) =>
     this.client.createTimeOff(this.scope(), request);
 
@@ -224,6 +246,7 @@ export class WorkingScheduleTab {
             // Already a toast; the next month asked for still has to be read.
             catchError(() => {
               this.reading.set(null);
+              this.answered.next(null);
               return EMPTY;
             }),
           );
@@ -258,6 +281,21 @@ export class WorkingScheduleTab {
     this.schedule.update((schedule) => schedule && { ...schedule, ...saved });
   }
 
+  /**
+   * The schedule as it is stored now, for a form that has to be filled anew; the table and the
+   * calendar follow it. It is one more read of a month, so a month turned to meanwhile takes its
+   * place and answers instead. Brings nothing when the read is refused.
+   */
+  private readAgain(): Observable<MasterSchedule> {
+    return defer(() => {
+      this.months.next(this.latestMonth());
+      return this.answered.pipe(
+        take(1),
+        filter((schedule) => schedule !== null),
+      );
+    });
+  }
+
   private read(month: string) {
     return this.client.read(this.scope(), monthWindow(month));
   }
@@ -265,7 +303,9 @@ export class WorkingScheduleTab {
   private show(month: string, schedule: MasterSchedule): void {
     this.reading.set(null);
     this.month.set(month);
-    this.schedule.set({ ...schedule, ...this.savedMeanwhile });
+    const shown = { ...schedule, ...this.savedMeanwhile };
+    this.schedule.set(shown);
+    this.answered.next(shown);
   }
 }
 

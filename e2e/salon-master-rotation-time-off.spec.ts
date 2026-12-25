@@ -194,6 +194,7 @@ test.describe('salon master Ротація', () => {
     expect(mock.bodies[PATTERN]).toEqual([
       {
         pattern: { patternType: 'CYCLE', anchorDate: day(7), cycleLength: 3, workingOffsets: [0, 1] },
+        seenPattern: null,
         reason: 'Master asked by phone',
       },
     ]);
@@ -332,7 +333,7 @@ test.describe('salon master Ротація', () => {
     await expect(page.getByTestId('rotation-form')).toHaveCount(0);
     await expect
       .poll(() => mock.bodies[PATTERN])
-      .toEqual([{ pattern: { patternType: 'CYCLE', ...weekend } }]);
+      .toEqual([{ pattern: { patternType: 'CYCLE', ...weekend }, seenPattern: null }]);
     await expect(page.getByTestId('rotation-summary')).toContainText(
       'Цикл 7 дн., робочі дні циклу: 1, 2',
     );
@@ -454,7 +455,7 @@ test.describe('salon master Ротація', () => {
   }
 
   test('changes a stored Ротація and removes it with `pattern: null`', async ({ page, mockBackend }) => {
-    const { routes } = backend({
+    const { day, routes } = backend({
       pattern: (day) => ({ anchorDate: day(7), cycleLength: 4, workingOffsets: [0, 1] }),
     });
     const mock = await mockBackend(ADMIN, routes({ [PATTERN]: apiOk({ schedulePattern: null }) }));
@@ -470,7 +471,13 @@ test.describe('salon master Ротація', () => {
     await page.getByTestId('rotation-remove').click();
 
     await expect(page.getByTestId('rotation-form')).toHaveCount(0);
-    expect(mock.bodies[PATTERN]).toEqual([{ pattern: null, reason: 'Back to a plain week' }]);
+    expect(mock.bodies[PATTERN]).toEqual([
+      {
+        pattern: null,
+        seenPattern: { anchorDate: day(7), cycleLength: 4, workingOffsets: [0, 1] },
+        reason: 'Back to a plain week',
+      },
+    ]);
     await expect(page.getByTestId('rotation-summary')).toContainText('Ротації немає');
     await expect(cell(page, 9)).toHaveAttribute('data-status', 'OPEN');
   });
@@ -582,9 +589,14 @@ test.describe('salon master Ротація', () => {
     await expect(page.locator('.p-toast-message')).toContainText('Ротацію збережено.');
     const pattern = { patternType: 'CYCLE', anchorDate: day(7), cycleLength: 4, workingOffsets: [0, 1] };
     expect(mock.bodies[PATTERN]).toEqual([
-      { pattern },
-      { pattern, reason: 'Master asked' },
-      { pattern, reason: 'Master asked by phone', allowExistingAppointments: true },
+      { pattern, seenPattern: null },
+      { pattern, seenPattern: null, reason: 'Master asked' },
+      {
+        pattern,
+        seenPattern: null,
+        reason: 'Master asked by phone',
+        allowExistingAppointments: true,
+      },
     ]);
   });
 

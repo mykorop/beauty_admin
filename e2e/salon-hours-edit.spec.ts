@@ -96,6 +96,8 @@ test.describe('salon hours editing', () => {
           closed(5),
           closed(6),
         ],
+        // What the form was filled with, just as it was read.
+        seenHours: STORED.days,
         reason: 'Owner asked by phone',
       },
     ]);
@@ -141,7 +143,7 @@ test.describe('salon hours editing', () => {
     await row(page, 0).getByTestId('hours-open').uncheck();
     await save.click();
     await expect(page.getByTestId('hours-day').nth(0)).toContainText('Зачинено');
-    expect(mock.bodies[PUT]).toEqual([{ salonHours: stored }]);
+    expect(mock.bodies[PUT]).toEqual([{ salonHours: stored, seenHours: STORED.days }]);
   });
 
   test('words a refused week by the domain rule it broke, and keeps the form as typed', async ({
@@ -269,8 +271,8 @@ test.describe('salon hours editing', () => {
     await expect(page.getByTestId('hours-day').nth(0)).toContainText('09:00 – 14:00');
     await expect(page.locator('.p-toast-message')).toContainText('Programul de lucru a fost salvat.');
     expect(mock.bodies[PUT]).toEqual([
-      { salonHours: week },
-      { salonHours: week, allowExistingAppointments: true },
+      { salonHours: week, seenHours: STORED.days },
+      { salonHours: week, seenHours: STORED.days, allowExistingAppointments: true },
     ]);
   });
 
