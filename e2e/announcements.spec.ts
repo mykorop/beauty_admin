@@ -395,6 +395,54 @@ test.describe('a screen that waits for its data', () => {
   });
 });
 
+test('the Журнал активності says how far back it has been searched, after every page that found nothing', async ({
+  page,
+  mockBackend,
+}) => {
+  const pages: Record<string, MockResponse> = {
+    first: apiOk({ items: [], nextCursor: 'second', searchedTo: '2026-12-21T22:30:00.000Z' }),
+    // Two presses within one minute of a busy day read the same, and both are answered.
+    second: apiOk({ items: [], nextCursor: 'third', searchedTo: '2026-12-16T00:49:50.000Z' }),
+    third: apiOk({ items: [], nextCursor: 'fourth', searchedTo: '2026-12-16T00:49:10.000Z' }),
+    fourth: apiOk({ items: [], nextCursor: null, searchedTo: null }),
+  };
+  const first = holdResponse(pages['first']);
+  await mockBackend(ADMIN, {
+    ...AROUND,
+    'GET /admin/activity': (url) => {
+      const cursor = url.searchParams.get('cursor');
+      return cursor === null ? first.respond() : pages[cursor];
+    },
+  });
+  await signIn(page, ADMIN, '/activity-log?outcome=failed');
+  await first.requested;
+  const announced = await listenTo(announcements(page));
+  const more = page.getByTestId('activity-more');
+  const opened = `${LOADED} Переглянуто все від 22 груд. 2026 р., 00:30.`;
+  const said = [opened];
+  await first.release();
+  await expect.poll(announced).toEqual(said);
+
+  await page.getByTestId('activity-refresh').click();
+  said.push(opened);
+  await expect.poll(announced).toEqual(said);
+
+  for (let time = 0; time < 2; time++) {
+    await more.click();
+    said.push('Переглянуто все від 16 груд. 2026 р., 02:49.');
+    await expect.poll(announced).toEqual(said);
+  }
+
+  // Another language rewrites the line and says nothing, as the last page does.
+  await switchLanguage(page, 'Русский');
+  await expect(page.getByTestId('activity-searched-to')).toContainText('Просмотрено всё');
+  await more.click();
+  await expect(more).toHaveCount(0);
+  await choose(page.getByTestId('activity-filter-outcome'), 'Отказ');
+  said.push('Данные загружены. Просмотрено всё начиная с 22 дек. 2026 г., 00:30.');
+  await expect.poll(announced).toEqual(said);
+});
+
 test('a month of the Календар is told by the calendar alone, and the Записи of its day by their tab', async ({
   page,
   mockBackend,

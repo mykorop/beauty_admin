@@ -180,7 +180,16 @@ export type ActivityLogQuery = {
   route?: string;
 };
 
-export type ActivityPage = { items: ActivityEntry[]; nextCursor: string | null };
+export type ActivityPage = {
+  items: ActivityEntry[];
+  nextCursor: string | null;
+  /**
+   * How far back the log has been searched: the time of the entry the next page goes on after, served
+   * or filtered out, so an empty page has it too. `null` when nothing is left, and absent from an
+   * `admin-api` that does not serve it yet.
+   */
+  searchedTo?: string | null;
+};
 
 @Injectable({ providedIn: 'root' })
 export class ActivityClient {

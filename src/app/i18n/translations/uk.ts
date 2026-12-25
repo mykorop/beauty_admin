@@ -621,6 +621,7 @@ export const UK_TRANSLATIONS = {
 
   // ── Журнал активності ───────────────────────────────────────────────────────────────────
   'activityLog.periodToday': 'Показано сьогодні. Задайте період, щоб побачити інші дні.',
+  'activityLog.searchedTo': 'Переглянуто все від {{moment}}.',
   'activityLog.column.actor': 'Хто',
   'activityLog.column.place': 'Місце',
   'activityLog.column.outcome': 'Результат',

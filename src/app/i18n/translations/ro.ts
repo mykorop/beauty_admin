@@ -630,6 +630,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   // ── Jurnal de activitate ────────────────────────────────────────────────────────────────
   'activityLog.periodToday':
     'Se afișează ziua de azi. Alegeți o perioadă pentru a vedea alte zile.',
+  'activityLog.searchedTo': 'Verificat tot începând cu {{moment}}.',
   'activityLog.column.actor': 'Cine',
   'activityLog.column.place': 'Locul',
   'activityLog.column.outcome': 'Rezultat',

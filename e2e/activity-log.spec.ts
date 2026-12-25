@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { apiError, apiOk, holdResponse, type MockResponse } from './fixtures/api-mock';
-import { ADMIN, expect, LANGUAGES, signIn, test } from './fixtures/app.fixture';
+import { ADMIN, expect, LANGUAGES, signIn, switchLanguage, test } from './fixtures/app.fixture';
 import { choose, expectSteadyFilter } from './fixtures/select';
 import { answerSentryPages, SENTRY_ORG } from './fixtures/sentry-ingest';
 
@@ -35,8 +35,12 @@ const entry = (overrides: Record<string, unknown> = {}) => ({
 const ACCOUNT_ID = 'f3c4a8e2-00d1-7025-1b9f-8e2d4c6a0b13';
 const PLACE_ID = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
 
-const pageOf = (items: unknown[], nextCursor: string | null = null): MockResponse =>
-  apiOk({ items, nextCursor });
+/** `searchedTo` left out is a page of an older admin-api, which does not name it. */
+const pageOf = (
+  items: unknown[],
+  nextCursor: string | null = null,
+  searchedTo?: string | null,
+): MockResponse => apiOk({ items, nextCursor, searchedTo });
 
 const PERIOD_TOO_LONG =
   'Без акаунта чи Місця журнал показує щонайбільше 31 день. Звузьте період або задайте акаунт чи Місце.';
@@ -1004,6 +1008,82 @@ test.describe('activity log screen', () => {
     await expect(page.getByTestId('activity-more')).toBeVisible();
     await expect.poll(() => seen).toHaveLength(4);
     expect(Object.fromEntries(seen.at(-1)!)).toEqual(period);
+  });
+
+  test('says back to which moment a search has looked, further with every empty page, until nothing is left', async ({
+    page,
+    mockBackend,
+  }) => {
+    const failure = (activityId: string, createdAt: string) =>
+      entry({ activityId, createdAt, outcome: 'failed', status: 500 });
+    const pages: Record<string, MockResponse> = {
+      first: pageOf([], 'second', '2026-12-21T22:30:00.000Z'),
+      second: pageOf([], 'third', '2026-12-16T00:49:10.000Z'),
+      // The last row is as far as the search went, as on a full page.
+      third: pageOf(
+        [
+          failure('act-1', '2026-12-12T08:00:00.000Z'),
+          failure('act-2', '2026-12-11T15:20:00.000Z'),
+        ],
+        'fourth',
+        '2026-12-11T15:20:00.000Z',
+      ),
+      fourth: pageOf(
+        [failure('act-3', '2026-12-08T09:00:00.000Z')],
+        'fifth',
+        '2026-12-04T06:05:00.000Z',
+      ),
+      fifth: pageOf([], null, null),
+    };
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      [ACTIVITY]: (url) => pages[url.searchParams.get('cursor') ?? 'first'],
+    });
+    await signIn(page, ADMIN, '/activity-log?from=2026-12-01&to=2026-12-22&outcome=failed');
+    const rows = page.getByTestId('activity-row');
+    const more = page.getByTestId('activity-more');
+    const searchedTo = page.getByTestId('activity-searched-to');
+
+    await expect(page.getByTestId('activity-empty')).toHaveText(
+      'На цій сторінці журналу збігів немає — перегляньте давніші.',
+    );
+    await expect(searchedTo).toHaveText('Переглянуто все від 22 груд. 2026 р., 00:30.');
+
+    await more.click();
+    await expect(searchedTo).toHaveText('Переглянуто все від 16 груд. 2026 р., 02:49.');
+    await expect(rows).toHaveCount(0);
+
+    await more.click();
+    await expect(rows).toHaveCount(2);
+    await expect(more).toBeVisible();
+    await expect(searchedTo).toHaveCount(0);
+
+    await more.click();
+    await expect(rows).toHaveCount(3);
+    await expect(searchedTo).toHaveText('Переглянуто все від 4 груд. 2026 р., 08:05.');
+    await switchLanguage(page, 'Русский');
+    await expect(searchedTo).toHaveText('Просмотрено всё начиная с 4 дек. 2026 г., 08:05.');
+    await switchLanguage(page, 'Română');
+    await expect(searchedTo).toHaveText('Verificat tot începând cu 4 dec. 2026, 08:05.');
+
+    await more.click();
+    await expect(more).toHaveCount(0);
+    await expect(searchedTo).toHaveCount(0);
+    await expect(rows).toHaveCount(3);
+  });
+
+  test('says of an empty page only that older ones are left when admin-api does not name the moment', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, { 'GET /admin/me': ME, [ACTIVITY]: pageOf([], 'next-1') });
+    await signIn(page, ADMIN, '/activity-log');
+
+    await expect(page.getByTestId('activity-empty')).toHaveText(
+      'На цій сторінці журналу збігів немає — перегляньте давніші.',
+    );
+    await expect(page.getByTestId('activity-more')).toBeVisible();
+    await expect(page.getByTestId('activity-searched-to')).toHaveCount(0);
   });
 
   test('a page asked under the old period never lands under the new one', async ({ page, mockBackend }) => {

@@ -4,7 +4,15 @@ import { listLevel } from './profile-card/card-lifetime';
 import type { RequestScope } from './request-scope';
 
 /** One page of a feed, as every paged read of `admin-api` answers it. */
-export type FeedPage<T> = { items: T[]; nextCursor: string | null };
+export type FeedPage<T> = {
+  items: T[];
+  nextCursor: string | null;
+  /**
+   * Back to which moment the list has been searched, for a read that may keep little or nothing of
+   * what it looks at; `null` when nothing is left. Absent from a read that does not say it.
+   */
+  searchedTo?: string | null;
+};
 
 /** The list a feed shows its pages in. */
 export type FeedList<T> = {
@@ -41,6 +49,8 @@ export type Feed<T> = {
   readonly items: Signal<T[] | null>;
   /** Another page lies beyond the last one read — «Ще» is offered. */
   readonly hasMore: Signal<boolean>;
+  /** The `searchedTo` of the last page read; `null` too when the page did not say it. */
+  readonly searchedTo: Signal<string | null>;
   /** A page is on its way; «Ще» is busy. */
   readonly loading: Signal<boolean>;
   /**
@@ -84,6 +94,7 @@ export function feed<Q, T>(source: FeedSource<Q, T>): Feed<T> {
   const list = source.list ?? ownList<T>(level);
   const asked = computed(source.query);
   const cursor = level.state<string | null>(null);
+  const searchedTo = level.state<string | null>(null);
   const loading = level.state(false);
   const arrived = level.state(false);
   const failed = level.state(false);
@@ -97,7 +108,7 @@ export function feed<Q, T>(source: FeedSource<Q, T>): Feed<T> {
   const read = (query: Q, after?: string): void => {
     loading.set(true);
     level.run(source.read(query, after), {
-      next: ({ items, nextCursor }) => {
+      next: ({ items, nextCursor, searchedTo: moment = null }) => {
         if (after === undefined && list.rows() !== null) {
           // «Оновити» over a list: the old one goes only now that the new one is here. This read is
           // dropped with it, so its `done` is not heard; there is nothing left for it to do.
@@ -105,6 +116,7 @@ export function feed<Q, T>(source: FeedSource<Q, T>): Feed<T> {
         }
         list.append(items);
         cursor.set(nextCursor);
+        searchedTo.set(moment);
         arrived.set(true);
       },
       // The interceptor has already worded the refusal as a toast; what was read stays.
@@ -128,6 +140,7 @@ export function feed<Q, T>(source: FeedSource<Q, T>): Feed<T> {
   return {
     items: list.rows,
     hasMore: computed(() => cursor() !== null),
+    searchedTo: searchedTo.asReadonly(),
     loading: loading.asReadonly(),
     arrived: arrived.asReadonly(),
     failed: failed.asReadonly(),

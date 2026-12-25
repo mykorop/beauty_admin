@@ -139,8 +139,11 @@ const entry = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-const pageOf = (items: unknown[], nextCursor: string | null = null): MockResponse =>
-  apiOk({ items, nextCursor });
+const pageOf = (
+  items: unknown[],
+  nextCursor: string | null = null,
+  searchedTo?: string,
+): MockResponse => apiOk({ items, nextCursor, searchedTo });
 
 /** The questions the log was asked, as plain objects, in order. */
 const asked = (seen: URLSearchParams[]) => seen.map((params) => Object.fromEntries(params));
@@ -544,6 +547,32 @@ test.describe('«Активність» on a card', () => {
     await expect(page.getByTestId('activity-details')).toHaveCount(0);
     await expect(page.getByTestId('activity-more')).toBeVisible();
     await expect.poll(() => asked(seen).slice(2)).toEqual([{ actorId: 'c1' }, { actorId: 'c1' }]);
+  });
+
+  test('says back to which moment it has been searched, on the clock of its rows', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salon({ timezone: 'America/New_York' })),
+      [ACTIVITY]: (url) =>
+        url.searchParams.has('cursor')
+          ? pageOf(
+              [entry({ createdAt: '2026-09-18T07:15:00.000Z' })],
+              'next-2',
+              '2026-09-17T21:40:00.000Z',
+            )
+          : pageOf([], 'next-1', '2026-09-21T10:00:00.000Z'),
+    });
+    await signIn(page, ADMIN, '/salons/s1/activity');
+    const searchedTo = page.getByTestId('activity-searched-to');
+    await expect(searchedTo).toHaveText('Переглянуто все від 21 вер. 2026 р., 13:00.');
+
+    await page.getByTestId('activity-more').click();
+
+    await expect(page.getByTestId('activity-time')).toHaveText('18 вер. 2026 р., 10:15');
+    await expect(searchedTo).toHaveText('Переглянуто все від 18 вер. 2026 р., 00:40.');
   });
 
   test('says when it is loading, when it could not load, and when there is nothing', async ({

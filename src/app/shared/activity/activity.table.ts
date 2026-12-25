@@ -1,11 +1,19 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  untracked,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ButtonDirective } from 'primeng/button';
 import { Tag } from 'primeng/tag';
 import type { ActivityEntry, ActivityOutcome, ActivityPlace } from '../../core/api/activity.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
-import { announceLoads } from '../announcer';
+import { announceLoads, Announcer } from '../announcer';
 import { FocusAddedRow } from '../focus-added-row';
 import { PLATFORM_TIME_ZONE } from '../platform-clock';
 import { formatVenueDateTime } from '../venue-date';
@@ -24,9 +32,9 @@ const OUTCOME_SEVERITY: Record<ActivityOutcome, 'success' | 'warn' | 'danger'> =
 /**
  * The entries of an `ActivityFeed`: who acted and where, each linked to its card, what was done
  * (for a Cognito trigger's entry, what Cognito did it for), how it ended and how long it took, on the platform's clock — a row opening into its details —
- * with the next page on demand, and a word for a feed still loading, empty or refused. One table
- * for the screen and for every card's «Активність», so an entry reads the same wherever it is
- * shown; what is asked, and «Оновити», are the host's.
+ * with the next page on demand, and a word for a feed still loading, empty or refused, or searched
+ * further back than its rows show. One table for the screen and for every card's «Активність», so an
+ * entry reads the same wherever it is shown; what is asked, and «Оновити», are the host's.
  */
 @Component({
   selector: 'app-activity-table',
@@ -154,7 +162,7 @@ const OUTCOME_SEVERITY: Record<ActivityOutcome, 'success' | 'warn' | 'danger'> =
         </table>
       </div>
       @if (log.hasMore()) {
-        <div class="mt-3">
+        <div class="mt-3 flex flex-wrap items-center gap-3">
           <button
             pButton
             type="button"
@@ -167,6 +175,11 @@ const OUTCOME_SEVERITY: Record<ActivityOutcome, 'success' | 'warn' | 'danger'> =
             [loading]="log.loading()"
             (click)="log.loadMore()"
           ></button>
+          @if (searchedPastRows(); as moment) {
+            <p class="text-sm text-muted" data-testid="activity-searched-to">
+              {{ searchedToText(moment) }}
+            </p>
+          }
         </div>
       }
     } @else if (log.failed()) {
@@ -189,8 +202,29 @@ export class ActivityTable {
   protected readonly actorLink = actorCardLink;
   protected readonly placeLink = placeCardLink;
 
+  /**
+   * Back to which moment the log has been searched, while that is further than its last row: a filter
+   * may pass over days of entries without a row to show for them. `null` where the rows show it.
+   */
+  protected readonly searchedPastRows = computed(() => {
+    const log = this.feed();
+    const moment = log.searchedTo();
+    const last = log.items()?.at(-1);
+    return moment !== null && (!last || moment < last.createdAt) ? moment : null;
+  });
+
   constructor() {
     announceLoads(() => (this.feed().arrived() ? 'announce.loaded' : null));
+
+    // Said after each page, or else a press that finds nothing would pass in silence.
+    const announcer = inject(Announcer);
+    const news = computed(() => (this.feed().arrived() ? this.searchedPastRows() : null));
+    effect(() => {
+      const moment = news();
+      if (moment) {
+        untracked(() => announcer.say(this.searchedToText(moment), this));
+      }
+    });
   }
 
   protected isExpanded(entry: ActivityEntry): boolean {
@@ -240,6 +274,10 @@ export class ActivityTable {
       String(entry.status),
       ...(entry.error ? [entry.error.code] : []),
     ].join(' · ');
+  }
+
+  protected searchedToText(moment: string): string {
+    return this.i18n.t('activityLog.searchedTo', { moment: this.formatTime(moment) });
   }
 
   protected formatTime(iso: string): string {

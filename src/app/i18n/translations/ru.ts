@@ -623,6 +623,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
 
   // ── Журнал активности ───────────────────────────────────────────────────────────────────
   'activityLog.periodToday': 'Показан сегодняшний день. Задайте период, чтобы увидеть другие дни.',
+  'activityLog.searchedTo': 'Просмотрено всё начиная с {{moment}}.',
   'activityLog.column.actor': 'Кто',
   'activityLog.column.place': 'Место',
   'activityLog.column.outcome': 'Результат',
