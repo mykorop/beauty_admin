@@ -92,6 +92,28 @@ describe('TableRunFollower', () => {
     expect(runs.loading()).toBeFalse();
   });
 
+  it('is loaded once a read has brought what there is, and not by a run that is followed', () => {
+    runs.load();
+    expect(runs.loaded()).toBeFalse();
+    refuse();
+    expect(runs.loaded()).toBeFalse();
+
+    // Started over nothing read: there is a run to follow, and still nothing to show.
+    runs.start();
+    starts.at(-1)!.next(run());
+    expect(runs.loaded()).toBeFalse();
+    jasmine.clock().tick(TABLE_RUN_POLL_MS);
+    answer(ended);
+    expect(runs.loaded()).toBeFalse();
+
+    runs.load();
+    refuse();
+    runs.checkAgain();
+    jasmine.clock().tick(0);
+    answer(ended);
+    expect(runs.loaded()).toBeTrue();
+  });
+
   /** A run found under way on landing, whose first poll is refused. */
   const failPoll = () => {
     runs.load();

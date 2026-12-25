@@ -10,6 +10,7 @@ import { ServiceCatalogClient } from '../../core/api/service-catalog.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
+import { announceLoads } from '../announcer';
 import { type NameListItem, NameList } from '../name-list/name-list';
 import { actionLevel } from '../profile-card/card-lifetime';
 import { cardScope } from '../profile-card/loaded-card';
@@ -241,6 +242,7 @@ export class ServiceCatalogTab {
   });
 
   constructor() {
+    announceLoads(() => (this.failed() ? 'card.failed' : this.services() && 'announce.loaded'));
     forkJoin({
       catalog: this.catalog.list(this.scope()),
       dictionaries: inject(DictionariesClient).get(),

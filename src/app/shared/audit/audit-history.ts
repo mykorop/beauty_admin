@@ -3,6 +3,7 @@ import { ButtonDirective } from 'primeng/button';
 import { AuditClient } from '../../core/api/audit.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { announceLoads } from '../announcer';
 import { feed } from '../feed';
 import { LOADED_CARD } from '../profile-card/loaded-card';
 import { formatVenueDateTime } from '../venue-date';
@@ -82,6 +83,10 @@ export class AuditHistory {
     read: ({ type, id }, cursor) => this.client.forTarget(type, id, cursor),
   });
   protected readonly isAsked = askedEntry(this.history);
+
+  constructor() {
+    announceLoads(() => this.history.items() && 'announce.loaded');
+  }
 
   /** The profile's own clock: every moment of a card is dated on it, never on the browser's. */
   protected venueDate(iso: string): string {

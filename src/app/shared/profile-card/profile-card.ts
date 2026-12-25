@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { announceLoads } from '../announcer';
 import { SCROLL_TO } from '../kept-scroll';
 import { ListAddress } from '../profile-table/list-address';
 import { CardLifetime } from './card-lifetime';
@@ -83,6 +84,16 @@ export class ProfileCard<I, P extends Versioned, C> {
   });
 
   constructor() {
+    announceLoads(() => {
+      switch (this.store.failure()) {
+        case 'notFound':
+          return this.kind().copy.notFound;
+        case 'failed':
+          return 'card.failed';
+        default:
+          return this.store.loaded() && 'announce.loaded';
+      }
+    });
     // The router reuses a card between two profiles, and between two visits to one: every id it is
     // handed opens the card anew.
     effect(() => {

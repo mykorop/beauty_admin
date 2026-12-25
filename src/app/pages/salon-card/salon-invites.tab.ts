@@ -8,6 +8,7 @@ import {
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
+import { announceLoads } from '../../shared/announcer';
 import { feed } from '../../shared/feed';
 import { cardDates, loadedCard } from '../../shared/profile-card/loaded-card';
 import { specializationLabel } from '../../shared/specialization';
@@ -128,4 +129,10 @@ export class SalonInvitesTab {
         statusSeverity: SALON_INVITE_STATUS_SEVERITY[invite.status] ?? 'secondary',
       })) ?? null,
   );
+
+  constructor() {
+    announceLoads(() =>
+      this.invites.failed() ? 'card.failed' : this.invites.items() && 'announce.loaded',
+    );
+  }
 }

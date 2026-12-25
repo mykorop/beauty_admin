@@ -12,6 +12,7 @@ import {
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
+import { announceLoads } from '../../shared/announcer';
 import { formatBuiltAt } from '../../shared/built-at';
 import { TableRunFollower } from '../../shared/table-run';
 import { TableRunProgress } from '../../shared/table-run-progress';
@@ -161,6 +162,7 @@ export class AppointmentsDaySection {
   );
 
   constructor() {
+    announceLoads(() => (this.runs.loaded() ? 'announce.loaded' : null));
     // Another day is another question: whatever was read or followed for the last one is dropped
     // with its answer.
     toObservable(this.date)

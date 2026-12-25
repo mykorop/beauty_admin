@@ -6,6 +6,7 @@ import { catchError, EMPTY } from 'rxjs';
 import { type PlatformSettings, PlatformSettingsClient } from '../../core/api/settings.client';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
+import { announceLoads } from '../../shared/announcer';
 import { reasonAction } from '../../shared/reason-dialog/reason-action';
 import { ReasonDialog } from '../../shared/reason-dialog/reason-dialog';
 
@@ -89,6 +90,7 @@ export class SettingsPage {
   protected readonly ukrainianPhonesCopy = signal(UKRAINIAN_PHONES_ENABLE_COPY);
 
   constructor() {
+    announceLoads(() => this.settings() && 'announce.loaded');
     this.client
       .get()
       // The interceptor has already worded the refusal as a toast; the page says it has nothing.

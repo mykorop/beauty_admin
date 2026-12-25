@@ -35,6 +35,7 @@ import { SalonMastersClient } from '../../core/api/salon-masters.client';
 import { SalonsClient } from '../../core/api/salons.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { announceLoads } from '../../shared/announcer';
 import { FilterDay } from '../../shared/filter-day';
 import type { PeriodNote } from '../../shared/period';
 import { handedOverNote, PeriodNoteLine } from '../../shared/period-note';
@@ -181,6 +182,7 @@ export class AppointmentsPage {
   );
 
   constructor() {
+    announceLoads(() => (this.failed() ? 'card.failed' : this.items() && 'announce.loaded'));
     const destroyRef = inject(DestroyRef);
     this.route.queryParamMap
       .pipe(

@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test';
+import { listenTo } from './fixtures/announcements';
 import { apiOk } from './fixtures/api-mock';
-import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { ADMIN, expect, signIn, submitPassword, submitTotp, test } from './fixtures/app.fixture';
+import { VALID_TOTP } from './fixtures/cognito-mock';
 import { pressInPlace, scrollOf, scrollPageTo } from './fixtures/scroll';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
@@ -146,6 +148,37 @@ test.describe('salons list', () => {
     await page.getByTestId('salons-search').fill('');
     await expect(rowNames(page)).toHaveCount(3);
     await expect(page).toHaveURL(/\/salons$/);
+  });
+
+  test('tells a screen reader how many each search has found, in a region that is always there', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, { 'GET /admin/me': ME, 'GET /admin/salons': SALONS });
+    await page.goto('/salons');
+    // One region from the sign-in form on: a new one is not announced with the text it comes with.
+    const announced = await listenTo(page.getByTestId('announcements'));
+    await submitPassword(page, ADMIN.email);
+    await submitTotp(page, VALID_TOTP);
+    await expect.poll(announced).toEqual(['Знайдено: 3']);
+
+    const search = page.getByTestId('salons-search');
+    await search.fill('nails');
+    await expect.poll(announced).toEqual(['Знайдено: 3', 'Знайдено: 1']);
+    await expect(page.getByTestId('announcements')).toHaveText('Знайдено: 1');
+
+    // As many as before, and said again: it is another answer.
+    await search.fill('atelier');
+    await expect.poll(announced).toEqual(['Знайдено: 3', 'Знайдено: 1', 'Знайдено: 1']);
+
+    // Another order finds nothing new.
+    await page.getByRole('columnheader', { name: 'Назва' }).click();
+    await expect(page).toHaveURL(/sort=name/);
+    await search.fill('zzz');
+    await expect
+      .poll(announced)
+      .toEqual(['Знайдено: 3', 'Знайдено: 1', 'Знайдено: 1', 'Нічого не знайдено.']);
+    await expect(search).toBeFocused();
   });
 
   test('filters by state and city; Deleted salons appear only on request, clearly marked', async ({

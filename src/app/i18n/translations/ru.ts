@@ -1196,6 +1196,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'media.certificates': 'Сертификаты',
   'media.certificates.empty': 'Сертификатов нет.',
   'common.loading': 'Загрузка…',
+  'announce.loaded': 'Данные загружены.',
   'common.close': 'Закрыть',
   'media.unavailable': 'Изображение недоступно',
   'media.certificate.noScan': 'Без скана',

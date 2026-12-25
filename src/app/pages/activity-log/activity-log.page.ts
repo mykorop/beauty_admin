@@ -20,6 +20,7 @@ import {
   activityRoleLabel,
   activityRouteLabel,
 } from '../../shared/activity/activity-wording';
+import { announceLoads } from '../../shared/announcer';
 import { chosenLabel } from '../../shared/chosen-label';
 import { FieldError } from '../../shared/field-error';
 import { FilterDay } from '../../shared/filter-day';
@@ -145,6 +146,9 @@ export class ActivityLogPage {
   protected readonly refused = signal(NOTHING_REFUSED);
 
   constructor() {
+    // The table tells of what it has read; this stands in its place when nothing is asked.
+    announceLoads(() => (this.periodTooLong() ? 'error.ACTIVITY_PERIOD_TOO_LONG' : null));
+
     // Back and the menu bring other filters, and the fields show those. A filter chosen on the page
     // is applied beside a refused text, which goes on waiting to be corrected: only the page's own
     // navigations are relative to its route.

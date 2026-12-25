@@ -19,6 +19,7 @@ import {
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
+import { announceLoads } from '../../shared/announcer';
 import { formatBuiltAt } from '../../shared/built-at';
 import { calendarDayAsUtcDate } from '../../shared/calendar-day';
 import { countFormat } from '../../shared/count';
@@ -240,6 +241,7 @@ export class DetailedStatsSection {
   });
 
   constructor() {
+    announceLoads(() => (this.runs.loaded() ? 'announce.loaded' : null));
     this.runs.load();
   }
 

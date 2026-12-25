@@ -5,6 +5,7 @@ import { Tag } from 'primeng/tag';
 import type { ActivityEntry, ActivityOutcome, ActivityPlace } from '../../core/api/activity.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { announceLoads } from '../announcer';
 import { PLATFORM_TIME_ZONE } from '../platform-clock';
 import { formatVenueDateTime } from '../venue-date';
 import { ActivityEntryDetails } from './activity-entry-details';
@@ -184,6 +185,10 @@ export class ActivityTable {
   /** Where the card of whoever acted, and of the Місце, lives. */
   protected readonly actorLink = actorCardLink;
   protected readonly placeLink = placeCardLink;
+
+  constructor() {
+    announceLoads(() => this.feed().items() && 'announce.loaded');
+  }
 
   protected isExpanded(entry: ActivityEntry): boolean {
     return this.feed().expanded().has(entry.activityId);

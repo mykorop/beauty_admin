@@ -1235,6 +1235,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'media.certificates': 'Certificate',
   'media.certificates.empty': 'Nu există certificate.',
   'common.loading': 'Se încarcă…',
+  'announce.loaded': 'Datele au fost încărcate.',
   'common.close': 'Închide',
   'media.unavailable': 'Imagine indisponibilă',
   'media.certificate.noScan': 'Fără scan',

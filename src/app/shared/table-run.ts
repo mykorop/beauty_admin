@@ -56,6 +56,11 @@ export class TableRunFollower<State extends TableRunState> {
   private readonly seenRunning = signal(false);
   /** A run followed here has succeeded: news, unlike a success the first read already found. */
   readonly justSucceeded = computed(() => this.seenRunning() && this.run()?.status === 'succeeded');
+  /**
+   * A read has brought what there is. Not once a run was seen reading: from then on the news is the
+   * run's own, and `TableRunProgress` tells it.
+   */
+  readonly loaded = computed(() => this.state() !== null && !this.seenRunning());
   /** The button waits: a start is on its way, or the state is being polled or checked again. */
   readonly busy = computed(() => this.starting() || this.following());
   /** `checkAgain` is on its way; until it is answered, the failure it was asked over stands. */

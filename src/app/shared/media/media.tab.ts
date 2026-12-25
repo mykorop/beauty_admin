@@ -9,6 +9,7 @@ import { type Certificate, MediaClient, type ProfileMedia } from '../../core/api
 import { I18nService, type TranslationParams } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
+import { announceLoads } from '../announcer';
 import { doneToasts } from '../done-toast';
 import { reasonAction } from '../reason-dialog/reason-action';
 import { ReasonDialog } from '../reason-dialog/reason-dialog';
@@ -129,6 +130,7 @@ export class MediaTab {
   });
 
   constructor() {
+    announceLoads(() => this.media() && 'announce.loaded');
     this.client
       .read(this.scope())
       // The interceptor has already worded the refusal as a toast; the tab says it has nothing.

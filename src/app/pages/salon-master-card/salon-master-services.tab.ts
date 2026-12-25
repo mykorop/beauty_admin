@@ -14,6 +14,7 @@ import type { ServiceBookingCounts } from '../../shared/service-catalog/service-
 import { ServiceCatalogClient } from '../../core/api/service-catalog.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { announceLoads } from '../../shared/announcer';
 import { loadedCard } from '../../shared/profile-card/loaded-card';
 import { serviceCategoryLabel } from '../../shared/service-category';
 import { ShownNamePipe } from '../../shared/shown-name';
@@ -263,6 +264,7 @@ export class SalonMasterServicesTab {
   });
 
   constructor() {
+    announceLoads(() => (this.failed() ? 'card.failed' : this.copies() && 'announce.loaded'));
     forkJoin({
       copies: this.client.list(this.salonId, this.masterId),
       // The Каталог of his Салон, as the Салон's own card reads it: what a Копія is taken from.

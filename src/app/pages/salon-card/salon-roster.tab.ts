@@ -6,6 +6,7 @@ import { type RosterMaster, SalonMastersClient } from '../../core/api/salon-mast
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
+import { announceLoads } from '../../shared/announcer';
 import { type NameListItem, NameList } from '../../shared/name-list/name-list';
 import { cardDates, loadedCard } from '../../shared/profile-card/loaded-card';
 import { ROSTER_STATUS_SEVERITY } from '../../shared/profile-status';
@@ -158,6 +159,7 @@ export class SalonRosterTab {
   });
 
   constructor() {
+    announceLoads(() => (this.failed() ? 'card.failed' : this.masters() && 'announce.loaded'));
     inject(SalonMastersClient)
       .roster(this.salonId)
       .pipe(takeUntilDestroyed())

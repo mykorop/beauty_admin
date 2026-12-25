@@ -6,6 +6,7 @@ import type { DayHours, MasterSchedule, SchedulePattern } from '../../core/api/m
 import { WorkingScheduleClient } from '../../core/api/working-schedule.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { announceLoads } from '../announcer';
 import { cardScope } from '../profile-card/loaded-card';
 import { WEEK_ORDER, weekdayName } from '../weekday';
 import { RotationSection, type RotationSaveRequest } from './rotation.section';
@@ -195,6 +196,7 @@ export class WorkingScheduleTab {
   protected readonly monthOf = monthOf;
 
   constructor() {
+    announceLoads(() => (this.failed() ? 'card.failed' : this.schedule() && 'announce.loaded'));
     const scope = this.scope();
     this.month.set(monthOf(venueToday(scope.timezone)));
 

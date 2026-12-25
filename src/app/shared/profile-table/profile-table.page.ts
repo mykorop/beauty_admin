@@ -4,6 +4,7 @@ import { ActivatedRoute, type NavigationBehaviorOptions, Router } from '@angular
 import type { TableLazyLoadEvent } from 'primeng/table';
 import { map, type Observable, type Subscription } from 'rxjs';
 import { I18nService } from '../../i18n/i18n.service';
+import { Announcer } from '../announcer';
 import { formatBuiltAt } from '../built-at';
 import { countFormat } from '../count';
 import { SCROLL_TO } from '../kept-scroll';
@@ -71,6 +72,7 @@ export abstract class ProfileTablePage<Row extends ProfileRow, Sort extends keyo
   protected readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly shownDashboard = inject(ShownDashboard);
+  private readonly announcer = inject(Announcer);
 
   protected readonly pageSizes = [...PAGE_SIZES];
 
@@ -119,6 +121,12 @@ export abstract class ProfileTablePage<Row extends ProfileRow, Sort extends keyo
       : options;
   });
 
+  /** The state, anew only for what decides how many rows are found: not for sorting or paging. */
+  private readonly asked = computed(() => this.state(), {
+    equal: (left, right) =>
+      left.q === right.q && left.status === right.status && left.city === right.city,
+  });
+
   /** The search box's own text: the address follows it after a pause, not on every keystroke. */
   protected readonly searchText = signal('');
   /** The `q` of the navigation this page started last, until the address echoes it back. */
@@ -154,6 +162,15 @@ export abstract class ProfileTablePage<Row extends ProfileRow, Sort extends keyo
       untracked(() => this.searchText.set(q));
     });
     this.destroyRef.onDestroy(() => clearTimeout(this.searchTimer));
+
+    // Every answer, search and filter is told to a screen reader by what it has found, also when
+    // that is as many as before. A refused «Оновити» finds nothing new, and the toast tells it.
+    effect(() => {
+      this.asked();
+      if (this.list() || this.failed()) {
+        untracked(() => this.announcer.say(this.foundText(), this));
+      }
+    });
   }
 
   /**
@@ -210,6 +227,15 @@ export abstract class ProfileTablePage<Row extends ProfileRow, Sort extends keyo
       // The paginator stands under the rows; those it brings are read from the first.
       sortChanged ? {} : { info: SCROLL_TO.top },
     );
+  }
+
+  private foundText(): string {
+    if (this.failed()) {
+      return this.i18n.t('list.failed');
+    }
+    return this.view().total === 0
+      ? this.i18n.t('list.empty')
+      : this.i18n.t('list.total', { count: this.total() });
   }
 
   private patch(

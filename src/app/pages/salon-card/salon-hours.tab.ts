@@ -5,6 +5,7 @@ import { SalonsClient, type SalonDayHours } from '../../core/api/salons.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { ButtonDirective } from 'primeng/button';
+import { announceLoads } from '../../shared/announcer';
 import { loadedCard } from '../../shared/profile-card/loaded-card';
 import { WEEK_ORDER, weekdayName } from '../../shared/weekday';
 import { SALON_CARD } from './salon-card';
@@ -88,6 +89,7 @@ export class SalonHoursTab {
   });
 
   constructor() {
+    announceLoads(() => (this.failed() ? 'card.failed' : this.days() && 'announce.loaded'));
     this.client
       .hours(this.card.profile().salonId)
       .pipe(takeUntilDestroyed())

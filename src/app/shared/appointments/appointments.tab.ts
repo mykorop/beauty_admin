@@ -23,6 +23,7 @@ import {
 import { SalonMastersClient } from '../../core/api/salon-masters.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { announceLoads } from '../announcer';
 import { FilterDay } from '../filter-day';
 import type { PeriodNote } from '../period';
 import { handedOverNote, PeriodNoteLine } from '../period-note';
@@ -313,6 +314,12 @@ export class AppointmentsTab implements OnInit {
       })) ?? null
     );
   });
+
+  constructor() {
+    announceLoads(() =>
+      this.failed() ? 'card.failed' : this.interaction.rows() && 'announce.loaded',
+    );
+  }
 
   // Not the constructor: an address the tab rewrites belongs to a navigation that has to finish.
   ngOnInit(): void {

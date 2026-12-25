@@ -7,6 +7,7 @@ import type { Subscription } from 'rxjs';
 import { StatsClient, type BasicStats } from '../../core/api/stats.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { announceLoads } from '../../shared/announcer';
 import { formatBuiltAt } from '../../shared/built-at';
 import { countFormat } from '../../shared/count';
 import { ShownDashboard } from '../../shared/profile-table/shown-dashboard';
@@ -53,6 +54,16 @@ export class DashboardPage {
   private loadSubscription: Subscription | undefined;
 
   constructor() {
+    announceLoads(() => {
+      if (this.loading()) {
+        return null;
+      }
+      if (this.failed()) {
+        // A refused «Оновити» leaves the figures that were there, and its toast tells it.
+        return this.stats() ? null : 'dashboard.failed';
+      }
+      return this.stats() && 'announce.loaded';
+    });
     this.load(false);
   }
 

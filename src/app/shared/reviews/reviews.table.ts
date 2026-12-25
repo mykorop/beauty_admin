@@ -11,6 +11,7 @@ import { REVIEW_STATES, ReviewsClient, type Review } from '../../core/api/review
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
+import { announceLoads } from '../announcer';
 import { feed } from '../feed';
 import { FilterDay } from '../filter-day';
 import { readPeriodNote } from '../period';
@@ -152,6 +153,10 @@ export class ReviewsTable {
       }) ?? null
     );
   });
+
+  constructor() {
+    announceLoads(() => this.reviews.items() && 'announce.loaded');
+  }
 
   /**
    * What the dialog says about a review: whose rating moves and, before it is hidden, who is told

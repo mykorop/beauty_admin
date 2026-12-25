@@ -1193,6 +1193,7 @@ export const UK_TRANSLATIONS = {
   'media.certificates': 'Сертифікати',
   'media.certificates.empty': 'Сертифікатів немає.',
   'common.loading': 'Завантаження…',
+  'announce.loaded': 'Дані завантажено.',
   'common.close': 'Закрити',
   'media.unavailable': 'Зображення недоступне',
   'media.certificate.noScan': 'Без скана',

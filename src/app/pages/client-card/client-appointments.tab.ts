@@ -15,6 +15,7 @@ import {
 import { ClientsClient } from '../../core/api/clients.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { announceLoads } from '../../shared/announcer';
 import { AppointmentDetailsPanel } from '../../shared/appointments/appointment-details';
 import { AppointmentInteraction } from '../../shared/appointments/appointment-interaction';
 import { appointmentStatusLabel, formatPrice } from '../../shared/appointments/appointment-wording';
@@ -244,6 +245,12 @@ export class ClientAppointmentsTab {
       })) ?? null
     );
   });
+
+  constructor() {
+    announceLoads(() =>
+      this.appointments.failed() ? 'card.failed' : this.appointments.items() && 'announce.loaded',
+    );
+  }
 
   /** A cleared select reports `null`, which makes the router drop the parameter. */
   protected setStatus(status: AppointmentStatus | null): void {
