@@ -29,8 +29,10 @@ import { LoadFailed, retriedOn } from '../load-failed';
 import type { PeriodNote } from '../period';
 import { handedOverNote, PeriodNoteLine } from '../period-note';
 import { cardScope } from '../profile-card/loaded-card';
+import { FocusOnChosen } from '../profile-picker/focus-on-chosen';
 import { nameInRows } from '../profile-picker/name-in-rows';
-import { type PickableProfile, withChosen } from '../profile-picker/profile-options';
+import { pickerList } from '../profile-picker/picker-list';
+import { withChosen } from '../profile-picker/profile-options';
 import { shownName, ShownNamePipe, shownNames } from '../shown-name';
 import { formatVenueDateTime, venueToday } from '../venue-date';
 import { appointmentStatusLabel, formatPrice } from './appointment-wording';
@@ -65,6 +67,7 @@ import {
     AppointmentDetailsFailed,
     AppointmentDetailsPanel,
     FilterDay,
+    FocusOnChosen,
     FormsModule,
     InputText,
     LoadFailed,
@@ -115,13 +118,16 @@ import {
           [ngModel]="filters.status"
           (ngModelChange)="setFilter({ status: $event })"
         />
-        @if (masterOptions(); as masters) {
+        @if (showMaster()) {
           <p-select
+            appFocusOnChosen
             data-testid="appointments-filter-master"
             class="w-64"
             optionLabel="name"
             optionValue="id"
-            [options]="masters"
+            [options]="masterOptions()"
+            [loading]="masters.profiles() === null"
+            [emptyMessage]="masters.note()"
             [showClear]="true"
             [placeholder]="'appointments.filter.master' | t"
             [ariaLabel]="'appointments.filter.master' | t"
@@ -129,7 +135,15 @@ import {
             tooltipPosition="top"
             [ngModel]="filters.masterId"
             (ngModelChange)="setFilter({ masterId: $event })"
-          />
+            (onShow)="masters.opened()"
+          >
+            <ng-template #footer>
+              <!-- As in ProfilePicker: with somebody to offer the list says nothing itself. -->
+              @if (masters.note() && masterOptions().length) {
+                <p class="picker-note">{{ masters.note() }}</p>
+              }
+            </ng-template>
+          </p-select>
         }
       </div>
       <app-period-note [note]="periodNote()" />
@@ -254,8 +268,27 @@ export class AppointmentsTab implements OnInit {
 
   protected readonly filters = signal<AppointmentFilters | null>(null);
   protected readonly periodNote = signal<PeriodNote | null>(null);
-  /** The Ростер; `null` until it has answered and on a card that has none, empty when it failed. */
-  private readonly masters = signal<PickableProfile[] | null>(null);
+  // The id alone: a card read again has a new scope, but the same Ростер.
+  private readonly rosterSalonId = computed(
+    () => this.scope().capabilities.roster?.salonId ?? null,
+  );
+  /** The Ростер, on a card that has one. */
+  protected readonly masters = pickerList(() => {
+    const salonId = this.rosterSalonId();
+    return salonId
+      ? this.rosters
+          .roster(salonId)
+          .pipe(
+            map(({ items }) =>
+              items.map(({ masterId, masterName }) => ({
+                id: masterId,
+                // Two of them may have no name, so it is the id here, as in the picker of «Записи».
+                name: shownName(masterName, masterId),
+              })),
+            ),
+          )
+      : null;
+  });
   // Narrowed to a Майстер, every row is his.
   private readonly masterNameInRows = nameInRows(
     () => this.filters()?.masterId ?? null,
@@ -263,15 +296,15 @@ export class AppointmentsTab implements OnInit {
   );
   /** The Ростер, and the chosen Майстер also when he is not on it. */
   protected readonly masterOptions = computed(() => {
-    const masters = this.masters();
+    const masters = this.masters.profiles();
     const chosen = this.filters()?.masterId ?? null;
-    // Read before the Ростер answers too: only what was read can be kept.
-    const name = this.masterNameInRows() || this.i18n.t('profile.unknown.master');
-    return masters && withChosen(masters, chosen, name);
+    // Nobody is unknown to a Ростер that has not answered yet.
+    const name = this.masterNameInRows() || (masters ? this.i18n.t('profile.unknown.master') : '');
+    return withChosen(masters ?? [], chosen, name);
   });
   /** The whole name, for the tooltip of a field that may cut it. */
   protected readonly chosenMaster = computed(
-    () => this.masterOptions()?.find(({ id }) => id === this.filters()?.masterId)?.name ?? '',
+    () => this.masterOptions().find(({ id }) => id === this.filters()?.masterId)?.name ?? '',
   );
   /** The clock the answered page was cut on — the venue's, as the backend states it. */
   private readonly timezone = signal('');
@@ -330,24 +363,6 @@ export class AppointmentsTab implements OnInit {
   ngOnInit(): void {
     const scope = this.scope();
     const today = venueToday(scope.timezone);
-
-    const roster = scope.capabilities.roster;
-    if (roster) {
-      this.rosters
-        .roster(roster.salonId)
-        .pipe(
-          map(({ items }) =>
-            items.map(({ masterId, masterName }) => ({
-              id: masterId,
-              // Two of them may have no name, so it is the id here, as in the picker of «Записи».
-              name: shownName(masterName, masterId),
-            })),
-          ),
-          takeUntilDestroyed(this.destroyRef),
-        )
-        // The filter is a convenience; a Ростер that failed to load leaves the list itself standing.
-        .subscribe({ next: (masters) => this.masters.set(masters), error: () => this.masters.set([]) });
-    }
 
     this.route.queryParamMap
       .pipe(

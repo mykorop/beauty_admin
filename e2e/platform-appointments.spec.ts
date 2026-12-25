@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import {
   apiError,
   apiOk,
+  holdAfterFirst,
   holdResponse,
   type MockResponse,
   type MockRoutes,
@@ -10,13 +11,19 @@ import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
 import { expectEveryAction, expectOnlyCancellation } from './fixtures/appointment-offers';
 import {
   choose,
+  closeList,
   expectOnly,
   expectWholeOnHover,
   heightOf,
+  loadingIn,
+  nothingFoundIn,
+  notLoadedIn,
+  openList,
   openSelect,
   optionNames,
   optionsOf,
   searchOf,
+  spinnerOf,
 } from './fixtures/select';
 
 /**
@@ -633,15 +640,11 @@ test.describe('Записи одного Салону, Майстра чи Кл�
     await expect(page.getByTestId('appointments-day-never')).toBeVisible();
     const picker = page.getByTestId('appointments-scope-salon');
 
-    await expect(async () => {
-      await picker.click({ timeout: 2_000 });
-      await page.locator('.p-select-filter').fill('stefanel', { timeout: 2_000 });
-      await expect(page.getByRole('option')).toContainText(['QA Frumusețe Ștefănel'], {
-        timeout: 2_000,
-      });
-      await page.getByRole('option').click({ timeout: 2_000 });
-      await expect(picker).toContainText('QA Frumusețe Ștefănel', { timeout: 2_000 });
-    }).toPass();
+    await choose(
+      picker,
+      'QA Frumusețe Ștefănel · Chișinău · s1@bookme.md · +37360000000',
+      'stefanel',
+    );
 
     await expect(page).toHaveURL(/salonId=s2/);
   });
@@ -1031,6 +1034,181 @@ test.describe('Кого пропонують Салон, Майстер і Кл�
     await expect(person).toHaveText('Будь-який Клієнт');
     await clients.release();
     await expect(person).toHaveText('Невідомий Клієнт');
+  });
+
+  const REFUSED = apiError(503, 'INTERNAL_SERVER_ERROR');
+
+  for (const { testId, call, list, chosen, unknown, name } of [
+    {
+      testId: 'appointments-scope-salon',
+      call: 'GET /admin/salons',
+      list: SALONS,
+      chosen: 'salonId=s1',
+      unknown: 'Невідомий Салон',
+      name: 'Beauty Lab · Chișinău · s1@bookme.md · +37360000000',
+    },
+    {
+      testId: 'appointments-scope-master',
+      call: 'GET /admin/masters',
+      list: MASTERS,
+      chosen: 'masterId=m9',
+      unknown: 'Невідомий Майстер',
+      name: 'Ana Rusu · Chișinău · m9@bookme.md · +37360000002',
+    },
+    {
+      testId: 'appointments-scope-client',
+      call: 'GET /admin/clients',
+      list: CLIENTS,
+      chosen: 'clientId=c1',
+      unknown: 'Невідомий Клієнт',
+      name: 'Maria Client · maria@bookme.md · +37360000003',
+    },
+  ]) {
+    test(`${testId} says that its list did not load, and reads it when it is opened again`, async ({
+      page,
+      mockBackend,
+    }) => {
+      let answers = false;
+      await mockBackend(
+        ADMIN,
+        routes({
+          [DAY_STATE]: dayState({ run: null, result: null }),
+          [LIST]: apiOk({ items: [] }),
+          'GET /admin/salons/s1/masters': ROSTER,
+          [call]: () => (answers ? list : REFUSED),
+        }),
+      );
+      const picker = page.getByTestId(testId);
+
+      await signIn(page, ADMIN, '/appointments');
+      await expect(page.getByTestId('appointments-day-never')).toBeVisible();
+      await openList(picker);
+      await expect(notLoadedIn(picker)).toBeVisible();
+      await searchOf(picker).fill('studio');
+      await expect(notLoadedIn(picker)).toHaveCount(1);
+      await expect(nothingFoundIn(picker)).toHaveCount(0);
+
+      // With somebody chosen by the address the list is not empty, and still says it, once.
+      await page.goto(`/appointments?${chosen}`);
+      await expect(page.getByTestId('appointments-empty')).toBeVisible();
+      await openList(picker);
+      await expect(notLoadedIn(picker)).toBeVisible();
+      expect(await optionNames(picker)).toEqual([unknown]);
+      await searchOf(picker).fill('studio');
+      await expect(optionsOf(picker)).toHaveCount(0);
+      await expect(notLoadedIn(picker)).toHaveCount(1);
+
+      await closeList(picker);
+      answers = true;
+      await openSelect(picker);
+      await expect(picker.getByRole('combobox')).toHaveText(name);
+      expect(await optionNames(picker)).toEqual([name]);
+      await expect(notLoadedIn(picker)).toHaveCount(0);
+      await expect(page).toHaveURL(new RegExp(chosen));
+      await searchOf(picker).fill('studio');
+      await expect(nothingFoundIn(picker)).toBeVisible();
+    });
+  }
+
+  test('another Салон has a Ростер of its own to read, whatever became of the one before', async ({
+    page,
+    mockBackend,
+  }) => {
+    const refused = holdResponse(REFUSED);
+    const read = holdResponse(ROSTER);
+    const second = [refused, read];
+    const mock = await mockBackend(
+      ADMIN,
+      routes({
+        [LIST]: apiOk({ items: [] }),
+        'GET /admin/salons': listOf([SALON, { ...SALON, salonId: 's2', name: 'Nails Bar' }]),
+        'GET /admin/salons/s1/masters': REFUSED,
+        'GET /admin/salons/s2/masters': () => second.shift()!.respond(),
+      }),
+    );
+    const askedOfFirst = () => mock.bodies['GET /admin/salons/s1/masters'].length;
+    const master = page.getByTestId('appointments-scope-master');
+
+    await signIn(page, ADMIN, '/appointments?salonId=s1&masterId=m2');
+    await expect(page.getByTestId('appointments-empty')).toBeVisible();
+    await openList(master);
+    await expect(notLoadedIn(master)).toBeVisible();
+    expect(await optionNames(master)).toEqual(['Невідомий Майстер']);
+    await searchOf(master).fill('studio');
+    await expect(optionsOf(master)).toHaveCount(0);
+    await expect(notLoadedIn(master)).toHaveCount(1);
+    await closeList(master);
+
+    await choose(
+      page.getByTestId('appointments-scope-salon'),
+      'Nails Bar · Chișinău · s1@bookme.md · +37360000000',
+    );
+    await refused.requested;
+    const asked = askedOfFirst();
+    await expect(spinnerOf(master)).toBeVisible();
+    await refused.release();
+    await expect(spinnerOf(master)).toHaveCount(0);
+
+    // The Ростер of this one did not load either, so opening the picker reads it, not the other.
+    await openList(master);
+    await read.requested;
+    await expect(loadingIn(master)).toBeVisible();
+    await read.release();
+    await expectOnly(optionsOf(master), ['Ion Popa']);
+    expect(askedOfFirst()).toBe(asked);
+  });
+
+  test('a list still on its way does not open, and a long one comes into the picker opened to repeat it', async ({
+    page,
+    mockBackend,
+  }) => {
+    const salons = holdResponse(SALONS);
+    const clients = holdAfterFirst((_, call) =>
+      call === 0
+        ? REFUSED
+        : listOf(
+            Array.from({ length: 150 }, (_, index) =>
+              client(`c${index}`, { name: `Client ${String(index).padStart(3, '0')}` }),
+            ),
+          ),
+    );
+    await mockBackend(
+      ADMIN,
+      routes({
+        [DAY_STATE]: dayState({ run: null, result: null }),
+        'GET /admin/salons': salons.respond,
+        'GET /admin/clients': clients.respond,
+      }),
+    );
+    const salon = page.getByTestId('appointments-scope-salon');
+    const picker = page.getByTestId('appointments-scope-client');
+
+    await signIn(page, ADMIN, '/appointments');
+    await salons.requested;
+    await expect(spinnerOf(salon)).toBeVisible();
+    await salon.getByRole('combobox').click();
+    await salons.release();
+    await expect(spinnerOf(salon)).toHaveCount(0);
+    await expect(salon.getByRole('combobox')).toHaveAttribute('aria-expanded', 'false');
+
+    await expect(page.getByTestId('appointments-day-never')).toBeVisible();
+    await openList(picker);
+    await expect.poll(() => clients.held.length).toBe(1);
+    await expect(loadingIn(picker)).toBeVisible();
+    await clients.held[0].release();
+
+    await expect(picker.getByRole('option', { name: 'Client 000' })).toBeVisible();
+    await expect(loadingIn(picker)).toHaveCount(0);
+    const last = picker.getByRole('option', { name: 'Client 149' });
+    await expect(async () => {
+      await picker
+        .locator('.p-virtualscroller')
+        .evaluate((node) => node.scrollTo(0, node.scrollHeight));
+      await expect(last).toBeVisible({ timeout: 1_000 });
+    }).toPass();
+    await searchOf(picker).fill('c77@');
+    await expectOnly(optionsOf(picker), ['Client 077']);
+    expect(clients.held).toHaveLength(1);
   });
 
   test('a Салон of the address whose id is no id is not asked for its Ростер', async ({

@@ -12,7 +12,7 @@
     <app-profile-picker
       data-testid="reviews-scope-salon"
       class="w-72"
-      [profiles]="salons()"
+      [list]="salons"
       [placeholder]="'reviews.scope.salonPlaceholder' | t"
       [unknownLabel]="'profile.unknown.salon' | t"
       [label]="'reviews.scope.salon' | t"
@@ -25,7 +25,7 @@
     <app-profile-picker
       data-testid="reviews-scope-master"
       class="w-72"
-      [profiles]="masters()"
+      [list]="masters"
       [placeholder]="'reviews.scope.masterPlaceholder' | t"
       [unknownLabel]="'profile.unknown.master' | t"
       [label]="'reviews.scope.master' | t"

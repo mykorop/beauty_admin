@@ -6,25 +6,12 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
-import {
-  catchError,
-  distinctUntilChanged,
-  EMPTY,
-  filter,
-  map,
-  type Observable,
-  of,
-  type OperatorFunction,
-  startWith,
-  Subject,
-  switchMap,
-  tap,
-} from 'rxjs';
+import { EMPTY, filter, map, Subject, switchMap, tap } from 'rxjs';
 import {
   APPOINTMENT_STATUSES,
   AppointmentsClient,
@@ -43,7 +30,7 @@ import type { PeriodNote } from '../../shared/period';
 import { handedOverNote, PeriodNoteLine } from '../../shared/period-note';
 import { PLATFORM_TIME_ZONE } from '../../shared/platform-clock';
 import { nameInRows } from '../../shared/profile-picker/name-in-rows';
-import type { PickableProfile } from '../../shared/profile-picker/profile-options';
+import { pickerList } from '../../shared/profile-picker/picker-list';
 import { ProfilePicker } from '../../shared/profile-picker/profile-picker';
 import { venueToday } from '../../shared/venue-date';
 import { AppointmentsDaySection } from './appointments-day.section';
@@ -57,12 +44,6 @@ import {
   toQueryParams,
 } from './platform-appointment-filters';
 import { PlatformAppointmentsTable } from './platform-appointments.table';
-
-/**
- * A picker whose list cannot be read offers nobody but the one the address chooses; the other
- * pickers, and the list, stand.
- */
-const orEmpty = <T>(): OperatorFunction<T[], T[]> => catchError(() => of([]));
 
 /**
  * «Записи»: the наскрізний список of the whole platform, found by date, status, Салон, Майстер or
@@ -104,6 +85,8 @@ export class AppointmentsPage {
   private readonly appointments = inject(AppointmentsClient);
   private readonly roster = inject(SalonMastersClient);
   private readonly independentMasters = inject(MastersClient);
+  private readonly salonsClient = inject(SalonsClient);
+  private readonly clientsClient = inject(ClientsClient);
 
   protected readonly filters = signal<PlatformAppointmentFilters | null>(null);
   protected readonly periodNote = signal<PeriodNote | null>(null);
@@ -124,24 +107,17 @@ export class AppointmentsPage {
     })),
   );
 
-  protected readonly salons = toSignal(
-    inject(SalonsClient)
+  // Each a list of its own: one that did not load leaves the other pickers and the Записи standing.
+  protected readonly salons = pickerList(() =>
+    this.salonsClient
       .list()
-      .pipe(
-        map((list) => list.items.map((salon) => ({ ...salon, id: salon.salonId }))),
-        orEmpty<PickableProfile>(),
-      ),
-    { initialValue: null },
+      .pipe(map((list) => list.items.map((salon) => ({ ...salon, id: salon.salonId })))),
   );
 
-  protected readonly clients = toSignal(
-    inject(ClientsClient)
+  protected readonly clients = pickerList(() =>
+    this.clientsClient
       .list()
-      .pipe(
-        map((list) => list.items.map((client) => ({ ...client, id: client.clientId }))),
-        orEmpty<PickableProfile>(),
-      ),
-    { initialValue: null },
+      .pipe(map((list) => list.items.map((client) => ({ ...client, id: client.clientId })))),
   );
 
   private readonly chosenSalon = computed(() => this.filters()?.salonId ?? null);
@@ -150,27 +126,20 @@ export class AppointmentsPage {
    * The chosen Салон's Ростер, or the Незалежні майстри when no Салон is chosen. A Ростер is
    * offered whole, by name: a former Майстер's Записи are found there too.
    */
-  protected readonly masters = toSignal(
-    toObservable(this.chosenSalon).pipe(
-      distinctUntilChanged(),
-      switchMap((salonId): Observable<PickableProfile[] | null> =>
-        (salonId
-          ? this.roster.roster(salonId).pipe(
-              map((roster) =>
-                roster.items.map(({ masterId, masterName }) => ({
-                  id: masterId,
-                  name: masterName,
-                })),
-              ),
-            )
-          : this.independentMasters
-              .list()
-              .pipe(map((list) => list.items.map((master) => ({ ...master, id: master.masterId }))))
-        ).pipe(orEmpty<PickableProfile>(), startWith(null)),
-      ),
-    ),
-    { initialValue: null },
-  );
+  protected readonly masters = pickerList(() => {
+    const salonId = this.chosenSalon();
+    return salonId
+      ? this.roster
+          .roster(salonId)
+          .pipe(
+            map((roster) =>
+              roster.items.map(({ masterId, masterName }) => ({ id: masterId, name: masterName })),
+            ),
+          )
+      : this.independentMasters
+          .list()
+          .pipe(map((list) => list.items.map((master) => ({ ...master, id: master.masterId }))));
+  });
 
   // Narrowed to somebody, every row is that one's: it says his name, or none.
   protected readonly salonNameInRows = nameInRows(this.chosenSalon, () =>

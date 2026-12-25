@@ -149,6 +149,11 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
   placeholder: what it draws is no input, so a `<label for>` does not reach it, and unnamed it is
   called by its value. With `[filter]` it also takes `[ariaFilterLabel]`: `list.search` with the same
   name in it.
+- The list of a picker is read with `pickerList` (`src/app/shared/profile-picker/picker-list.ts`), never
+  as an empty list in place of a failed one: it tells «still loading», «did not load» and «nothing
+  found» apart, and opening the picker is the way to repeat a failed read. `ProfilePicker` draws all
+  of it; another `p-select` takes `appFocusOnChosen` and what `appointments.tab.ts` binds, and with
+  `[filter]` the note as its `[emptyFilterMessage]` too.
 - Clients return the payload, not the envelope: the interceptor has already unwrapped it.
 - A stored name may be of spaces only. Show the name of a profile or a послуга through `shownName`
   (`src/app/shared/shown-name.ts`; in a template the pipe of the same name), never as `name || '—'`:

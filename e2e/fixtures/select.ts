@@ -11,7 +11,45 @@ const ALL = { timeout: 30_000 };
 
 /** The options alone: what an empty list says instead of them has the same role. */
 export const optionsOf = (select: Locator): Locator => select.locator('.p-select-option');
+/** The option the keyboard stands on: the one Enter would choose. */
+export const activeOptionOf = (select: Locator): Locator =>
+  select.locator('.p-select-option.p-focus');
 export const searchOf = (select: Locator): Locator => select.locator('.p-select-filter');
+
+/** What the picker of a list that did not load says, wherever in the open list it says it. */
+export const notLoadedIn = (select: Locator): Locator =>
+  select.getByText('Список не завантажився. Закрийте його й відкрийте ще раз.', { exact: true });
+export const loadingIn = (select: Locator): Locator =>
+  select.getByText('Завантаження…', { exact: true });
+export const nothingFoundIn = (select: Locator): Locator =>
+  select.getByText('Нічого не знайдено.', { exact: true });
+/** Turns in the closed field while its list is read for the first time. */
+export const spinnerOf = (select: Locator): Locator => select.locator('.p-select-loading-icon');
+
+/**
+ * Opens a list that may have no option to wait for. Each opening of one that did not load asks for
+ * it again, so a test counts its requests with `expect.poll`, or holds the answer.
+ */
+export async function openList(select: Locator): Promise<void> {
+  const list = select.getByRole('listbox');
+  await expect(async () => {
+    if (!(await list.isVisible())) {
+      await select.locator('.p-select-dropdown').click(STEP);
+    }
+    await expect(list).toBeVisible(STEP);
+  }).toPass(ALL);
+}
+
+/** An Escape pressed just as the opening of the list ends opens it again. */
+export async function closeList(select: Locator): Promise<void> {
+  const list = select.getByRole('listbox');
+  await expect(async () => {
+    if (await list.isVisible()) {
+      await select.page().keyboard.press('Escape');
+    }
+    await expect(list).toBeHidden(STEP);
+  }).toPass(ALL);
+}
 
 /** Opens the list and leaves it open. */
 export async function openSelect(select: Locator): Promise<void> {

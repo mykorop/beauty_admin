@@ -504,6 +504,11 @@ body {
   .p-select-option-selected .option-details {
     color: inherit;
   }
+  /* What a list says under its options, as it says it instead of them when it has none. */
+  .picker-note {
+    padding: 0.5rem 0.875rem;
+    border-top: 1px solid var(--bm-border);
+  }
   .p-toast {
     max-width: calc(100vw - 2rem);
   }

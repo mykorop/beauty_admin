@@ -13,7 +13,7 @@
       <app-profile-picker
         data-testid="appointments-scope-salon"
         class="w-64"
-        [profiles]="salons()"
+        [list]="salons"
         [placeholder]="'platformAppointments.scope.salonPlaceholder' | t"
         [nameInRows]="salonNameInRows()"
         [unknownLabel]="'profile.unknown.salon' | t"
@@ -27,7 +27,7 @@
       <app-profile-picker
         data-testid="appointments-scope-master"
         class="w-64"
-        [profiles]="masters()"
+        [list]="masters"
         [placeholder]="
           (filters.salonId
             ? 'platformAppointments.scope.masterOfSalon'
@@ -46,7 +46,7 @@
       <app-profile-picker
         data-testid="appointments-scope-client"
         class="w-80"
-        [profiles]="clients()"
+        [list]="clients"
         [placeholder]="'platformAppointments.scope.clientPlaceholder' | t"
         [nameInRows]="clientNameInRows()"
         [unknownLabel]="'profile.unknown.client' | t"

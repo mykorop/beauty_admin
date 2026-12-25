@@ -1,13 +1,20 @@
 import type { Page } from '@playwright/test';
-import { apiError, apiOk, holdResponse } from './fixtures/api-mock';
+import { apiError, apiOk, holdAfterFirst, holdResponse } from './fixtures/api-mock';
 import { ADMIN, expect, LANGUAGES, signIn, switchLanguage, test } from './fixtures/app.fixture';
 import {
+  activeOptionOf,
   choose,
+  closeList,
   expectOnly,
+  loadingIn,
+  nothingFoundIn,
+  notLoadedIn,
+  openList,
   openSelect,
   optionNames,
   optionsOf,
   searchOf,
+  spinnerOf,
 } from './fixtures/select';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
@@ -700,6 +707,137 @@ test.describe('вибір профілю для відгуків', () => {
     await page.goto('/reviews?masterId=m1');
     await expect(master).toHaveText('Невідомий Майстер');
     await expect(salon).toHaveText('Оберіть Салон');
+  });
+
+  const REFUSED = apiError(503, 'INTERNAL_SERVER_ERROR');
+  const PICKERS = [
+    {
+      testId: 'reviews-scope-salon',
+      call: 'GET /admin/salons',
+      other: 'GET /admin/masters',
+      item: SALON,
+      before: { ...SALON, salonId: 's0', name: 'Alpha Nails' },
+      chosen: 'salonId=s1',
+      unknown: 'Невідомий Салон',
+      name: 'Beauty Lab · Chișinău · s1@bookme.md · +37360000000',
+    },
+    {
+      testId: 'reviews-scope-master',
+      call: 'GET /admin/masters',
+      other: 'GET /admin/salons',
+      item: MASTER,
+      before: { ...MASTER, masterId: 'm0', name: 'Ana Rusu' },
+      chosen: 'masterId=m9',
+      unknown: 'Невідомий Майстер',
+      name: 'Ion Popa · Chișinău · m9@bookme.md · +37360000002',
+    },
+  ];
+
+  for (const { testId, call, other, item, before, chosen, unknown, name } of PICKERS) {
+    test(`${testId} says that its list did not load, and reads it when it is opened again`, async ({
+      page,
+      mockBackend,
+    }) => {
+      let answers = false;
+      const mock = await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        [other]: REFUSED,
+        [call]: () => (answers ? listOf([item]) : REFUSED),
+      });
+      const picker = page.getByTestId(testId);
+
+      await signIn(page, ADMIN, '/reviews');
+      await openList(picker);
+      await expect(notLoadedIn(picker)).toBeVisible();
+      await searchOf(picker).fill('studio');
+      await expect(notLoadedIn(picker)).toHaveCount(1);
+      await expect(nothingFoundIn(picker)).toHaveCount(0);
+
+      await closeList(picker);
+      answers = true;
+      await openSelect(picker);
+      expect(await optionNames(picker)).toEqual([name]);
+      await expect(notLoadedIn(picker)).toHaveCount(0);
+      await searchOf(picker).fill('studio');
+      await expect(nothingFoundIn(picker)).toBeVisible();
+      // The other list did not load either: it waits for its own picker.
+      expect(mock.bodies[other]).toHaveLength(1);
+    });
+
+    test(`${testId} says it once also under the one the address chooses`, async ({
+      page,
+      mockBackend,
+    }) => {
+      let answers = false;
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        [other]: REFUSED,
+        [call]: () => (answers ? listOf([before, item]) : REFUSED),
+        [REVIEWS]: apiOk({ items: [review()], nextCursor: null }),
+      });
+      const picker = page.getByTestId(testId);
+
+      await signIn(page, ADMIN, `/reviews?${chosen}`);
+      await expect(page.getByTestId('review-row')).toHaveCount(1);
+      await openList(picker);
+      await expect(notLoadedIn(picker)).toBeVisible();
+      expect(await optionNames(picker)).toEqual([unknown]);
+      // A search that leaves no option: the list then says it itself, not the line under it.
+      await searchOf(picker).fill('studio');
+      await expect(optionsOf(picker)).toHaveCount(0);
+      await expect(notLoadedIn(picker)).toHaveCount(1);
+
+      await closeList(picker);
+      answers = true;
+      await openSelect(picker);
+      await expect(picker.getByRole('combobox')).toHaveText(name);
+      await expect(notLoadedIn(picker)).toHaveCount(0);
+      // The keyboard still stands on the chosen one, not on whoever comes first now.
+      await expect(optionsOf(picker)).toHaveCount(2);
+      await expect(activeOptionOf(picker)).toHaveAccessibleName(name);
+      await expect(page).toHaveURL(new RegExp(`${chosen}$`));
+      await expect(page.getByTestId('review-row')).toHaveCount(1);
+    });
+  }
+
+  test('a list still on its way does not open, and is never one in which nothing was found', async ({
+    page,
+    mockBackend,
+  }) => {
+    const salons = holdResponse(SALONS);
+    const masters = holdAfterFirst((_, call) => (call === 0 ? REFUSED : MASTERS));
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons': salons.respond,
+      'GET /admin/masters': masters.respond,
+    });
+    const salon = page.getByTestId('reviews-scope-salon');
+    const master = page.getByTestId('reviews-scope-master');
+
+    await signIn(page, ADMIN, '/reviews');
+    await salons.requested;
+    await expect(spinnerOf(salon)).toBeVisible();
+    await salon.getByRole('combobox').click();
+    await page.keyboard.press('Enter');
+    await expect(salon.getByRole('combobox')).toBeFocused();
+    await salons.release();
+    await expect(spinnerOf(salon)).toHaveCount(0);
+    await expect(salon.getByRole('combobox')).toHaveAttribute('aria-expanded', 'false');
+    await openSelect(salon);
+    await closeList(salon);
+
+    // A repeat goes on under the open list, and its options come into it.
+    await expect(spinnerOf(master)).toHaveCount(0);
+    await openList(master);
+    await expect.poll(() => masters.held.length).toBe(1);
+    await expect(loadingIn(master)).toBeVisible();
+    await searchOf(master).fill('popa');
+    await expect(loadingIn(master)).toHaveCount(1);
+    await expect(nothingFoundIn(master)).toHaveCount(0);
+    await masters.held[0].release();
+    await expectOnly(optionsOf(master), ['Ion Popa']);
+    await expect(loadingIn(master)).toHaveCount(0);
+    expect(masters.held).toHaveLength(1);
   });
 });
 

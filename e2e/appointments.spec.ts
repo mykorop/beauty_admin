@@ -6,7 +6,17 @@ import {
   type MockRoutes,
 } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
-import { choose, openSelect, optionNames } from './fixtures/select';
+import {
+  activeOptionOf,
+  choose,
+  closeList,
+  loadingIn,
+  notLoadedIn,
+  openList,
+  openSelect,
+  optionNames,
+  spinnerOf,
+} from './fixtures/select';
 
 /**
  * The Записи tab of a Салон, of a Майстер салону and of a Незалежний майстер — one table on three
@@ -359,6 +369,74 @@ test.describe('appointments in a salon card', () => {
       await expect(master.getByRole('combobox')).toHaveText('Майстер');
     });
   }
+
+  test('the Майстер filter shows that its Ростер is read, and takes in the one read again', async ({
+    page,
+    mockBackend,
+  }) => {
+    const refused = holdResponse(apiError(503, 'INTERNAL_SERVER_ERROR'));
+    const read = holdResponse(apiOk({ items: [rosterMaster] }));
+    const answers = [refused, read];
+    await mockBackend(
+      ADMIN,
+      salonRoutes({ 'GET /admin/salons/s1/masters': () => answers.shift()!.respond() }),
+    );
+    const master = page.getByTestId('appointments-filter-master');
+
+    await signIn(page, ADMIN, '/salons/s1/appointments');
+    await expect(page.getByTestId('appointment-row')).toHaveCount(1);
+    await expect(spinnerOf(master)).toBeVisible();
+    await refused.release();
+    await expect(spinnerOf(master)).toHaveCount(0);
+
+    await openList(master);
+    await read.requested;
+    await expect(loadingIn(master)).toBeVisible();
+    await read.release();
+    await expect(master.getByRole('option', { name: 'Ion Popa' })).toBeVisible();
+    await expect(loadingIn(master)).toHaveCount(0);
+  });
+
+  test('the Майстер filter says that its Ростер did not load, also with a Майстер chosen', async ({
+    page,
+    mockBackend,
+  }) => {
+    let answers = false;
+    await mockBackend(
+      ADMIN,
+      salonRoutes({
+        [SALON_LIST]: listOf([]),
+        'GET /admin/salons/s1/masters': () =>
+          answers
+            ? apiOk({
+                items: [{ ...rosterMaster, masterId: 'm1', masterName: 'Ana Rusu' }, rosterMaster],
+              })
+            : apiError(503, 'INTERNAL_SERVER_ERROR'),
+      }),
+    );
+    const master = page.getByTestId('appointments-filter-master');
+
+    await signIn(page, ADMIN, '/salons/s1/appointments');
+    await expect(page.getByTestId('appointments-empty')).toBeVisible();
+    await openList(master);
+    await expect(notLoadedIn(master)).toHaveCount(1);
+    expect(await optionNames(master)).toEqual([]);
+
+    await page.goto('/salons/s1/appointments?masterId=m2');
+    await expect(page.getByTestId('appointments-empty')).toBeVisible();
+    await openList(master);
+    await expect(notLoadedIn(master)).toHaveCount(1);
+    expect(await optionNames(master)).toEqual(['Невідомий Майстер']);
+
+    await closeList(master);
+    answers = true;
+    await openList(master);
+    await expect(master.getByRole('combobox')).toHaveText('Ion Popa');
+    await expect(notLoadedIn(master)).toHaveCount(0);
+    // The keyboard still stands on the chosen one, not on whoever comes first now.
+    expect(await optionNames(master)).toEqual(['Ana Rusu', 'Ion Popa']);
+    await expect(activeOptionOf(master)).toHaveText('Ion Popa');
+  });
 
   test('says it is loading until the answer comes, for a new filter as well', async ({
     page,

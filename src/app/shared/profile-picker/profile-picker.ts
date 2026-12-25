@@ -4,20 +4,25 @@ import { Select } from 'primeng/select';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { chosenLabel } from '../chosen-label';
-import { type PickableProfile, profileOptions, withChosen } from './profile-options';
+import { FocusOnChosen } from './focus-on-chosen';
+import type { PickerList } from './picker-list';
+import { profileOptions, withChosen } from './profile-options';
 
 /**
  * A Салон, a Майстер or a Клієнт chosen out of all there are, as «Записи» and «Відгуки» narrow
  * their lists. An option says enough to tell namesakes apart, and the search finds whom the search
- * of that profile's own list finds: by name, email or phone.
+ * of that profile's own list finds: by name, email or phone. A list that did not load says so, and
+ * is read again when it is opened (`pickerList`).
  */
 @Component({
   selector: 'app-profile-picker',
-  imports: [FormsModule, Select, TranslatePipe],
+  imports: [FocusOnChosen, FormsModule, Select, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block min-w-0 max-w-full' },
   template: `
     <p-select
+      #select
+      appFocusOnChosen
       class="w-full"
       panelStyleClass="profile-picker-panel"
       optionLabel="label"
@@ -26,6 +31,9 @@ import { type PickableProfile, profileOptions, withChosen } from './profile-opti
       scrollHeight="264px"
       tooltipPosition="top"
       [options]="options()"
+      [loading]="list().profiles() === null"
+      [emptyMessage]="list().note()"
+      [emptyFilterMessage]="list().note()"
       [filter]="true"
       [resetFilterOnHide]="true"
       [virtualScroll]="options().length > 100"
@@ -37,6 +45,7 @@ import { type PickableProfile, profileOptions, withChosen } from './profile-opti
       [tooltip]="chosenLabel()"
       [ngModel]="chosen()"
       (ngModelChange)="picked.emit($event)"
+      (onShow)="list().opened()"
     >
       <ng-template #item let-option>
         <span class="flex w-full min-w-0 flex-col">
@@ -46,16 +55,22 @@ import { type PickableProfile, profileOptions, withChosen } from './profile-opti
           }
         </span>
       </ng-template>
+      <ng-template #footer>
+        <!-- The chosen one has an option of its own, and a list with an option says nothing itself. -->
+        @if (list().note() && !select.isEmpty()) {
+          <p class="picker-note">{{ list().note() }}</p>
+        }
+      </ng-template>
     </p-select>
   `,
 })
 export class ProfilePicker {
-  /** `null` until the list has answered; an empty one when it could not be read. */
-  readonly profiles = input.required<readonly PickableProfile[] | null>();
+  /** Whom to offer. */
+  readonly list = input.required<PickerList>();
   readonly chosen = input.required<string | null>();
   readonly label = input.required<string>();
   readonly placeholder = input.required<string>();
-  /** What the rows on the screen call the chosen one, when `profiles` does not hold it. */
+  /** What the rows on the screen call the chosen one, when `list` does not hold it. */
   readonly nameInRows = input('');
   /** What to call it when they do not name it either. */
   readonly unknownLabel = input.required<string>();
@@ -68,7 +83,7 @@ export class ProfilePicker {
   private readonly i18n = inject(I18nService);
 
   protected readonly options = computed(() => {
-    const profiles = this.profiles();
+    const profiles = this.list().profiles();
     const chosen = this.chosen();
     // Nobody is unknown to a list that has not answered yet.
     const name = this.nameInRows() || (profiles ? this.unknownLabel() : '');
