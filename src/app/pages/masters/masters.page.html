@@ -56,6 +56,7 @@
     [resetFilterOnHide]="true"
     [placeholder]="'salons.filter.city' | t"
     [ariaLabel]="'salons.filter.city' | t"
+    [ariaFilterLabel]="'list.search' | t: { field: ('salons.filter.city' | t) }"
     [ngModel]="city()"
     (ngModelChange)="onCity($event)"
   />

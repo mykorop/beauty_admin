@@ -50,6 +50,7 @@ import { SALON_MASTER_CARD } from './salon-master-card';
         formControlName="specialization"
         optionLabel="label"
         optionValue="value"
+        [ariaLabel]="'master.field.specialization' | t"
         [options]="specializationOptions()"
       />
 

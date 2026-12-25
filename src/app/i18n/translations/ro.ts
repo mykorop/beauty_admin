@@ -178,6 +178,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'list.empty': 'Nu s-a găsit nimic.',
   'list.failed': 'Lista nu a putut fi încărcată. Apăsați „Actualizează”.',
   'list.options': 'Listă de opțiuni',
+  'list.search': 'Căutare: {{field}}',
   'list.page.first': 'Prima pagină',
   'list.page.previous': 'Pagina anterioară',
   'list.page.next': 'Pagina următoare',

@@ -121,6 +121,8 @@ const withStored = (values: readonly string[], stored: string | undefined): read
         optionValue="value"
         [filter]="true"
         [resetFilterOnHide]="true"
+        [ariaLabel]="'services.field.category' | t"
+        [ariaFilterLabel]="'list.search' | t: { field: ('services.field.category' | t) }"
         [options]="categoryOptions()"
         [placeholder]="'services.field.categoryPlaceholder' | t"
       />

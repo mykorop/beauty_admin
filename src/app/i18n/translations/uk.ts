@@ -176,6 +176,7 @@ export const UK_TRANSLATIONS = {
   'list.empty': 'Нічого не знайдено.',
   'list.failed': 'Не вдалося завантажити список. Натисніть «Оновити».',
   'list.options': 'Список варіантів',
+  'list.search': 'Пошук: {{field}}',
   'list.page.first': 'Перша сторінка',
   'list.page.previous': 'Попередня сторінка',
   'list.page.next': 'Наступна сторінка',

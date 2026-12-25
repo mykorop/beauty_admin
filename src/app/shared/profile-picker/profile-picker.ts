@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { FormsModule } from '@angular/forms';
 import { Select } from 'primeng/select';
 import { I18nService } from '../../i18n/i18n.service';
+import { TranslatePipe } from '../../i18n/translate.pipe';
 import { chosenLabel } from '../chosen-label';
 import { type PickableProfile, profileOptions, withChosen } from './profile-options';
 
@@ -12,7 +13,7 @@ import { type PickableProfile, profileOptions, withChosen } from './profile-opti
  */
 @Component({
   selector: 'app-profile-picker',
-  imports: [FormsModule, Select],
+  imports: [FormsModule, Select, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block min-w-0 max-w-full' },
   template: `
@@ -32,6 +33,7 @@ import { type PickableProfile, profileOptions, withChosen } from './profile-opti
       [showClear]="true"
       [placeholder]="placeholder()"
       [ariaLabel]="label()"
+      [ariaFilterLabel]="'list.search' | t: { field: label() }"
       [tooltip]="chosenLabel()"
       [ngModel]="chosen()"
       (ngModelChange)="picked.emit($event)"

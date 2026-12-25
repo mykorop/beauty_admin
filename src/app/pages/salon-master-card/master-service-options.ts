@@ -5,11 +5,14 @@ import { serviceCategoryLabel } from '../../shared/service-category';
 /** A послуга of the Каталог as the form of a new Копія offers it. */
 export type ServiceOption = {
   value: string;
-  /** The first line of the option, and what the closed field says. */
+  /** The first line of the option, and what the closed field shows. */
   name: string;
   /** In the panel's language: the search looks in it beside the name. */
   category: string;
-  /** The line under the name: what tells two of one name apart. */
+  /**
+   * The line under the name: what tells two of one name apart. The closed field leaves it to the
+   * tooltip and a screen reader.
+   */
   details: string;
   /** Both lines as one: the name a screen reader says. */
   label: string;

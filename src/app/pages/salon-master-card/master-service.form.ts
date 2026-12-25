@@ -99,6 +99,8 @@ const numberValidators = (min: number, max: number): ValidatorFn[] => [
           tooltipPosition="top"
           [filter]="true"
           [resetFilterOnHide]="true"
+          [ariaLabel]="'copies.field.service' | t"
+          [ariaFilterLabel]="'list.search' | t: { field: ('copies.field.service' | t) }"
           [options]="serviceOptions()"
           [placeholder]="'copies.field.servicePlaceholder' | t"
           [tooltip]="chosenLabel()"
@@ -106,6 +108,8 @@ const numberValidators = (min: number, max: number): ValidatorFn[] => [
         >
           <ng-template #selectedItem let-option>
             <span class="block truncate">{{ option.name }}</span>
+            <!-- Which one of that name: the tooltip says it to a pointer, this to a screen reader. -->
+            <span class="sr-only"> · {{ option.details }}</span>
           </ng-template>
           <ng-template #item let-option>
             <span class="flex w-full min-w-0 flex-col">

@@ -24,22 +24,28 @@ export async function openSelect(select: Locator): Promise<void> {
 }
 
 /**
- * Chooses the option of exactly this name, found by `typed` where the list has a search. `shown` is
- * what the closed field then says, when that is not the whole name of the option.
+ * Chooses the option of exactly this name, found by `typed` where the list has a search. The closed
+ * field then holds the whole name; `shown` is the line of it on screen, when only a screen reader
+ * gets the rest.
  */
 export async function choose(
   select: Locator,
   name: string,
   typed?: string,
-  shown = name,
+  shown?: string,
 ): Promise<void> {
+  const field = select.getByRole('combobox');
   await expect(async () => {
     await openSelect(select);
     if (typed !== undefined) {
       await searchOf(select).fill(typed, STEP);
     }
     await select.getByRole('option', { name, exact: true }).click(STEP);
-    await expect(select.getByRole('combobox')).toHaveText(shown, STEP);
+    // First: until its template is there, the field shows the whole name for a moment.
+    if (shown !== undefined) {
+      await expect(field.getByText(shown, { exact: true })).toBeVisible(STEP);
+    }
+    await expect(field).toHaveText(name, STEP);
   }).toPass(ALL);
   await expect(select.getByRole('listbox')).toBeHidden();
 }

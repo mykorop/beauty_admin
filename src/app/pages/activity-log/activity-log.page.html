@@ -122,6 +122,7 @@
     [showClear]="true"
     [placeholder]="'activityLog.filter.route' | t"
     [ariaLabel]="'activityLog.filter.route' | t"
+    [ariaFilterLabel]="'list.search' | t: { field: ('activityLog.filter.route' | t) }"
     [tooltip]="chosenLabel(routeOptions(), filters().route)"
     tooltipPosition="top"
     [ngModel]="filters().route"

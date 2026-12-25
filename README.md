@@ -141,6 +141,10 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
   ends between the two: `\u00a0` in a dictionary or in TypeScript, `&nbsp;` in a template.
   `translations.spec.ts` fails a text with an ordinary space between a parameter and its unit. In e2e
   look for it with a regular expression: a string in `toHaveText` takes it for an ordinary space.
+- A `p-select` is named by `[ariaLabel]`, with the key of its `<label>` or, without one, of its
+  placeholder: what it draws is no input, so a `<label for>` does not reach it, and unnamed it is
+  called by its value. With `[filter]` it also takes `[ariaFilterLabel]`: `list.search` with the same
+  name in it.
 - Clients return the payload, not the envelope: the interceptor has already unwrapped it.
 - Only a refusal ends a session: Cognito's to renew the token, or `admin-api`'s of a renewed one. When
   Cognito could not be asked (`SessionNotRenewed`), the page stays with what was typed on it, and the

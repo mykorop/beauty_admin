@@ -178,6 +178,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'list.empty': 'Ничего не найдено.',
   'list.failed': 'Не удалось загрузить список. Нажмите «Обновить».',
   'list.options': 'Список вариантов',
+  'list.search': 'Поиск: {{field}}',
   'list.page.first': 'Первая страница',
   'list.page.previous': 'Предыдущая страница',
   'list.page.next': 'Следующая страница',

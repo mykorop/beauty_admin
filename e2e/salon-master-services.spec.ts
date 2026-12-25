@@ -346,9 +346,9 @@ test.describe('salon master service copies', () => {
     await expectOffered(service, [styling, haircut, off], 'укладка');
     await expectOffered(service, [haircut], 'стриж');
 
-    // The field takes the name; which one it is stays a pointer, or a screen reader, away.
+    // The field shows the name; which one it is stays a pointer, or a screen reader, away.
     await choose(service, haircut, 'стриж', 'QA Укладка');
-    await expect(service.getByRole('combobox')).toHaveAccessibleName(haircut);
+    await expect(service.getByRole('combobox')).toHaveAccessibleName('Послуга Каталогу');
     await service.getByRole('combobox').hover();
     await expect(page.getByRole('tooltip')).toHaveText(haircut);
     await expect(page.getByTestId('copy-price')).toHaveValue('1250');
