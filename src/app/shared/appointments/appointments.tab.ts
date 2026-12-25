@@ -207,7 +207,7 @@ type AppointmentsFilterMaster = { masterId: string; masterName: string };
             } @empty {
               <tr>
                 <td [attr.colspan]="columns() + 1" class="py-8 text-center text-muted" data-testid="appointments-empty">
-                  {{ 'appointments.empty' | t }}
+                  {{ (filtered() ? 'appointments.emptyFiltered' : 'appointments.empty') | t }}
                 </td>
               </tr>
             }
@@ -261,6 +261,15 @@ export class AppointmentsTab implements OnInit {
    * appeared only once that read answered would shift the table under the reader.
    */
   protected readonly showMaster = computed(() => this.scope().capabilities.roster !== null);
+
+  /**
+   * A filter beside the window is chosen, so an empty list says nothing of the window itself. A
+   * Майстер in the address counts only where he is offered as a filter.
+   */
+  protected readonly filtered = computed(() => {
+    const filters = this.filters();
+    return Boolean(filters?.status || (this.showMaster() && filters?.masterId));
+  });
 
   /** The columns beside the chevron. */
   protected readonly columns = computed(() => (this.showMaster() ? 6 : 5));

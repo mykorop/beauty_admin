@@ -162,8 +162,8 @@ import { formatVenueDateTime } from '../../shared/venue-date';
 })
 export class PlatformAppointmentsTable {
   readonly appointments = input.required<VenueAppointment[]>();
-  /** What an empty list says — «за цей період» or «цього дня». */
-  readonly emptyKey = input<TranslationKey>('appointments.empty');
+  /** What an empty list says — none «за цей період», «цього дня» or «за цими фільтрами». */
+  readonly emptyKey = input.required<TranslationKey>();
 
   protected readonly interaction: AppointmentInteraction<VenueAppointment> =
     inject(AppointmentInteraction);

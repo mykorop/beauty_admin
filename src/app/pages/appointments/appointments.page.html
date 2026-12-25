@@ -111,7 +111,10 @@
       {{ 'platformAppointments.periodClock' | t }}
     </p>
     @if (items(); as items) {
-      <app-platform-appointments-table [appointments]="items" />
+      <app-platform-appointments-table
+        [appointments]="items"
+        [emptyKey]="filters.status ? 'appointments.emptyFiltered' : 'appointments.empty'"
+      />
     } @else if (failed()) {
       <p class="text-muted" data-testid="appointments-failed">{{ 'card.failed' | t }}</p>
     } @else {

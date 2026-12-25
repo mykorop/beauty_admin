@@ -109,7 +109,7 @@ import { PlatformAppointmentsTable } from './platform-appointments.table';
         <div class="transition-opacity" [class.opacity-60]="runs.running()">
           <app-platform-appointments-table
             [appointments]="rows"
-            emptyKey="platformAppointments.day.empty"
+            [emptyKey]="status() ? 'appointments.emptyFiltered' : 'platformAppointments.day.empty'"
           />
         </div>
       }

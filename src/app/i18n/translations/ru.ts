@@ -411,6 +411,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'appointments.manual': 'Ручная запись',
   'appointments.stale': 'Время прошло, а Запись всё ещё забронирована',
   'appointments.empty': 'За этот период Записей нет.',
+  'appointments.emptyFiltered': 'По этим фильтрам Записей нет.',
   'appointments.readonly':
     'Запись создаёт Клиент или бизнес — из админки создать Запись невозможно; действовать над существующей можно в её карточке.',
   'appointments.details.open': 'Детали Записи',
@@ -1183,6 +1184,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'client.field.blockedAt': 'Заблокирован',
   'client.field.blockedReason': 'Причина Блокировки',
   'client.appointments.column.venue': 'Заведение',
+  'client.appointments.empty': 'Записей нет.',
   'client.history.empty': 'Действий над этим Клиентом ещё не было.',
   'audit.targetType.client': 'Клиент',
   'audit.action.client.block': 'Блокировка Клиента',

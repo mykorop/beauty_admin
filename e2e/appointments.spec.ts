@@ -241,25 +241,24 @@ test.describe('appointments in a salon card', () => {
 
     await page.getByTestId('appointments-filter-from').fill('2026-09-01');
     await page.getByTestId('appointments-filter-to').fill('2026-09-30');
-    await page.getByTestId('appointments-filter-status').click();
-    await page.getByRole('option', { name: 'Скасовано' }).click();
+    await choose(page.getByTestId('appointments-filter-status'), 'Скасовано');
 
-    await expect(page.getByTestId('appointments-empty')).toBeVisible();
+    await expect(page.getByTestId('appointments-empty')).toHaveText(
+      'За цими фільтрами Записів немає.',
+    );
     await expect(page).toHaveURL(/from=2026-09-01/);
     await expect(page).toHaveURL(/to=2026-09-30/);
     await expect(page).toHaveURL(/status=CANCELLED/);
 
-    await page.getByTestId('appointments-filter-master').click();
-    await page.getByRole('option', { name: 'Ion Popa' }).click();
+    await choose(page.getByTestId('appointments-filter-master'), 'Ion Popa');
 
     await expect(page).toHaveURL(/masterId=m2/);
-    const last = asked[asked.length - 1];
-    expect([last.get('from'), last.get('to'), last.get('status'), last.get('masterId')]).toEqual([
-      '2026-09-01',
-      '2026-09-30',
-      'CANCELLED',
-      'm2',
-    ]);
+    await expect.poll(() => Object.fromEntries(asked.at(-1)!)).toEqual({
+      from: '2026-09-01',
+      to: '2026-09-30',
+      status: 'CANCELLED',
+      masterId: 'm2',
+    });
   });
 
   test('says it is loading until the answer comes, for a new filter as well', async ({

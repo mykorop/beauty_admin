@@ -153,7 +153,7 @@ const statusOf = (params: ParamMap): AppointmentStatus | null =>
           } @empty {
             <tr>
               <td colspan="7" class="py-8 text-center text-muted" data-testid="appointments-empty">
-                {{ 'appointments.empty' | t }}
+                {{ (status() ? 'appointments.emptyFiltered' : 'client.appointments.empty') | t }}
               </td>
             </tr>
           }

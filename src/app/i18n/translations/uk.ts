@@ -410,6 +410,7 @@ export const UK_TRANSLATIONS = {
   'appointments.manual': 'Ручний запис',
   'appointments.stale': 'Час минув, а Запис досі заброньований',
   'appointments.empty': 'За цей період Записів немає.',
+  'appointments.emptyFiltered': 'За цими фільтрами Записів немає.',
   'appointments.readonly':
     'Запис створює Клієнт або бізнес — з адмінки створити Запис неможливо; діяти над наявним можна в його картці.',
   'appointments.details.open': 'Деталі Запису',
@@ -1181,6 +1182,7 @@ export const UK_TRANSLATIONS = {
   'client.field.blockedAt': 'Заблокований',
   'client.field.blockedReason': 'Причина Блокування',
   'client.appointments.column.venue': 'Заклад',
+  'client.appointments.empty': 'Записів немає.',
   'client.history.empty': 'Дій над цим Клієнтом ще не було.',
   'audit.targetType.client': 'Клієнт',
   'audit.action.client.block': 'Блокування Клієнта',

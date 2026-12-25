@@ -415,6 +415,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'appointments.manual': 'Programare manuală',
   'appointments.stale': 'Ora a trecut, dar programarea este încă rezervată',
   'appointments.empty': 'Nicio programare în această perioadă.',
+  'appointments.emptyFiltered': 'Nicio programare pentru aceste filtre.',
   'appointments.readonly':
     'Programarea o creează Clientul sau afacerea — din panou nu se poate crea; asupra uneia existente se acționează din fișa ei.',
   'appointments.details.open': 'Detaliile programării',
@@ -1222,6 +1223,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'client.field.blockedAt': 'Blocat',
   'client.field.blockedReason': 'Motivul Blocării',
   'client.appointments.column.venue': 'Unitatea',
+  'client.appointments.empty': 'Nu există programări.',
   'client.history.empty': 'Încă nu există acțiuni asupra acestui Client.',
   'audit.targetType.client': 'Client',
   'audit.action.client.block': 'Blocarea Clientului',
