@@ -229,6 +229,11 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
 - `KeptScroll` (`src/app/shared/kept-scroll.ts`) keeps the scroll of every page of the shell for Back,
   Forward and the «До списку …» of a card. Any other navigation leaves the scroll alone; one whose page
   is read from its first row, as another page of a list, passes `info: SCROLL_TO.top`.
+- What an edit form answers a press of its button with (a question, a refusal, the banner of a
+  conflict) stands above its buttons, where it may open below the edge of the window. It carries
+  `appAnswerInView` (`src/app/shared/answer-in-view.ts`), which brings it on the screen, unless the
+  focus has gone on to something outside the form; `<app-appointments-conflict>` and
+  `<app-edit-conflict>` have it already.
 - A number is typed into `appNumberField` (`src/app/shared/number-field.ts`), `whole` or `decimal`,
   never into the browser's own number input: that one reads a comma and a point by the language of
   the browser and turns «7,5» into 75.

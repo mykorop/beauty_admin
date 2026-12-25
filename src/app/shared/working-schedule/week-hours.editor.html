@@ -137,7 +137,7 @@
   }
 
   @if (refusals().length > 0) {
-    <p-message class="mt-4 block" severity="error" icon="pi pi-times-circle">
+    <p-message appAnswerInView class="mt-4 block" severity="error" icon="pi pi-times-circle">
       <ul class="space-y-2">
         @for (refusal of refusals(); track $index) {
           <li data-testid="hours-refusal">

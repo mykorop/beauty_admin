@@ -29,6 +29,7 @@ import { reportUnsaved } from '../../core/navigation/unsaved-changes';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
+import { AnswerInView } from '../answer-in-view';
 import { EditFocus, focusFirstField, returnFocus } from '../edit-focus';
 import { FieldError } from '../field-error';
 import { REASON_MAX_LENGTH, TIME_OFF_REASON_MAX_LENGTH } from '../field-limits';
@@ -74,6 +75,7 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
   selector: 'app-time-off-section',
   imports: [
     ReactiveFormsModule,
+    AnswerInView,
     AppointmentsConflictView,
     ButtonDirective,
     EditFocus,
@@ -268,7 +270,7 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
           />
         }
         @if (refusals().length > 0) {
-          <p-message class="mt-4 block" severity="error" icon="pi pi-times-circle">
+          <p-message appAnswerInView class="mt-4 block" severity="error" icon="pi pi-times-circle">
             <ul>
               @for (refusal of refusals(); track $index) {
                 <li data-testid="time-off-refusal">{{ refusal }}</li>

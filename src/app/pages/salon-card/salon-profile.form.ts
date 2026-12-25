@@ -6,6 +6,7 @@ import { Message } from 'primeng/message';
 import { Textarea } from 'primeng/textarea';
 import type { Salon } from '../../core/api/salons.client';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { AnswerInView } from '../../shared/answer-in-view';
 import { injectCityCodeHint } from '../../shared/city-code-hint';
 import { concurrentEdit } from '../../shared/concurrent-edit';
 import { FieldError } from '../../shared/field-error';
@@ -46,6 +47,7 @@ const text = (rule: ValidatorFn) => new FormControl('', { nonNullable: true, val
   selector: 'app-salon-profile-form',
   imports: [
     ReactiveFormsModule,
+    AnswerInView,
     ButtonDirective,
     FieldError,
     InputText,

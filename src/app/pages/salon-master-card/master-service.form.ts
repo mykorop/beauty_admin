@@ -23,6 +23,7 @@ import {
 import type { SalonService } from '../../core/api/salon-services.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { AnswerInView } from '../../shared/answer-in-view';
 import { chosenLabel } from '../../shared/chosen-label';
 import { concurrentEdit } from '../../shared/concurrent-edit';
 import { type DoneToast, doneToasts, SAVED_TOAST } from '../../shared/done-toast';
@@ -63,6 +64,7 @@ export const copyGoneToast = (copy: MasterService): DoneToast => ({
   selector: 'app-master-service-form',
   imports: [
     ReactiveFormsModule,
+    AnswerInView,
     ButtonDirective,
     Checkbox,
     FieldError,
@@ -260,6 +262,7 @@ export const copyGoneToast = (copy: MasterService): DoneToast => ({
 
       @if (edit.conflict()) {
         <p-message
+          appAnswerInView
           class="field-wide"
           severity="warn"
           icon="pi pi-exclamation-triangle"

@@ -8,6 +8,7 @@ import { Textarea } from 'primeng/textarea';
 import type { Master } from '../../core/api/masters.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { AnswerInView } from '../../shared/answer-in-view';
 import { injectCityCodeHint } from '../../shared/city-code-hint';
 import { concurrentEdit } from '../../shared/concurrent-edit';
 import { FieldError } from '../../shared/field-error';
@@ -51,6 +52,7 @@ const text = (rule: ValidatorFn) => new FormControl('', { nonNullable: true, val
   selector: 'app-master-profile-form',
   imports: [
     ReactiveFormsModule,
+    AnswerInView,
     ButtonDirective,
     FieldError,
     InputText,

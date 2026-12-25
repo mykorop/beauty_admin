@@ -11,6 +11,7 @@ import { ButtonDirective } from 'primeng/button';
 import { Message } from 'primeng/message';
 import { ApiError, EDIT_CONFLICT_CODE } from '../../core/api/api-error';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { AnswerInView } from '../answer-in-view';
 import { focusFirstField, focusReload, onceGone } from '../edit-focus';
 
 /** The save was refused because something else is stored by now than its form was filled with. */
@@ -27,6 +28,7 @@ export const isEditConflict = (error: unknown): boolean =>
   selector: 'app-edit-conflict',
   imports: [ButtonDirective, Message, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  hostDirectives: [AnswerInView],
   host: { class: 'block' },
   template: `
     <p-message class="block" severity="warn" icon="pi pi-exclamation-triangle">

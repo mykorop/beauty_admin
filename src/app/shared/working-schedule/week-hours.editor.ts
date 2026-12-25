@@ -22,6 +22,7 @@ import { reportUnsaved } from '../../core/navigation/unsaved-changes';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
+import { AnswerInView } from '../answer-in-view';
 import { FieldError } from '../field-error';
 import { REASON_MAX_LENGTH } from '../field-limits';
 import { reasonControl } from '../field-rules';
@@ -79,6 +80,7 @@ type DayGroup = ReturnType<typeof dayGroup>;
   selector: 'app-week-hours-editor',
   imports: [
     ReactiveFormsModule,
+    AnswerInView,
     AppointmentsConflictView,
     ButtonDirective,
     EditConflictView,

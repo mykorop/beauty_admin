@@ -17,6 +17,7 @@ import { Select } from 'primeng/select';
 import type { SalonMaster } from '../../core/api/salon-masters.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { AnswerInView } from '../../shared/answer-in-view';
 import { concurrentEdit } from '../../shared/concurrent-edit';
 import { SAVED_TOAST } from '../../shared/done-toast';
 import { FieldError } from '../../shared/field-error';
@@ -51,6 +52,7 @@ import { hasLeftSalon, SALON_MASTER_CARD } from './salon-master-card';
   selector: 'app-salon-master-form',
   imports: [
     ReactiveFormsModule,
+    AnswerInView,
     ButtonDirective,
     CommissionProposalLine,
     FieldError,
@@ -182,6 +184,7 @@ import { hasLeftSalon, SALON_MASTER_CARD } from './salon-master-card';
 
       @if (edit.conflict()) {
         <p-message
+          appAnswerInView
           class="field-wide"
           severity="warn"
           icon="pi pi-exclamation-triangle"

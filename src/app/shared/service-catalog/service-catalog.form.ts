@@ -21,6 +21,7 @@ import type { Dictionaries } from '../../core/api/dictionaries.client';
 import { ServiceCatalogClient } from '../../core/api/service-catalog.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { AnswerInView } from '../answer-in-view';
 import { concurrentEdit } from '../concurrent-edit';
 import { SAVED_TOAST } from '../done-toast';
 import { FieldError } from '../field-error';
@@ -64,6 +65,7 @@ const withStored = (values: readonly string[], stored: string | undefined): read
   selector: 'app-service-catalog-form',
   imports: [
     ReactiveFormsModule,
+    AnswerInView,
     ButtonDirective,
     Checkbox,
     FieldError,
@@ -279,6 +281,7 @@ const withStored = (values: readonly string[], stored: string | undefined): read
 
       @if (edit.conflict()) {
         <p-message
+          appAnswerInView
           class="field-wide"
           severity="warn"
           icon="pi pi-exclamation-triangle"

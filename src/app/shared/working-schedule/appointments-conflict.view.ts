@@ -13,6 +13,7 @@ import { Message } from 'primeng/message';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
+import { AnswerInView } from '../answer-in-view';
 import { onceGone } from '../edit-focus';
 import { KeptFocus } from '../kept-focus';
 import type { AppointmentsConflict } from './appointments-conflict';
@@ -33,6 +34,7 @@ import { nameAbsences, type TimeOffOverlap } from './time-off-overlap';
   selector: 'app-appointments-conflict',
   imports: [ButtonDirective, Message, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  hostDirectives: [AnswerInView],
   host: { class: 'block' },
   template: `
     <p-message class="block" severity="warn" icon="pi pi-exclamation-triangle">
