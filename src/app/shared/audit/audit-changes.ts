@@ -1,5 +1,6 @@
 import type { AuditEntry, AuditFieldChange } from '../../core/api/audit.client';
 import type { I18nService } from '../../i18n/i18n.service';
+import { formatPercent } from '../percent';
 import { NEW_SERVICE_CURRENCY } from '../service-catalog/service-catalog-patch';
 import { serviceCategoryLabel } from '../service-category';
 import { shownName } from '../shown-name';
@@ -195,7 +196,7 @@ function valueText(
   }
   if (isCommissionProposal(value)) {
     const proposer = proposerOf(value.proposedBy, value.viaAdmin);
-    return `${percentText(i18n, value.percent)} (${worded(i18n, 'audit.value.proposedBy', proposer)})`;
+    return `${formatPercent(i18n.locale(), value.percent)} (${worded(i18n, 'audit.value.proposedBy', proposer)})`;
   }
   if (isCertificate(value)) {
     // One without a title or a scan leaves its id as the only trace of it.
@@ -253,17 +254,14 @@ function numberText(i18n: I18nService, value: number, field: string): string {
       return i18n.t('salon.value.days', { count: value });
     case 'commissionPercent':
     case 'commissionProposal.percent':
-      return percentText(i18n, value);
+      return formatPercent(i18n.locale(), value);
     default:
       return String(value);
   }
 }
 
-// Both join the number and its unit by U+00A0, so that they never part at the end of a line.
+// Joined by U+00A0, so that the number and its unit never part at the end of a line.
 const priceText = (price: number, currency: string): string => `${price}\u00a0${currency}`;
-
-const percentText = (i18n: I18nService, percent: number): string =>
-  `${new Intl.NumberFormat(i18n.locale(), { maximumFractionDigits: 20 }).format(percent)}\u00a0%`;
 
 /**
  * What a changed price is counted in, on its own side. The entry names the currency only when that

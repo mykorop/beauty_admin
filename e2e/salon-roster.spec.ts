@@ -110,6 +110,13 @@ const HORIZON_HINT = {
   ro: 'Îl stabilește Salonul: Maestrul salonului nu are un orizont propriu.',
 } as const;
 
+/** A Комісія of 35.555 as each language writes it, the space before «%» being U+00A0. */
+const FRACTIONAL_COMMISSION = {
+  uk: /^35,555%$/,
+  ru: /^35,555\u00a0%$/,
+  ro: /^35,555\u00a0%$/,
+} as const;
+
 /** The line under the name on the card of a Майстер who has left, and the link to his own card. */
 const FORMER_MASTER = {
   uk: { line: 'Колишній майстер салону Beauty Lab · Картка Майстра', link: 'Картка Майстра' },
@@ -400,6 +407,35 @@ test.describe('salon roster', () => {
 
       await expect(page.getByTestId('field-bookingHorizon')).toContainText('30');
       await expect(page.getByTestId('horizon-decided-by-salon')).toHaveText(HORIZON_HINT[code]);
+    });
+  }
+
+  for (const { code, name } of LANGUAGES) {
+    test(`writes a fractional Комісія on the Ростер, on his card and in «Інвайти» as ${name} does`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const link = master({ commissionPercent: 35.555 });
+      await mockBackend(ADMIN, {
+        ...cardOf(link),
+        'GET /admin/salons/s1/masters': apiOk({ items: [link] }),
+        'GET /admin/salons/s1/invites': apiOk({
+          items: [invite({ commissionPercent: 35.555 })],
+          nextCursor: null,
+        }),
+      });
+      await page.addInitScript(
+        (language) => localStorage.setItem('bookme.admin.language', language),
+        code,
+      );
+      await signIn(page, ADMIN, '/salons/s1/invites');
+      await expect(page.getByTestId('invite-commission')).toHaveText(FRACTIONAL_COMMISSION[code]);
+
+      await page.locator('[data-testid="card-tab"][href$="/roster"]').click();
+      await expect(page.getByTestId('roster-commission')).toHaveText(FRACTIONAL_COMMISSION[code]);
+
+      await page.getByTestId('roster-name').click();
+      await expect(page.getByTestId('field-commission')).toHaveText(FRACTIONAL_COMMISSION[code]);
     });
   }
 

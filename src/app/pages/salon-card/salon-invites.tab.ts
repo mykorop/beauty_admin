@@ -11,6 +11,7 @@ import type { TranslationKey } from '../../i18n/translations';
 import { announceLoads } from '../../shared/announcer';
 import { feed } from '../../shared/feed';
 import { FocusAddedRow } from '../../shared/focus-added-row';
+import { formatPercent } from '../../shared/percent';
 import { cardDates, loadedCard } from '../../shared/profile-card/loaded-card';
 import { LoadFailed } from '../../shared/load-failed';
 import { specializationLabel } from '../../shared/specialization';
@@ -50,7 +51,7 @@ import { SALON_CARD } from './salon-card';
               <tr class="border-b border-divider align-top last:border-0" data-testid="invite-row">
                 <td class="px-4 py-3">{{ row.invite.email }}</td>
                 <td class="px-4 py-3">{{ row.specialization }}</td>
-                <td class="px-4 py-3">{{ row.invite.commissionPercent }}%</td>
+                <td class="px-4 py-3" data-testid="invite-commission">{{ row.commission }}</td>
                 <td class="px-4 py-3">
                   <p-tag
                     data-testid="invite-status"
@@ -129,6 +130,7 @@ export class SalonInvitesTab {
       this.invites.items()?.map((invite) => ({
         invite,
         specialization: specializationLabel(this.i18n, invite.specialization),
+        commission: formatPercent(this.i18n.locale(), invite.commissionPercent),
         statusKey: `invites.status.${invite.status}` satisfies TranslationKey,
         statusSeverity: SALON_INVITE_STATUS_SEVERITY[invite.status] ?? 'secondary',
       })) ?? null,

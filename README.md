@@ -147,6 +147,8 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
   ends between the two: `\u00a0` in a dictionary or in TypeScript, `&nbsp;` in a template.
   `translations.spec.ts` fails a text with an ordinary space between a parameter and its unit. In e2e
   look for it with a regular expression: a string in `toHaveText` takes it for an ordinary space.
+  A Комісія is written by `formatPercent` (`src/app/shared/percent.ts`), never as a bare number before
+  «%»: the decimal sign, and whether a space comes before «%», are the language's.
 - A `p-select` is named by `[ariaLabel]`, with the key of its `<label>` or, without one, of its
   placeholder: what it draws is no input, so a `<label for>` does not reach it, and unnamed it is
   called by its value. With `[filter]` it also takes `[ariaFilterLabel]`: `list.search` with the same

@@ -148,7 +148,7 @@ describe('auditChangeLinesOf', () => {
       ]);
       expect(
         read(ROSTER_UPDATE, [{ field: 'commissionPercent', before: 100, after: 35.555 }]),
-      ).toEqual(['Комісія | 100\u00a0% | 35,555\u00a0%']);
+      ).toEqual(['Комісія | 100% | 35,555%']);
     });
 
     it('gives a changed price the currency of its own side, else the one a new послуга has', () => {
@@ -190,18 +190,18 @@ describe('auditChangeLinesOf', () => {
 
     it('reads a first one, and one withdrawn, as its figure and who proposed it', () => {
       expect(added(ROSTER_UPDATE, 'commissionProposal', proposal())).toEqual([
-        'Запропонована Комісія | — | 35,5\u00a0% (Адміністрація)',
+        'Запропонована Комісія | — | 35,5% (Адміністрація)',
       ]);
       expect(
         read(ROSTER_UPDATE, [
           { field: 'commissionProposal', before: proposal({ percent: 40 }), after: null },
         ]),
-      ).toEqual(['Запропонована Комісія | 40\u00a0% (Адміністрація) | —']);
+      ).toEqual(['Запропонована Комісія | 40% (Адміністрація) | —']);
     });
 
     it('tells the Салон’s own and the Майстер’s from the platform’s', () => {
       expect(added(ROSTER_UPDATE, 'commissionProposal', proposal({ viaAdmin: undefined }))).toEqual(
-        ['Запропонована Комісія | — | 35,5\u00a0% (Салон)'],
+        ['Запропонована Комісія | — | 35,5% (Салон)'],
       );
       expect(
         added(
@@ -209,7 +209,7 @@ describe('auditChangeLinesOf', () => {
           'commissionProposal',
           proposal({ proposedBy: 'master', viaAdmin: undefined }),
         ),
-      ).toEqual(['Запропонована Комісія | — | 35,5\u00a0% (Майстер)']);
+      ).toEqual(['Запропонована Комісія | — | 35,5% (Майстер)']);
     });
 
     it('reads another figure without the id of the proposal', () => {
@@ -219,7 +219,7 @@ describe('auditChangeLinesOf', () => {
           id,
           at,
         ]),
-      ).toEqual(['Запропонована Комісія | 35,5\u00a0% | 40\u00a0%', AT_LINE]);
+      ).toEqual(['Запропонована Комісія | 35,5% | 40%', AT_LINE]);
     });
 
     it('still says when the same figure was proposed again', () => {

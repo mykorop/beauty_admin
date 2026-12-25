@@ -9,6 +9,7 @@ import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
 import { announceLoads } from '../../shared/announcer';
 import { type NameListItem, NameList } from '../../shared/name-list/name-list';
+import { formatPercent } from '../../shared/percent';
 import { PersonAvatar } from '../../shared/person-avatar';
 import { cardDates, loadedCard } from '../../shared/profile-card/loaded-card';
 import { LoadFailed, retriedOn } from '../../shared/load-failed';
@@ -92,7 +93,7 @@ import { SALON_CARD } from './salon-card';
                     [label]="'roster.column.services' | t"
                   />
                 </td>
-                <td class="px-4 py-3">{{ row.master.commissionPercent }}%</td>
+                <td class="px-4 py-3" data-testid="roster-commission">{{ row.commission }}</td>
                 <td class="px-4 py-3">
                   <span data-testid="roster-rating">{{ row.rating }}</span>
                   @if (row.master.reviewCount > 0) {
@@ -142,6 +143,7 @@ export class SalonRosterTab {
         specialization: specializationLabel(this.i18n, master.specialization),
         statusKey: `roster.status.${master.status}` satisfies TranslationKey,
         statusSeverity: ROSTER_STATUS_SEVERITY[master.status] ?? 'secondary',
+        commission: formatPercent(locale, master.commissionPercent),
         rating: formatRating(locale, master.rating, master.reviewCount),
         joinedAt: this.dates.day(master.joinedAt),
         services: (master.services ?? []).map((service): NameListItem => ({

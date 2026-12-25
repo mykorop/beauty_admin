@@ -6,6 +6,7 @@ import type { TranslationKey } from '../../i18n/translations';
 import { SalonMastersClient } from '../../core/api/salon-masters.client';
 import { salonMasterClientVisibility } from '../../shared/client-visibility/client-visibility';
 import { ClientVisibilityFields } from '../../shared/client-visibility/client-visibility.fields';
+import { formatPercent } from '../../shared/percent';
 import { PersonAvatar } from '../../shared/person-avatar';
 import { cardDates, loadedCard } from '../../shared/profile-card/loaded-card';
 import { formatRating } from '../../shared/rating';
@@ -99,7 +100,7 @@ import { SalonMasterForm } from './salon-master.form';
         <dd data-testid="field-status">{{ statusKey() | t }}</dd>
 
         <dt class="text-muted">{{ 'master.field.commissionPercent' | t }}</dt>
-        <dd data-testid="field-commission">{{ master.commissionPercent }}%</dd>
+        <dd data-testid="field-commission">{{ commission() }}</dd>
 
         <dt class="text-muted">{{ 'master.field.bookingHorizon' | t }}</dt>
         <dd data-testid="field-bookingHorizon">
@@ -172,6 +173,9 @@ export class SalonMasterProfileTab {
   );
   protected readonly statusKey = computed<TranslationKey>(
     () => `roster.status.${this.profile().status}`,
+  );
+  protected readonly commission = computed(() =>
+    formatPercent(this.i18n.locale(), this.profile().commissionPercent),
   );
   protected readonly rating = computed(() => {
     const master = this.profile();
