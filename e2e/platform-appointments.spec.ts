@@ -1,4 +1,4 @@
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import {
   apiError,
   apiOk,
@@ -203,6 +203,15 @@ const routes = (extra: MockRoutes = {}): MockRoutes => ({
   ...extra,
 });
 
+/** «Записи» in the side menu. */
+const menuLink = (page: Page): Locator =>
+  page.getByTestId('sidebar').getByRole('link', { name: 'Записи', exact: true });
+
+const addressOf = (page: Page): string => {
+  const { pathname, search } = new URL(page.url());
+  return pathname + search;
+};
+
 test.describe('Записи всієї платформи за день', () => {
   test('open on the platform’s today with nobody named, and say the day has not been gathered', async ({
     page,
@@ -228,6 +237,77 @@ test.describe('Записи всієї платформи за день', () => 
     // Chișinău's today — not the browser's, which may still be yesterday in Los Angeles.
     await expect(page).toHaveURL(new RegExp(`date=${PLATFORM_TODAY}`));
     expect(asked).toEqual([PLATFORM_TODAY]);
+  });
+
+  test('open as one step of the history, from the menu however often it is pressed, or typed', async ({
+    page,
+    mockBackend,
+  }) => {
+    await page.clock.setFixedTime('2026-12-24T10:00:00.000Z');
+    const today = '/appointments?date=2026-12-24';
+    await mockBackend(ADMIN, routes({ [DAY_STATE]: dayState({ run: null, result: null }) }));
+    await signIn(page, ADMIN, '/salons');
+    await expect.poll(() => addressOf(page)).toBe('/salons');
+
+    for (let press = 1; press <= 3; press++) {
+      await menuLink(page).click();
+      await expect.poll(() => addressOf(page)).toBe(today);
+      await expect(menuLink(page)).toHaveAttribute('aria-current', 'page');
+    }
+    await page.goBack();
+    await expect.poll(() => addressOf(page)).toBe('/salons');
+
+    await page.goto('/appointments');
+    await expect.poll(() => addressOf(page)).toBe(today);
+    await expect(menuLink(page)).toHaveAttribute('aria-current', 'page');
+    await page.goBack();
+    await expect.poll(() => addressOf(page)).toBe('/salons');
+  });
+
+  test('open today from the menu over a narrowed list, and Back returns to that list', async ({
+    page,
+    mockBackend,
+  }) => {
+    await page.clock.setFixedTime('2026-12-24T10:00:00.000Z');
+    await mockBackend(
+      ADMIN,
+      routes({
+        [DAY_STATE]: dayState({ run: null, result: null }),
+        [LIST]: apiOk({ items: [independent] }),
+      }),
+    );
+    const narrowed = '/appointments?clientId=c1&from=2026-09-01&to=2026-09-30&status=CANCELLED';
+    await signIn(page, ADMIN, narrowed);
+    await expect(page.getByTestId('appointment-row')).toHaveCount(1);
+    await expect(menuLink(page)).toHaveAttribute('aria-current', 'page');
+
+    for (let press = 1; press <= 2; press++) {
+      await menuLink(page).click();
+      await expect.poll(() => addressOf(page)).toBe('/appointments?date=2026-12-24');
+      await expect(page.getByTestId('appointments-day-never')).toBeVisible();
+    }
+
+    await page.goBack();
+    await expect.poll(() => addressOf(page)).toBe(narrowed);
+    await expect(page.getByTestId('appointment-row')).toHaveCount(1);
+  });
+
+  test('open the new day from the menu of a tab left open past midnight', async ({
+    page,
+    mockBackend,
+  }) => {
+    // Half an hour before the midnight of Chișinău, then a quarter past it.
+    await page.clock.setFixedTime('2026-12-24T21:30:00.000Z');
+    await mockBackend(ADMIN, routes({ [DAY_STATE]: dayState({ run: null, result: null }) }));
+    await signIn(page, ADMIN, '/appointments');
+    await expect.poll(() => addressOf(page)).toBe('/appointments?date=2026-12-24');
+
+    await page.clock.setFixedTime('2026-12-24T22:15:00.000Z');
+    await menuLink(page).click();
+    await expect.poll(() => addressOf(page)).toBe('/appointments?date=2026-12-25');
+
+    await page.goBack();
+    await expect.poll(() => addressOf(page)).toBe('/appointments?date=2026-12-24');
   });
 
   test('gather the day off the request path, follow it, and list what it found on each row’s own clock', async ({

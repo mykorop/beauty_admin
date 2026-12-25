@@ -263,7 +263,7 @@ test.describe('the menu', () => {
     await expect.poll(() => scrollOf(page)).toBe(0);
   });
 
-  test('does so for «Записи» too, which writes its day into the address as it opens', async ({
+  test('does so for «Записи» too, whose link gets its day on the way', async ({
     page,
     mockBackend,
   }) => {
@@ -291,7 +291,7 @@ test.describe('the menu', () => {
     await expect(page).toHaveURL(/\/salons$/);
     await expect.poll(() => scrollOf(page)).toBe(LEFT_AT);
 
-    // From «Записи» themselves: the page stays, only its address changes and changes back.
+    // From «Записи» themselves: with its day the link leads to the very address it is at.
     await openAppointments();
     await expect(page.getByTestId('appointments-day-run')).toBeEnabled();
     await scrollPageTo(page, 60);

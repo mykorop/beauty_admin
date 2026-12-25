@@ -11,7 +11,7 @@ export class AdminSession {
   readonly admin = this._admin.asReadonly();
 
   /**
-   * Always asks the backend, never answers from the signal: the guard calls this once per entry
+   * Always asks the backend, never answers from the signal: the guard calls this on every entry
    * into the shell, and the previous answer may belong to whoever was signed in before a session
    * expiry in this tab.
    */

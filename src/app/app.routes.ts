@@ -1,6 +1,7 @@
 import type { Route } from '@angular/router';
 import { adminGuard } from './core/auth/admin.guard';
 import type { TranslationKey } from './i18n/translations';
+import { appointmentsGuard } from './pages/appointments/appointments.guard';
 import { loginGuard } from './pages/login/login.guard';
 import { NAV_SECTIONS } from './shell/nav-sections';
 
@@ -71,6 +72,9 @@ export const routes: PageRoute[] = [
       {
         path: 'appointments',
         title: 'nav.appointments',
+        canActivate: [appointmentsGuard],
+        // Also while the page is open: that is when its link in the menu is pressed again.
+        runGuardsAndResolvers: 'pathParamsOrQueryParamsChange',
         loadComponent: () => import('./pages/appointments/appointments.page').then((m) => m.AppointmentsPage),
       },
       {

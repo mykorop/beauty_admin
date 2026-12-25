@@ -12,7 +12,7 @@ const FULL = 1000;
 @Component({ template: '' })
 class Blank {}
 
-/** Writes the view it shows into its address as it opens, like «Записи». */
+/** Writes the view it shows into its address as it opens. */
 @Component({ template: '' })
 class Rewriting {
   constructor() {

@@ -90,8 +90,8 @@ export class KeptScroll {
   }
 
   private leave(): void {
-    // «Записи» writes the day it shows into its address as it opens. The page left has gone by then
-    // and was measured before, and what was asked of the one that opens still stands.
+    // «Записи» of a card writes the period it shows into its address as it opens. The page left has
+    // gone by then and was measured before, and what was asked of the one that opens still stands.
     if (this.shown !== null && this.shown !== this.router.url) {
       return;
     }
