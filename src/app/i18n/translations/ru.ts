@@ -594,6 +594,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'audit.action.salon.master.remove': 'Исключение Мастера из Списка мастеров',
   'audit.action.salon.master.hours.update': 'Изменение недельных часов Мастера',
   'audit.targetType.master': 'Мастер',
+  'audit.inSalon': 'Салон «{{name}}»',
   'auditLog.filter.from': 'От',
   'auditLog.filter.to': 'До',
   'auditLog.filter.targetType': 'Тип сущности',

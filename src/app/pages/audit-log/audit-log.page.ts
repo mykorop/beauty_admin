@@ -17,6 +17,7 @@ import { TranslatePipe } from '../../i18n/translate.pipe';
 import { announceLoads } from '../../shared/announcer';
 import { askedEntry } from '../../shared/audit/asked-entry';
 import { AuditEntryDetails } from '../../shared/audit/audit-entry-details';
+import { AuditTargetKind } from '../../shared/audit/audit-target-kind';
 import { chosenLabel } from '../../shared/chosen-label';
 import { feed } from '../../shared/feed';
 import { FilterDay } from '../../shared/filter-day';
@@ -57,6 +58,7 @@ const TARGET_CARD_ROUTE: Partial<Record<string, (entry: AuditEntry) => string[] 
   selector: 'app-audit-log-page',
   imports: [
     AuditEntryDetails,
+    AuditTargetKind,
     Button,
     ButtonDirective,
     FilterDay,
@@ -158,10 +160,6 @@ export class AuditLogPage {
    */
   protected targetName(entry: AuditEntry): string | null {
     return entry.targetName || (entry.targetType === 'platform' ? this.i18n.t('nav.settings') : null);
-  }
-
-  protected targetTypeLabel(type: string): string {
-    return this.i18n.optional(`audit.targetType.${type}`) ?? type;
   }
 
   protected formatTime(iso: string): string {

@@ -592,6 +592,7 @@ export const UK_TRANSLATIONS = {
   'audit.action.salon.master.remove': 'Вилучення Майстра зі Списку майстрів',
   'audit.action.salon.master.hours.update': 'Зміна тижневих годин Майстра',
   'audit.targetType.master': 'Майстер',
+  'audit.inSalon': 'Салон «{{name}}»',
   'auditLog.filter.from': 'Від',
   'auditLog.filter.to': 'До',
   'auditLog.filter.targetType': 'Тип сутності',

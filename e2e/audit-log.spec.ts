@@ -351,6 +351,70 @@ test.describe('audit log screen', () => {
     await expect(page).toHaveURL(/\/salons\/s1\/masters\/m2/);
   });
 
+  test('says in which Салон a Майстер was changed, and leads to its card', async ({
+    page,
+    mockBackend,
+  }) => {
+    const ofMaster = { targetType: 'master', targetId: 'm2', targetName: 'Nina Lupu' };
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      [AUDIT]: apiOk({
+        items: [
+          auditEntry({ ...ofMaster, action: 'salon.master.update', salonName: 'Beauty Lab' }),
+          // The Власник-майстер: he and his Основний салон go by one id.
+          auditEntry({
+            ...ofMaster,
+            auditId: 'a2',
+            targetId: 's1',
+            action: 'salon.master.update',
+            salonName: 'Beauty Lab',
+          }),
+          // The backend has no name for the Салон.
+          auditEntry({
+            ...ofMaster,
+            auditId: 'a3',
+            salonId: 's-gone',
+            action: 'salon.master.remove',
+            salonName: null,
+          }),
+          // A backend older than the field.
+          auditEntry({ ...ofMaster, auditId: 'a4', action: 'salon.master.update' }),
+          // A Незалежний майстер.
+          auditEntry({ ...ofMaster, auditId: 'a5', salonId: null, action: 'master.block' }),
+          auditEntry({ auditId: 'a6', targetName: 'Beauty Lab' }),
+        ],
+        nextCursor: null,
+      }),
+      'GET /admin/salons/s1': {
+        status: 404,
+        body: { success: false, error: { code: 'NOT_FOUND', message: 'x' } },
+      },
+    });
+    await signIn(page, ADMIN, '/audit-log');
+
+    const kinds = page.getByTestId('audit-target-type');
+    await expect(kinds).toHaveText([
+      'Майстер · Салон «Beauty Lab»',
+      'Майстер · Салон «Beauty Lab»',
+      'Майстер · Салон «s-gone»',
+      'Майстер',
+      'Майстер',
+      'Салон',
+    ]);
+    await expect(page.getByTestId('audit-target').nth(0)).toHaveAttribute(
+      'href',
+      '/salons/s1/masters/m2',
+    );
+    const salons = page.getByTestId('audit-salon');
+    await expect(salons).toHaveCount(3);
+    await expect(salons.nth(1)).toHaveAttribute('href', '/salons/s1');
+    await expect(salons.nth(2)).toHaveAttribute('href', '/salons/s-gone');
+
+    await salons.nth(0).click();
+
+    await expect(page).toHaveURL(/\/salons\/s1(\/profile)?$/);
+  });
+
   test('writes moments, states and a proposed Комісія as the rest of the panel does', async ({
     page,
     mockBackend,

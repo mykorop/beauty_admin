@@ -11,6 +11,7 @@ import { LoadFailed } from '../load-failed';
 import { formatVenueDateTime } from '../venue-date';
 import { askedEntry } from './asked-entry';
 import { AuditEntryDetails } from './audit-entry-details';
+import { auditSalonOf, AuditTargetKind } from './audit-target-kind';
 
 /**
  * «Історія» of a card: the Журнал дій rows about its profile, newest first. Read again every time
@@ -26,7 +27,14 @@ import { AuditEntryDetails } from './audit-entry-details';
  */
 @Component({
   selector: 'app-audit-history',
-  imports: [AuditEntryDetails, ButtonDirective, FocusAddedRow, LoadFailed, TranslatePipe],
+  imports: [
+    AuditEntryDetails,
+    AuditTargetKind,
+    ButtonDirective,
+    FocusAddedRow,
+    LoadFailed,
+    TranslatePipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'moderation-page' },
   template: `
@@ -42,6 +50,14 @@ import { AuditEntryDetails } from './audit-entry-details';
               <h2 class="font-semibold">{{ actionLabel(entry.action) }}</h2>
               <span class="text-muted">{{ venueDate(entry.createdAt) }}</span>
               <span class="text-muted">{{ entry.adminEmail || entry.adminId }}</span>
+              <!-- The rows of a Майстер follow him from one Салон to another: each says where it was. -->
+              @if (salonOf(entry)) {
+                <app-audit-target-kind
+                  class="text-muted"
+                  data-testid="history-target"
+                  [entry]="entry"
+                />
+              }
             </header>
             <app-audit-entry-details [entry]="entry" [timezone]="scope().timezone" />
           </article>
@@ -80,6 +96,7 @@ export class AuditHistory {
   protected readonly scope = this.card.scope;
   /** Whose rows: one profile's for as long as the tab stands, whatever changes on it meanwhile. */
   private readonly audit = this.scope().audit;
+  protected readonly salonOf = auditSalonOf;
   protected readonly emptyKey = this.card.kind.copy.historyEmpty ?? 'history.empty';
 
   protected readonly history = feed({

@@ -723,6 +723,8 @@ test.describe('salon history tab', () => {
     // 10:00Z is 13:00 in Chișinău in September.
     await expect(entry).toContainText('13:00');
     await expect(entry).toContainText('Owner asked by phone');
+    // Only a Майстер is said to have been changed in some Салон.
+    await expect(entry.getByTestId('history-target')).toHaveCount(0);
 
     const changes = entry.getByTestId('history-change');
     await expect(changes).toHaveCount(2);

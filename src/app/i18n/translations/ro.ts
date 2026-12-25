@@ -600,6 +600,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'audit.action.salon.master.remove': 'Excluderea Maestrului din Lista maeștrilor',
   'audit.action.salon.master.hours.update': 'Modificarea orelor săptămânale ale Maestrului',
   'audit.targetType.master': 'Maestru',
+  'audit.inSalon': 'Salonul „{{name}}”',
   'auditLog.filter.from': 'De la',
   'auditLog.filter.to': 'Până la',
   'auditLog.filter.targetType': 'Tipul entității',

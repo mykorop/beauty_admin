@@ -82,6 +82,12 @@ export type AuditEntry = {
    */
   targetName?: string | null;
   salonId: string | null;
+  /**
+   * The Салон a Майстер was changed in, a former Майстер салону's and a Власник-майстер's too, as its
+   * profile reads now. `null` where nothing names it; absent from an entry about a Незалежний майстер
+   * or any other target, and from a backend older than this field.
+   */
+  salonName?: string | null;
   /** A stable string such as `salon.profile.update`; worded by `audit.action.<action>`. */
   action: string;
   createdAt: string;

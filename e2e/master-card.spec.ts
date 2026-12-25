@@ -834,6 +834,34 @@ test.describe('independent master history tab', () => {
     await expect(entry.getByTestId('history-change')).toContainText('+37360000002');
   });
 
+  test('says in which Салон he was changed while he worked there', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/masters/m1': apiOk(master({ salon: formerSalon })),
+      'GET /admin/audit': apiOk({
+        items: [
+          auditEntry({ auditId: 'a2' }),
+          auditEntry({ action: 'salon.master.update', salonId: 's1', salonName: 'Beauty Lab' }),
+        ],
+        nextCursor: null,
+      }),
+    });
+
+    await signIn(page, ADMIN, '/independent-masters/m1/history');
+
+    const entries = page.getByTestId('history-entry');
+    await expect(entries).toHaveCount(2);
+    await expect(entries.nth(1).getByTestId('history-target')).toHaveText(
+      'Майстер · Салон «Beauty Lab»',
+    );
+    await expect(entries.nth(1).getByTestId('audit-salon')).toHaveAttribute('href', '/salons/s1');
+    // His own change, as a Незалежний майстер.
+    await expect(entries.nth(0).getByTestId('history-target')).toHaveCount(0);
+  });
+
   test('says so when nothing has happened yet, and loads older entries on demand', async ({ page, mockBackend }) => {
     let pages = 0;
     await mockBackend(ADMIN, {

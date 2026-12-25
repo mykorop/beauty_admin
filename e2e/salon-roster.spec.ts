@@ -1064,6 +1064,45 @@ test.describe('«Історія» of a Майстер салону', () => {
     );
   });
 
+  test('says in which Салон each change was made, and leads to its card', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      ...cardOf(master()),
+      'GET /admin/salons/s9': apiOk(salon({ salonId: 's9', name: 'Nail Studio' })),
+      'GET /admin/audit': auditOf('m2', [
+        row('a5', 'salon.master.update', { salonName: 'Beauty Lab' }),
+        row('a4', 'salon.master.remove', { salonId: 's9', salonName: 'Nail Studio' }),
+        // The backend has no name for the Салон.
+        row('a3', 'salon.master.update', { salonId: 's-gone', salonName: null }),
+        // A backend older than the field.
+        row('a2', 'salon.master.update'),
+        // Changed as a Незалежний майстер.
+        row('a1', 'master.block', { salonId: null }),
+      ]),
+    });
+    await signIn(page, ADMIN, '/salons/s1/masters/m2/history');
+
+    const entries = page.getByTestId('history-entry');
+    await expect(entries).toHaveCount(5);
+    await expect(page.getByTestId('history-target')).toHaveText([
+      'Майстер · Салон «Beauty Lab»',
+      'Майстер · Салон «Nail Studio»',
+      'Майстер · Салон «s-gone»',
+    ]);
+    await expect(entries.nth(3).getByTestId('history-target')).toHaveCount(0);
+    await expect(entries.nth(4).getByTestId('history-target')).toHaveCount(0);
+
+    const nail = entries.nth(1).getByTestId('audit-salon');
+    // Told from the muted text around it, as a link of the Журнал дій is.
+    await expect(nail).toHaveCSS('color', 'rgb(245, 158, 12)');
+    await nail.click();
+
+    await expect(page).toHaveURL(/\/salons\/s9(\/profile)?$/);
+    await expect(page.getByTestId('card-title')).toHaveText('Nail Studio');
+  });
+
   for (const { who, link, action } of [
     { who: 'the Власник-майстер', link: OWNER, action: 'salon.master.update' },
     {
@@ -1076,7 +1115,7 @@ test.describe('«Історія» of a Майстер салону', () => {
       await mockBackend(ADMIN, {
         ...cardOf(link),
         'GET /admin/audit': auditOf(link.masterId, [
-          row('a1', action, { targetId: link.masterId }),
+          row('a1', action, { targetId: link.masterId, salonName: 'Beauty Lab' }),
         ]),
       });
       await signIn(page, ADMIN, `/salons/s1/masters/${link.masterId}/profile`);
@@ -1084,6 +1123,7 @@ test.describe('«Історія» of a Майстер салону', () => {
       await page.getByTestId('card-tab').filter({ hasText: 'Історія' }).click();
 
       await expect(page.getByTestId('history-entry')).toHaveCount(1);
+      await expect(page.getByTestId('history-target')).toHaveText('Майстер · Салон «Beauty Lab»');
     });
   }
 

@@ -147,9 +147,11 @@
                   name ?? entry.targetId
                 }}</span>
               }
-              <span class="block text-xs text-muted" data-testid="audit-target-type">{{
-                targetTypeLabel(entry.targetType)
-              }}</span>
+              <app-audit-target-kind
+                class="block text-xs text-muted"
+                data-testid="audit-target-type"
+                [entry]="entry"
+              />
             </td>
           </tr>
           @if (isExpanded(entry)) {
