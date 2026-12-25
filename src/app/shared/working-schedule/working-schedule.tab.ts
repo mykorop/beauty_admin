@@ -98,7 +98,10 @@ import { WeekHoursEditor, type WeekHoursSaveRequest } from './week-hours.editor'
       <app-rotation-section
         [pattern]="schedule.schedulePattern"
         [todayDate]="schedule.todayDate"
+        [weeklyHours]="schedule.weeklyHours"
+        [bounds]="bounds()"
         [writable]="writable()"
+        [bookable]="!collaborationEnded()"
         [save]="saveRotation"
         (saved)="rotationSaved($event)"
       />

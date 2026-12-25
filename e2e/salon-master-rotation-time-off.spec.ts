@@ -7,12 +7,14 @@ import {
   type MockResponse,
   type MockRoutes,
 } from './fixtures/api-mock';
+import { listenTo } from './fixtures/announcements';
 import { ADMIN, expect, signIn, switchLanguage, test } from './fixtures/app.fixture';
 import { expectMarked, expectUnmarked, paste } from './fixtures/field';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 const SCHEDULE = 'GET /admin/salons/s1/masters/m2/schedule';
 const PATTERN = 'PUT /admin/salons/s1/masters/m2/schedule-pattern';
+const HOURS = 'PUT /admin/salons/s1/masters/m2/hours';
 const TIME_OFF = 'POST /admin/salons/s1/masters/m2/time-off';
 const TAB = '/salons/s1/masters/m2/schedule';
 
@@ -69,6 +71,7 @@ const open = (dayOfWeek: number) => ({ dayOfWeek, isOpen: true, slots: [{ start:
 const closed = (dayOfWeek: number) => ({ dayOfWeek, isOpen: false, slots: [] });
 /** The Салон and the Майстер both work Mon–Fri 09–18. */
 const WEEK = [closed(0), open(1), open(2), open(3), open(4), open(5), closed(6)];
+const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6].map(open);
 
 const addDays = (date: string, days: number): string =>
   new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
@@ -84,6 +87,8 @@ type Group = Record<string, unknown> & { groupId: string };
 const backend = (
   initial: {
     pattern?: (day: (offset: number) => string) => Pattern;
+    /** The Майстер's own week, when it is not that of his Салон. */
+    week?: typeof WEEK;
     /** The Відсутності held, by their dates counted from the window read; `true` for the usual two. */
     timeOff?: boolean | ((day: (offset: number) => string) => Group[]);
     /** The venue's today, for a test that spells its dates out. */
@@ -124,7 +129,7 @@ const backend = (
         ]
       : [];
     return apiOk({
-      weeklyHours: WEEK,
+      weeklyHours: initial.week ?? WEEK,
       schedulePattern: state.pattern,
       timeOff: state.timeOff,
       appointments: [],
@@ -270,6 +275,183 @@ test.describe('salon master Ротація', () => {
     await expectUnmarked(rotationDay(page, 0));
     await expect(save).toBeEnabled();
   });
+
+  // 26 December 2026 is a Saturday: the first two days of the cycle are the weekend.
+  const weekend = { anchorDate: '2026-12-26', cycleLength: 7, workingOffsets: [0, 1] };
+  const leavesNoDay =
+    'З таким циклом у Майстра немає жодного робочого дня: усі робочі дні циклу випадають на неробочі дні тижня. Клієнт зможе записатися лише в Особливі години.';
+
+  test('warns of a cycle that leaves no working day while it is typed, saves it, and goes on warning', async ({
+    page,
+    mockBackend,
+  }) => {
+    await page.clock.setFixedTime(new Date('2026-12-25T09:00:00Z'));
+    const { routes } = backend({ today: '2026-12-25' });
+    const mock = await mockBackend(
+      ADMIN,
+      routes({
+        [PATTERN]: (_url, body) =>
+          apiOk({ schedulePattern: (body as { pattern: Pattern | null }).pattern }),
+      }),
+    );
+    await signIn(page, ADMIN, TAB);
+    const warning = page.getByTestId('rotation-no-day');
+    const save = page.getByTestId('rotation-save');
+
+    // «2 через 2» only loses some of its days to the weekend.
+    await page.getByTestId('rotation-edit').click();
+    await expect(rotationDay(page, 1)).toBeChecked();
+    await expect(warning).toHaveCount(0);
+    // The tab has loaded, not only the card around it: what is said from here on is the form's.
+    const announcements = page.getByTestId('announcements');
+    await expect(announcements).toHaveText('Дані завантажено.');
+    const announced = await listenTo(announcements);
+
+    await page.getByTestId('rotation-anchor').fill('2026-12-26');
+    await page.getByTestId('rotation-length').fill('7');
+    await expect(warning).toHaveText(leavesNoDay);
+    await expect(save).toBeEnabled();
+    await expect.poll(announced).toEqual([leavesNoDay]);
+    // Another day of the same kind of cycle is no news; Monday is a day in common.
+    await rotationDay(page, 0).uncheck();
+    await expect(warning).toHaveText(leavesNoDay);
+    await rotationDay(page, 0).check();
+    await rotationDay(page, 2).check();
+    await expect(warning).toHaveCount(0);
+    await rotationDay(page, 2).uncheck();
+    await expect(warning).toHaveText(leavesNoDay);
+    await expect.poll(announced).toEqual([leavesNoDay, leavesNoDay]);
+
+    // While a field breaks a rule, only that is said.
+    await page.getByTestId('rotation-length').fill('');
+    await expect(warning).toHaveCount(0);
+    await page.getByTestId('rotation-length').fill('7');
+    await expect(warning).toHaveText(leavesNoDay);
+
+    await save.click();
+    await expect(page.getByTestId('rotation-form')).toHaveCount(0);
+    await expect
+      .poll(() => mock.bodies[PATTERN])
+      .toEqual([{ pattern: { patternType: 'CYCLE', ...weekend } }]);
+    await expect(page.getByTestId('rotation-summary')).toContainText(
+      'Цикл 7 дн., робочі дні циклу: 1, 2',
+    );
+    await expect(warning).toHaveText(leavesNoDay);
+    for (const [language, text] of [
+      [
+        'Русский',
+        'С таким циклом у Мастера нет ни одного рабочего дня: все рабочие дни цикла выпадают на нерабочие дни недели. Клиент сможет записаться только в Особые часы.',
+      ],
+      [
+        'Română',
+        'Cu un astfel de ciclu, Maestrul nu are nicio zi lucrătoare: toate zilele lucrătoare ale ciclului cad în zile în care nu se lucrează. Clientul se va putea programa doar în Orele speciale.',
+      ],
+      ['Українська', leavesNoDay],
+    ]) {
+      await switchLanguage(page, language);
+      await expect(warning).toHaveText(text);
+    }
+
+    await page.getByTestId('rotation-edit').click();
+    await page.getByTestId('rotation-remove').click();
+    await expect(page.getByTestId('rotation-summary')).toContainText('Ротації немає');
+    await expect(warning).toHaveCount(0);
+  });
+
+  test('warns of a stored cycle once the week no longer works its days, until it does again', async ({
+    page,
+    mockBackend,
+  }) => {
+    const { routes } = backend({
+      pattern: (day) => ({ anchorDate: day(7), cycleLength: 7, workingOffsets: [0, 1] }),
+    });
+    await mockBackend(
+      ADMIN,
+      routes({
+        [HOURS]: (_url, body) => apiOk({ days: (body as { masterHours: unknown }).masterHours }),
+      }),
+    );
+    await signIn(page, ADMIN, TAB);
+    const warning = page.getByTestId('rotation-no-day');
+    await expect(page.getByTestId('rotation-summary')).toContainText('Цикл 7 дн.');
+    await expect(warning).toHaveCount(0);
+
+    for (const { works, warnings } of [
+      { works: false, warnings: 1 },
+      { works: true, warnings: 0 },
+    ]) {
+      await page.getByTestId('hours-edit').click();
+      // Monday and Tuesday.
+      for (const index of [0, 1]) {
+        await page.getByTestId('hours-open').nth(index).setChecked(works);
+      }
+      await page.getByTestId('hours-save').click();
+      await expect(page.getByTestId('hours-form')).toHaveCount(0);
+      await expect(warning).toHaveCount(warnings);
+      if (!works) {
+        await expect(page.getByTestId('announcements')).toHaveText(leavesNoDay);
+      }
+    }
+  });
+
+  test('warns when it is the Салон that is closed on the days of the cycle', async ({
+    page,
+    mockBackend,
+  }) => {
+    const { routes } = backend({ pattern: () => weekend, week: EVERY_DAY });
+    let salonWeek = WEEK;
+    await mockBackend(
+      ADMIN,
+      routes({ 'GET /admin/salons/s1/hours': () => apiOk({ days: salonWeek }) }),
+    );
+    await signIn(page, ADMIN, TAB);
+    const warning = page.getByTestId('rotation-no-day');
+    await expect(warning).toHaveText(leavesNoDay);
+
+    salonWeek = EVERY_DAY;
+    await page.reload();
+    await expect(page.getByTestId('rotation-summary')).toContainText('Цикл 7 дн.');
+    await expect(warning).toHaveCount(0);
+  });
+
+  const quiet: {
+    what: string;
+    initial: Parameters<typeof backend>[0];
+    extra?: MockRoutes;
+    salonOverrides?: Record<string, unknown>;
+  }[] = [
+    {
+      what: 'a cycle that loses only some days',
+      initial: { pattern: () => ({ ...weekend, cycleLength: 4 }) },
+    },
+    {
+      what: 'a week that has no working day of its own',
+      initial: {
+        pattern: () => weekend,
+        week: EVERY_DAY.map(({ dayOfWeek }) => closed(dayOfWeek)),
+      },
+    },
+    {
+      what: 'a collaboration that has ended',
+      initial: { pattern: () => weekend },
+      extra: { 'GET /admin/salons/s1/masters/m2': apiOk({ ...MASTER, status: 'INACTIVE' }) },
+    },
+    {
+      what: 'a Видалений salon',
+      initial: { pattern: () => weekend },
+      salonOverrides: { status: 'deleted', deletedAt: '2026-08-01T12:00:00.000Z' },
+    },
+  ];
+  for (const { what, initial, extra, salonOverrides } of quiet) {
+    test(`does not warn of ${what}`, async ({ page, mockBackend }) => {
+      const { routes } = backend(initial);
+      await mockBackend(ADMIN, routes(extra, salonOverrides));
+      await signIn(page, ADMIN, TAB);
+
+      await expect(page.getByTestId('rotation-summary')).toContainText('робочі дні циклу: 1, 2');
+      await expect(page.getByTestId('rotation-no-day')).toHaveCount(0);
+    });
+  }
 
   test('changes a stored Ротація and removes it with `pattern: null`', async ({ page, mockBackend }) => {
     const { routes } = backend({

@@ -2,10 +2,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -13,9 +15,10 @@ import { MessageService } from 'primeng/api';
 import { ButtonDirective } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
 import { finalize, merge, type Observable } from 'rxjs';
-import type { SchedulePattern } from '../../core/api/master-schedule.model';
+import type { DayHours, SchedulePattern } from '../../core/api/master-schedule.model';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { Announcer } from '../announcer';
 import { FieldError } from '../field-error';
 import { MAX_CYCLE_LENGTH, MIN_CYCLE_LENGTH, REASON_MAX_LENGTH } from '../field-limits';
 import { reasonControl } from '../field-rules';
@@ -25,6 +28,7 @@ import { NumberField } from '../number-field';
 import { appointmentsConflict } from './appointments-conflict';
 import { AppointmentsConflictView } from './appointments-conflict.view';
 import { buildRotation, type RotationField, rotationIssues, toRotationForm } from './rotation';
+import { rotationLeavesNoDay } from './schedule-calendar';
 import { formatCalendarDate } from './time-off';
 
 /**
@@ -42,7 +46,8 @@ export type RotationSaveRequest = {
  * changed and removed here, through the `save` it was handed: it does not know whether the Майстер
  * works in a Салон. The cycle only takes days off the week; it carries no hours of its own. A cycle
  * that takes a day holding live Записи is refused over them: they are named here, and the same
- * cycle is stored over them once the administrator confirms — nothing is cancelled.
+ * cycle is stored over them once the administrator confirms — nothing is cancelled. A cycle that
+ * takes every day of the week is only warned about, while it is typed and as long as it is stored.
  */
 @Component({
   selector: 'app-rotation-section',
@@ -139,6 +144,11 @@ export type RotationSaveRequest = {
             @if (wrong('working')) {
               <app-field-error class="mt-1" id="rotation-days-error" key="rotation.issue" />
             }
+            @if (leavesNoDay()) {
+              <p class="mt-2 text-xs text-warning" data-testid="rotation-no-day">
+                {{ 'rotation.noWorkingDay' | t }}
+              </p>
+            }
             <p class="mt-2 text-xs text-muted">{{ 'rotation.hint' | t }}</p>
           </div>
         </div>
@@ -231,6 +241,11 @@ export type RotationSaveRequest = {
           ></button>
         }
       </div>
+      @if (leavesNoDay()) {
+        <p class="mt-2 max-w-2xl text-sm text-warning" data-testid="rotation-no-day">
+          {{ 'rotation.noWorkingDay' | t }}
+        </p>
+      }
     }
   `,
 })
@@ -242,7 +257,13 @@ export class RotationSection {
   readonly pattern = input.required<SchedulePattern | null>();
   /** Today on the venue's clock — where a new cycle starts counting. */
   readonly todayDate = input.required<string>();
+  /** The stored week the cycle is laid over. */
+  readonly weeklyHours = input.required<DayHours[]>();
+  /** The week the Майстер is trimmed to for a Клієнт — the Години роботи of his Салон. `null`: none. */
+  readonly bounds = input.required<DayHours[] | null>();
   readonly writable = input(true);
+  /** Whether a Клієнт could book him here at all: where none could, no lost day is warned about. */
+  readonly bookable = input(true);
   /** Stores the Ротація — or clears it — and answers with it as stored. */
   readonly save =
     input.required<(request: RotationSaveRequest) => Observable<SchedulePattern | null>>();
@@ -285,6 +306,17 @@ export class RotationSection {
     () => !this.busy() && this.built() !== null && !this.reasonMarked(),
   );
 
+  /** Only a warning, about the cycle on screen: the save stays open. */
+  protected readonly leavesNoDay = computed(() => {
+    const pattern = this.editing() ? this.built() : this.pattern();
+    return (
+      this.writable() &&
+      this.bookable() &&
+      pattern !== null &&
+      rotationLeavesNoDay(pattern, this.weeklyHours(), this.bounds())
+    );
+  });
+
   protected readonly conflict = computed(() => appointmentsConflict(this.refused()));
 
   protected readonly summary = computed(() => {
@@ -299,6 +331,12 @@ export class RotationSection {
   });
 
   constructor() {
+    const announcer = inject(Announcer);
+    effect(() => {
+      if (this.leavesNoDay()) {
+        untracked(() => announcer.say(this.i18n.t('rotation.noWorkingDay'), this));
+      }
+    });
     // Every field but the reason, which is no part of the cycle.
     const { reason, ...cycle } = this.form.controls;
     merge(...Object.values(cycle).map((control) => control.valueChanges)).subscribe(() =>

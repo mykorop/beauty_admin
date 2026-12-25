@@ -97,11 +97,16 @@ const addDays = (date: string, days: number): string =>
  * for: `from` is always a Monday, which makes `from + 7` the Monday of the grid's second week. That
  * is the venue's today, unless a test that spells its dates out gives its own.
  */
-const schedule = (url: URL, weeklyHours: unknown[] = MASTER_WEEK, today?: string): MockResponse => {
+const schedule = (
+  url: URL,
+  weeklyHours: unknown[] = MASTER_WEEK,
+  today?: string,
+  schedulePattern: unknown = null,
+): MockResponse => {
   const from = url.searchParams.get('from') ?? '';
   return apiOk({
     weeklyHours,
-    schedulePattern: null,
+    schedulePattern,
     timeOff: [
       {
         groupId: 'g1',
@@ -610,6 +615,36 @@ test.describe('independent master working schedule', () => {
     ]);
   });
 
+  test('warns of a cycle that leaves him no working day, in the form and once it is stored', async ({
+    page,
+    mockBackend,
+  }) => {
+    await page.clock.setFixedTime(new Date('2026-12-25T09:00:00Z'));
+    await mockBackend(
+      ADMIN,
+      scheduleRoutes({
+        [SCHEDULE]: (url: URL) => schedule(url, MASTER_WEEK, '2026-12-25'),
+        'PUT /admin/masters/m1/schedule-pattern': (_url: URL, body: unknown) =>
+          apiOk({ schedulePattern: (body as { pattern: unknown }).pattern }),
+      }),
+    );
+    await signIn(page, ADMIN, '/independent-masters/m1/schedule');
+    const warning = page.getByTestId('rotation-no-day');
+
+    // Sunday, the one day he has off.
+    await page.getByTestId('rotation-edit').click();
+    await page.getByTestId('rotation-anchor').fill('2026-12-27');
+    await page.getByTestId('rotation-length').fill('7');
+    await expect(warning).toHaveCount(0);
+    await rotationDay(page, 1).uncheck();
+    await expect(warning).toContainText('у Майстра немає жодного робочого дня');
+
+    await page.getByTestId('rotation-save').click();
+    await expect(page.getByTestId('rotation-form')).toHaveCount(0);
+    await expect(page.getByTestId('rotation-summary')).toContainText('робочі дні циклу: 1.');
+    await expect(warning).toBeVisible();
+  });
+
   test('says over his Записи that особливі години take new ones within the window', async ({
     page,
     mockBackend,
@@ -725,14 +760,24 @@ test.describe('independent master working schedule', () => {
     ]);
   });
 
-  test('offers no editing for a Видалений майстер', async ({ page, mockBackend }) => {
+  test('offers no editing for a Видалений майстер, and warns of no Ротація', async ({
+    page,
+    mockBackend,
+  }) => {
+    // Sundays only, his day off.
+    const sundays = { anchorDate: '2026-12-27', cycleLength: 7, workingOffsets: [0] };
     await mockBackend(
       ADMIN,
-      scheduleRoutes({}, { status: 'deleted', deletedAt: '2026-08-01T12:00:00.000Z' }),
+      scheduleRoutes(
+        { [SCHEDULE]: (url: URL) => schedule(url, MASTER_WEEK, undefined, sundays) },
+        { status: 'deleted', deletedAt: '2026-08-01T12:00:00.000Z' },
+      ),
     );
     await signIn(page, ADMIN, '/independent-masters/m1/schedule');
 
     await expect(page.getByTestId('schedule-day')).toHaveCount(7);
+    await expect(page.getByTestId('rotation-summary')).toContainText('Цикл 7 дн.');
+    await expect(page.getByTestId('rotation-no-day')).toHaveCount(0);
     await expect(page.getByTestId('hours-edit')).toHaveCount(0);
     await expect(page.getByTestId('rotation-edit')).toHaveCount(0);
     await expect(page.getByTestId('time-off-add')).toHaveCount(0);

@@ -342,6 +342,8 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'rotation.hint':
     'Ziua 1 este data de referință. Este nevoie de cel puțin o zi lucrătoare și cel puțin o zi liberă. Rotația doar scoate zile din orele săptămânale și nu deschide niciodată altele noi.',
   'rotation.issue': 'Indicați data și marcați cel puțin o zi lucrătoare și una liberă.',
+  'rotation.noWorkingDay':
+    'Cu un astfel de ciclu, Maestrul nu are nicio zi lucrătoare: toate zilele lucrătoare ale ciclului cad în zile în care nu se lucrează. Clientul se va putea programa doar în Orele speciale.',
   'rotation.saved': 'Rotația a fost salvată.',
   'rotation.removed': 'Rotația a fost eliminată.',
   'timeOff.title': 'Absențe',

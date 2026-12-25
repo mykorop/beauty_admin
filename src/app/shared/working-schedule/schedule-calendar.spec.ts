@@ -1,5 +1,16 @@
-import { buildMonthCalendar, monthOf, monthWindow, shiftMonth, type CalendarDay } from './schedule-calendar';
-import type { MasterSchedule } from '../../core/api/master-schedule.model';
+import {
+  buildMonthCalendar,
+  monthOf,
+  monthWindow,
+  rotationLeavesNoDay,
+  shiftMonth,
+  type CalendarDay,
+} from './schedule-calendar';
+import type {
+  DayHours,
+  MasterSchedule,
+  SchedulePattern,
+} from '../../core/api/master-schedule.model';
 
 const WINDOW = [{ start: '09:00', end: '18:00' }];
 
@@ -223,5 +234,94 @@ describe('buildMonthCalendar', () => {
     it('holds nothing to bounds that were never stored', () => {
       expect(dayOf(buildMonthCalendar('2026-10', schedule(), []), '2026-10-05').slots).toEqual(WINDOW);
     });
+  });
+});
+
+describe('rotationLeavesNoDay', () => {
+  const week = (...open: number[]): DayHours[] =>
+    [0, 1, 2, 3, 4, 5, 6].map((dayOfWeek) =>
+      open.includes(dayOfWeek)
+        ? { dayOfWeek, isOpen: true, slots: WINDOW }
+        : { dayOfWeek, isOpen: false, slots: [] },
+    );
+  const MON_FRI = week(1, 2, 3, 4, 5);
+  const EVERY_DAY = week(0, 1, 2, 3, 4, 5, 6);
+  const SATURDAY = '2026-12-26';
+
+  /** Working days of the cycle as the form counts them, from 1. */
+  const cycle = (
+    cycleLength: number,
+    workingDays: number[],
+    anchorDate = SATURDAY,
+  ): SchedulePattern => ({
+    anchorDate,
+    cycleLength,
+    workingOffsets: workingDays.map((day) => day - 1),
+  });
+
+  it('is so when a cycle of a week or two works only on days the week does not', () => {
+    expect(rotationLeavesNoDay(cycle(7, [1, 2]), MON_FRI, null)).toBeTrue();
+    expect(rotationLeavesNoDay(cycle(14, [1, 2, 8, 9]), MON_FRI, null)).toBeTrue();
+  });
+
+  it('is not so with one day in common', () => {
+    expect(rotationLeavesNoDay(cycle(7, [1, 2, 3]), MON_FRI, null)).toBeFalse();
+    expect(rotationLeavesNoDay(cycle(14, [1, 2, 8, 9, 10]), MON_FRI, null)).toBeFalse();
+  });
+
+  it('is never so with another length: each day of the cycle meets every weekday in turn', () => {
+    for (const length of [2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13]) {
+      expect(rotationLeavesNoDay(cycle(length, [1]), week(5), null))
+        .withContext(`${length} days`)
+        .toBeFalse();
+    }
+    expect(rotationLeavesNoDay(cycle(4, [1, 2]), MON_FRI, null)).toBeFalse();
+  });
+
+  it('goes by the weekday of the anchor, however far back or ahead it lies', () => {
+    for (const saturday of ['1969-12-27', '2025-12-27', '2027-12-25']) {
+      expect(rotationLeavesNoDay(cycle(7, [1, 2], saturday), MON_FRI, null))
+        .withContext(saturday)
+        .toBeTrue();
+    }
+    expect(rotationLeavesNoDay(cycle(7, [1, 2], '2027-12-24'), MON_FRI, null)).toBeFalse();
+  });
+
+  it('counts a day the bounds close, or trim to nothing, as not worked', () => {
+    const monday = cycle(7, [3]);
+    // Open on Monday only once the Майстер has gone; on Saturday the two meet.
+    const mondayEvening: DayHours[] = [
+      { dayOfWeek: 1, isOpen: true, slots: [{ start: '18:00', end: '21:00' }] },
+      { dayOfWeek: 6, isOpen: true, slots: WINDOW },
+    ];
+
+    expect(rotationLeavesNoDay(cycle(7, [1, 2]), EVERY_DAY, MON_FRI)).toBeTrue();
+    expect(rotationLeavesNoDay(monday, EVERY_DAY, MON_FRI)).toBeFalse();
+    expect(rotationLeavesNoDay(monday, EVERY_DAY, mondayEvening)).toBeTrue();
+  });
+
+  it('holds nothing to bounds that were never stored, or that there are none of', () => {
+    expect(rotationLeavesNoDay(cycle(7, [1, 2]), EVERY_DAY, [])).toBeFalse();
+    expect(rotationLeavesNoDay(cycle(7, [1, 2]), EVERY_DAY, null)).toBeFalse();
+  });
+
+  it('does not blame the Ротація for a week without a working day of its own', () => {
+    for (const [what, weeklyHours, bounds] of [
+      ['closed', week(), null],
+      ['never stored', [], null],
+      ['closed by the bounds', week(0, 6), MON_FRI],
+    ] as const) {
+      expect(rotationLeavesNoDay(cycle(7, [1, 2]), [...weeklyHours], bounds))
+        .withContext(what)
+        .toBeFalse();
+    }
+  });
+
+  it('reads a Ротація it cannot read as absent, as the calendar does', () => {
+    for (const broken of [cycle(2, [6]), cycle(7, []), cycle(0, [1]), cycle(7, [1, 2], '')]) {
+      expect(rotationLeavesNoDay(broken, MON_FRI, null))
+        .withContext(JSON.stringify(broken))
+        .toBeFalse();
+    }
   });
 });

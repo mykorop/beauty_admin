@@ -78,7 +78,10 @@ const covers = (group: TimeOffGroup, date: string): boolean =>
   group.fromDate <= date && date <= group.toDate && !group.skippedDates?.includes(date);
 
 /** Mirror of the backend's `resolveWorkingDay`: the Відсутність first, then the week, then the Ротація. */
-function resolveDay(schedule: MasterSchedule, date: string): Pick<CalendarDay, 'status' | 'slots' | 'reason'> {
+function resolveDay(
+  schedule: Pick<MasterSchedule, 'weeklyHours' | 'schedulePattern' | 'timeOff'>,
+  date: string,
+): Pick<CalendarDay, 'status' | 'slots' | 'reason'> {
   const absence = schedule.timeOff.find((group) => covers(group, date));
   const reason = absence?.reason ?? null;
   if (absence?.type === 'DAY_OFF' || absence?.type === 'BLOCKED') {
@@ -121,6 +124,28 @@ function withinBounds(
     }),
   );
   return slots.length > 0 ? { ...day, slots } : { ...day, status: 'BOUNDS_CLOSED', slots: [] };
+}
+
+/**
+ * Whether the Ротація takes every day the week has: all its working days fall on weekdays the
+ * Майстер does not work, or his Салон does not. The backend stores such a cycle without a word, and
+ * a Клієнт then finds nothing but особливі години. Only 7 and 14 days can do it: with any other
+ * length each day of the cycle meets every weekday in turn. Відсутності are single dates and do not
+ * count, and a week without a working day of its own is not the Ротація's doing.
+ */
+export function rotationLeavesNoDay(
+  pattern: SchedulePattern,
+  weeklyHours: DayHours[],
+  bounds: readonly DayHours[] | null,
+): boolean {
+  // The cycle and the week meet anew after `cycleLength` weeks, whichever day the count starts on.
+  const dates = Array.from({ length: pattern.cycleLength * 7 }, (_, day) => toDate(day * DAY_MS));
+  const leavesDay = (schedulePattern: SchedulePattern | null): boolean =>
+    dates.some((date) => {
+      const day = resolveDay({ weeklyHours, schedulePattern, timeOff: [] }, date);
+      return withinBounds(day, bounds, weekday(date)).status === 'OPEN';
+    });
+  return leavesDay(null) && !leavesDay(pattern);
 }
 
 /**
