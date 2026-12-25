@@ -50,22 +50,29 @@ export function toCatalogServiceFields(value: CatalogServiceFormValue): CatalogS
   };
 }
 
-/**
- * What the form changed against the service it was opened with — the body of the PATCH. A field
- * typed over and put back is not a change.
- */
-export function buildCatalogServicePatch(service: CatalogService, value: CatalogServiceFormValue): CatalogServicePatch {
-  const after: CatalogServiceFields = {
-    name: value.name.trim() || service.name,
+function toFields(value: CatalogServiceFormValue, fallback: CatalogService): CatalogServiceFields {
+  return {
+    name: value.name.trim() || fallback.name,
     description: value.description.trim(),
-    category: value.category || service.category,
-    durationMinutes: value.durationMinutes ?? service.durationMinutes,
-    price: value.price ?? service.price,
-    currency: value.currency || service.currency,
+    category: value.category || fallback.category,
+    durationMinutes: value.durationMinutes ?? fallback.durationMinutes,
+    price: value.price ?? fallback.price,
+    currency: value.currency || fallback.currency,
     isActive: value.isActive,
   };
+}
+
+/**
+ * What the form changed against the service it was opened with — the body of the PATCH. A field
+ * typed over and put back is not a change, nor are the outer spaces a service was stored with.
+ */
+export function buildCatalogServicePatch(service: CatalogService, value: CatalogServiceFormValue): CatalogServicePatch {
+  const before = toFields(toCatalogServiceFormValue(service), service);
+  const after = toFields(value, service);
   return Object.fromEntries(
-    Object.entries(after).filter(([field, next]) => next !== service[field as keyof CatalogServiceFields]),
+    Object.entries(after).filter(
+      ([field, next]) => next !== before[field as keyof CatalogServiceFields],
+    ),
   );
 }
 

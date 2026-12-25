@@ -36,8 +36,9 @@ const text = (validators: ValidatorFn[]) => new FormControl('', { nonNullable: t
  * Editing the Профіль of a Незалежний майстер — the same form as a Салон's, field for field, with
  * спеціалізація in place of the fields a Салон alone has. The limits mirror master-api's own
  * schema so a typo is caught here, but the backend stays the judge. Sends only what changed, under
- * the `updatedAt` the form was opened with; if the Майстер got there first, offers to reload
- * instead of overwriting.
+ * the `updatedAt` the card shows; if the Майстер got there first, offers to reload instead of
+ * overwriting — also when it is the answer to an own Блокування, laid while the form is open, that
+ * brings his change.
  */
 @Component({
   selector: 'app-master-profile-form',

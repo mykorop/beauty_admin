@@ -1,0 +1,142 @@
+import { provideZonelessChangeDetection, signal, type WritableSignal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { FormControl, FormGroup } from '@angular/forms';
+import { MessageService } from 'primeng/api';
+import { of, throwError } from 'rxjs';
+import { ApiError, EDIT_CONFLICT_CODE } from '../core/api/api-error';
+import { type ConcurrentEdit, concurrentEdit } from './concurrent-edit';
+
+type Place = { name: string; bufferMinutes: number; rating: number; updatedAt: string };
+type Typed = { name: string; bufferMinutes: number | null };
+type Patch = Partial<Pick<Place, 'name' | 'bufferMinutes'>>;
+
+const OPENED: Place = { name: 'Beauty Lab', bufferMinutes: 10, rating: 4.8, updatedAt: 'opened' };
+
+const changesOf = (place: Place, { name, bufferMinutes }: Typed): Patch => ({
+  ...(name.trim() === place.name ? {} : { name: name.trim() }),
+  ...((bufferMinutes ?? place.bufferMinutes) === place.bufferMinutes
+    ? {}
+    : { bufferMinutes: bufferMinutes ?? undefined }),
+});
+
+describe('concurrentEdit, when the record is replaced under the open form', () => {
+  let place: WritableSignal<Place>;
+  let form: FormGroup<{ name: FormControl<string>; bufferMinutes: FormControl<number | null> }>;
+  let edit: ConcurrentEdit<Patch>;
+  /** Every save: the changes, and the `updatedAt` they went under. */
+  let sent: (Patch & { updatedAt: string })[];
+  /** What a reload answers with. */
+  let stored: Place;
+  let refused: boolean;
+
+  beforeEach(() => {
+    place = signal(OPENED);
+    sent = [];
+    refused = false;
+    form = new FormGroup({
+      name: new FormControl('', { nonNullable: true }),
+      bufferMinutes: new FormControl<number | null>(null),
+    });
+    const fill = ({ name, bufferMinutes }: Place) => form.reset({ name, bufferMinutes });
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: MessageService, useValue: jasmine.createSpyObj('MessageService', ['add']) },
+      ],
+    });
+    edit = TestBed.runInInjectionContext(() =>
+      concurrentEdit<Place, Typed, Patch>({
+        form,
+        current: place,
+        changes: changesOf,
+        save: (patch) => {
+          sent.push({ updatedAt: place().updatedAt, ...patch });
+          return refused
+            ? throwError(() => new ApiError(EDIT_CONFLICT_CODE, 'Conflict', 409))
+            : of(place());
+        },
+        reload: () => {
+          place.set(stored);
+          return of(stored);
+        },
+        fill,
+        saved: () => undefined,
+      }),
+    );
+    // As the forms do it: filled only after the edit has been made.
+    fill(OPENED);
+  });
+
+  it('goes on under the fresh `updatedAt` while no field of the form has moved', () => {
+    form.controls.bufferMinutes.setValue(25);
+
+    place.set({ ...OPENED, rating: 1.5, updatedAt: 'blocked' });
+
+    expect(edit.conflict()).toBeFalse();
+    edit.save();
+    expect(sent).toEqual([{ updatedAt: 'blocked', bufferMinutes: 25 }]);
+  });
+
+  it('has nothing to save after it while nothing is typed', () => {
+    place.set({ ...OPENED, rating: 1.5, updatedAt: 'blocked' });
+
+    expect(edit.conflict()).toBeFalse();
+    expect(edit.canSave()).toBeFalse();
+  });
+
+  const theirs: [string, Partial<Place>][] = [
+    ['a field nobody touched here', { name: 'Hair Lab' }],
+    ['the field typed over here', { bufferMinutes: 15 }],
+    ['that field, to the very value typed here', { bufferMinutes: 25 }],
+  ];
+  for (const [what, change] of theirs) {
+    it(`is a conflict, and saves nothing, once somebody else has changed ${what}`, () => {
+      form.controls.bufferMinutes.setValue(25);
+
+      place.set({ ...OPENED, ...change, updatedAt: 'blocked' });
+
+      expect(edit.conflict()).toBeTrue();
+      form.controls.bufferMinutes.setValue(30);
+      expect(edit.canSave()).toBeFalse();
+      edit.save();
+      expect(sent).toEqual([]);
+    });
+  }
+
+  it('compares with what the form was filled with, not with the record before', () => {
+    place.set({ ...OPENED, name: 'Hair Lab', updatedAt: 'blocked' });
+    expect(edit.conflict()).toBeTrue();
+
+    place.set({ ...OPENED, name: 'Hair Lab', updatedAt: 'lifted' });
+
+    expect(edit.conflict()).toBeTrue();
+    expect(edit.canSave()).toBeFalse();
+  });
+
+  it('starts over from what the reload has filled in', () => {
+    form.controls.bufferMinutes.setValue(25);
+    stored = { ...OPENED, name: 'Hair Lab', updatedAt: 'fresh' };
+    place.set({ ...stored, updatedAt: 'blocked' });
+
+    edit.reload();
+
+    expect(edit.conflict()).toBeFalse();
+    expect(edit.canSave()).toBeFalse();
+    form.controls.bufferMinutes.setValue(25);
+    place.set({ ...stored, updatedAt: 'lifted' });
+    edit.save();
+    expect(sent).toEqual([{ updatedAt: 'lifted', bufferMinutes: 25 }]);
+  });
+
+  it('leaves a refused save a conflict until the reload', () => {
+    form.controls.bufferMinutes.setValue(25);
+    refused = true;
+    edit.save();
+    expect(edit.conflict()).toBeTrue();
+
+    place.set({ ...OPENED, updatedAt: 'blocked' });
+
+    expect(edit.conflict()).toBeTrue();
+    expect(edit.canSave()).toBeFalse();
+  });
+});

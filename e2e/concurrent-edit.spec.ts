@@ -9,8 +9,9 @@ import { ADMIN, expect, goBackTo, signIn, test } from './fixtures/app.fixture';
  * form and says so. A save answered after the card moved on changes nothing there.
  *
  * Each form's own suite covers what it sends and the reload itself. This one runs all five through
- * the same steps, and adds what was not covered yet: that saving stays shut until the reload, late
- * answers for the forms that were not bound to the card, and a Копія майстра removed meanwhile.
+ * the same steps, and adds what was not covered yet: that saving stays shut until the reload, an own
+ * Блокування under the two open forms of a Профіль, late answers for the forms that were not bound
+ * to the card, and a Копія майстра removed meanwhile.
  */
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
@@ -332,6 +333,198 @@ test.describe('конкурентна правка', () => {
       await expect(page.getByTestId(form.form)).toHaveCount(0);
       await expect(page.getByText(SAVED)).toBeVisible();
       expect(mock.bodies[form.save]?.[1]).toEqual(form.resent);
+    });
+  }
+});
+
+/** The two forms whose card has a Блокування in its header, within reach while they are open. */
+const PROFILES = [
+  {
+    name: 'Салон',
+    path: '/salons/s1/profile',
+    api: '/admin/salons/s1',
+    save: 'PATCH /admin/salons/s1/profile',
+    row: salon,
+  },
+  {
+    name: 'Незалежний майстер',
+    path: '/independent-masters/m1/profile',
+    api: '/admin/masters/m1',
+    save: 'PATCH /admin/masters/m1',
+    row: master,
+  },
+];
+
+const BLOCKED_AT = '2026-09-20T08:00:00.000Z';
+const BLOCKED = {
+  status: 'blocked',
+  blockedAt: BLOCKED_AT,
+  blockedReason: 'Fraud reports',
+  updatedAt: BLOCKED_AT,
+};
+const LIFTED = { updatedAt: '2026-09-20T09:00:00.000Z' };
+
+/** What the Власник, or the Майстер himself, has saved while the form was open. */
+const THEIRS = {
+  description: 'Written by the owner',
+  phone: '+37360000099',
+  bookingForwardDays: 45,
+  brandColor: '#aa3366',
+};
+
+/** Lays the Блокування, or lifts it, and waits until its answer is the card. */
+const toggleBlock = async (page: Page, status: 'Заблокований' | 'Активний') => {
+  await page.getByTestId('block-open').click();
+  await page.getByTestId('reason-input').fill('Fraud reports');
+  await page.getByTestId('reason-confirm').click();
+  await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+  await expect(page.getByTestId('card-status')).toHaveText(status);
+};
+
+test.describe('own Блокування under the open form of a Профіль', () => {
+  for (const { name, path, api, save, row } of PROFILES) {
+    const routes = (extra: MockRoutes): MockRoutes => ({
+      'GET /admin/me': ME,
+      [`GET ${api}/appointments/upcoming-count`]: apiOk({ count: 0 }),
+      ...extra,
+    });
+
+    test(`${name}: what was typed stays and is saved alone, under the new \`updatedAt\``, async ({
+      page,
+      mockBackend,
+    }) => {
+      // Moved meanwhile as well, and no field of the form.
+      const elsewhere = { rating: 1.5, reviewCount: 99, clientVisibility: 'hidden' };
+      const mock = await mockBackend(
+        ADMIN,
+        routes({
+          [`GET ${api}`]: apiOk(row()),
+          [`POST ${api}/block`]: apiOk(row({ ...BLOCKED, ...elsewhere })),
+          [`POST ${api}/unblock`]: apiOk(row({ ...LIFTED, ...elsewhere })),
+          [save]: apiOk(row({ ...elsewhere, bufferMinutes: 25, updatedAt: FRESH })),
+        }),
+      );
+      await signIn(page, ADMIN, path);
+      await page.getByTestId('profile-edit').click();
+      await page.getByTestId('edit-bufferMinutes').fill('25');
+
+      for (const status of ['Заблокований', 'Активний'] as const) {
+        await toggleBlock(page, status);
+        await expect(page.getByTestId('edit-conflict')).toHaveCount(0);
+        await expect(page.getByTestId('edit-bufferMinutes')).toHaveValue('25');
+        await expect(page.getByTestId('edit-save')).toBeEnabled();
+      }
+      await page.getByTestId('edit-save').click();
+
+      await expect(page.getByTestId('profile-form')).toHaveCount(0);
+      await expect
+        .poll(() => mock.bodies[save])
+        .toEqual([{ updatedAt: LIFTED.updatedAt, bufferMinutes: 25 }]);
+    });
+
+    test(`${name}: what somebody else has saved meanwhile is told and never sent back`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const mock = await mockBackend(
+        ADMIN,
+        routes({
+          [`GET ${api}`]: readThenFresh(row(), row({ ...THEIRS, updatedAt: FRESH })),
+          // The change came with the answer to the Блокування; the lifting brings nothing new.
+          [`POST ${api}/block`]: apiOk(row({ ...BLOCKED, ...THEIRS })),
+          [`POST ${api}/unblock`]: apiOk(row({ ...LIFTED, ...THEIRS })),
+          [save]: apiOk(
+            row({ ...THEIRS, bufferMinutes: 25, updatedAt: '2026-09-21T10:00:00.000Z' }),
+          ),
+        }),
+      );
+      await signIn(page, ADMIN, path);
+      await page.getByTestId('profile-edit').click();
+      await page.getByTestId('edit-bufferMinutes').fill('25');
+
+      for (const status of ['Заблокований', 'Активний'] as const) {
+        await toggleBlock(page, status);
+        await expect(page.getByTestId('edit-conflict')).toBeVisible();
+        await expect(page.getByTestId('edit-bufferMinutes')).toHaveValue('25');
+        await expect(page.getByTestId('edit-save')).toBeDisabled();
+      }
+      // Typing more does not open it again: only the reload does.
+      await page.getByTestId('edit-bufferMinutes').fill('30');
+      await expect(page.getByTestId('edit-save')).toBeDisabled();
+      await page.getByTestId('edit-reload').click();
+
+      await expect(page.getByTestId('edit-conflict')).toHaveCount(0);
+      for (const [field, value] of Object.entries(THEIRS)) {
+        await expect(page.getByTestId(`edit-${field}`)).toHaveValue(String(value));
+      }
+      await expect(page.getByTestId('edit-bufferMinutes')).toHaveValue('10');
+      await expect(page.getByTestId('edit-save')).toBeDisabled();
+      await page.getByTestId('edit-bufferMinutes').fill('25');
+      await page.getByTestId('edit-save').click();
+
+      await expect(page.getByTestId('profile-form')).toHaveCount(0);
+      // The only save there was, and none of the old values in it.
+      await expect.poll(() => mock.bodies[save]).toEqual([{ updatedAt: FRESH, bufferMinutes: 25 }]);
+    });
+
+    test(`${name}: with nothing typed there is nothing to save after a lifting`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await mockBackend(
+        ADMIN,
+        routes({
+          [`GET ${api}`]: apiOk(row(BLOCKED)),
+          [`POST ${api}/unblock`]: apiOk(row({ ...LIFTED, ...THEIRS })),
+        }),
+      );
+      await signIn(page, ADMIN, path);
+      await page.getByTestId('profile-edit').click();
+      await expect(page.getByTestId('edit-save')).toBeDisabled();
+
+      await toggleBlock(page, 'Активний');
+
+      await expect(page.getByTestId('edit-conflict')).toBeVisible();
+      await expect(page.getByTestId('edit-save')).toBeDisabled();
+    });
+
+    test(`${name}: a save refused after the Блокування waits for the reload, whatever its lifting brings`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const mock = await mockBackend(
+        ADMIN,
+        routes({
+          [`GET ${api}`]: readThenFresh(row(), row({ ...THEIRS, updatedAt: FRESH })),
+          [`POST ${api}/block`]: apiOk(row(BLOCKED)),
+          [`POST ${api}/unblock`]: apiOk(row(LIFTED)),
+          [save]: conflictThenSaved(
+            row({ ...THEIRS, bufferMinutes: 25, updatedAt: '2026-09-21T10:00:00.000Z' }),
+          ),
+        }),
+      );
+      await signIn(page, ADMIN, path);
+      await page.getByTestId('profile-edit').click();
+      await page.getByTestId('edit-bufferMinutes').fill('25');
+      await toggleBlock(page, 'Заблокований');
+      await page.getByTestId('edit-save').click();
+      await expect(page.getByTestId('edit-conflict')).toBeVisible();
+
+      await toggleBlock(page, 'Активний');
+      await expect(page.getByTestId('edit-conflict')).toBeVisible();
+      await expect(page.getByTestId('edit-save')).toBeDisabled();
+      await page.getByTestId('edit-reload').click();
+      await expect(page.getByTestId('edit-description')).toHaveValue(THEIRS.description);
+      await page.getByTestId('edit-bufferMinutes').fill('25');
+      await page.getByTestId('edit-save').click();
+
+      await expect(page.getByTestId('profile-form')).toHaveCount(0);
+      await expect
+        .poll(() => mock.bodies[save])
+        .toEqual([
+          { updatedAt: BLOCKED_AT, bufferMinutes: 25 },
+          { updatedAt: FRESH, bufferMinutes: 25 },
+        ]);
     });
   }
 });

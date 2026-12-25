@@ -28,6 +28,14 @@ describe('buildSalonProfilePatch', () => {
     });
   });
 
+  it('tells a change of each of its fields made by somebody else since it was filled', () => {
+    for (const field of Object.keys(form) as (keyof typeof form)[]) {
+      const theirs = typeof form[field] === 'number' ? 99 : 'theirs';
+      const changed = Object.keys(buildSalonProfilePatch({ ...SALON, [field]: theirs }, form));
+      expect(changed).toEqual([field]);
+    }
+  });
+
   it('does not count surrounding spaces as a change', () => {
     expect(buildSalonProfilePatch(SALON, { ...form, name: '  Beauty Lab ' })).toEqual({});
   });

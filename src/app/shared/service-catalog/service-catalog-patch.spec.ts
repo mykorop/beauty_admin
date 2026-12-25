@@ -33,6 +33,12 @@ describe('buildCatalogServicePatch', () => {
     expect(buildCatalogServicePatch(SERVICE, value)).toEqual({ name: 'Classic haircut', price: 600 });
   });
 
+  it('is empty for an untouched form of a service stored with outer spaces', () => {
+    const stored = { ...SERVICE, name: 'Haircut ', description: 'Wash and cut\n' };
+
+    expect(buildCatalogServicePatch(stored, toCatalogServiceFormValue(stored))).toEqual({});
+  });
+
   it('treats an emptied number as untouched — the form refuses to save it anyway', () => {
     const value = { ...toCatalogServiceFormValue(SERVICE), durationMinutes: null };
 

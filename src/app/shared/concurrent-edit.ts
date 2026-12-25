@@ -1,8 +1,8 @@
 import { computed, inject, type Signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { type AbstractControl, FormControl, Validators } from '@angular/forms';
+import { type AbstractControl, FormControl, FormResetEvent, Validators } from '@angular/forms';
 import { MessageService } from 'primeng/api';
-import type { Observable } from 'rxjs';
+import { filter, map, type Observable } from 'rxjs';
 import { refusalMessage } from '../core/api/admin-api.interceptor';
 import { ApiError, EDIT_CONFLICT_CODE } from '../core/api/api-error';
 import { I18nService } from '../i18n/i18n.service';
@@ -13,11 +13,21 @@ import { REASON_MAX_LENGTH } from './reason-dialog/reason-dialog';
 const NOT_FOUND_CODE = 'NOT_FOUND';
 
 export type ConcurrentEditSource<V, F, P extends object> = {
-  /** The form `current` is typed into: what it holds, and whether that is valid, decide a save. */
+  /**
+   * The form `current` is typed into: what it holds, and whether that is valid, decide a save. It is
+   * filled by a reset, when it opens and in `fill`: that is how what it was filled with is known.
+   */
   form: AbstractControl<unknown, F>;
-  /** What the form is open on, as the backend last answered it — `null` for one not created yet. */
+  /**
+   * What the form is open on, as the backend last answered it — `null` for one not created yet. May
+   * be replaced under the open form: the answer to an own Блокування is the whole fresh profile.
+   */
   current: Signal<V | null>;
-  /** What was typed, as changes against `current`: the fields that differ, and those alone. */
+  /**
+   * What was typed, as changes against `current`: the fields that differ, and those alone. Asked
+   * about what the form was filled with, it tells which fields somebody else has changed since — so
+   * it must find none in a form just filled with `current`, however that was stored.
+   */
   changes: (current: V, typed: F) => P;
   /**
    * Sends the changes under the `updatedAt` of `current` — or, on a new one (`changes` is `null`),
@@ -47,7 +57,10 @@ export type ConcurrentEdit<P> = {
   readonly changes: Signal<P | null>;
   /** A save or a reload is on its way. */
   readonly busy: Signal<boolean>;
-  /** Someone saved in between: the form offers a reload, and saves nothing until then. */
+  /**
+   * Someone saved in between: a save was refused, or `current` holds another value of a field than
+   * the form was filled with. The form offers a reload, and saves nothing while this stands.
+   */
   readonly conflict: Signal<boolean>;
   /** Changed, valid, nothing on its way, no conflict. */
   readonly canSave: Signal<boolean>;
@@ -67,6 +80,11 @@ export type ConcurrentEdit<P> = {
  * record. Any other refusal leaves everything as typed; the interceptor has already worded it. A
  * save that lands is told, and the form is done with it.
  *
+ * When `current` is replaced under the open form, the fresh `updatedAt` would let the old values of
+ * the form through. So it is compared with what the form was filled with, field by field of the
+ * form: while none has moved, the edit goes on under the fresh `updatedAt`; once one has, it is the
+ * same conflict as after a refused save.
+ *
  * Bound to the opening of the card the form is on (`actionLevel`): a save or a reload answered
  * after the card opened anew is dropped, and changes nothing there. Made in the form's injection
  * context, after the form itself.
@@ -79,7 +97,8 @@ export function concurrentEdit<V, F, P extends object>(
   const messages = inject(MessageService);
   const i18n = inject(I18nService);
   const busy = level.state(false);
-  const conflict = level.state(false);
+  /** A save lost the race; only a reload gets over it. */
+  const refused = level.state(false);
   const reason = new FormControl('', {
     nonNullable: true,
     validators: [Validators.maxLength(REASON_MAX_LENGTH)],
@@ -93,6 +112,20 @@ export function concurrentEdit<V, F, P extends object>(
     // Raw: a field disabled on an existing record still says what it holds.
     return current ? source.changes(current, source.form.getRawValue()) : null;
   });
+  /** What the form was filled with last: the record it opened on, or what a reload brought. */
+  const filledWith = toSignal(
+    source.form.events.pipe(
+      filter((event) => event instanceof FormResetEvent),
+      map(() => source.form.getRawValue()),
+    ),
+    { initialValue: source.form.getRawValue() },
+  );
+  /** Somebody else has changed a field of the form since it was filled, and `current` has it. */
+  const overtaken = computed(() => {
+    const current = source.current();
+    return current !== null && Object.keys(source.changes(current, filledWith())).length > 0;
+  });
+  const conflict = computed(() => refused() || overtaken());
   const canSave = computed(() => {
     const changed = changes();
     return (
@@ -115,7 +148,7 @@ export function concurrentEdit<V, F, P extends object>(
     reason,
     changes,
     busy: busy.asReadonly(),
-    conflict: conflict.asReadonly(),
+    conflict,
     canSave,
     save: () => {
       if (!canSave() || reason.invalid) {
@@ -138,7 +171,7 @@ export function concurrentEdit<V, F, P extends object>(
             vanished(current, 'save');
             return;
           }
-          conflict.set(refusedWith(error, EDIT_CONFLICT_CODE));
+          refused.set(refusedWith(error, EDIT_CONFLICT_CODE));
         },
         done: () => busy.set(false),
       });
@@ -156,7 +189,7 @@ export function concurrentEdit<V, F, P extends object>(
             return;
           }
           source.fill(fresh);
-          conflict.set(false);
+          refused.set(false);
         },
         done: () => busy.set(false),
       });
