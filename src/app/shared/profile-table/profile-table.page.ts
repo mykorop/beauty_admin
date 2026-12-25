@@ -1,10 +1,11 @@
 import { computed, DestroyRef, Directive, effect, inject, type OnInit, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, type NavigationBehaviorOptions, Router } from '@angular/router';
 import type { TableLazyLoadEvent } from 'primeng/table';
 import { map, type Observable, type Subscription } from 'rxjs';
 import { I18nService } from '../../i18n/i18n.service';
 import { formatBuiltAt } from '../built-at';
+import { SCROLL_TO } from '../kept-scroll';
 import { ListAddress } from './list-address';
 import {
   applyProfileTableState,
@@ -193,15 +194,22 @@ export abstract class ProfileTablePage<Row extends ProfileRow, Sort extends keyo
     const sort = this.config.sortFields.find((field) => field === event.sortField) ?? current.sort;
     const dir = event.sortOrder === 1 ? 'asc' : 'desc';
     const sortChanged = sort !== current.sort || dir !== current.dir;
-    this.patch({
-      sort,
-      dir,
-      size,
-      page: sortChanged || size !== current.size ? 1 : Math.floor((event.first ?? 0) / size) + 1,
-    });
+    this.patch(
+      {
+        sort,
+        dir,
+        size,
+        page: sortChanged || size !== current.size ? 1 : Math.floor((event.first ?? 0) / size) + 1,
+      },
+      // The paginator stands under the rows; those it brings are read from the first.
+      sortChanged ? {} : { info: SCROLL_TO.top },
+    );
   }
 
-  private patch(change: Partial<ProfileTableState<Sort>>, options: { replaceUrl?: boolean } = {}): void {
+  private patch(
+    change: Partial<ProfileTableState<Sort>>,
+    options: Pick<NavigationBehaviorOptions, 'replaceUrl' | 'info'> = {},
+  ): void {
     const current = this.state();
     // The shown page, not the requested one: "?page=9" of two pages must not survive a click on "next".
     // Every navigation carries the box's text, so a filter picked mid-typing does not drop it.
@@ -216,7 +224,7 @@ export abstract class ProfileTablePage<Row extends ProfileRow, Sort extends keyo
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: toProfileQueryParams(next, this.config.defaults),
-      replaceUrl: options.replaceUrl,
+      ...options,
     });
   }
 

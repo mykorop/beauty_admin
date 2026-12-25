@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { apiOk } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { pressInPlace, scrollOf, scrollPageTo } from './fixtures/scroll';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 
@@ -194,6 +195,87 @@ test.describe('salons list', () => {
     await expect(rowNames(page).first()).toHaveText('Salon 25');
     await expect(page).toHaveURL(/page=2/);
   });
+
+  // Beside the menu the workspace scrolls, under it the window does.
+  for (const width of [1440, 700]) {
+    test.describe(`scrolled at ${width}px`, () => {
+      const MANY = Array.from({ length: 60 }, (_, i) =>
+        salon(`m${i}`, { name: `Salon ${String(i).padStart(2, '0')}` }),
+      );
+      const NARROWED = '/salons?q=salon&sort=name&dir=asc&page=2';
+      /** The 14th of page 2: on the screen with the list scrolled to 900, and off it at the top. */
+      const OPENED = MANY[38];
+
+      test.beforeEach(async ({ page, mockBackend }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await mockBackend(ADMIN, {
+          'GET /admin/me': ME,
+          'GET /admin/salons': apiOk({ builtAt: '2026-09-20T10:00:00.000Z', items: MANY }),
+          'GET /admin/salons/m38': apiOk({
+            ...OPENED,
+            timezone: 'Europe/Chisinau',
+            shortLinks: { random: null, handle: null },
+          }),
+          'GET /admin/salons/m38/masters': apiOk({ items: [] }),
+          'GET /admin/audit': apiOk({ items: [], nextCursor: null }),
+        });
+      });
+
+      const openFromTheMiddle = async (page: Page) => {
+        await signIn(page, ADMIN, NARROWED);
+        const row = page.getByTestId('salon-row').filter({ hasText: OPENED.name });
+        await expect(row).toBeVisible();
+        await scrollPageTo(page, 900);
+        await pressInPlace(row.getByText('Chișinău'));
+        await expect(page.getByTestId('card-title')).toHaveText(OPENED.name);
+        return row;
+      };
+
+      test('Back from a card shows the rows that were on the screen', async ({ page }) => {
+        const row = await openFromTheMiddle(page);
+
+        await page.goBack();
+
+        await expect.poll(() => scrollOf(page)).toBe(900);
+        await expect(row).toBeInViewport();
+      });
+
+      test('«До списку …» shows them as well, after the tabs of the card too', async ({ page }) => {
+        const row = await openFromTheMiddle(page);
+        const tab = (name: string) => page.getByTestId('card-tab').filter({ hasText: name });
+        await tab('Історія').click();
+        await expect(page.getByTestId('history-empty')).toBeVisible();
+        await tab('Список майстрів').click();
+        await expect(page).toHaveURL(/\/salons\/m38\/roster$/);
+
+        await page.getByTestId('card-back').click();
+
+        await expect.poll(() => scrollOf(page)).toBe(900);
+        await expect(row).toBeInViewport();
+        expect(new URL(page.url()).search).toBe(new URL(NARROWED, page.url()).search);
+      });
+
+      test('a page chosen in the paginator starts from its first row, and Back returns to it', async ({
+        page,
+      }) => {
+        await signIn(page, ADMIN, '/salons?sort=name&dir=asc');
+        const second = page.getByRole('button', { name: '2', exact: true });
+        await second.scrollIntoViewIfNeeded();
+        const left = await scrollOf(page);
+        expect(left).toBeGreaterThan(900);
+
+        await pressInPlace(second);
+
+        await expect(rowNames(page).first()).toHaveText('Salon 25');
+        await expect(rowNames(page).first()).toBeInViewport();
+        expect(await scrollOf(page)).toBe(0);
+
+        await page.goBack();
+        await expect(rowNames(page).first()).toHaveText('Salon 00');
+        await expect.poll(() => scrollOf(page)).toBe(left);
+      });
+    });
+  }
 
   test('"Refresh" asks the backend to rebuild the list', async ({ page, mockBackend }) => {
     await mockBackend(ADMIN, {

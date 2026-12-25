@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { SCROLL_TO } from '../kept-scroll';
 import { ListAddress } from '../profile-table/list-address';
 import { CardLifetime } from './card-lifetime';
 import { CardStore } from './card-store';
@@ -38,6 +39,7 @@ import type { ProfileCardKind, Versioned } from './profile-card.model';
       data-testid="card-back"
       [routerLink]="backLink()"
       [queryParams]="backParams()"
+      [info]="scrollTo.placeLeft"
     >
       <i class="pi pi-arrow-left" aria-hidden="true"></i>
       {{ kind().back.labelKey | t }}
@@ -73,6 +75,7 @@ export class ProfileCard<I, P extends Versioned, C> {
   protected readonly backLink = computed(() => this.kind().back.link(this.ids()));
   /** The search, filters, sorting and page of the list this card was opened from. */
   protected readonly backParams = computed(() => this.listAddress.queryParamsOf(this.backLink()));
+  protected readonly scrollTo = SCROLL_TO;
 
   protected readonly shown = computed(() => {
     const loaded = this.store.loaded();

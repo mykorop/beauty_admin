@@ -20,8 +20,11 @@ export function periodNoteText(i18n: I18nService, { kind, ...days }: PeriodNote)
  * that no longer shows that anything was wrong with the period. It belongs to that navigation only:
  * the next filter, Back and a reload bring none.
  */
-export const handedOverNote = (router: Router): PeriodNote | null =>
-  (router.currentNavigation()?.extras.info as PeriodNote | null | undefined) ?? null;
+export const handedOverNote = (router: Router): PeriodNote | null => {
+  const info = router.currentNavigation()?.extras.info;
+  // A link of the menu asks something of the scroll instead (`SCROLL_TO`), and that is a string.
+  return typeof info === 'object' ? (info as PeriodNote | null) : null;
+};
 
 /**
  * The line under the filters that says a period is not shown as it was asked for. It stays in the

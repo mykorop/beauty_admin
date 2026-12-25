@@ -19,12 +19,21 @@ import { LOGIN_PATH } from '../core/auth/session-expiry';
 import { PageOpener } from '../core/navigation/page-opener';
 import type { TranslationKey } from '../i18n/translations';
 import { TranslatePipe } from '../i18n/translate.pipe';
+import { KeptScroll, SCROLL_TO } from '../shared/kept-scroll';
 import { LanguageSwitcher } from '../shared/language-switcher';
 import { NAV_SECTIONS } from './nav-sections';
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Button, TranslatePipe, LanguageSwitcher],
+  imports: [
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    Button,
+    TranslatePipe,
+    LanguageSwitcher,
+    KeptScroll,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shell.html',
   host: { '(keydown.escape)': 'closeNavigation()' },
@@ -37,6 +46,7 @@ export class Shell {
   private readonly document = inject(DOCUMENT);
 
   protected readonly sections = NAV_SECTIONS;
+  protected readonly scrollTo = SCROLL_TO;
   protected readonly stage = environment.stage;
   protected readonly stageLabelKey: TranslationKey = `env.${environment.stage}`;
   /** Read once, as the shell opens: whoever signs in next gets a shell of their own. */
