@@ -2,6 +2,7 @@ import { ApiError } from '../../core/api/api-error';
 import {
   buildTimeOff,
   formatPeriod,
+  isTimeOffTyped,
   lastDateAllowed,
   timeOffIssue,
   timeOffTypeKey,
@@ -35,6 +36,18 @@ describe('Відсутність form', () => {
       slots: [{ start: '10:00', end: '14:00' }],
       reason: 'Dentist',
     });
+  });
+
+  it('tells a form that says something from an empty one, whatever window it keeps', () => {
+    const empty = form({ fromDate: '', toDate: '' });
+
+    expect(isTimeOffTyped(empty)).toBeFalse();
+    expect(isTimeOffTyped({ ...empty, start: '11:00', reason: ' ' })).toBeFalse();
+
+    expect(isTimeOffTyped({ ...empty, type: 'CUSTOM_HOURS' })).toBeTrue();
+    expect(isTimeOffTyped({ ...empty, fromDate: '2026-10-12' })).toBeTrue();
+    expect(isTimeOffTyped({ ...empty, toDate: '2026-10-12' })).toBeTrue();
+    expect(isTimeOffTyped({ ...empty, reason: 'Concediu' })).toBeTrue();
   });
 
   const day = (dayOfWeek: number, isOpen: boolean) => ({ dayOfWeek, isOpen, slots: [] });

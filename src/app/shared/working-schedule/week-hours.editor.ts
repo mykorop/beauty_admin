@@ -17,6 +17,7 @@ import { Message } from 'primeng/message';
 import { finalize, type Observable } from 'rxjs';
 import { ApiError, HOURS_REFUSAL_CODES } from '../../core/api/api-error';
 import type { DayHours } from '../../core/api/master-schedule.model';
+import { reportUnsaved } from '../../core/navigation/unsaved-changes';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
@@ -140,8 +141,7 @@ export class WeekHoursEditor implements OnInit {
     if (this.week.controls.some((day) => this.missesHour(day))) {
       return null;
     }
-    const touched = new Set(this.week.controls.flatMap((day, dayOfWeek) => (day.dirty ? [dayOfWeek] : [])));
-    return buildHoursWeek(this.opened(), this.week.getRawValue(), touched);
+    return this.changes();
   });
 
   /** Only a hint: the save stays open, and the domain answers for the rule. */
@@ -175,6 +175,12 @@ export class WeekHoursEditor implements OnInit {
         this.refused.set(null);
       }
     });
+    reportUnsaved(
+      computed(() => {
+        this.value();
+        return !this.busy() && this.changes() !== null;
+      }),
+    );
   }
 
   ngOnInit(): void {
@@ -196,6 +202,12 @@ export class WeekHoursEditor implements OnInit {
   protected touched(dayOfWeek: number): boolean {
     this.value();
     return this.week.at(dayOfWeek).dirty;
+  }
+
+  /** The week as typed, or `null` when it is the one the form was filled with. */
+  private changes(): DayHours[] | null {
+    const touched = this.week.controls.flatMap((day, dayOfWeek) => (day.dirty ? [dayOfWeek] : []));
+    return buildHoursWeek(this.opened(), this.week.getRawValue(), new Set(touched));
   }
 
   /** What a day has to fit in, as the row shows it; `null` when nothing bounds this week. */

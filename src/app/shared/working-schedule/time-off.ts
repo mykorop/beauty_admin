@@ -50,6 +50,13 @@ export type TimeOffFormValue = {
   reason: string;
 };
 
+/**
+ * Whether the form differs from an empty one. The window does not count: it is used with особливі
+ * години only, and choosing that type is a difference already.
+ */
+export const isTimeOffTyped = ({ type, fromDate, toDate, reason }: TimeOffFormValue): boolean =>
+  type !== 'DAY_OFF' || fromDate !== '' || toDate !== '' || reason.trim() !== '';
+
 const DAY_MS = 86_400_000;
 const toUtc = (date: string): number => Date.parse(`${date}T00:00:00Z`);
 

@@ -1,8 +1,15 @@
 import { Location } from '@angular/common';
 import { provideLocationMocks } from '@angular/common/testing';
-import { Component, DOCUMENT, provideZonelessChangeDetection, type Type } from '@angular/core';
+import {
+  Component,
+  DOCUMENT,
+  provideZonelessChangeDetection,
+  signal,
+  type Type,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { UnsavedChanges, unsavedChangesGuard } from '../navigation/unsaved-changes';
 import { AuthService } from './auth.service';
 import { SessionExpiry } from './session-expiry';
 
@@ -46,6 +53,7 @@ describe('SessionExpiry', () => {
         provideZonelessChangeDetection(),
         provideRouter([
           { path: 'login', loadComponent: () => loginFile.promise },
+          { path: 'salons/:id', component: Opened, canDeactivate: [unsavedChangesGuard] },
           { path: '**', component: Opened },
         ]),
         provideLocationMocks(),
@@ -65,6 +73,20 @@ describe('SessionExpiry', () => {
 
     expect(router.url).toBe(EXPIRED);
     expect(auth.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('brings back the page that asks whether it may be left, and asks no more', async () => {
+    loginFile.settle(Opened);
+    const unsaved = TestBed.inject(UnsavedChanges);
+    unsaved.report({ typed: signal(true), element: null });
+    void router.navigateByUrl('/clients');
+    await settled();
+    expect(unsaved.asked()).toBeTrue();
+
+    await expireForRead();
+
+    expect(unsaved.asked()).toBeFalse();
+    expect(router.url).toBe(EXPIRED);
   });
 
   it('says of a refused action that it was not done, whatever is refused after it', async () => {

@@ -28,13 +28,17 @@ export function tellPageNotLoaded({ error, url }: NavigationError): void {
   });
 
   if (nothingOpened) {
-    // The router is about to put its last good address back, and with none that is `/`: the reload
-    // the message speaks of would open «Дашборд». The event comes once it has done so.
+    // The router is about to go back to the entry of its last page, by the number each entry has. With
+    // no last page it would go to the first one: after a reload this entry still has its number. One
+    // without a number is left as it is, at the address the reload of the message is to open. The
+    // number returns with the event, which comes after the router's step.
+    const state = location.getState();
+    location.replaceState(url);
     router.events
       .pipe(
         filter((event) => event instanceof NavigationError),
         take(1),
       )
-      .subscribe(() => location.replaceState(url));
+      .subscribe(() => location.replaceState(url, '', state));
   }
 }

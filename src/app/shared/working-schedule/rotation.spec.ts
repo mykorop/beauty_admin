@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { I18nService, LANGUAGE_STORAGE_KEY } from '../../i18n/i18n.service';
 import {
   buildRotation,
+  changesRotation,
   type RotationField,
   type RotationFormValue,
   rotationIssues,
@@ -37,6 +38,24 @@ describe('Ротація form', () => {
         working: [true, false, true, true],
       }),
     ).toEqual({ anchorDate: '2026-10-01', cycleLength: 3, workingOffsets: [0, 2] });
+  });
+
+  it('tells a changed cycle from one put back, whatever is marked beyond its length', () => {
+    const opened = {
+      anchorDate: '2026-09-01',
+      cycleLength: 4,
+      working: [true, true, false, false],
+    };
+
+    expect(changesRotation(opened, { ...opened })).toBeFalse();
+    expect(
+      changesRotation(opened, { ...opened, working: [...opened.working, false, true] }),
+    ).toBeFalse();
+
+    expect(changesRotation(opened, { ...opened, anchorDate: '' })).toBeTrue();
+    expect(changesRotation(opened, { ...opened, cycleLength: null })).toBeTrue();
+    expect(changesRotation(opened, { ...opened, cycleLength: 6 })).toBeTrue();
+    expect(changesRotation(opened, { ...opened, working: [true, true, true, false] })).toBeTrue();
   });
 
   it('round-trips a stored Ротація', () => {

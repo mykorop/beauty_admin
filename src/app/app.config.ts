@@ -12,6 +12,7 @@ import {
   TitleStrategy,
   withComponentInputBinding,
   withNavigationErrorHandler,
+  withRouterConfig,
 } from '@angular/router';
 import { FilterService, MessageService } from 'primeng/api';
 import { providePrimeNG } from 'primeng/config';
@@ -39,6 +40,9 @@ export const appConfig: ApplicationConfig = {
       routes,
       withComponentInputBinding(),
       withNavigationErrorHandler(tellPageNotLoaded),
+      // «Залишитися» after Back returns to the entry of the card. By default the router would write
+      // the card over the entry it had gone back to, and the next Back would miss that page.
+      withRouterConfig({ canceledNavigationResolution: 'computed' }),
     ),
     { provide: TitleStrategy, useClass: PageTitleStrategy },
     // Sentry's first: it reports the `ApiError` the `admin-api` interceptor hands the caller.

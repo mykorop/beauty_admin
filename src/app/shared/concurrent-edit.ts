@@ -11,10 +11,12 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { type AbstractControl, type FormControl, FormResetEvent } from '@angular/forms';
 import { filter, map, type Observable } from 'rxjs';
 import { ApiError, EDIT_CONFLICT_CODE } from '../core/api/api-error';
+import { reportUnsaved } from '../core/navigation/unsaved-changes';
 import type { TranslationKey } from '../i18n/translations';
 import { type DoneToast, doneToasts, SAVED_TOAST } from './done-toast';
 import { reasonControl } from './field-rules';
 import { focusFirstMarked, markedIn } from './marked-field';
+import { holdsNoNumber } from './number-field';
 import { actionLevel } from './profile-card/card-lifetime';
 import { markRefused, refusalIn } from './refused-fields';
 
@@ -110,6 +112,8 @@ export type ConcurrentEdit<P, F = unknown> = {
  * form: while none has moved, the edit goes on under the fresh `updatedAt`; once one has, it is the
  * same conflict as after a refused save.
  *
+ * What is typed and not saved is asked about before the page is left (`UnsavedChanges`).
+ *
  * Bound to the opening of the card the form is on (`actionLevel`): a save or a reload answered
  * after the card opened anew is dropped, and changes nothing there. Made in the form's injection
  * context, after the form itself.
@@ -162,6 +166,20 @@ export function concurrentEdit<V, F, P extends object>(
       ? source.form.dirty || !!reasonTyped()
       : Object.keys(changed).length > 0 && !fieldMarked() && !reasonMarked();
   });
+
+  reportUnsaved(
+    computed(() => {
+      typed();
+      const changed = changes();
+      // What somebody else has changed since is a difference from `current` too, but nobody typed it
+      // here: so the form differs from what it was filled with as well. A field left empty or typed
+      // wrong may be no change to send, and would be lost all the same.
+      const edited =
+        JSON.stringify(source.form.getRawValue()) !== JSON.stringify(filledWith()) &&
+        (changed === null || Object.keys(changed).length > 0 || fieldMarked());
+      return !busy() && (edited || holdsNoNumber(source.form));
+    }),
+  );
 
   /** Once the marks are drawn: that is what the first one is found by. */
   const focusMarked = (element: HTMLElement): void => {

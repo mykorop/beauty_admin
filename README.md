@@ -119,11 +119,13 @@ src/app/core/auth/   Cognito sign-in (password → TOTP → role check) and sign
                      and the watch that takes the other tabs along
 src/app/core/api/    the one interceptor for /admin/* (token, envelope, error codes) + typed clients
 src/app/core/navigation/  a page whose file does not load: the message, and the full load instead,
-                     also of a page whose session has gone
+                     also of a page whose session has gone; what is typed and not saved, and the
+                     question before it is lost
 src/app/core/monitoring/  Sentry: options, error handler, failed-request reporting, admin id, scrubbing
 src/app/i18n/        translation service, `t` pipe, uk / ru / ro dictionaries (key parity is tested)
                      and PrimeNG's own strings and the title of the browser tab worded from them
-src/app/shell/       sidebar + header; `nav-sections.ts` drives both the menu and the routes
+src/app/shell/       sidebar + header; `nav-sections.ts` drives both the menu and the routes; the
+                     question itself
 src/app/pages/       screens
 e2e/                 Playwright specs; `fixtures/` mock Cognito, admin-api and Sentry at the network level
 scripts/             post-build step: source maps to Sentry, then out of `dist`
@@ -228,6 +230,12 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
   (`seenHours`, `seenPattern`, `null` for no Ротація), exactly as `admin-api` answered it: the form
   reads an old row in its own way, and that reading would be refused for good. Once something else is
   stored, the save is refused with `EDIT_CONFLICT`, and the form waits for «Перезавантажити».
+- An edit form tells `UnsavedChanges` whether something typed would be lost, by `reportUnsaved`
+  (`src/app/core/navigation/unsaved-changes.ts`); one under `concurrentEdit` is told of already. It
+  counts what differs from the values the form opened on, not `dirty`, nor the reason for the Журнал
+  alone, and nothing while a save is on its way. A dialog reports nothing. The question comes before
+  «Вийти» and before a card is left: a page with such a form takes `...EDITED_CARD` in
+  `app.routes.ts`. In e2e answer it with `leaveUnsaved` or `stayUnsaved` (`e2e/fixtures/unsaved.ts`).
 - No component unit tests (see the spec): logic gets a Karma spec, screens get a Playwright spec.
 - The admin account and its TOTP are set up by hand — this panel can only answer a TOTP challenge,
   not enrol a device. From `bookme-backend`: `bash tools/create-admin.sh` (what it does and why:

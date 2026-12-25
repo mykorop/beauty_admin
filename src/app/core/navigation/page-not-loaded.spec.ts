@@ -2,7 +2,12 @@ import { Location } from '@angular/common';
 import { provideLocationMocks } from '@angular/common/testing';
 import { Component, ErrorHandler, provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router, withNavigationErrorHandler } from '@angular/router';
+import {
+  provideRouter,
+  Router,
+  withNavigationErrorHandler,
+  withRouterConfig,
+} from '@angular/router';
 import { MessageService, type ToastMessageOptions } from 'primeng/api';
 import { tellPageNotLoaded } from './page-not-loaded';
 
@@ -27,6 +32,7 @@ describe('tellPageNotLoaded', () => {
             { path: '**', loadComponent: () => Promise.reject(failure) },
           ],
           withNavigationErrorHandler(tellPageNotLoaded),
+          withRouterConfig({ canceledNavigationResolution: 'computed' }),
         ),
         provideLocationMocks(),
         MessageService,
@@ -62,5 +68,18 @@ describe('tellPageNotLoaded', () => {
 
     expect(told.map(({ sticky }) => sticky)).toEqual([true]);
     expect(TestBed.inject(Location).path()).toBe('/clients?q=Ana');
+  });
+
+  it('with no page open after a reload, stays at the entry of the history that was reloaded', async () => {
+    const location = TestBed.inject(Location);
+    // As the router numbered them before the reload.
+    ['/salons', '/salons/s1/profile', '/clients?q=Ana'].forEach((url, number) =>
+      location.go(url, '', { navigationId: number + 1, ɵrouterPageId: number }),
+    );
+
+    await expectAsync(router.navigateByUrl('/clients?q=Ana')).toBeRejectedWith(failure);
+
+    expect(location.path()).toBe('/clients?q=Ana');
+    expect(location.getState()).toEqual({ navigationId: 3, ɵrouterPageId: 2 });
   });
 });

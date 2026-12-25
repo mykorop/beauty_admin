@@ -1,5 +1,6 @@
 import { DOCUMENT, inject, Injectable } from '@angular/core';
 import { Router, type UrlTree } from '@angular/router';
+import { UnsavedChanges } from './unsaved-changes';
 
 /**
  * Opens a page in place of one that must not stay: the sign-in form once the code is accepted, the
@@ -13,6 +14,7 @@ import { Router, type UrlTree } from '@angular/router';
 @Injectable({ providedIn: 'root' })
 export class PageOpener {
   private readonly router = inject(Router);
+  private readonly unsaved = inject(UnsavedChanges);
   private readonly document = inject(DOCUMENT);
   /** This page is being loaded anew. */
   private reopening = false;
@@ -27,13 +29,17 @@ export class PageOpener {
     await this.router.navigateByUrl(url, { replaceUrl: true }).catch(() => this.load(url));
   }
 
-  /** The same for the end of a session: people's data goes off the screen before the load begins. */
+  /**
+   * The same for the end of a session: people's data goes off the screen before the load begins, and
+   * nothing is asked about what is typed on it.
+   */
   async leaveFor(url: string | UrlTree): Promise<void> {
     // A request of the old page can still find that there is no session. In some browsers the load
     // would then bring the address it leads to, with a reason nobody is to be told here.
     if (this.reopening) {
       return new Promise<never>(() => undefined);
     }
+    this.unsaved.forget();
     await this.router.navigateByUrl(url).catch(() => {
       this.document.body.hidden = true;
       return this.load(url);
@@ -42,10 +48,11 @@ export class PageOpener {
 
   /**
    * Loads this page anew because the session it was opened with has gone, with people's data off the
-   * screen first.
+   * screen first. Nothing is asked about what is typed on it.
    */
   openAnew(): void {
     this.reopening = true;
+    this.unsaved.forget();
     this.document.body.hidden = true;
     this.document.location.reload();
   }

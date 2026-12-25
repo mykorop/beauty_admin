@@ -1,5 +1,6 @@
 import type { Route } from '@angular/router';
 import { adminGuard } from './core/auth/admin.guard';
+import { unsavedChangesGuard } from './core/navigation/unsaved-changes';
 import type { TranslationKey } from './i18n/translations';
 import { appointmentsGuard } from './pages/appointments/appointments.guard';
 import { loginGuard } from './pages/login/login.guard';
@@ -7,6 +8,15 @@ import { NAV_SECTIONS } from './shell/nav-sections';
 
 /** `title` is a dictionary key: `PageTitleStrategy` words it in the title of the browser tab. */
 type PageRoute = Route & { title?: TranslationKey; children?: PageRoute[] };
+
+/**
+ * A card with edit forms. `always`, because by default the guard of a card does not run between its
+ * tabs, whose routes are the card's children.
+ */
+const EDITED_CARD = {
+  canDeactivate: [unsavedChangesGuard],
+  runGuardsAndResolvers: 'always',
+} satisfies Route;
 
 export const routes: PageRoute[] = [
   {
@@ -34,6 +44,7 @@ export const routes: PageRoute[] = [
       },
       // Before the salon card: its own tab routes end in a wildcard that would swallow this path.
       {
+        ...EDITED_CARD,
         path: 'salons/:salonId/masters/:masterId',
         title: 'nav.salons',
         loadComponent: () =>
@@ -42,6 +53,7 @@ export const routes: PageRoute[] = [
           import('./pages/salon-master-card/salon-master-card').then((m) => m.SALON_MASTER_CARD_ROUTES),
       },
       {
+        ...EDITED_CARD,
         path: 'salons/:salonId',
         title: 'nav.salons',
         loadComponent: () => import('./pages/salon-card/salon-card.page').then((m) => m.SalonCardPage),
@@ -53,6 +65,7 @@ export const routes: PageRoute[] = [
         loadComponent: () => import('./pages/masters/masters.page').then((m) => m.MastersPage),
       },
       {
+        ...EDITED_CARD,
         path: 'independent-masters/:masterId',
         title: 'nav.independentMasters',
         loadComponent: () => import('./pages/master-card/master-card.page').then((m) => m.MasterCardPage),

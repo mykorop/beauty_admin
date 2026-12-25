@@ -2,8 +2,9 @@ import { provideZonelessChangeDetection, signal, type WritableSignal } from '@an
 import { TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { MessageService } from 'primeng/api';
-import { type Observable, of, throwError } from 'rxjs';
+import { type Observable, of, Subject, throwError } from 'rxjs';
 import { ApiError, EDIT_CONFLICT_CODE } from '../core/api/api-error';
+import { UnsavedChanges } from '../core/navigation/unsaved-changes';
 import { type ConcurrentEdit, concurrentEdit } from './concurrent-edit';
 import { isMarked } from './marked-field';
 
@@ -222,6 +223,136 @@ describe('concurrentEdit, refused by the backend', () => {
     type(form.controls.name, 'Lab');
     edit.save();
     expect(sent.length).toBe(2);
+  });
+});
+
+describe('concurrentEdit, over what is typed and not saved', () => {
+  let current: WritableSignal<Place | null>;
+  let form: FormGroup<{ name: FormControl<string>; bufferMinutes: FormControl<number | null> }>;
+  let edit: ConcurrentEdit<Patch>;
+  /** The answers to a save and to a reload, given by the test. */
+  let saving: Subject<Place>;
+  let reloading: Subject<Place>;
+
+  const fill = (place: Place | null) =>
+    form.reset({ name: place?.name ?? '', bufferMinutes: place?.bufferMinutes ?? null });
+  const unsaved = () => TestBed.inject(UnsavedChanges).typed();
+
+  const open = (place: Place | null): void => {
+    current = signal(place);
+    saving = new Subject();
+    reloading = new Subject();
+    form = new FormGroup({
+      name: new FormControl('', { nonNullable: true }),
+      bufferMinutes: new FormControl<number | null>(null),
+    });
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: MessageService, useValue: jasmine.createSpyObj('MessageService', ['add']) },
+      ],
+    });
+    edit = TestBed.runInInjectionContext(() =>
+      concurrentEdit<Place, Typed, Patch>({
+        form,
+        current,
+        changes: changesOf,
+        save: () => saving as Observable<Place>,
+        reload: () => reloading,
+        fill,
+        saved: () => undefined,
+      }),
+    );
+    fill(place);
+  };
+
+  it('holds nothing as it opens, and nothing for a value typed over and put back', () => {
+    open(OPENED);
+    expect(unsaved()).toBeFalse();
+
+    type(form.controls.name, 'Hair Lab');
+    expect(unsaved()).toBeTrue();
+
+    type(form.controls.name, OPENED.name);
+    expect(form.dirty).toBeTrue();
+    expect(unsaved()).toBeFalse();
+  });
+
+  it('holds nothing for the reason alone', () => {
+    open(OPENED);
+    type(edit.reason, 'Agreed with the owner');
+    expect(unsaved()).toBeFalse();
+  });
+
+  it('holds what a new record has over the empty form', () => {
+    open(null);
+    expect(unsaved()).toBeFalse();
+    type(edit.reason, 'Agreed with the owner');
+    expect(unsaved()).toBeFalse();
+
+    type(form.controls.bufferMinutes, 25);
+    expect(unsaved()).toBeTrue();
+
+    type(form.controls.bufferMinutes, null);
+    expect(unsaved()).toBeFalse();
+  });
+
+  it('holds a field left empty or typed wrong, which is no change to send', () => {
+    open(OPENED);
+    form.controls.bufferMinutes.addValidators(Validators.required);
+
+    type(form.controls.bufferMinutes, null);
+    expect(edit.changes()).toEqual({});
+    expect(unsaved()).toBeTrue();
+
+    type(form.controls.bufferMinutes, OPENED.bufferMinutes);
+    expect(unsaved()).toBeFalse();
+  });
+
+  it('holds a text that is no number, which the form reads as an empty field', () => {
+    open(null);
+    let text = '';
+    form.controls.bufferMinutes.addValidators(() => (text ? { number: true } : null));
+
+    text = '7,5';
+    type(form.controls.bufferMinutes, null);
+    expect(unsaved()).toBeTrue();
+
+    text = '';
+    type(form.controls.bufferMinutes, null);
+    expect(unsaved()).toBeFalse();
+  });
+
+  it('holds nothing while a save is on its way, and what was typed again once it is refused', () => {
+    open(OPENED);
+    type(form.controls.bufferMinutes, 25);
+
+    edit.save();
+    expect(edit.busy()).toBeTrue();
+    expect(unsaved()).toBeFalse();
+
+    saving.error(new ApiError(EDIT_CONFLICT_CODE, 'Conflict', 409));
+    expect(unsaved()).toBeTrue();
+
+    edit.reload();
+    expect(unsaved()).toBeFalse();
+    const fresh = { ...OPENED, name: 'Hair Lab', updatedAt: 'fresh' };
+    current.set(fresh);
+    reloading.next(fresh);
+    reloading.complete();
+    expect(edit.busy()).toBeFalse();
+    expect(unsaved()).toBeFalse();
+  });
+
+  it('holds nothing for what somebody else has changed under the form', () => {
+    open(OPENED);
+    current.set({ ...OPENED, name: 'Hair Lab', updatedAt: 'theirs' });
+
+    expect(edit.conflict()).toBeTrue();
+    expect(unsaved()).toBeFalse();
+
+    type(form.controls.bufferMinutes, 25);
+    expect(unsaved()).toBeTrue();
   });
 });
 

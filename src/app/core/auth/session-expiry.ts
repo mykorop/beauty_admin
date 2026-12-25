@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { type Params, Router, type UrlTree } from '@angular/router';
 import { PageOpener } from '../navigation/page-opener';
+import { UnsavedChanges } from '../navigation/unsaved-changes';
 import { AuthService } from './auth.service';
 
 export const LOGIN_PATH = '/login';
@@ -20,6 +21,7 @@ export class SessionExpiry {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly pages = inject(PageOpener);
+  private readonly unsaved = inject(UnsavedChanges);
 
   // Shared, so a burst of refused requests produces one sign-out and one navigation.
   private inFlight: Promise<void> | null = null;
@@ -38,8 +40,9 @@ export class SessionExpiry {
 
   private async signOutAndRedirect(): Promise<void> {
     // Mid-navigation (a guard's request was refused) the address to come back to is the one being
-    // navigated to; `router.url` is still the page being left.
-    const returnUrl = this.address();
+    // navigated to; `router.url` is still the page being left. While that page asks about what is
+    // typed on it, nobody has left it yet, and it is the one to come back to.
+    const returnUrl = this.unsaved.asked() ? this.router.url : this.address();
     await this.auth.signOut();
 
     if (isLoginUrl(returnUrl)) {

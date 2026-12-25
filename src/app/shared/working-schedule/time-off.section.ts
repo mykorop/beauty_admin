@@ -21,6 +21,7 @@ import {
   MASTER_HOURS_OUTSIDE_SALON_HOURS_CODE,
 } from '../../core/api/api-error';
 import type { DayHours, TimeOffGroup, TimeOffRequest } from '../../core/api/master-schedule.model';
+import { reportUnsaved } from '../../core/navigation/unsaved-changes';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
@@ -36,6 +37,7 @@ import {
   buildTimeOff,
   formatCalendarDate,
   formatPeriod,
+  isTimeOffTyped,
   lastDateAllowed,
   OFFERED_TIME_OFF_TYPES,
   type OfferedTimeOffType,
@@ -450,6 +452,8 @@ export class TimeOffSection {
   protected readonly adding = signal(false);
   protected readonly removing = signal<string | null>(null);
   protected readonly busy = signal(false);
+  /** What is on its way is the Відсутність of the form, not the removal of another one. */
+  private readonly filing = signal(false);
   private readonly refused = signal<unknown>(null);
 
   protected readonly rows = computed(() => {
@@ -514,6 +518,12 @@ export class TimeOffSection {
     merge(...Object.values(absence).map((control) => control.valueChanges)).subscribe(() =>
       this.refused.set(null),
     );
+    reportUnsaved(
+      computed(() => {
+        this.value();
+        return this.adding() && !this.filing() && isTimeOffTyped(this.form.getRawValue());
+      }),
+    );
   }
 
   /** With one of the dates missing, only that one is marked. */
@@ -536,12 +546,18 @@ export class TimeOffSection {
     }
     const { auditReason, ...value } = this.form.getRawValue();
     this.busy.set(true);
+    this.filing.set(true);
     this.refused.set(null);
     this.create()({
       timeOff: { ...buildTimeOff(value), ...withAllowedAppointments(confirmed) },
       reason: auditReason.trim() || undefined,
     })
-      .pipe(finalize(() => this.busy.set(false)))
+      .pipe(
+        finalize(() => {
+          this.busy.set(false);
+          this.filing.set(false);
+        }),
+      )
       .subscribe({
         next: () => {
           this.messages.add({

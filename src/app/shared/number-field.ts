@@ -1,6 +1,8 @@
 import { Directive, ElementRef, forwardRef, inject, input } from '@angular/core';
 import {
+  type AbstractControl,
   type ControlValueAccessor,
+  FormGroup,
   NG_VALIDATORS,
   NG_VALUE_ACCESSOR,
   type ValidationErrors,
@@ -33,6 +35,11 @@ export function readNumber(text: string, kind: NumberKind): number | null {
 /** A stored number as its field opens on it: the decimal sign of `locale`, no thousands set apart. */
 export const writeNumber = (value: number, locale: string): string =>
   new Intl.NumberFormat(locale, { useGrouping: false, maximumFractionDigits: 20 }).format(value);
+
+/** Whether a field of the form holds a text that is no number: its value is `null`, as if empty. */
+export const holdsNoNumber = (form: AbstractControl): boolean =>
+  form instanceof FormGroup &&
+  Object.values<AbstractControl>(form.controls).some((field) => field.hasError('number'));
 
 /**
  * A number typed into a form, meaning the same in every browser.

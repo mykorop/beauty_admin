@@ -12,18 +12,20 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Button } from 'primeng/button';
-import { distinctUntilChanged, filter, fromEvent, map, merge } from 'rxjs';
+import { distinctUntilChanged, filter, firstValueFrom, fromEvent, map, merge } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { AdminSession } from '../core/auth/admin-session';
 import { AuthService } from '../core/auth/auth.service';
 import { LOGIN_PATH } from '../core/auth/session-expiry';
 import { SessionWatch } from '../core/auth/session-watch';
 import { PageOpener } from '../core/navigation/page-opener';
+import { UnsavedChanges } from '../core/navigation/unsaved-changes';
 import type { TranslationKey } from '../i18n/translations';
 import { TranslatePipe } from '../i18n/translate.pipe';
 import { KeptScroll, SCROLL_TO } from '../shared/kept-scroll';
 import { LanguageSwitcher } from '../shared/language-switcher';
 import { NAV_SECTIONS } from './nav-sections';
+import { UnsavedChangesDialog } from './unsaved-changes.dialog';
 
 @Component({
   selector: 'app-shell',
@@ -35,6 +37,7 @@ import { NAV_SECTIONS } from './nav-sections';
     TranslatePipe,
     LanguageSwitcher,
     KeptScroll,
+    UnsavedChangesDialog,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shell.html',
@@ -45,6 +48,7 @@ export class Shell {
   private readonly session = inject(AdminSession);
   private readonly router = inject(Router);
   private readonly pages = inject(PageOpener);
+  private readonly unsaved = inject(UnsavedChanges);
   private readonly document = inject(DOCUMENT);
 
   protected readonly sections = NAV_SECTIONS;
@@ -100,6 +104,8 @@ export class Shell {
   }
 
   protected async signOut(): Promise<void> {
+    // Before the session ends: whoever stays goes on with it.
+    if (!(await firstValueFrom(this.unsaved.mayLeave()))) return;
     this.signingOut.set(true);
     await this.auth.signOut();
     this.session.clear();

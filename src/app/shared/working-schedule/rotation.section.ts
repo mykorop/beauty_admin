@@ -16,6 +16,7 @@ import { ButtonDirective } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
 import { finalize, merge, type Observable } from 'rxjs';
 import type { DayHours, SchedulePattern } from '../../core/api/master-schedule.model';
+import { reportUnsaved } from '../../core/navigation/unsaved-changes';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { Announcer } from '../announcer';
@@ -28,7 +29,14 @@ import { NumberField } from '../number-field';
 import { appointmentsConflict } from './appointments-conflict';
 import { AppointmentsConflictView } from './appointments-conflict.view';
 import { EditConflictView, isEditConflict } from './edit-conflict.view';
-import { buildRotation, type RotationField, rotationIssues, toRotationForm } from './rotation';
+import {
+  buildRotation,
+  changesRotation,
+  type RotationField,
+  type RotationFormValue,
+  rotationIssues,
+  toRotationForm,
+} from './rotation';
 import { rotationLeavesNoDay } from './schedule-calendar';
 import { formatCalendarDate } from './time-off';
 
@@ -294,6 +302,8 @@ export class RotationSection {
   private readonly value = toSignal(this.form.valueChanges, { initialValue: null });
   /** The Ротація the form was filled with: `pattern` may be read anew under it. */
   protected readonly filledWith = signal<SchedulePattern | null>(null);
+  /** The fields as that Ротація filled them: without one, on the cycle a new one opens on. */
+  private readonly opened = signal<RotationFormValue | null>(null);
 
   protected readonly editing = signal(false);
   protected readonly busy = signal(false);
@@ -360,6 +370,14 @@ export class RotationSection {
     merge(...Object.values(cycle).map((control) => control.valueChanges)).subscribe(() =>
       this.dropConflict(),
     );
+    reportUnsaved(
+      computed(() => {
+        const opened = this.opened();
+        return (
+          this.editing() && !this.busy() && opened !== null && changesRotation(opened, this.typed())
+        );
+      }),
+    );
   }
 
   /** The Записи were named for the cycle that was sent: once it changes, they no longer fit it. */
@@ -389,8 +407,10 @@ export class RotationSection {
   }
 
   private fill(pattern: SchedulePattern | null): void {
-    const { anchorDate, cycleLength, working } = toRotationForm(pattern, this.todayDate());
+    const opened = toRotationForm(pattern, this.todayDate());
+    const { anchorDate, cycleLength, working } = opened;
     this.filledWith.set(pattern);
+    this.opened.set(opened);
     this.form.controls.anchorDate.reset(anchorDate);
     this.form.controls.cycleLength.reset(cycleLength);
     this.working.set(working);

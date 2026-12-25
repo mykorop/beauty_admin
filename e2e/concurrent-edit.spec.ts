@@ -8,6 +8,7 @@ import {
 } from './fixtures/api-mock';
 import { listenTo } from './fixtures/announcements';
 import { ADMIN, expect, goBackTo, LANGUAGES, signIn, test } from './fixtures/app.fixture';
+import { leaveUnsaved } from './fixtures/unsaved';
 
 /**
  * Every form edited under `updatedAt` behaves the same: a save refused with `EDIT_CONFLICT` says so
@@ -880,6 +881,7 @@ test.describe('конкурентна правка, answered after the card move
     // A read of this card's own, drawn after the late answer had its chance. A toast would still
     // be up then — counted at once, since waiting for none would only wait it out.
     await tab(page, 'history').click();
+    await leaveUnsaved(page);
     await expect(page.getByTestId('history-empty')).toBeVisible();
     expect(await page.getByText(SAVED).count()).toBe(0);
     await tab(page, 'services').click();

@@ -26,6 +26,15 @@ export function toRotationForm(
   };
 }
 
+/** Whether the form holds another cycle than it opened on. A day marked past its length is none. */
+export function changesRotation(opened: RotationFormValue, typed: RotationFormValue): boolean {
+  return (
+    typed.anchorDate !== opened.anchorDate ||
+    typed.cycleLength !== opened.cycleLength ||
+    opened.working.some((worked, offset) => worked !== typed.working[offset])
+  );
+}
+
 export type RotationField = keyof RotationFormValue;
 
 const isCycleLength = (length: number | null): length is number =>
