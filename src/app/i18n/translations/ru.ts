@@ -529,6 +529,8 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'salonMaster.commission.waiting.salon':
     'Салон предложил {{percent}} ({{date}}), ждёт согласия Мастера',
   'salonMaster.commission.waiting.master': 'Мастер просит {{percent}} ({{date}}), отвечает Салон',
+  'salonMaster.commission.withdraw': 'Отозвать',
+  'salonMaster.commission.withdrawn': 'Предложение отозвано. Действует {{current}}.',
   'salonMaster.edit.commissionHint':
     'Новую Комиссию должен одобрить Мастер; до этого действует текущая.',
   'salonMaster.edit.replacesProposal': 'Новое предложение заменит это.',
@@ -1149,6 +1151,8 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'error.ACTIVITY_PERIOD_TOO_LONG':
     'Без аккаунта или Места журнал показывает не больше 31 дня. Сузьте период или задайте аккаунт или Место.',
   'error.COLLABORATION_ENDED': 'Сотрудничество завершено — изменить Комиссию нельзя.',
+  'error.COMMISSION_PROPOSAL_CHANGED':
+    'Не удалось отозвать: на предложение уже ответили, его отозвали или заменили либо изменились данные Мастера.',
   'error.OWNER_MASTER_PROTECTED': 'Владельца-мастера нельзя исключить из Списка мастеров его Салона.',
   'error.MASTER_HAS_ACTIVE_APPOINTMENTS': 'У Мастера есть активные Записи в этом Салоне — сначала их нужно отменить.',
   'error.ROSTER_HOURS_OUTSIDE_SALON_HOURS': 'Рабочий график Мастера салона выходит за новые Часы работы.',

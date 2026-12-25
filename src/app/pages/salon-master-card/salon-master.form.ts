@@ -4,7 +4,10 @@ import {
   computed,
   effect,
   inject,
+  input,
   output,
+  untracked,
+  viewChild,
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ButtonDirective } from 'primeng/button';
@@ -26,6 +29,7 @@ import { loadedCard } from '../../shared/profile-card/loaded-card';
 import { specializationOptions } from '../../shared/specialization';
 import { proposedCommission, waitingProposal } from './commission-proposal';
 import { CommissionProposalLine } from './commission-proposal.line';
+import type { CommissionWithdrawal } from './commission-withdrawal';
 import { buildSalonMasterPatch, toSalonMasterFormValue } from './salon-master-patch';
 import { hasLeftSalon, SALON_MASTER_CARD } from './salon-master-card';
 
@@ -37,7 +41,8 @@ import { hasLeftSalon, SALON_MASTER_CARD } from './salon-master-card';
  *
  * A new Комісія is only proposed to the Майстер, on the Салон's behalf, and applies once he agrees:
  * the form and its toast say so, and it shows the proposal that waits already, whoever made it, for
- * a new one takes its place. That of the Власник-майстер applies at once, with nobody to ask.
+ * a new one takes its place; one made from the panel can be taken back there. That of the
+ * Власник-майстер applies at once, with nobody to ask.
  *
  * Once a Майстер has left, nobody changes his Комісія: his past Записи are counted by it. The form
  * then says so in place of the field.
@@ -58,6 +63,7 @@ import { hasLeftSalon, SALON_MASTER_CARD } from './salon-master-card';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <form
+      #formElement
       class="profile-fields profile-form"
       data-testid="master-form"
       [formGroup]="form"
@@ -106,7 +112,7 @@ import { hasLeftSalon, SALON_MASTER_CARD } from './salon-master-card';
           data-testid="edit-commissionPercent"
           appNumberField="decimal"
           formControlName="commissionPercent"
-          aria-describedby="edit-commissionPercent-error edit-commissionPercent-hint"
+          aria-describedby="edit-commissionPercent-error edit-commissionPercent-proposal edit-commissionPercent-hint"
           [readonly]="edit.busy()"
           [invalid]="invalid('commissionPercent')"
           [attr.aria-invalid]="invalid('commissionPercent')"
@@ -121,22 +127,33 @@ import { hasLeftSalon, SALON_MASTER_CARD } from './salon-master-card';
         }
         @if (!profile().isOwner) {
           <div
-            class="field-hint flex flex-col gap-1 text-xs text-muted"
-            id="edit-commissionPercent-hint"
+            class="field-hint flex flex-col gap-2 text-xs text-muted"
             data-testid="commission-hint"
           >
-            @if (proposal(); as waiting) {
-              <app-commission-proposal class="text-ink" [proposal]="waiting" />
-              @if (waiting.proposedBy === 'master') {
+            @let waiting = proposal();
+            @if (waiting) {
+              <app-commission-proposal
+                class="text-ink"
+                textId="edit-commissionPercent-proposal"
+                [proposal]="waiting"
+                [withdrawal]="withdrawal()"
+                [held]="edit.busy()"
+                [focusAfter]="formElement"
+              />
+            }
+            <div class="flex flex-col gap-1" id="edit-commissionPercent-hint">
+              @if (waiting?.proposedBy === 'master') {
                 <p>{{ 'salonMaster.edit.replacesRequest' | t }}</p>
-              } @else {
+              } @else if (waiting) {
                 <p>
                   {{ 'salonMaster.edit.replacesProposal' | t }}
-                  {{ 'salonMaster.edit.salonMayWithdraw' | t }}
+                  @if (!waiting.viaAdmin) {
+                    {{ 'salonMaster.edit.salonMayWithdraw' | t }}
+                  }
                 </p>
               }
-            }
-            <p>{{ 'salonMaster.edit.commissionHint' | t }}</p>
+              <p>{{ 'salonMaster.edit.commissionHint' | t }}</p>
+            </div>
           </div>
         }
       }
@@ -180,6 +197,7 @@ import { hasLeftSalon, SALON_MASTER_CARD } from './salon-master-card';
               id="edit-reload"
               data-testid="edit-reload"
               [label]="'salon.edit.reload' | t"
+              [disabled]="withdrawal().busy()"
               [loading]="edit.busy()"
               (click)="edit.reload()"
             ></button>
@@ -193,7 +211,7 @@ import { hasLeftSalon, SALON_MASTER_CARD } from './salon-master-card';
           type="submit"
           data-testid="edit-save"
           [label]="'salon.edit.save' | t"
-          [disabled]="!edit.canSave()"
+          [disabled]="!edit.canSave() || withdrawal().busy()"
           [loading]="edit.busy() && !edit.conflict()"
         ></button>
         <button
@@ -214,6 +232,11 @@ export class SalonMasterForm {
   private readonly card = loadedCard(SALON_MASTER_CARD);
   private readonly i18n = inject(I18nService);
 
+  /**
+   * Of the tab. While it is on its way nothing is saved, for both go under the same `updatedAt`, nor
+   * reloaded: an answer read before it could land after it.
+   */
+  readonly withdrawal = input.required<CommissionWithdrawal>();
   /** Saved or cancelled — either way the tab goes back to reading. */
   readonly closed = output<void>();
 
@@ -230,6 +253,7 @@ export class SalonMasterForm {
 
   /** A new Комісія that is only proposed so far: another one takes its place. */
   protected readonly proposal = computed(() => waitingProposal(this.profile()));
+  private readonly proposalLine = viewChild(CommissionProposalLine);
 
   /** The platform's list, and a stored value outside it as stored (`specializationOptions`). */
   protected readonly specializationOptions = computed(() =>
@@ -270,6 +294,11 @@ export class SalonMasterForm {
         commissionPercent.disable();
       } else {
         commissionPercent.enable();
+      }
+    });
+    effect(() => {
+      if (!this.withdrawal().offered()) {
+        untracked(this.proposalLine)?.handOverFocus();
       }
     });
   }

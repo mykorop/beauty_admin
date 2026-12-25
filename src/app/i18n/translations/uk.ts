@@ -527,6 +527,8 @@ export const UK_TRANSLATIONS = {
     'Салон запропонував {{percent}} ({{date}}), чекає на згоду Майстра',
   'salonMaster.commission.waiting.master':
     'Майстер просить {{percent}} ({{date}}), відповідає Салон',
+  'salonMaster.commission.withdraw': 'Відкликати',
+  'salonMaster.commission.withdrawn': 'Пропозицію відкликано. Діє {{current}}.',
   'salonMaster.edit.commissionHint': 'Нову Комісію має погодити Майстер; доти діє поточна.',
   'salonMaster.edit.replacesProposal': 'Нова пропозиція замінить цю.',
   'salonMaster.edit.salonMayWithdraw': 'Відкликати її може Салон у бізнес-застосунку.',
@@ -1145,6 +1147,8 @@ export const UK_TRANSLATIONS = {
   'error.ACTIVITY_PERIOD_TOO_LONG':
     'Без акаунта чи Місця журнал показує щонайбільше 31 день. Звузьте період або задайте акаунт чи Місце.',
   'error.COLLABORATION_ENDED': 'Співпрацю завершено — Комісію змінити не можна.',
+  'error.COMMISSION_PROPOSAL_CHANGED':
+    'Не вдалося відкликати: на пропозицію вже відповіли, її відкликали чи замінили або змінились дані Майстра.',
   'error.OWNER_MASTER_PROTECTED': 'Власника-майстра не можна вилучити зі Списку майстрів його Салону.',
   'error.MASTER_HAS_ACTIVE_APPOINTMENTS': 'У Майстра є активні Записи в цьому Салоні — спершу їх треба скасувати.',
   'error.ROSTER_HOURS_OUTSIDE_SALON_HOURS': 'Робочий графік Майстра салону виходить за нові Години роботи.',

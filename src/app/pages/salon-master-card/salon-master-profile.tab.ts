@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { ButtonDirective } from 'primeng/button';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
@@ -17,6 +26,7 @@ import { ShownNamePipe } from '../../shared/shown-name';
 import { specializationLabel } from '../../shared/specialization';
 import { waitingProposal } from './commission-proposal';
 import { CommissionProposalLine } from './commission-proposal.line';
+import { commissionWithdrawal } from './commission-withdrawal';
 import { canRemoveFromRoster, SALON_MASTER_CARD } from './salon-master-card';
 import { SalonMasterForm } from './salon-master.form';
 
@@ -43,7 +53,11 @@ import { SalonMasterForm } from './salon-master.form';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (editing()) {
-      <app-salon-master-form appEditFocus="master-edit" (closed)="editing.set(false)" />
+      <app-salon-master-form
+        appEditFocus="master-edit"
+        [withdrawal]="withdrawal"
+        (closed)="editing.set(false)"
+      />
     } @else {
       @let master = profile();
       <div class="mb-3 flex flex-wrap max-w-4xl justify-end gap-2">
@@ -106,10 +120,15 @@ import { SalonMasterForm } from './salon-master.form';
         <dd data-testid="field-status">{{ statusKey() | t }}</dd>
 
         <dt class="text-muted">{{ 'master.field.commissionPercent' | t }}</dt>
-        <dd data-testid="field-commission">{{ commission() }}</dd>
+        <dd #commissionInForce data-testid="field-commission">{{ commission() }}</dd>
         @if (proposal(); as waiting) {
           <dd class="field-hint" data-testid="commission-proposal">
-            <app-commission-proposal [proposal]="waiting" />
+            <app-commission-proposal
+              textId="commission-proposal-text"
+              [proposal]="waiting"
+              [withdrawal]="withdrawal"
+              [focusAfter]="commissionInForce"
+            />
           </dd>
         }
 
@@ -169,6 +188,10 @@ export class SalonMasterProfileTab {
     toast: 'salonMaster.remove.done',
   });
 
+  /** One for the card and its form, so that leaving the form does not offer it again on its way. */
+  protected readonly withdrawal = commissionWithdrawal();
+  private readonly proposalLine = viewChild(CommissionProposalLine);
+
   protected readonly canRemove = computed(() => canRemoveFromRoster(this.profile()));
 
   /**
@@ -196,4 +219,12 @@ export class SalonMasterProfileTab {
   });
   protected readonly joinedAt = computed(() => this.dates.day(this.profile().joinedAt));
   protected readonly updatedAt = computed(() => this.dates.dateTime(this.profile().updatedAt));
+
+  constructor() {
+    effect(() => {
+      if (!this.withdrawal.offered()) {
+        untracked(this.proposalLine)?.handOverFocus();
+      }
+    });
+  }
 }

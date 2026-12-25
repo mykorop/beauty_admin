@@ -534,6 +534,8 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'salonMaster.commission.waiting.salon':
     'Salonul a propus {{percent}} ({{date}}), se așteaptă acordul Maestrului',
   'salonMaster.commission.waiting.master': 'Maestrul cere {{percent}} ({{date}}), răspunde Salonul',
+  'salonMaster.commission.withdraw': 'Retrage',
+  'salonMaster.commission.withdrawn': 'Propunerea a fost retrasă. Se aplică {{current}}.',
   'salonMaster.edit.commissionHint':
     'Noul Comision trebuie acceptat de Maestru; până atunci se aplică cel actual.',
   'salonMaster.edit.replacesProposal': 'O propunere nouă o va înlocui pe aceasta.',
@@ -1188,6 +1190,8 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'error.ACTIVITY_PERIOD_TOO_LONG':
     'Fără un cont sau un Loc, jurnalul arată cel mult 31 de zile. Restrângeți perioada sau alegeți un cont ori un Loc.',
   'error.COLLABORATION_ENDED': 'Colaborarea s-a încheiat — Comisionul nu mai poate fi modificat.',
+  'error.COMMISSION_PROPOSAL_CHANGED':
+    'Retragerea nu a reușit: la propunere s-a răspuns deja, a fost retrasă sau înlocuită ori s-au schimbat datele Maestrului.',
   'error.OWNER_MASTER_PROTECTED': 'Proprietarul-maestru nu poate fi exclus din Lista maeștrilor propriului Salon.',
   'error.MASTER_HAS_ACTIVE_APPOINTMENTS': 'Maestrul are Programări active în acest Salon — mai întâi trebuie anulate.',
   'error.ROSTER_HOURS_OUTSIDE_SALON_HOURS': 'Programul unui Maestru al salonului iese din noul Program de lucru.',
