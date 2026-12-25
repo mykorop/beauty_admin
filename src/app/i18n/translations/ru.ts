@@ -1193,6 +1193,8 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
 
   'upcoming.warning':
     'Будущих Записей: {{count}}. Профиль недоступен — если их не отменить, Клиенты придут к закрытым дверям.',
+  'upcoming.warning.blocked':
+    'Будущих Записей: {{count}}. Они остаются в силе, а Клиенты о Блокировке не уведомлены. Если Клиентов принять нельзя, отмените эти Записи.',
   'upcoming.cancelAll': 'Отменить все будущие Записи',
   'upcoming.title': 'Массовая отмена Записей',
   'upcoming.message':

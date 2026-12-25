@@ -143,6 +143,7 @@ const TAB_MATCH: IsActiveMatchOptions = {
       <app-upcoming-appointments
         [subject]="header.subject | shownName"
         [warn]="!header.active"
+        [deleted]="!!header.deleted"
         [upcoming]="upcoming"
       />
     }

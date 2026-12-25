@@ -1232,6 +1232,8 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
 
   'upcoming.warning':
     'Programări viitoare: {{count}}. Profilul este indisponibil — dacă nu sunt anulate, Clienții vor ajunge la ușa închisă.',
+  'upcoming.warning.blocked':
+    'Programări viitoare: {{count}}. Ele rămân valabile, iar Clienții nu au fost anunțați despre Blocare. Dacă Clienții nu pot fi primiți, anulați aceste Programări.',
   'upcoming.cancelAll': 'Anulează toate Programările viitoare',
   'upcoming.title': 'Anulare în masă a Programărilor',
   'upcoming.message':

@@ -1,6 +1,6 @@
 import { listenTo } from './fixtures/announcements';
 import { apiError, apiOk, holdResponse } from './fixtures/api-mock';
-import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { ADMIN, expect, LANGUAGES, signIn, switchLanguage, test } from './fixtures/app.fixture';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 
@@ -73,12 +73,48 @@ const master = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+/** The two kinds of profile that have Записи of their own to cancel. */
+const KINDS = [
+  { kind: 'Салон', path: '/salons/s1/profile', api: '/admin/salons/s1', card: salon },
+  {
+    kind: 'Незалежний майстер',
+    path: '/independent-masters/m1/profile',
+    api: '/admin/masters/m1',
+    card: master,
+  },
+];
+
 const SALON_COUNT = 'GET /admin/salons/s1/appointments/upcoming-count';
 const SALON_CANCEL = 'POST /admin/salons/s1/appointments/cancel-upcoming';
 
 const COUNTING = 'Рахуємо майбутні Записи…';
 const NOT_COUNTED = 'Не вдалося дізнатися, скільки в профілю майбутніх Записів.';
 const NONE_LEFT = 'Майбутніх Записів не залишилось.';
+
+/** What becomes of the Записи: `stand` as the dialog of a Блокування says it, and the two banners. */
+const FATE = {
+  uk: {
+    stand: 'Наявні Записи лишаються чинними',
+    blocked:
+      'Майбутніх Записів: 4. Вони лишаються чинними, а Клієнтів про Блокування не сповіщено. Якщо Клієнтів не можна прийняти, скасуйте ці Записи.',
+    deleted:
+      'Майбутніх Записів: 4. Профіль недоступний — якщо їх не скасувати, Клієнти прийдуть до зачинених дверей.',
+  },
+  ru: {
+    stand: 'Существующие Записи остаются в силе',
+    blocked:
+      'Будущих Записей: 4. Они остаются в силе, а Клиенты о Блокировке не уведомлены. Если Клиентов принять нельзя, отмените эти Записи.',
+    deleted:
+      'Будущих Записей: 4. Профиль недоступен — если их не отменить, Клиенты придут к закрытым дверям.',
+  },
+  ro: {
+    stand: 'Programările existente rămân valabile',
+    blocked:
+      'Programări viitoare: 4. Ele rămân valabile, iar Clienții nu au fost anunțați despre Blocare. Dacă Clienții nu pot fi primiți, anulați aceste Programări.',
+    deleted:
+      'Programări viitoare: 4. Profilul este indisponibil — dacă nu sunt anulate, Clienții vor ajunge la ușa închisă.',
+  },
+};
 
 test.describe('попередження «N майбутніх Записів»', () => {
   test('stands on a Заблокований Салон and cancels them all with one reason', async ({
@@ -300,6 +336,7 @@ test.describe('попередження «N майбутніх Записів»'
     await expect(page.getByTestId('card-deleted-banner')).toBeVisible();
     // Блокування is not offered on a Видалений profile; this action still is.
     await expect(page.getByTestId('block-open')).toHaveCount(0);
+    await expect(page.getByTestId('card-upcoming-count')).toContainText('зачинених дверей');
     await page.getByTestId('upcoming-cancel-open').click();
     await page.getByTestId('reason-input').fill('Салон видалено');
     await page.getByTestId('reason-confirm').click();
@@ -307,6 +344,59 @@ test.describe('попередження «N майбутніх Записів»'
     await expect(page.getByTestId('card-upcoming-banner')).toHaveCount(0);
     expect(mock.bodies[SALON_CANCEL]).toEqual([{ reason: 'Салон видалено' }]);
   });
+
+  for (const { kind, path, api, card } of KINDS) {
+    test(`says that the Записи of a Заблокований ${kind} stand, as the dialog of the Блокування does`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        [`GET ${api}`]: apiOk(card()),
+        [`GET ${api}/appointments/upcoming-count`]: apiOk({ count: 4 }),
+        [`POST ${api}/block`]: apiOk(card({ status: 'blocked', ...BLOCKED })),
+      });
+      await signIn(page, ADMIN, path);
+
+      const dialog = page.getByRole('dialog');
+      for (const { code, name } of LANGUAGES) {
+        await switchLanguage(page, name);
+        await page.getByTestId('block-open').click();
+        await expect(dialog.getByTestId('reason-message')).toContainText(FATE[code].stand);
+        await dialog.getByTestId('reason-cancel').click();
+        await expect(dialog).toHaveCount(0);
+      }
+
+      await page.getByTestId('block-open').click();
+      await dialog.getByTestId('reason-input').fill('Fraud reports');
+      await dialog.getByTestId('reason-confirm').click();
+      await expect(dialog).toHaveCount(0);
+      for (const { code, name } of LANGUAGES) {
+        await switchLanguage(page, name);
+        await expect(page.getByTestId('card-upcoming-count')).toHaveText(FATE[code].blocked);
+      }
+    });
+
+    test(`warns of closed doors on a Видалений ${kind}, also one that was Заблокований before`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        [`GET ${api}`]: apiOk(
+          card({ status: 'deleted', deletedAt: '2026-10-01T12:00:00.000Z', ...BLOCKED }),
+        ),
+        [`GET ${api}/appointments/upcoming-count`]: apiOk({ count: 4 }),
+      });
+      await signIn(page, ADMIN, path);
+
+      await expect(page.getByTestId('card-blocked-banner')).toBeVisible();
+      for (const { code, name } of LANGUAGES) {
+        await switchLanguage(page, name);
+        await expect(page.getByTestId('card-upcoming-count')).toHaveText(FATE[code].deleted);
+      }
+    });
+  }
 
   test('says what is left when a run does not finish, and lets it be run again', async ({
     page,
@@ -503,22 +593,14 @@ test.describe('діалог Блокування', () => {
     expect(mock.bodies[SALON_CANCEL]).toEqual([{ reason: 'Клієнтів треба попередити' }]);
   });
 
-  for (const { kind, path, api, card } of [
-    { kind: 'Салон', path: '/salons/s1/profile', api: '/admin/salons/s1', card: salon() },
-    {
-      kind: 'Незалежний майстер',
-      path: '/independent-masters/m1/profile',
-      api: '/admin/masters/m1',
-      card: master(),
-    },
-  ]) {
+  for (const { kind, path, api, card } of KINDS) {
     test(`leads only to the Блокування or back to an active ${kind}, never to the масове скасування`, async ({
       page,
       mockBackend,
     }) => {
       await mockBackend(ADMIN, {
         'GET /admin/me': ME,
-        [`GET ${api}`]: apiOk(card),
+        [`GET ${api}`]: apiOk(card()),
         [`GET ${api}/appointments/upcoming-count`]: apiOk({ count: 5 }),
       });
       await signIn(page, ADMIN, path);

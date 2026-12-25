@@ -18,6 +18,7 @@ import { tap } from 'rxjs';
 import { ApiError } from '../../core/api/api-error';
 import { AppointmentsClient } from '../../core/api/appointments.client';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import type { TranslationKey } from '../../i18n/translations';
 import { actionLevel } from '../profile-card/card-lifetime';
 import { cardScope } from '../profile-card/loaded-card';
 import { reasonAction } from '../reason-dialog/reason-action';
@@ -39,10 +40,11 @@ const refusedOutright = (error: unknown): boolean =>
  * «N майбутніх Записів» — the warning a Видалений or Заблокований profile carries, and the one
  * action that answers it: cancel them all, with one reason.
  *
- * It exists because Блокування deliberately cancels nothing. The Клієнти of a profile that has
- * just left search still have next Tuesday booked, and nobody on the business's side is going to
- * tell them — so the panel makes the number impossible to miss and the decision a separate,
- * deliberate press, never a side effect of blocking.
+ * It exists because neither state cancels anything. Nobody runs a Видалений profile any more, so its
+ * Клієнти would find closed doors. The Записи of a Заблокований one stand, and it may still receive
+ * its Клієнти, who were told nothing of the Блокування: the banner says that instead. Either way the
+ * number is impossible to miss and the decision a separate, deliberate press, never a side effect of
+ * blocking.
  *
  * The number (`UpcomingCount`) is read when the profile turns out to be Видалений or Заблокований,
  * and again each time the dialog opens: the run takes everything ahead at that moment, whatever
@@ -76,7 +78,7 @@ const refusedOutright = (error: unknown): boolean =>
             <app-upcoming-unknown [upcoming]="upcoming()" />
           } @else {
             <span data-testid="card-upcoming-count">{{
-              'upcoming.warning' | t: { count: upcoming().last() }
+              warningKey() | t: { count: upcoming().last() }
             }}</span>
           }
           @if (offered()) {
@@ -130,6 +132,8 @@ export class UpcomingAppointments {
   readonly subject = input.required<string>();
   /** The profile is Видалений or Заблокований, so the number is a warning and gets a banner. */
   readonly warn = input(false);
+  /** It is Видалений, whether or not it was Заблокований before that. */
+  readonly deleted = input(false);
   /** How many Записи are still ahead: one number with the Блокування dialog. */
   readonly upcoming = input.required<UpcomingCount>();
 
@@ -161,6 +165,10 @@ export class UpcomingAppointments {
   /** None ahead is nothing to warn about; a number that could not be read may be any. */
   protected readonly showWarning = computed(
     () => this.warn() && (this.upcoming().failed() || (this.upcoming().last() ?? 0) > 0),
+  );
+
+  protected readonly warningKey = computed<TranslationKey>(() =>
+    this.deleted() ? 'upcoming.warning' : 'upcoming.warning.blocked',
   );
 
   /**
