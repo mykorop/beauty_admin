@@ -839,11 +839,11 @@ test.describe('activity log screen', () => {
     await expect(rows).toHaveCount(0);
 
     const place = page.getByTestId('activity-filter-place');
-    await place.fill('salon-2');
+    await place.fill(PLACE_ID);
     await place.blur();
     await expect(rows).toHaveCount(1);
     await expect(tooLong).toHaveCount(0);
-    await expect.poll(() => seen).toEqual(['client-sub-1', 'salon-2']);
+    await expect.poll(() => seen).toEqual(['client-sub-1', PLACE_ID]);
   });
 
   test('counts a period with no end up to the today of the platform’s clock, anew for «Оновити»', async ({
