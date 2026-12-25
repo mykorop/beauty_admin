@@ -35,9 +35,16 @@ export const cityCode = written(/^\d{7}$/);
 export const postalCode = written(/^MD-\d{4}$/);
 export const brandColor = written(/^(#[0-9a-fA-F]{6})?$/);
 
-/** The backend strips these signs before matching, so the form lets the administrator type them. */
+/**
+ * A new contact phone of a Салон or a Незалежний майстер: a full Moldovan or Ukrainian number, a
+ * landline too. The country's code may stand without its «+», a Moldovan number without the code;
+ * none opens with a zero. The backend strips the signs between the digits before matching, so the
+ * form lets the administrator type them.
+ */
 export const phoneNumber: ValidatorFn = (control) =>
-  /^\+?[1-9]\d{1,14}$/.test(sent(control).replace(/[\s\-().]/g, '')) ? null : { phone: true };
+  /^(\+?373\d{8}|[1-9]\d{7}|\+?380\d{9})$/.test(sent(control).replace(/[\s\-().]/g, ''))
+    ? null
+    : { phone: true };
 
 /** The field of a reason. Whether an empty one will do is for the form or the dialog to say. */
 export const reasonControl = (max = REASON_MAX_LENGTH): FormControl<string> =>

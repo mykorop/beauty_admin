@@ -512,6 +512,48 @@ test.describe('independent master profile editing', () => {
     expect(mock.bodies[PATCH]).toEqual([{ updatedAt: SEEN_UPDATED_AT, bufferMinutes: 15 }]);
   });
 
+  test('takes only a full Moldovan or Ukrainian phone, and saves the rest over a stored one that is not', async ({
+    page,
+    mockBackend,
+  }) => {
+    const old = { phone: '+373' };
+    const mock = await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/masters/m1': apiOk(master(old)),
+      [PATCH]: apiOk(master({ ...old, bufferMinutes: 15 })),
+    });
+    await signIn(page, ADMIN, '/independent-masters/m1/profile');
+    await page.getByTestId('profile-edit').click();
+    const phone = input(page, 'phone');
+
+    await input(page, 'bufferMinutes').fill('15');
+    await expectUnmarked(phone);
+    await page.getByTestId('edit-save').click();
+    await expect(page.getByTestId('field-buffer')).toContainText('15');
+
+    await page.getByTestId('profile-edit').click();
+    for (const [wrong, right] of [
+      ['+37', '+373 22 123 456'],
+      ['+40 712 345 678', '+380 50 123 45 67'],
+    ]) {
+      await phone.fill(wrong);
+      await expectMarked(phone, 'Вкажіть повний номер, наприклад +373 60 123 456.');
+      await expect(page.getByTestId('edit-save')).toBeDisabled();
+      await phone.fill(right);
+      await expectUnmarked(phone);
+      await expect(page.getByTestId('edit-save')).toBeEnabled();
+    }
+    await page.getByTestId('edit-save').click();
+
+    await expect(page.getByTestId('profile-form')).toHaveCount(0);
+    await expect
+      .poll(() => mock.bodies[PATCH])
+      .toEqual([
+        { updatedAt: SEEN_UPDATED_AT, bufferMinutes: 15 },
+        { updatedAt: SEEN_UPDATED_AT, phone: '+380 50 123 45 67' },
+      ]);
+  });
+
   test('says under a marked field what it takes, and checks an address as a whole', async ({
     page,
     mockBackend,
