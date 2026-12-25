@@ -1,3 +1,4 @@
+import type { ApiError } from '../../core/api/api-error';
 import type {
   TimeOffGroup,
   TimeOffRequest,
@@ -73,6 +74,15 @@ export function timeOffIssue(value: TimeOffFormValue, todayDate: string): Transl
     return 'timeOff.issue.window';
   }
   return null;
+}
+
+/**
+ * The last day a Відсутність may end on, as a `BOOKING_DATE_TOO_FAR` names it, or `null` when it
+ * names none. The limit is the backend's alone: the form does not check it before the save.
+ */
+export function lastDateAllowed(refusal: ApiError): string | null {
+  const maxDate = (refusal.details as { maxDate?: unknown } | null | undefined)?.maxDate;
+  return typeof maxDate === 'string' && !Number.isNaN(toUtc(maxDate)) ? maxDate : null;
 }
 
 export function buildTimeOff(value: TimeOffFormValue): TimeOffRequest {

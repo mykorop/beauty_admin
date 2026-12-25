@@ -353,6 +353,7 @@ export const UK_TRANSLATIONS = {
   'timeOff.issue.past': 'Період уже закінчився.',
   'timeOff.issue.tooLong': 'Одна Відсутність може охоплювати щонайбільше 90 днів.',
   'timeOff.issue.window': 'Початок вікна має бути раніше за кінець.',
+  'timeOff.refusal.tooFar': 'Період має закінчитися до {{date}} включно.',
   'timeOff.conflict':
     'У цьому періоді вже є активні Записи: {{count}} ({{dates}}). Відсутність нічого не скасовує — Записи лишаться, нових на ці дні не буде.',
   'timeOff.conflict.confirm': 'Усе одно створити',
@@ -1041,6 +1042,7 @@ export const UK_TRANSLATIONS = {
   'error.CONFLICT': 'Дані змінилися або конфліктують із наявними. Оновіть сторінку й спробуйте ще раз.',
   'error.EDIT_CONFLICT': 'Дані змінились. Перезавантажте форму й спробуйте ще раз.',
   'error.SALON_DELETED': 'Салон видалено — змінювати його не можна.',
+  'error.CLIENT_DELETED': 'Клієнта видалено — змінювати його не можна.',
   'error.ACTIVITY_PERIOD_TOO_LONG':
     'Без акаунта чи Місця журнал показує щонайбільше 31 день. Звузьте період або задайте акаунт чи Місце.',
   'error.OWNER_MASTER_PROTECTED': 'Власника-майстра не можна вилучити зі Списку майстрів його Салону.',
@@ -1083,6 +1085,7 @@ export const UK_TRANSLATIONS = {
   'error.APPOINTMENT_NOT_RESCHEDULABLE': 'Перенести можна лише заброньований Запис.',
   'error.APPOINTMENT_STATUS_TRANSITION_NOT_ALLOWED': 'Запис уже закритий — змінити його статус не можна.',
   'error.APPOINTMENT_IN_THE_PAST': 'Перенести Запис у минуле не можна.',
+  'error.BOOKING_DATE_TOO_FAR': 'Дата надто далека: можна щонайбільше на рік уперед.',
   'error.APPOINTMENT_UNCHANGED': 'Це той самий час, на який Запис уже стоїть.',
   'error.SLOT_UNAVAILABLE': 'Цей слот уже зайнятий. Оберіть інший.',
   'error.OUTSIDE_WORKING_HOURS': 'Цей час поза Робочим графіком Майстра.',

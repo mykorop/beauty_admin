@@ -356,6 +356,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'timeOff.issue.past': 'Perioada s-a încheiat deja.',
   'timeOff.issue.tooLong': 'O Absență poate acoperi cel mult 90 de zile.',
   'timeOff.issue.window': 'Începutul intervalului trebuie să fie înainte de sfârșit.',
+  'timeOff.refusal.tooFar': 'Perioada trebuie să se încheie până la {{date}} inclusiv.',
   'timeOff.conflict':
     'În această perioadă există deja Programări active: {{count}} ({{dates}}). Absența nu anulează nimic — Programările rămân, iar altele noi în aceste zile nu vor fi.',
   'timeOff.conflict.confirm': 'Creează oricum',
@@ -1082,6 +1083,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
     'Datele s-au schimbat sau intră în conflict cu cele existente. Reîncărcați pagina și încercați din nou.',
   'error.EDIT_CONFLICT': 'Datele s-au schimbat. Reîncărcați formularul și încercați din nou.',
   'error.SALON_DELETED': 'Salonul este șters — nu poate fi modificat.',
+  'error.CLIENT_DELETED': 'Clientul a fost șters — nu poate fi modificat.',
   'error.ACTIVITY_PERIOD_TOO_LONG':
     'Fără un cont sau un Loc, jurnalul arată cel mult 31 de zile. Restrângeți perioada sau alegeți un cont ori un Loc.',
   'error.OWNER_MASTER_PROTECTED': 'Proprietarul-maestru nu poate fi exclus din Lista maeștrilor propriului Salon.',
@@ -1124,6 +1126,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'error.APPOINTMENT_NOT_RESCHEDULABLE': 'Se poate reprograma doar o Programare rezervată.',
   'error.APPOINTMENT_STATUS_TRANSITION_NOT_ALLOWED': 'Programarea este deja închisă — statusul nu mai poate fi schimbat.',
   'error.APPOINTMENT_IN_THE_PAST': 'O Programare nu poate fi mutată în trecut.',
+  'error.BOOKING_DATE_TOO_FAR': 'Data este prea îndepărtată: cel mult cu un an înainte.',
   'error.APPOINTMENT_UNCHANGED': 'Este exact ora la care Programarea este deja fixată.',
   'error.SLOT_UNAVAILABLE': 'Acest interval este deja ocupat. Alegeți altul.',
   'error.OUTSIDE_WORKING_HOURS': 'Această oră este în afara Programului de lucru al Maestrului.',

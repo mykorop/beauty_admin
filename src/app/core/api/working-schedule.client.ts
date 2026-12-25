@@ -90,8 +90,8 @@ export class WorkingScheduleClient {
 
   /**
    * Files one Відсутність over a range of dates. `reason` is the Журнал's; the one the Майстер's apps
-   * show travels inside `timeOff`. Записи in the way and a window outside the Години роботи are
-   * worded by the form itself, so those codes are left to the caller.
+   * show travels inside `timeOff`. Записи in the way, a window outside the Години роботи and an end
+   * too far ahead are worded by the form itself, so those codes are left to the caller.
    */
   createTimeOff(
     scope: CardScope,

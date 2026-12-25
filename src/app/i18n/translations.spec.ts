@@ -1,6 +1,46 @@
 import { DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES } from './language.model';
 import { TRANSLATIONS } from './translations';
 
+/**
+ * The codes `admin-api` can refuse a request of the panel with. Kept by hand, so nothing here tells
+ * of a code it has only now gained: that one gets its line together with its `error.<CODE>`. Left
+ * out are the codes no request of the panel meets, such as those of the business apps' roles.
+ */
+const ADMIN_API_REFUSALS = [
+  'ACTIVITY_PERIOD_TOO_LONG',
+  'APPOINTMENT_ALREADY_CANCELLED',
+  'APPOINTMENT_IN_THE_PAST',
+  'APPOINTMENT_NOT_CANCELLABLE',
+  'APPOINTMENT_NOT_RESCHEDULABLE',
+  'APPOINTMENT_STATUS_TRANSITION_NOT_ALLOWED',
+  'APPOINTMENT_UNCHANGED',
+  'BAD_REQUEST',
+  'BOOKING_DATE_TOO_FAR',
+  'CLIENT_DELETED',
+  'EDIT_CONFLICT',
+  'FORBIDDEN',
+  'INTERNAL_SERVER_ERROR',
+  'MASTER_DELETED',
+  'MASTER_HAS_ACTIVE_APPOINTMENTS',
+  'MASTER_HOURS_OUTSIDE_SALON_HOURS',
+  'MASTER_ON_ROSTER',
+  'NOT_FOUND',
+  'OUTSIDE_WORKING_HOURS',
+  'OWNER_MASTER_PROTECTED',
+  'PROFILE_ALREADY_BLOCKED',
+  'PROFILE_NOT_BLOCKED',
+  'REVIEW_ALREADY_HIDDEN',
+  'REVIEW_MODERATION_RETRY_LATER',
+  'REVIEW_NOT_HIDDEN',
+  'ROSTER_HOURS_OUTSIDE_SALON_HOURS',
+  'SALON_DELETED',
+  'SCHEDULE_CHANGE_HAS_APPOINTMENTS',
+  'SLOT_UNAVAILABLE',
+  'TIME_OFF_HAS_APPOINTMENTS',
+  'UNAUTHORIZED',
+  'VALIDATION_ERROR',
+];
+
 describe('translation dictionaries', () => {
   const dictionaries: Record<string, Record<string, string>> = TRANSLATIONS;
   const referenceKeys = Object.keys(dictionaries[DEFAULT_LANGUAGE]).sort();
@@ -33,6 +73,12 @@ describe('translation dictionaries', () => {
       );
 
       expect(mismatched).toEqual([]);
+    });
+
+    it(`${language} words every listed refusal of admin-api`, () => {
+      const bare = ADMIN_API_REFUSALS.filter((code) => !dictionaries[language][`error.${code}`]);
+
+      expect(bare).toEqual([]);
     });
   }
 

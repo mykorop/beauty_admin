@@ -93,9 +93,10 @@ const addDays = (date: string, days: number): string =>
 
 /**
  * The calendar opens on the current month, so the mock answers relative to the window it is asked
- * for: `from` is always a Monday, which makes `from + 7` the Monday of the grid's second week.
+ * for: `from` is always a Monday, which makes `from + 7` the Monday of the grid's second week. That
+ * is the venue's today, unless a test that spells its dates out gives its own.
  */
-const schedule = (url: URL, weeklyHours: unknown[] = MASTER_WEEK): MockResponse => {
+const schedule = (url: URL, weeklyHours: unknown[] = MASTER_WEEK, today?: string): MockResponse => {
   const from = url.searchParams.get('from') ?? '';
   return apiOk({
     weeklyHours,
@@ -119,7 +120,7 @@ const schedule = (url: URL, weeklyHours: unknown[] = MASTER_WEEK): MockResponse 
         status: 'BOOKED',
       },
     ],
-    todayDate: addDays(from, 7),
+    todayDate: today ?? addDays(from, 7),
     timezone: 'Europe/Chisinau',
   });
 };
@@ -620,6 +621,52 @@ test.describe('independent master working schedule', () => {
           slots: [{ start: '07:00', end: '11:00' }],
         },
       },
+    ]);
+  });
+
+  test('names in the form the last day his Відсутність may end on, and files one that ends on it', async ({
+    page,
+    mockBackend,
+  }) => {
+    const CREATE = 'POST /admin/masters/m1/time-off';
+    const mock = await mockBackend(
+      ADMIN,
+      scheduleRoutes({
+        [SCHEDULE]: (url: URL) => schedule(url, MASTER_WEEK, '2026-12-24'),
+        [CREATE]: (_url: URL, body: unknown) => {
+          const { timeOff } = body as { timeOff: { toDate: string } };
+          return timeOff.toDate > '2027-12-24'
+            ? apiError(400, 'BOOKING_DATE_TOO_FAR', 'Date is too far ahead', {
+                maxDate: '2027-12-24',
+                maxForwardDays: 365,
+              })
+            : {
+                status: 201,
+                body: apiOk({ groupId: 'g9', slots: [], createdAt: '', ...timeOff }).body,
+              };
+        },
+      }),
+    );
+    await signIn(page, ADMIN, '/independent-masters/m1/schedule');
+
+    await page.getByTestId('time-off-add').click();
+    await page.getByTestId('time-off-from').fill('2027-12-20');
+    await page.getByTestId('time-off-to').fill('2027-12-30');
+    await page.getByTestId('time-off-save').click();
+
+    await expect(page.getByTestId('time-off-refusal')).toHaveText(
+      'Період має закінчитися до 24 груд. 2027 р. включно.',
+    );
+    await expect(page.locator('.p-toast-message')).toHaveCount(0);
+
+    await page.getByTestId('time-off-to').fill('2027-12-24');
+    await expect(page.getByTestId('time-off-refusal')).toHaveCount(0);
+    await page.getByTestId('time-off-save').click();
+
+    await expect(page.getByTestId('time-off-form')).toHaveCount(0);
+    expect(mock.bodies[CREATE]).toEqual([
+      { timeOff: { type: 'DAY_OFF', fromDate: '2027-12-20', toDate: '2027-12-30' } },
+      { timeOff: { type: 'DAY_OFF', fromDate: '2027-12-20', toDate: '2027-12-24' } },
     ]);
   });
 

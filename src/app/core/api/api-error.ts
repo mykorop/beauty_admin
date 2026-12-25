@@ -32,6 +32,9 @@ export const MASTER_HOURS_OUTSIDE_SALON_HOURS_CODE = 'MASTER_HOURS_OUTSIDE_SALON
 /** Live Записи stand inside a Відсутність; `details` names the days, and the same request confirms it. */
 export const TIME_OFF_HAS_APPOINTMENTS_CODE = 'TIME_OFF_HAS_APPOINTMENTS';
 
+/** A date is further ahead than a business may plan; `details.maxDate` is the last one it may take. */
+export const BOOKING_DATE_TOO_FAR_CODE = 'BOOKING_DATE_TOO_FAR';
+
 /**
  * Live Записи would no longer fit a new week or Години роботи — for Години роботи, those of any
  * Майстер on the Ростер. `details` is shaped as for a Відсутність, and the same request confirms it.
@@ -57,8 +60,12 @@ export const HOURS_REFUSAL_CODES: readonly string[] = [
  */
 export const ROTATION_REFUSAL_CODES: readonly string[] = [SCHEDULE_CHANGE_HAS_APPOINTMENTS_CODE];
 
-/** Refusals of a Відсутність its form words itself: what is in the way, or the window that sticks out. */
+/**
+ * Refusals of a Відсутність its form words itself: what is in the way, the window that sticks out,
+ * or the last day it may end on.
+ */
 export const TIME_OFF_REFUSAL_CODES: readonly string[] = [
   TIME_OFF_HAS_APPOINTMENTS_CODE,
   MASTER_HOURS_OUTSIDE_SALON_HOURS_CODE,
+  BOOKING_DATE_TOO_FAR_CODE,
 ];

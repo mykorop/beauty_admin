@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { apiError, apiOk, holdResponse } from './fixtures/api-mock';
-import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { ADMIN, expect, LANGUAGES, signIn, switchLanguage, test } from './fixtures/app.fixture';
 import { expectEveryAction, expectOnlyCancellation } from './fixtures/appointment-offers';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
@@ -507,6 +507,41 @@ test.describe('client card', () => {
     await expect(page.getByText('Профіль уже заблоковано. Оновіть сторінку.')).toBeVisible();
     await expect(page.getByTestId('card-status')).toHaveText('Активний');
   });
+
+  const clientDeletedWords = {
+    uk: 'Клієнта видалено — змінювати його не можна.',
+    ru: 'Клиент удалён — изменять его нельзя.',
+    ro: 'Clientul a fost șters — nu poate fi modificat.',
+  };
+  for (const { action, card } of [
+    { action: 'block', card: client() },
+    { action: 'unblock', card: client({ status: 'blocked', ...BLOCKED }) },
+  ]) {
+    test(`says in words that the Клієнт was deleted before the ${action}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/clients/c1': apiOk(card),
+        [`POST /admin/clients/c1/${action}`]: apiError(409, 'CLIENT_DELETED'),
+      });
+      await signIn(page, ADMIN, '/clients/c1/profile');
+
+      for (const { code, name, close } of LANGUAGES) {
+        await switchLanguage(page, name);
+        await page.getByTestId('block-open').click();
+        await page.getByTestId('reason-input').fill('Repeated no-shows');
+        await page.getByTestId('reason-confirm').click();
+
+        await expect(
+          page.locator('.p-toast-message').filter({ hasText: clientDeletedWords[code] }),
+        ).toBeVisible();
+        await page.getByRole('dialog').getByRole('button', { name: close, exact: true }).click();
+        await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+      }
+    });
+  }
 
   test('is not offered on a Видалений Клієнт — every write action refuses there', async ({ page, mockBackend }) => {
     await mockBackend(ADMIN, {

@@ -131,8 +131,9 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
 
 ## Conventions
 
-- A new backend `error.code` gets an `error.<CODE>` entry in all three dictionaries; without one the
-  code itself is shown. A caller that words a code itself passes it in `SILENT_ERROR_CODES`. An
+- A new backend `error.code` gets an `error.<CODE>` entry in all three dictionaries, and its line in
+  the list of `translations.spec.ts`, which asks for those entries; without an entry the code itself
+  is shown. A caller that words a code itself passes it in `SILENT_ERROR_CODES`. An
   answer without the envelope, from API Gateway itself, gets the code `HTTP_<status>` if the browser
   may read it (CORS; otherwise `NETWORK_ERROR`) and it is not a 401: every 5xx of those reads as
   `INTERNAL_SERVER_ERROR`, and a 429 has its own entry.

@@ -7,7 +7,7 @@ import {
   type MockResponse,
   type MockRoutes,
 } from './fixtures/api-mock';
-import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { ADMIN, expect, signIn, switchLanguage, test } from './fixtures/app.fixture';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 const SCHEDULE = 'GET /admin/salons/s1/masters/m2/schedule';
@@ -85,6 +85,8 @@ const backend = (
     pattern?: (day: (offset: number) => string) => Pattern;
     /** The Відсутності held, by their dates counted from the window read; `true` for the usual two. */
     timeOff?: boolean | ((day: (offset: number) => string) => Group[]);
+    /** The venue's today, for a test that spells its dates out. */
+    today?: string;
   } = {},
 ) => {
   const state = { from: '', reads: 0, pattern: null as Pattern | null, timeOff: null as Group[] | null };
@@ -125,7 +127,7 @@ const backend = (
       schedulePattern: state.pattern,
       timeOff: state.timeOff,
       appointments: [],
-      todayDate: day(7),
+      todayDate: initial.today ?? day(7),
       timezone: 'Europe/Chisinau',
     });
   };
@@ -656,6 +658,84 @@ test.describe('salon master Відсутності', () => {
     await page.getByTestId('time-off-reason').fill('Training');
     await page.getByTestId('time-off-audit-reason').fill('Owner asked by phone');
     await expect(page.getByTestId('time-off-refusal')).toBeVisible();
+  });
+
+  test('names in the form the last day a Відсутність may end on, and files one that ends on it', async ({
+    page,
+    mockBackend,
+  }) => {
+    const { routes } = backend({ today: '2026-12-24' });
+    const mock = await mockBackend(
+      ADMIN,
+      routes({
+        [TIME_OFF]: (_url, body) => {
+          const { timeOff } = body as { timeOff: { toDate: string } };
+          return timeOff.toDate > '2027-12-24'
+            ? apiError(400, 'BOOKING_DATE_TOO_FAR', 'Date is too far ahead', {
+                maxDate: '2027-12-24',
+                maxForwardDays: 365,
+              })
+            : {
+                status: 201,
+                body: apiOk({ groupId: 'g9', slots: [], createdAt: '', ...timeOff }).body,
+              };
+        },
+      }),
+    );
+    await signIn(page, ADMIN, TAB);
+    const refusal = page.getByTestId('time-off-refusal');
+
+    await page.getByTestId('time-off-add').click();
+    await page.getByTestId('time-off-from').fill('2027-12-20');
+    await page.getByTestId('time-off-to').fill('2027-12-30');
+    await page.getByTestId('time-off-save').click();
+
+    await expect(refusal).toHaveText('Період має закінчитися до 24 груд. 2027 р. включно.');
+    // Worded in the form, not also as a toast.
+    await expect(page.locator('.p-toast-message')).toHaveCount(0);
+    await switchLanguage(page, 'Русский');
+    await expect(refusal).toHaveText('Период должен закончиться до 24 дек. 2027 г. включительно.');
+    await switchLanguage(page, 'Română');
+    await expect(refusal).toHaveText(
+      'Perioada trebuie să se încheie până la 24 dec. 2027 inclusiv.',
+    );
+
+    // The reasons have no part in it; the date does.
+    await page.getByTestId('time-off-reason').fill('Training');
+    await page.getByTestId('time-off-audit-reason').fill('Owner asked by phone');
+    await expect(refusal).toBeVisible();
+    await page.getByTestId('time-off-to').fill('2027-12-24');
+    await expect(refusal).toHaveCount(0);
+    await page.getByTestId('time-off-save').click();
+
+    await expect(page.getByTestId('time-off-form')).toHaveCount(0);
+    const timeOff = { type: 'DAY_OFF', fromDate: '2027-12-20' };
+    expect(mock.bodies[TIME_OFF]).toEqual([
+      { timeOff: { ...timeOff, toDate: '2027-12-30' } },
+      {
+        timeOff: { ...timeOff, toDate: '2027-12-24', reason: 'Training' },
+        reason: 'Owner asked by phone',
+      },
+    ]);
+  });
+
+  test('says in the form that a date is too far even when the answer names no last day', async ({
+    page,
+    mockBackend,
+  }) => {
+    const { routes } = backend({ today: '2026-12-24' });
+    await mockBackend(ADMIN, routes({ [TIME_OFF]: apiError(400, 'BOOKING_DATE_TOO_FAR') }));
+    await signIn(page, ADMIN, TAB);
+
+    await page.getByTestId('time-off-add').click();
+    await page.getByTestId('time-off-from').fill('2027-12-20');
+    await page.getByTestId('time-off-to').fill('2027-12-30');
+    await page.getByTestId('time-off-save').click();
+
+    await expect(page.getByTestId('time-off-refusal')).toHaveText(
+      'Дата надто далека: можна щонайбільше на рік уперед.',
+    );
+    await expect(page.locator('.p-toast-message')).toHaveCount(0);
   });
 
   test('removes the whole group after a confirmation', async ({ page, mockBackend }) => {

@@ -15,7 +15,11 @@ import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { finalize, merge, type Observable } from 'rxjs';
 import { withAllowedAppointments } from '../../core/api/allow-existing-appointments';
-import { ApiError, MASTER_HOURS_OUTSIDE_SALON_HOURS_CODE } from '../../core/api/api-error';
+import {
+  ApiError,
+  BOOKING_DATE_TOO_FAR_CODE,
+  MASTER_HOURS_OUTSIDE_SALON_HOURS_CODE,
+} from '../../core/api/api-error';
 import type { TimeOffGroup, TimeOffRequest } from '../../core/api/master-schedule.model';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
@@ -26,6 +30,7 @@ import {
   buildTimeOff,
   formatCalendarDate,
   formatPeriod,
+  lastDateAllowed,
   OFFERED_TIME_OFF_TYPES,
   type OfferedTimeOffType,
   TIME_OFF_TYPE_KEYS,
@@ -374,9 +379,17 @@ export class TimeOffSection {
 
   protected readonly refusals = computed(() => {
     const error = this.refused();
-    return error instanceof ApiError && error.code === MASTER_HOURS_OUTSIDE_SALON_HOURS_CODE
-      ? wordHoursRefusals(this.i18n, error)
-      : [];
+    if (!(error instanceof ApiError)) {
+      return [];
+    }
+    switch (error.code) {
+      case MASTER_HOURS_OUTSIDE_SALON_HOURS_CODE:
+        return wordHoursRefusals(this.i18n, error);
+      case BOOKING_DATE_TOO_FAR_CODE:
+        return [this.wordTooFar(error)];
+      default:
+        return [];
+    }
   });
 
   constructor() {
@@ -421,6 +434,15 @@ export class TimeOffSection {
         // Any other refusal has already been worded as a toast; the form stays as typed.
         error: (error: unknown) => this.refused.set(error),
       });
+  }
+
+  private wordTooFar(refusal: ApiError): string {
+    const last = lastDateAllowed(refusal);
+    return last
+      ? this.i18n.t('timeOff.refusal.tooFar', {
+          date: formatCalendarDate(last, this.i18n.locale()),
+        })
+      : this.i18n.errorMessage(refusal.code);
   }
 
   protected askToRemove(groupId: string): void {

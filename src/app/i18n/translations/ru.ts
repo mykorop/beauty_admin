@@ -356,6 +356,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'timeOff.issue.past': 'Период уже закончился.',
   'timeOff.issue.tooLong': 'Одно Отсутствие может охватывать не более 90 дней.',
   'timeOff.issue.window': 'Начало окна должно быть раньше конца.',
+  'timeOff.refusal.tooFar': 'Период должен закончиться до {{date}} включительно.',
   'timeOff.conflict':
     'В этом периоде уже есть активные Записи: {{count}} ({{dates}}). Отсутствие ничего не отменяет — Записи останутся, новых на эти дни не будет.',
   'timeOff.conflict.confirm': 'Всё равно создать',
@@ -1044,6 +1045,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'error.CONFLICT': 'Данные изменились или конфликтуют с существующими. Обновите страницу и попробуйте ещё раз.',
   'error.EDIT_CONFLICT': 'Данные изменились. Перезагрузите форму и попробуйте ещё раз.',
   'error.SALON_DELETED': 'Салон удалён — изменять его нельзя.',
+  'error.CLIENT_DELETED': 'Клиент удалён — изменять его нельзя.',
   'error.ACTIVITY_PERIOD_TOO_LONG':
     'Без аккаунта или Места журнал показывает не больше 31 дня. Сузьте период или задайте аккаунт или Место.',
   'error.OWNER_MASTER_PROTECTED': 'Владельца-мастера нельзя исключить из Списка мастеров его Салона.',
@@ -1086,6 +1088,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'error.APPOINTMENT_NOT_RESCHEDULABLE': 'Перенести можно только забронированную Запись.',
   'error.APPOINTMENT_STATUS_TRANSITION_NOT_ALLOWED': 'Запись уже закрыта — изменить её статус нельзя.',
   'error.APPOINTMENT_IN_THE_PAST': 'Перенести Запись в прошлое нельзя.',
+  'error.BOOKING_DATE_TOO_FAR': 'Дата слишком далеко: можно не дальше чем на год вперёд.',
   'error.APPOINTMENT_UNCHANGED': 'Это то же время, на которое Запись уже стоит.',
   'error.SLOT_UNAVAILABLE': 'Этот слот уже занят. Выберите другой.',
   'error.OUTSIDE_WORKING_HOURS': 'Это время вне Рабочего графика Мастера.',

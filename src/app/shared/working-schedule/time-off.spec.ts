@@ -1,6 +1,8 @@
+import { ApiError } from '../../core/api/api-error';
 import {
   buildTimeOff,
   formatPeriod,
+  lastDateAllowed,
   timeOffIssue,
   timeOffTypeKey,
   type TimeOffFormValue,
@@ -67,6 +69,32 @@ describe('Відсутність form', () => {
 
   it('ignores the window of a whole-day Відсутність', () => {
     expect(timeOffIssue(form({ end: '09:00' }), '2026-10-01')).toBeNull();
+  });
+});
+
+describe('lastDateAllowed', () => {
+  const refusal = (details?: unknown) =>
+    new ApiError('BOOKING_DATE_TOO_FAR', 'Date is too far ahead', 400, details);
+
+  it('reads the last day a Відсутність may end on from the refusal', () => {
+    expect(lastDateAllowed(refusal({ maxDate: '2027-12-24', maxForwardDays: 365 }))).toBe(
+      '2027-12-24',
+    );
+  });
+
+  it('is nothing when the refusal names no such day', () => {
+    for (const details of [
+      undefined,
+      null,
+      {},
+      { maxDate: null },
+      { maxDate: '' },
+      { maxDate: 'soon' },
+    ]) {
+      expect(lastDateAllowed(refusal(details)))
+        .withContext(JSON.stringify(details) ?? 'no details')
+        .toBeNull();
+    }
   });
 });
 
