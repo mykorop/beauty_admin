@@ -10,7 +10,7 @@ import { cardScope } from '../profile-card/loaded-card';
 import { WEEK_ORDER, weekdayName } from '../weekday';
 import { RotationSection, type RotationSaveRequest } from './rotation.section';
 import { venueToday } from '../venue-date';
-import { monthOf, monthWindow } from './schedule-calendar';
+import { monthOf, monthWindow, shiftMonth } from './schedule-calendar';
 import { ScheduleCalendar } from './schedule-calendar.view';
 import { TimeOffSection, type TimeOffCreateRequest } from './time-off.section';
 import { daysOutsideBounds, formatSlots, toWeekFormValue } from './week-hours';
@@ -104,10 +104,11 @@ import { WeekHoursEditor, type WeekHoursSaveRequest } from './week-hours.editor'
       <h2 class="mb-3 mt-8 font-medium">{{ 'schedule.calendar.title' | t }}</h2>
       <app-schedule-calendar
         [month]="month()"
+        [reading]="reading()"
         [schedule]="schedule"
         [bounds]="bounds()"
         [clientNote]="!collaborationEnded()"
-        (monthChange)="months.next($event)"
+        (turn)="turn($event)"
       />
 
       <h2 class="mb-1 mt-8 font-medium">{{ 'timeOff.title' | t }}</h2>
@@ -118,7 +119,7 @@ import { WeekHoursEditor, type WeekHoursSaveRequest } from './week-hours.editor'
         [writable]="writable()"
         [create]="createTimeOff"
         [remove]="removeTimeOff"
-        (changed)="months.next($event ? monthOf($event) : month())"
+        (changed)="months.next($event ? monthOf($event) : latestMonth())"
       />
     } @else if (failed()) {
       <p class="text-muted" data-testid="schedule-failed">{{ 'card.failed' | t }}</p>
@@ -141,6 +142,13 @@ export class WorkingScheduleTab {
   protected readonly failed = signal(false);
   protected readonly editing = signal(false);
   protected readonly months = new Subject<string>();
+  /** The month on its way, until it is read or refused; `null` — none is. */
+  protected readonly reading = signal<string | null>(null);
+  /**
+   * What was saved since a month was last asked for. That read may have begun before the save and
+   * still bring the old week or Ротація, so this is laid over its answer.
+   */
+  private savedMeanwhile: Partial<Pick<MasterSchedule, 'weeklyHours' | 'schedulePattern'>> = {};
 
   protected readonly writable = computed(() => this.scope().writable);
   protected readonly collaborationEnded = computed(() => this.scope().collaborationEnded);
@@ -201,13 +209,19 @@ export class WorkingScheduleTab {
     // Another month: the shown one stays until the asked one is read, and a refused read keeps it.
     this.months
       .pipe(
-        switchMap((month) =>
-          this.read(month).pipe(
+        switchMap((month) => {
+          this.reading.set(month);
+          // This read begins after every save answered so far.
+          this.savedMeanwhile = {};
+          return this.read(month).pipe(
             tap((schedule) => this.show(month, schedule)),
             // Already a toast; the next month asked for still has to be read.
-            catchError(() => EMPTY),
-          ),
-        ),
+            catchError(() => {
+              this.reading.set(null);
+              return EMPTY;
+            }),
+          );
+        }),
         takeUntilDestroyed(),
       )
       .subscribe();
@@ -215,12 +229,27 @@ export class WorkingScheduleTab {
 
   /** The saved week changes what the calendar shows, without another read. */
   protected weekSaved(weeklyHours: DayHours[]): void {
-    this.schedule.update((schedule) => schedule && { ...schedule, weeklyHours });
+    this.keep({ weeklyHours });
   }
 
   /** Like the week: the stored Ротація redraws the calendar without another read. */
   protected rotationSaved(schedulePattern: SchedulePattern | null): void {
-    this.schedule.update((schedule) => schedule && { ...schedule, schedulePattern });
+    this.keep({ schedulePattern });
+  }
+
+  /** Every press counts, also one made while the month of the last is still on its way. */
+  protected turn(by: -1 | 1): void {
+    this.months.next(shiftMonth(this.latestMonth(), by));
+  }
+
+  /** The month the administrator is to end on: the one on its way, or else the one shown. */
+  protected latestMonth(): string {
+    return this.reading() ?? this.month();
+  }
+
+  private keep(saved: typeof this.savedMeanwhile): void {
+    this.savedMeanwhile = { ...this.savedMeanwhile, ...saved };
+    this.schedule.update((schedule) => schedule && { ...schedule, ...saved });
   }
 
   private read(month: string) {
@@ -228,8 +257,9 @@ export class WorkingScheduleTab {
   }
 
   private show(month: string, schedule: MasterSchedule): void {
+    this.reading.set(null);
     this.month.set(month);
-    this.schedule.set(schedule);
+    this.schedule.set({ ...schedule, ...this.savedMeanwhile });
   }
 }
 

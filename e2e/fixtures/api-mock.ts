@@ -79,6 +79,33 @@ export function holdResponse(response: MockResponse): HeldResponse {
 }
 
 /**
+ * A route entry whose first call is answered at once and every later one held: what a screen opens
+ * on, then what it asks for after that. `answer` is asked when the request arrives, so a held
+ * answer says what was true then.
+ */
+export function holdAfterFirst(answer: (url: URL, call: number) => MockResponse): {
+  readonly respond: (url: URL) => MockResponse | Promise<MockResponse>;
+  /** The later calls, in the order they reached the mock. */
+  readonly held: readonly (HeldResponse & { readonly url: URL })[];
+} {
+  const held: (HeldResponse & { readonly url: URL })[] = [];
+  let calls = 0;
+  return {
+    held,
+    respond: (url) => {
+      const call = calls++;
+      const response = answer(url, call);
+      if (call === 0) {
+        return response;
+      }
+      const later = { ...holdResponse(response), url };
+      held.push(later);
+      return later.respond();
+    },
+  };
+}
+
+/**
  * Intercepts every call to `admin-api` and answers it from `routes`. An unknown path is recorded
  * and answered with 599 rather than passed through: a spec that greens on data nobody mocked is
  * worse than a red one.

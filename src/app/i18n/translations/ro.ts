@@ -303,6 +303,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'schedule.calendar.note': 'Ce va vedea Clientul: zile lucrătoare, Absențe, Programări',
   'schedule.calendar.prev': 'Luna precedentă',
   'schedule.calendar.next': 'Luna următoare',
+  'schedule.calendar.loading': 'Se încarcă: {{month}}',
   'schedule.calendar.closed': 'Nu lucrează',
   'schedule.calendar.dayOff': 'Absență: zi liberă',
   'schedule.calendar.blocked': 'Absență: blocat',

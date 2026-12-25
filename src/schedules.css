@@ -137,6 +137,11 @@
     .hours-day-toggle {
       width: calc(50% - 0.375rem);
     }
+    /* A line of its own, kept while empty: the days do not move when a month is read. */
+    .calendar-loading {
+      flex-basis: 100%;
+      min-height: 1rem;
+    }
     .calendar-note {
       flex-basis: 100%;
       text-align: left;

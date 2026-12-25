@@ -1,5 +1,12 @@
 import type { Page } from '@playwright/test';
-import { apiError, apiOk, type MockResponse, type MockRoutes } from './fixtures/api-mock';
+import {
+  apiError,
+  apiOk,
+  holdAfterFirst,
+  holdResponse,
+  type MockResponse,
+  type MockRoutes,
+} from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
@@ -132,7 +139,7 @@ const backend = (
     ...extra,
   });
 
-  return { state, day, routes };
+  return { state, day, schedule, routes };
 };
 
 /** The grid starts on a Monday; cell 7 is the Monday of its second week — today. */
@@ -236,6 +243,56 @@ test.describe('salon master Ротація', () => {
     await expect(page.getByTestId('rotation-summary')).toContainText('Ротації немає');
     await expect(cell(page, 9)).toHaveAttribute('data-status', 'OPEN');
   });
+
+  const cycle = { anchorDate: '2026-12-07', cycleLength: 4, workingOffsets: [0, 1] };
+  const plain = { pattern: null, summary: 'Ротації немає', wednesday: 'OPEN' };
+  const rotating = {
+    pattern: cycle,
+    summary: 'Цикл 4 дн., робочі дні циклу: 1, 2',
+    wednesday: 'PATTERN_OFF',
+  };
+  for (const { change, button, before, after } of [
+    { change: 'set', button: 'rotation-save', before: plain, after: rotating },
+    { change: 'removed', button: 'rotation-remove', before: rotating, after: plain },
+  ]) {
+    for (const first of ['save', 'month'] as const) {
+      test(`keeps a Ротація ${change} while another month is read, the ${first} answered first`, async ({
+        page,
+        mockBackend,
+      }) => {
+        await page.clock.setFixedTime(new Date('2026-12-10T09:00:00Z'));
+        const { pattern } = before;
+        const { schedule, routes } = backend(pattern ? { pattern: () => pattern } : {});
+        const { held, respond } = holdAfterFirst(schedule);
+        const saved = holdResponse(apiOk({ schedulePattern: after.pattern }));
+        await mockBackend(ADMIN, routes({ [SCHEDULE]: respond, [PATTERN]: saved.respond }));
+        await signIn(page, ADMIN, TAB);
+        const month = page.getByTestId('calendar-month');
+
+        await page.getByTestId('rotation-edit').click();
+        await page.getByTestId('calendar-next').click();
+        await expect.poll(() => held.length).toBe(1);
+        await page.getByTestId(button).click();
+        await saved.requested;
+
+        if (first === 'save') {
+          await saved.release();
+          await expect(page.getByTestId('rotation-form')).toHaveCount(0);
+          await expect(month).toContainText('грудень 2026');
+          await held[0].release();
+          await expect(month).toContainText('січень 2027');
+        } else {
+          await held[0].release();
+          await expect(month).toContainText('січень 2027');
+          await saved.release();
+          await expect(page.getByTestId('rotation-form')).toHaveCount(0);
+        }
+
+        await expect(page.getByTestId('rotation-summary')).toContainText(after.summary);
+        await expect(cell(page, 9)).toHaveAttribute('data-status', after.wednesday);
+      });
+    }
+  }
 
   test('names the Записи a new Ротація leaves standing and stores it over them only once confirmed', async ({
     page,
@@ -630,6 +687,41 @@ test.describe('salon master Відсутності', () => {
     // Both dates of the group are worked again.
     await expect(cell(page, 8)).toHaveAttribute('data-status', 'OPEN');
     await expect(cell(page, 9)).toHaveAttribute('data-status', 'OPEN');
+  });
+
+  test('removed while another month is read, still ends on the month asked for', async ({
+    page,
+    mockBackend,
+  }) => {
+    await page.clock.setFixedTime(new Date('2026-12-10T09:00:00Z'));
+    const { state, schedule, routes } = backend({ timeOff: true });
+    const { held, respond } = holdAfterFirst(schedule);
+    await mockBackend(
+      ADMIN,
+      routes({
+        [SCHEDULE]: respond,
+        'DELETE /admin/salons/s1/masters/m2/time-off/g1': () => {
+          state.timeOff = (state.timeOff ?? []).filter((group) => group.groupId !== 'g1');
+          return apiOk({ removed: true, groupId: 'g1' });
+        },
+      }),
+    );
+    await signIn(page, ADMIN, TAB);
+    const month = page.getByTestId('calendar-month');
+
+    await page.getByTestId('calendar-next').click();
+    await expect.poll(() => held.length).toBe(1);
+    await row(page, 0).getByTestId('time-off-remove').click();
+    await row(page, 0).getByTestId('time-off-remove-confirm').click();
+
+    // January again: its first read may have begun before the removal.
+    await expect.poll(() => held.length).toBe(2);
+    await expect(page.getByTestId('calendar-loading')).toHaveText('Завантаження: січень 2027 р.');
+    await held[1].release();
+    await expect(month).toContainText('січень 2027');
+    await held[0].release();
+    await expect(month).toContainText('січень 2027');
+    await expect(page.getByTestId('time-off-row')).toHaveCount(1);
   });
 
   test('still lists, draws and removes a Заблокований проміжок filed before the form stopped offering it', async ({

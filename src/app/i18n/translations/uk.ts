@@ -300,6 +300,7 @@ export const UK_TRANSLATIONS = {
   'schedule.calendar.note': 'Те, що побачить Клієнт: робочі дні, Відсутності, Записи',
   'schedule.calendar.prev': 'Попередній місяць',
   'schedule.calendar.next': 'Наступний місяць',
+  'schedule.calendar.loading': 'Завантаження: {{month}}',
   'schedule.calendar.closed': 'Не працює',
   'schedule.calendar.dayOff': 'Відсутність: вихідний',
   'schedule.calendar.blocked': 'Відсутність: заблоковано',

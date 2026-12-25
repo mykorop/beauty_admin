@@ -303,6 +303,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'schedule.calendar.note': 'То, что увидит Клиент: рабочие дни, Отсутствия, Записи',
   'schedule.calendar.prev': 'Предыдущий месяц',
   'schedule.calendar.next': 'Следующий месяц',
+  'schedule.calendar.loading': 'Загрузка: {{month}}',
   'schedule.calendar.closed': 'Не работает',
   'schedule.calendar.dayOff': 'Отсутствие: выходной',
   'schedule.calendar.blocked': 'Отсутствие: заблокировано',

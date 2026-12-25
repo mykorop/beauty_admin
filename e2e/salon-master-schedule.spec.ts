@@ -1,5 +1,12 @@
 import type { Page } from '@playwright/test';
-import { apiError, apiOk, type MockResponse } from './fixtures/api-mock';
+import {
+  apiError,
+  apiOk,
+  holdAfterFirst,
+  holdResponse,
+  type MockResponse,
+  type MockRoutes,
+} from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
@@ -139,10 +146,7 @@ const schedule = (url: URL, weeklyHours: unknown[] = MASTER_WEEK): MockResponse 
   });
 };
 
-const routes = (
-  extra: Record<string, MockResponse | ((url: URL, body: unknown) => MockResponse)> = {},
-  salonOverrides = {},
-) => ({
+const routes = (extra: MockRoutes = {}, salonOverrides = {}) => ({
   'GET /admin/me': ME,
   'GET /admin/salons/s1': apiOk(salon(salonOverrides)),
   'GET /admin/salons/s1/masters/m2': apiOk(MASTER),
@@ -361,6 +365,171 @@ test.describe('salon master working schedule', () => {
     const [from, to] = windows[1].split('..');
     expect(new Date(`${from}T00:00:00Z`).getUTCDay()).toBe(1);
     expect(new Date(`${to}T00:00:00Z`).getUTCDay()).toBe(0);
+  });
+
+  test.describe('while another month is read', () => {
+    const month = (page: Page) => page.getByTestId('calendar-month');
+    const sign = (page: Page) => page.getByTestId('calendar-loading');
+    /** The Monday a held window begins on. */
+    const from = ({ url }: { url: URL }) => url.searchParams.get('from');
+    const weekFrom = (start: string) => [
+      closed(0),
+      open(1, start, '17:00'),
+      ...MASTER_WEEK.slice(2),
+    ];
+
+    test.beforeEach(({ page }) => page.clock.setFixedTime(new Date('2026-12-10T09:00:00Z')));
+
+    test('names it, and counts every press made before the answer', async ({
+      page,
+      mockBackend,
+    }) => {
+      const { held, respond } = holdAfterFirst((url) => schedule(url));
+      await mockBackend(ADMIN, routes({ [SCHEDULE]: respond }));
+      await signIn(page, ADMIN, TAB);
+      await expect(month(page)).toContainText('грудень 2026');
+      await expect(month(page)).toHaveAttribute('aria-live', 'polite');
+      await expect(sign(page)).toHaveRole('status');
+      await expect(sign(page)).toHaveText('');
+
+      await page.getByTestId('calendar-next').click();
+      // The days on screen are still December's, so the title over them is as well.
+      await expect(sign(page)).toHaveText('Завантаження: січень 2027 р.');
+      await expect(month(page)).toContainText('грудень 2026');
+      await expect.poll(() => held.map(from)).toEqual(['2026-12-28']);
+
+      await page.getByTestId('calendar-next').click();
+      await expect(sign(page)).toHaveText('Завантаження: лютий 2027 р.');
+      await expect.poll(() => held.map(from)).toEqual(['2026-12-28', '2027-02-01']);
+
+      // January answers last, and is not shown any more.
+      await held[1].release();
+      await expect(month(page)).toContainText('лютий 2027');
+      await expect(sign(page)).toHaveText('');
+      await held[0].release();
+      await expect(month(page)).toContainText('лютий 2027');
+
+      await page.getByTestId('calendar-next').click();
+      await expect(sign(page)).toHaveText('Завантаження: березень 2027 р.');
+      await expect.poll(() => held.length).toBe(3);
+      await page.getByTestId('calendar-prev').click();
+      await expect(sign(page)).toHaveText('Завантаження: лютий 2027 р.');
+      await expect.poll(() => held.length).toBe(4);
+      await held[3].release();
+      await expect(sign(page)).toHaveText('');
+      await expect(month(page)).toContainText('лютий 2027');
+    });
+
+    test('counts two presses that come before the page is drawn again', async ({
+      page,
+      mockBackend,
+    }) => {
+      const { held, respond } = holdAfterFirst((url) => schedule(url));
+      await mockBackend(ADMIN, routes({ [SCHEDULE]: respond }));
+      await signIn(page, ADMIN, TAB);
+      await expect(month(page)).toContainText('грудень 2026');
+
+      await page.getByTestId('calendar-next').evaluate((button: HTMLButtonElement) => {
+        button.click();
+        button.click();
+      });
+
+      await expect(sign(page)).toHaveText('Завантаження: лютий 2027 р.');
+      // January was given up at once and may never have been sent.
+      await expect.poll(() => held.map(from)).toContain('2027-02-01');
+      await held.at(-1)?.release();
+      await expect(month(page)).toContainText('лютий 2027');
+    });
+
+    test('keeps the shown month when the read is refused, and counts on from it', async ({
+      page,
+      mockBackend,
+    }) => {
+      const { held, respond } = holdAfterFirst((url, call) =>
+        call === 1 ? apiError(500, 'INTERNAL_SERVER_ERROR') : schedule(url),
+      );
+      await mockBackend(ADMIN, routes({ [SCHEDULE]: respond }));
+      await signIn(page, ADMIN, TAB);
+      await page.getByTestId('calendar-next').click();
+      await expect(sign(page)).toHaveText('Завантаження: січень 2027 р.');
+
+      await expect.poll(() => held.map(from)).toEqual(['2026-12-28']);
+      await held[0].release();
+      await expect(sign(page)).toHaveText('');
+      await expect(page.locator('.p-toast-message')).toHaveCount(1);
+      await expect(month(page)).toContainText('грудень 2026');
+
+      await page.getByTestId('calendar-next').click();
+      await expect(sign(page)).toHaveText('Завантаження: січень 2027 р.');
+      await expect.poll(() => held.map(from)).toEqual(['2026-12-28', '2026-12-28']);
+      await held[1].release();
+      await expect(month(page)).toContainText('січень 2027');
+    });
+
+    for (const first of ['save', 'month'] as const) {
+      test(`keeps a week saved meanwhile, the ${first} answered first`, async ({
+        page,
+        mockBackend,
+      }) => {
+        const { held, respond } = holdAfterFirst((url) => schedule(url));
+        const saved = holdResponse(apiOk({ days: weekFrom('11:00') }));
+        await mockBackend(ADMIN, routes({ [SCHEDULE]: respond, [PUT]: saved.respond }));
+        await signIn(page, ADMIN, TAB);
+
+        await page.getByTestId('hours-edit').click();
+        await editRow(page, 0).getByTestId('hours-start').fill('11:00');
+        await page.getByTestId('calendar-next').click();
+        await expect.poll(() => held.length).toBe(1);
+        await page.getByTestId('hours-save').click();
+        await saved.requested;
+
+        if (first === 'save') {
+          await saved.release();
+          await expect(page.getByTestId('hours-form')).toHaveCount(0);
+          await expect(month(page)).toContainText('грудень 2026');
+          await held[0].release();
+          await expect(month(page)).toContainText('січень 2027');
+        } else {
+          await held[0].release();
+          await expect(month(page)).toContainText('січень 2027');
+          await saved.release();
+          await expect(page.getByTestId('hours-form')).toHaveCount(0);
+        }
+
+        await expect(weekRow(page, 0).getByTestId('schedule-day-master')).toContainText(
+          '11:00 – 17:00',
+        );
+        await expect(cell(page, 7).getByTestId('calendar-day-hours')).toHaveText('11:00 – 17:00');
+        await page.getByTestId('hours-edit').click();
+        await expect(editRow(page, 0).getByTestId('hours-start')).toHaveValue('11:00');
+      });
+    }
+
+    test('shows a month asked for after the save as it was read', async ({ page, mockBackend }) => {
+      // By February somebody else has changed the week again.
+      const { held, respond } = holdAfterFirst((url, call) =>
+        schedule(url, call === 2 ? weekFrom('12:00') : MASTER_WEEK),
+      );
+      await mockBackend(
+        ADMIN,
+        routes({ [SCHEDULE]: respond, [PUT]: apiOk({ days: weekFrom('11:00') }) }),
+      );
+      await signIn(page, ADMIN, TAB);
+      const monday = weekRow(page, 0).getByTestId('schedule-day-master');
+
+      await page.getByTestId('hours-edit').click();
+      await editRow(page, 0).getByTestId('hours-start').fill('11:00');
+      await page.getByTestId('calendar-next').click();
+      await expect.poll(() => held.length).toBe(1);
+      await page.getByTestId('hours-save').click();
+      await expect(monday).toContainText('11:00 – 17:00');
+
+      await page.getByTestId('calendar-next').click();
+      await expect.poll(() => held.length).toBe(2);
+      await held[1].release();
+      await expect(month(page)).toContainText('лютий 2027');
+      await expect(monday).toContainText('12:00 – 17:00');
+    });
   });
 
   test('offers no editing inside a Видалений salon', async ({ page, mockBackend }) => {
