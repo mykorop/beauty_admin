@@ -306,6 +306,75 @@ describe('AuthService', () => {
     });
   }
 
+  describe('when another tab takes a session out of the browser', () => {
+    /** What that tab does to the storage, and what this one hears of it. */
+    function endElsewhere(): void {
+      const key = `${KEYS}.admin-sub.accessToken`;
+      const oldValue = localStorage.getItem(key);
+      clearStoredTokens();
+      window.dispatchEvent(new StorageEvent('storage', { key, oldValue, newValue: null }));
+    }
+
+    it('undoes a token refresh of its own that ends afterwards', async () => {
+      keepSession('session-1', 'refresh-1', -HOUR);
+      let endRefresh!: (response: Response) => void;
+      const refreshing = new Promise<Response>((resolve) => (endRefresh = resolve));
+      answerCognito({
+        GetTokensFromRefreshToken: () => refreshing,
+        RevokeToken: () => answer(200),
+      });
+      const idToken = auth.getIdToken();
+      await settle();
+
+      endElsewhere();
+      expect(storedKeys()).toEqual([]);
+      endRefresh(answer(200, { AuthenticationResult: tokensOf('session-1', HOUR) }));
+      await idToken;
+      await settle();
+
+      expect(storedKeys()).toEqual([]);
+    });
+
+    it('leaves the session alone that has come instead', async () => {
+      const request = answerCognito({
+        GetTokensFromRefreshToken: () =>
+          answer(200, { AuthenticationResult: tokensOf('session-2', HOUR) }),
+        RevokeToken: () => answer(200),
+      });
+      keepSession('session-1', 'refresh-1');
+      endElsewhere();
+
+      keepSession('session-2', 'refresh-2', -HOUR);
+      expect(await auth.getIdToken()).not.toBeNull();
+      await settle();
+
+      expect(localStorage.getItem(`${KEYS}.admin-sub.refreshToken`)).toBe('refresh-2');
+      expect(revokedTokens(request)).toEqual([]);
+    });
+
+    it('says so, and says nothing of a renewal or of another entry', () => {
+      let ended = 0;
+      const listening = auth.endedElsewhere.subscribe(() => ended++);
+      const hear = (key: string | null, newValue: string | null = null) =>
+        window.dispatchEvent(new StorageEvent('storage', { key, newValue }));
+
+      hear(`${KEYS}.admin-sub.accessToken`, 'renewed');
+      // `storeTokens` takes these out when the answer to a renewal lacks them.
+      hear(`${KEYS}.admin-sub.idToken`);
+      hear(`${KEYS}.admin-sub.refreshToken`);
+      hear(`${KEYS}.admin-sub.signInDetails`);
+      hear('language');
+      expect(ended).toBe(0);
+
+      hear(`${KEYS}.admin-sub.accessToken`);
+      expect(ended).toBe(1);
+      // The whole storage was emptied.
+      hear(null);
+      expect(ended).toBe(2);
+      listening.unsubscribe();
+    });
+  });
+
   for (const { title, next } of [
     { title: 'another session', next: 'session-2' },
     { title: 'a session Cognito gave no name', next: undefined },

@@ -83,6 +83,19 @@ describe('PageOpener', () => {
     ]);
   });
 
+  it('loads the same page anew, and lets nothing lead away from it meanwhile', async () => {
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/opens');
+
+    pages.openAnew();
+
+    expect(browser.body.hidden).toBeTrue();
+    expect(browser.location.reload).toHaveBeenCalledTimes(1);
+    expect(await hasEnded(pages.leaveFor('/opens?reason=sessionExpired'))).toBeFalse();
+    expect(router.url).toBe('/opens');
+    expect(browser.location.replace).not.toHaveBeenCalled();
+  });
+
   it('opens the page that was left anew when Back brings it out of the browser’s memory', async () => {
     showAgain(true);
     await hasEnded(pages.leaveFor('/login'));

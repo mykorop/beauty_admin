@@ -14,6 +14,8 @@ import { Router, type UrlTree } from '@angular/router';
 export class PageOpener {
   private readonly router = inject(Router);
   private readonly document = inject(DOCUMENT);
+  /** This page is being loaded anew. */
+  private reopening = false;
 
   /**
    * Opens `url` in place of this page, in the history too. Settles as the router does, but never
@@ -27,10 +29,25 @@ export class PageOpener {
 
   /** The same for the end of a session: people's data goes off the screen before the load begins. */
   async leaveFor(url: string | UrlTree): Promise<void> {
+    // A request of the old page can still find that there is no session. In some browsers the load
+    // would then bring the address it leads to, with a reason nobody is to be told here.
+    if (this.reopening) {
+      return new Promise<never>(() => undefined);
+    }
     await this.router.navigateByUrl(url).catch(() => {
       this.document.body.hidden = true;
       return this.load(url);
     });
+  }
+
+  /**
+   * Loads this page anew because the session it was opened with has gone, with people's data off the
+   * screen first.
+   */
+  openAnew(): void {
+    this.reopening = true;
+    this.document.body.hidden = true;
+    this.document.location.reload();
   }
 
   private load(url: string | UrlTree): Promise<never> {

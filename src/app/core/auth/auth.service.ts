@@ -1,8 +1,17 @@
-import { DestroyRef, inject, Injectable } from '@angular/core';
+import { DestroyRef, DOCUMENT, inject, Injectable } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Amplify } from 'aws-amplify';
-import { type AuthTokens, confirmSignIn, fetchAuthSession, signIn } from 'aws-amplify/auth';
+import {
+  type AuthTokens,
+  confirmSignIn,
+  decodeJWT,
+  fetchAuthSession,
+  type JWT,
+  signIn,
+} from 'aws-amplify/auth';
 import { cognitoUserPoolsTokenProvider } from 'aws-amplify/auth/cognito';
 import { Hub } from 'aws-amplify/utils';
+import { filter, fromEvent } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { forgetAdmin, identifyAdmin } from '../monitoring/sentry';
 import { AuthFailure, toAuthFailure } from './auth-failure';
@@ -12,6 +21,12 @@ import { TokenRevocation } from './token-revocation';
 export const ADMIN_ROLE = 'admin';
 const ROLE_CLAIM = 'custom:role';
 const TOTP_STEP = 'CONFIRM_SIGN_IN_WITH_TOTP_CODE';
+
+/**
+ * Where Amplify keeps the access token of whoever is signed in. It takes this one out only when a
+ * session ends: a renewal overwrites it, though it may take out others.
+ */
+const ACCESS_TOKEN_KEY = /^CognitoIdentityServiceProvider\..+\.accessToken$/;
 
 /** Claims of an ID token, as they come: the type of each value is for the reader to check. */
 type Claims = Record<string, unknown>;
@@ -29,9 +44,9 @@ function hasAdminRole(claims: Claims | null | undefined): boolean {
   return claims?.[ROLE_CLAIM] === ADMIN_ROLE;
 }
 
-/** What Cognito calls the session of these tokens: a refresh changes the tokens, never that. */
-function sessionOf(tokens: AuthTokens | null): string | null {
-  const session = tokens?.accessToken.payload['origin_jti'];
+/** What Cognito calls the session of this token: a refresh changes the token, never that. */
+function sessionOf(accessToken: JWT | undefined): string | null {
+  const session = accessToken?.payload['origin_jti'];
   return typeof session === 'string' ? session : null;
 }
 
@@ -56,10 +71,23 @@ export function configureAmplify(): void {
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly revocation = inject(TokenRevocation);
-  /** The sessions ended in this tab, as `sessionOf` names them. */
+  /** The sessions ended here or in another tab, as `sessionOf` names them. */
   private readonly endedSessions = new Set<string>();
 
+  /** Another tab has taken the session out of this browser, or the storage was emptied. */
+  readonly endedElsewhere = fromEvent<StorageEvent>(inject(DOCUMENT).defaultView!, 'storage').pipe(
+    filter(
+      ({ key, newValue }) => key === null || (newValue === null && ACCESS_TOKEN_KEY.test(key)),
+    ),
+  );
+
   constructor() {
+    this.endedElsewhere.pipe(takeUntilDestroyed()).subscribe(({ oldValue }) => {
+      const session = oldValue && sessionOf(decodeJWT(oldValue));
+      if (session) {
+        this.endedSessions.add(session);
+      }
+    });
     const stopListening = Hub.listen('auth', ({ payload }) => {
       if (payload.event === 'tokenRefresh') {
         void this.endRevivedSession();
@@ -130,7 +158,7 @@ export class AuthService {
   async signOut(): Promise<void> {
     forgetAdmin();
     const tokens = await cognitoUserPoolsTokenProvider.authTokenStore.loadTokens();
-    const session = sessionOf(tokens);
+    const session = sessionOf(tokens?.accessToken);
     if (session) {
       this.endedSessions.add(session);
     }
@@ -140,9 +168,13 @@ export class AuthService {
     }
   }
 
-  /** A token refresh under way during the sign-out stores its answer afterwards: it goes again. */
+  /**
+   * A token refresh under way in this tab during a sign-out, here or in another one, stores its
+   * answer afterwards: it goes again.
+   */
   private async endRevivedSession(): Promise<void> {
-    const session = sessionOf(await cognitoUserPoolsTokenProvider.authTokenStore.loadTokens());
+    const tokens = await cognitoUserPoolsTokenProvider.authTokenStore.loadTokens();
+    const session = sessionOf(tokens?.accessToken);
     if (session && this.endedSessions.has(session)) {
       await this.signOut();
     }
@@ -217,5 +249,11 @@ export class AuthService {
   async storedIdTokenClaims(): Promise<Claims | null> {
     const tokens = await cognitoUserPoolsTokenProvider.authTokenStore.loadTokens();
     return tokens?.idToken?.payload ?? null;
+  }
+
+  /** Whose session this browser keeps, by the `sub` of its ID token, or `null` when it keeps none. */
+  async storedSub(): Promise<string | null> {
+    const sub = (await this.storedIdTokenClaims())?.['sub'];
+    return typeof sub === 'string' ? sub : null;
   }
 }

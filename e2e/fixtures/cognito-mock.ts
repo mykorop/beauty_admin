@@ -15,6 +15,8 @@ export type CognitoAccount = {
   email: string;
   /** Value of the `custom:role` claim in the issued ID token. */
   role: string;
+  /** Who the tokens say it is, for a spec with two accounts. */
+  sub?: string;
   /** `false` answers the password with tokens straight away, as a pool user without TOTP would get. */
   totp?: boolean;
   /**
@@ -27,6 +29,8 @@ export type CognitoAccount = {
    * before, or the first password or code is sent without a connection.
    */
   failsOnce?: 'usedCode' | 'offlineCode' | 'offlinePassword';
+  /** Every renewal brings a new refresh token too, as with refresh token rotation in the pool. */
+  rotates?: boolean;
 };
 
 function base64Url(value: object): string {
@@ -43,11 +47,13 @@ const REFRESH_TOKEN = 'e2e-refresh-token-';
 
 /**
  * What a sign-in ends with: a session of its own each time, named by `origin_jti` as Cognito does.
- * A renewal goes on with `sessionToRenew`, and the refresh token stays as it was.
+ * A renewal goes on with `sessionToRenew`, and the refresh token stays as it was, unless the account
+ * `rotates` it. A `jti` keeps two tokens apart that are issued within one second.
  */
 function authenticationResult(account: CognitoAccount, sessionToRenew?: string): object {
-  const sub = 'e2e-user-sub';
+  const sub = account.sub ?? 'e2e-user-sub';
   const session = sessionToRenew ?? randomUUID();
+  const rotated = account.rotates && sessionToRenew ? `.${randomUUID()}` : '';
   return {
     AuthenticationResult: {
       AccessToken: jwt({
@@ -56,6 +62,7 @@ function authenticationResult(account: CognitoAccount, sessionToRenew?: string):
         token_use: 'access',
         scope: 'aws.cognito.signin.user.admin',
         origin_jti: session,
+        jti: randomUUID(),
       }),
       IdToken: jwt({
         sub,
@@ -63,8 +70,11 @@ function authenticationResult(account: CognitoAccount, sessionToRenew?: string):
         token_use: 'id',
         email: account.email,
         'custom:role': account.role,
+        jti: randomUUID(),
       }),
-      ...(sessionToRenew === undefined && { RefreshToken: `${REFRESH_TOKEN}${session}` }),
+      ...((sessionToRenew === undefined || rotated) && {
+        RefreshToken: `${REFRESH_TOKEN}${session}${rotated}`,
+      }),
       ExpiresIn: 3600,
       TokenType: 'Bearer',
     },
@@ -187,7 +197,7 @@ export async function installCognitoMock(context: BrowserContext, account: Cogni
       await fulfillJson(
         route,
         200,
-        authenticationResult(account, RefreshToken.slice(REFRESH_TOKEN.length)),
+        authenticationResult(account, RefreshToken.slice(REFRESH_TOKEN.length).split('.')[0]),
       );
       return;
     }

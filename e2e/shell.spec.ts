@@ -23,6 +23,9 @@ import {
   VALID_TOTP,
 } from './fixtures/cognito-mock';
 import { choose } from './fixtures/select';
+import { MARIA_ROUTES } from './fixtures/client';
+import { holdNextLoad, watch } from './fixtures/full-load';
+import { showAgain } from './fixtures/show-again';
 import {
   changeStoredRole,
   expireToken,
@@ -623,6 +626,257 @@ test.describe('session', () => {
 
     await expect(page).toHaveURL(/\/login\?returnUrl=%2Faudit-log&reason=sessionExpired$/);
     await expect(page.getByTestId('login-info')).toHaveText(EXPIRED);
+  });
+
+  /** The tabs of a test all count as shown, so these stand for two windows side by side too. */
+  test.describe('that leaves the browser takes its other tabs along', () => {
+    const PANEL = {
+      ...SALON_CARD,
+      'GET /admin/stats/basic': EMPTY_STATS,
+      'GET /admin/stats/detailed': NO_DETAILED_STATS,
+      ...MARIA_ROUTES,
+    };
+
+    /** Signs in on the dashboard of `page` and opens `path` in a second tab. */
+    async function openTwoTabs(page: Page, path: string, shows: string): Promise<Page> {
+      await signIn(page, ADMIN);
+      await expect(page.getByTestId('tile-salons-total')).toBeVisible();
+      const otherTab = await page.context().newPage();
+      await otherTab.goto(path);
+      await expect(otherTab.getByTestId(shows)).toBeVisible();
+      return otherTab;
+    }
+
+    async function signOut(page: Page): Promise<void> {
+      await page.getByTestId('sign-out').click();
+      await expect(page).toHaveURL(/\/login$/);
+      await expect(page.getByTestId('login-email')).toBeVisible();
+    }
+
+    for (const { path, shows } of [
+      { path: '/clients', shows: 'client-name' },
+      { path: '/clients/c1/profile', shows: 'card-title' },
+      { path: '/dashboard', shows: 'tile-salons-total' },
+    ]) {
+      test(`«Вийти» puts the sign-in form in place of ${path}`, async ({ page, mockBackend }) => {
+        await mockBackend(ADMIN, PANEL);
+        const otherTab = await openTwoTabs(page, path, shows);
+
+        await signOut(page);
+
+        await expect(otherTab).toHaveURL(`/login?returnUrl=${encodeURIComponent(path)}`);
+        await expect(otherTab.getByTestId('login-email')).toBeVisible();
+        await expect(otherTab.getByTestId(shows)).toHaveCount(0);
+        await expect(otherTab.locator('p-message')).toHaveCount(0);
+      });
+    }
+
+    test('a tab that still waits to hear who is signed in ends on the form too', async ({
+      page,
+      context,
+      mockBackend,
+    }) => {
+      const check = holdResponse(ME);
+      let checkIsSlow = false;
+      await mockBackend(ADMIN, {
+        ...PANEL,
+        'GET /admin/me': () => (checkIsSlow ? check.respond() : ME),
+      });
+      await signIn(page, ADMIN);
+      await expect(page.getByTestId('tile-salons-total')).toBeVisible();
+      checkIsSlow = true;
+      const otherTab = await context.newPage();
+      await otherTab.goto('/clients');
+      await check.requested;
+
+      await signOut(page);
+      await check.release();
+
+      await expect(otherTab.getByTestId('login-email')).toBeVisible();
+      // Without a reason: the shell has looked for itself, no refused request has led here.
+      await expect(otherTab).toHaveURL('/login?returnUrl=%2Fclients');
+      await expect(otherTab.getByTestId('client-name')).toHaveCount(0);
+    });
+
+    test('people’s data is off the screen before the panel’s server answers', async ({
+      page,
+      mockBackend,
+    }) => {
+      await mockBackend(ADMIN, PANEL);
+      const otherTab = await openTwoTabs(page, '/clients', 'client-name');
+      const panelShown = await watch(
+        otherTab,
+        () => document.querySelector('app-shell')?.checkVisibility() ?? false,
+      );
+      await expect.poll(panelShown).toBe(true);
+      const load = await holdNextLoad(otherTab);
+
+      await signOut(page);
+
+      await load.asked;
+      await expect.poll(panelShown).toBe(false);
+      load.letGo();
+      await expect(otherTab.getByTestId('login-email')).toBeVisible();
+    });
+
+    test('a renewal under way in another tab does not bring the session back', async ({
+      page,
+      context,
+      mockBackend,
+    }) => {
+      const mock = await mockBackend(ADMIN, PANEL);
+      let answer!: () => void;
+      const answered = new Promise<void>((resolve) => (answer = resolve));
+      const renewals = await answerRenewal(context, () => answered.then(() => 'usual' as const));
+      const otherTab = await openTwoTabs(page, '/dashboard', 'tile-salons-total');
+      const asked = () => mock.bodies['GET /admin/stats/basic'].length;
+      const askedBefore = asked();
+      await expireToken(page);
+      await otherTab.getByTestId('dashboard-refresh').click();
+      await expect.poll(() => renewals.length).toBe(1);
+      const load = await holdNextLoad(otherTab);
+
+      await signOut(page);
+      await load.asked;
+      answer();
+      // Chromium lets the page work on until the new one comes, so the request that waited for the
+      // token leaves. By then the answer has been stored, and taken out again.
+      await expect.poll(asked).toBeGreaterThan(askedBefore);
+      expect(await storedSession(page)).toEqual({});
+
+      load.letGo();
+      await expect(otherTab).toHaveURL('/login?returnUrl=%2Fdashboard');
+      await expect(otherTab.getByTestId('login-email')).toBeVisible();
+      expect(await storedSession(page)).toEqual({});
+    });
+
+    test('nor does the renewal another tab begins with', async ({ page, context, mockBackend }) => {
+      await mockBackend(ADMIN, PANEL);
+      let answer!: () => void;
+      const answered = new Promise<void>((resolve) => (answer = resolve));
+      const renewals = await answerRenewal(context, () => answered.then(() => 'usual' as const));
+      await signIn(page, ADMIN);
+      await expect(page.getByTestId('tile-salons-total')).toBeVisible();
+      await expireToken(page);
+      const otherTab = await context.newPage();
+      await otherTab.goto('/clients');
+      await expect.poll(() => renewals.length).toBe(1);
+
+      await signOut(page);
+      answer();
+
+      await expect(otherTab.getByTestId('login-email')).toBeVisible();
+      expect(await storedSession(page)).toEqual({});
+    });
+
+    for (const { title, rotates } of [
+      { title: 'a renewed token', rotates: false },
+      { title: 'a renewal that brings a new refresh token', rotates: true },
+    ]) {
+      test(`but ${title} leaves a typed form and an open dialog alone`, async ({
+        page,
+        mockBackend,
+      }) => {
+        await mockBackend({ ...ADMIN, rotates }, PANEL);
+        const otherTab = await openTwoTabs(page, '/salons/s1/profile', 'card-title');
+        await otherTab.getByTestId('profile-edit').click();
+        await otherTab.getByTestId('edit-name').fill('Beauty Lab 2');
+        await otherTab.getByTestId('block-open').click();
+        await otherTab.getByTestId('reason-input').fill('Fraud reports');
+        await expireToken(page);
+        const before = await storedSession(page);
+        // What this tab hears of the other one.
+        const heard: string[] = [];
+        await otherTab.exposeFunction('hear', (name: string) => void heard.push(name));
+        await otherTab.evaluate(
+          `addEventListener('storage', ({ key }) => hear(key.split('.').pop()))`,
+        );
+
+        await page.getByTestId('dashboard-refresh').click();
+
+        // From the first key of a renewal that tells of it to the last one it writes.
+        await expect.poll(() => heard.join()).toMatch(/accessToken.*clockDrift/);
+        const after = await storedSession(page);
+        const refreshToken = Object.keys(before).find((key) => key.endsWith('.refreshToken'))!;
+        expect(after[refreshToken] !== before[refreshToken]).toBe(rotates);
+        await expect(otherTab.getByTestId('reason-input')).toHaveValue('Fraud reports');
+        await expect(otherTab.getByTestId('edit-name')).toHaveValue('Beauty Lab 2');
+        await expect(otherTab).toHaveURL(/\/salons\/s1\/profile$/);
+      });
+    }
+
+    test.describe('and another administrator who signs in', () => {
+      const NEXT_ADMIN = { email: 'next@bookme.md', sub: 'next-admin-sub' };
+
+      /** `account` is the one the mock answers for: from here on it is the next administrator. */
+      async function signInNext(page: Page, account: typeof ADMIN): Promise<void> {
+        Object.assign(account, NEXT_ADMIN);
+        await submitPassword(page, account.email);
+        await submitTotp(page, VALID_TOTP);
+        await expect(page.getByTestId('admin-email')).toHaveText(NEXT_ADMIN.email);
+        await expect(page.getByTestId('tile-salons-total')).toBeVisible();
+      }
+
+      test('finds the page of the other tab open once it is shown, and stays signed in', async ({
+        page,
+        mockBackend,
+      }) => {
+        const account = { ...ADMIN };
+        await mockBackend(account, {
+          ...PANEL,
+          'GET /admin/me': () => apiOk({ adminId: 'any', email: account.email }),
+        });
+        const otherTab = await openTwoTabs(page, '/clients/c1/profile', 'card-title');
+        await signOut(page);
+        await expect(otherTab.getByTestId('login-email')).toBeVisible();
+        await signInNext(page, account);
+        const session = await storedSession(page);
+        await showAgain(otherTab, 'visibilitychange');
+
+        await expect(otherTab).toHaveURL(/\/clients\/c1\/profile$/);
+        await expect(otherTab.getByTestId('admin-email')).toHaveText(NEXT_ADMIN.email);
+        const refreshed = page.waitForResponse('**/admin/stats/basic**');
+        await page.getByTestId('dashboard-refresh').click();
+        await refreshed;
+        await expect(page).toHaveURL(/\/dashboard$/);
+        expect(await storedSession(page)).toEqual(session);
+      });
+
+      test('sees a tab that slept through it all open anew, and not ask for anything before', async ({
+        page,
+        context,
+        mockBackend,
+      }) => {
+        const account = { ...ADMIN };
+        await mockBackend(account, {
+          ...PANEL,
+          'GET /admin/me': () => apiOk({ adminId: 'any', email: account.email }),
+        });
+        await signIn(page, ADMIN);
+        await expect(page.getByTestId('tile-salons-total')).toBeVisible();
+        const otherTab = await context.newPage();
+        await otherTab.addInitScript(() =>
+          addEventListener('storage', (event) => event.stopImmediatePropagation()),
+        );
+        await otherTab.goto('/clients/c1/profile');
+        await expect(otherTab.getByTestId('admin-email')).toHaveText(ADMIN.email);
+        await expect(otherTab.getByTestId('card-title')).toHaveText('Maria Rusu');
+        const asked: string[] = [];
+        otherTab.on('request', (request) => {
+          const { pathname } = new URL(request.url());
+          if (pathname.startsWith('/admin/')) asked.push(pathname);
+        });
+
+        await signOut(page);
+        await signInNext(page, account);
+        await expect(otherTab.getByTestId('admin-email')).toHaveText(ADMIN.email);
+        await showAgain(otherTab, 'visibilitychange');
+
+        await expect(otherTab.getByTestId('admin-email')).toHaveText(NEXT_ADMIN.email);
+        // All that the tab has asked since: the guard of the page opened anew, then the card.
+        await expect.poll(() => asked).toEqual(['/admin/me', '/admin/clients/c1']);
+      });
+    });
   });
 
   for (const { way, open, returnsTo } of [

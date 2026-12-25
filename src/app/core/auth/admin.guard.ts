@@ -4,6 +4,7 @@ import { ApiError } from '../api/api-error';
 import { AdminSession } from './admin-session';
 import { AuthService } from './auth.service';
 import { LOGIN_PATH } from './session-expiry';
+import { SessionWatch } from './session-watch';
 
 /**
  * Lets only a confirmed administrator into the shell. Two checks, because they fail differently:
@@ -14,8 +15,10 @@ import { LOGIN_PATH } from './session-expiry';
 export const adminGuard: CanActivateFn = async (_route, state) => {
   const auth = inject(AuthService);
   const session = inject(AdminSession);
+  const sessionWatch = inject(SessionWatch);
   const router = inject(Router);
 
+  await sessionWatch.rememberAdmin();
   const found = await auth.sessionState();
   if (found === 'none' || found === 'over') {
     const reason = found === 'over' ? 'sessionExpired' : null;

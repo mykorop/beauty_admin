@@ -10,34 +10,16 @@ import {
   submitTotp,
   test,
 } from './fixtures/app.fixture';
+import { MARIA, MARIA_ROUTES } from './fixtures/client';
+import { holdNextLoad, watch } from './fixtures/full-load';
 import { loseFiles } from './fixtures/lost-files';
-
-const CLIENT = {
-  clientId: 'c1',
-  name: 'Maria Rusu',
-  email: 'maria@bookme.md',
-  phone: '+37360000001',
-  status: 'active',
-  createdAt: '2026-01-10T22:30:00.000Z',
-};
 
 const PANEL = {
   'GET /admin/me': apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email }),
   'GET /admin/stats/basic': EMPTY_STATS,
   'GET /admin/stats/detailed': NO_DETAILED_STATS,
   'GET /admin/audit': apiOk({ items: [], nextCursor: null }),
-  'GET /admin/clients': apiOk({ builtAt: '2026-09-20T10:00:00.000Z', items: [CLIENT] }),
-  'GET /admin/clients/c1': apiOk({
-    ...CLIENT,
-    firstName: 'Maria',
-    lastName: 'Rusu',
-    avatarUrl: '',
-    language: 'uk',
-    deletedAt: null,
-    blockedAt: null,
-    blockedReason: null,
-    updatedAt: null,
-  }),
+  ...MARIA_ROUTES,
   'GET /admin/settings': apiOk({ ukrainianPhonesEnabled: false, updatedAt: null }),
 };
 
@@ -46,37 +28,6 @@ const NOT_LOADED =
 
 /** The toasts on screen, by their text. */
 const messages = (page: Page) => page.locator('.p-toast-message');
-
-/**
- * What `read` finds in the document, asked again and again by the page itself: Playwright would wait
- * for a full load that has begun before it looks at the page still on screen.
- */
-async function watch<T>(page: Page, read: () => T): Promise<() => T | undefined> {
-  let last: T | undefined;
-  await page.exposeFunction('seen', (found: T) => void (last = found));
-  await page.evaluate(`setInterval(() => seen((${read})()), 50)`);
-  return () => last;
-}
-
-/**
- * Holds the panel's own page the next time it is asked for: `asked` settles when a full load has
- * begun, and the page on screen stays until `letGo`. The click that leads to the load is awaited
- * only after that: Playwright can wait for the load before it ends the click.
- */
-async function holdNextLoad(page: Page): Promise<{ asked: Promise<void>; letGo: () => void }> {
-  let ask!: () => void;
-  let letGo!: () => void;
-  const asked = new Promise<void>((resolve) => (ask = resolve));
-  const released = new Promise<void>((resolve) => (letGo = resolve));
-  await page.route('**/*', async (route) => {
-    if (route.request().resourceType() === 'document') {
-      ask();
-      await released;
-    }
-    await route.fallback();
-  });
-  return { asked, letGo };
-}
 
 test.describe('a page whose file does not load', () => {
   for (const as of ['offline', 'missing'] as const) {
@@ -117,7 +68,7 @@ test.describe('a page whose file does not load', () => {
     await expect(row).toContainText('Maria Rusu');
     const files = await loseFiles(page, { after: 'app-shell' });
 
-    await row.getByText(CLIENT.phone).click();
+    await row.getByText(MARIA.phone).click();
     await expect(messages(page)).toContainText([NOT_LOADED]);
     await expect(page).toHaveURL(/\/clients$/);
     await expect(row).toBeVisible();

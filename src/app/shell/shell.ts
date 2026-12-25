@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   inject,
   signal,
@@ -16,6 +17,7 @@ import { environment } from '../../environments/environment';
 import { AdminSession } from '../core/auth/admin-session';
 import { AuthService } from '../core/auth/auth.service';
 import { LOGIN_PATH } from '../core/auth/session-expiry';
+import { SessionWatch } from '../core/auth/session-watch';
 import { PageOpener } from '../core/navigation/page-opener';
 import type { TranslationKey } from '../i18n/translations';
 import { TranslatePipe } from '../i18n/translate.pipe';
@@ -59,6 +61,8 @@ export class Shell {
   private readonly menu = viewChild<ElementRef<HTMLElement>>('menu');
 
   constructor() {
+    inject(SessionWatch).watch(inject(DestroyRef));
+
     // The search of a list reaches the address after a pause. The page is still the same, so a menu
     // opened meanwhile stays open; Back and Forward from one search to another do close it.
     const pageChanges = this.router.events.pipe(
