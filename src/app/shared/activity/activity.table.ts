@@ -190,7 +190,7 @@ export class ActivityTable {
   protected readonly placeLink = placeCardLink;
 
   constructor() {
-    announceLoads(() => this.feed().items() && 'announce.loaded');
+    announceLoads(() => (this.feed().arrived() ? 'announce.loaded' : null));
   }
 
   protected isExpanded(entry: ActivityEntry): boolean {

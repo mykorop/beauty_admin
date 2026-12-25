@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { apiError, apiOk } from './fixtures/api-mock';
+import { apiError, apiOk, holdResponse } from './fixtures/api-mock';
 import { ADMIN, expect, LANGUAGES, signIn, switchLanguage, test } from './fixtures/app.fixture';
 import {
   choose,
@@ -339,6 +339,56 @@ test.describe('стрічка модерації відгуків', () => {
     await expect(page.getByTestId('review-unhide')).toBeVisible();
     // Trimmed, and nothing else travels: the panel never edits the words or the scores.
     expect(mock.bodies['POST /admin/reviews/r1/hide']).toEqual([{ reason: 'Образи' }]);
+  });
+
+  test('a refused «Оновити» leaves the rows, and a review hidden before it hidden', async ({
+    page,
+    mockBackend,
+  }) => {
+    const HIDDEN = { hiddenAt: '2026-09-22T09:00:00.000Z', hiddenReason: 'Образи' };
+    const refused = holdResponse(apiError(503, 'SERVICE_UNAVAILABLE'));
+    let firstReads = 0;
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons': SALONS,
+      'GET /admin/masters': MASTERS,
+      [REVIEWS]: (url) => {
+        if (url.searchParams.has('cursor')) {
+          return apiOk({ items: [review({ reviewId: 'r2' })], nextCursor: null });
+        }
+        firstReads += 1;
+        return firstReads === 2
+          ? refused.respond()
+          : apiOk({ items: [review(firstReads > 2 ? HIDDEN : {})], nextCursor: 'older' });
+      },
+      'POST /admin/reviews/r2/hide': apiOk(review({ reviewId: 'r2', ...HIDDEN })),
+    });
+    await signIn(page, ADMIN, '/reviews?salonId=s1');
+    const states = page.getByTestId('review-state');
+    const refresh = page.getByTestId('reviews-refresh').getByRole('button');
+    await page.getByTestId('reviews-more').click();
+    await expect(states).toHaveText(['Видимий', 'Видимий']);
+    await page.getByTestId('review-hide').nth(1).click();
+    await page.getByTestId('reason-input').fill('Образи');
+    await page.getByTestId('reason-confirm').click();
+    await expect(states).toHaveText(['Видимий', 'Прихований']);
+
+    await refresh.click();
+    await refused.requested;
+    // A dialog opened now would close, with the reason typed in it, when the new list comes.
+    await expect(page.getByTestId('review-hide')).toBeDisabled();
+    await expect(page.getByTestId('review-unhide')).toBeDisabled();
+    await refused.release();
+
+    await expect(page.getByTestId('toast')).toBeVisible();
+    await expect(states).toHaveText(['Видимий', 'Прихований']);
+    await expect(page.getByTestId('review-hide')).toBeEnabled();
+    await expect(page.getByTestId('review-unhide')).toBeEnabled();
+    await expect(page.getByTestId('reviews-failed')).toHaveCount(0);
+
+    await refresh.click();
+    await expect(states).toHaveText(['Прихований']);
+    await expect(page.getByTestId('reviews-more')).toBeVisible();
   });
 
   test('keeps the dialog open with the reason as typed when the backend refuses', async ({ page, mockBackend }) => {

@@ -363,10 +363,14 @@ test.describe('a screen that waits for its data', () => {
     mockBackend,
   }) => {
     const asked: string[] = [];
+    let refuse = false;
     await mockBackend(ADMIN, {
       ...AROUND,
       'GET /admin/audit': (url) => {
         asked.push(url.search);
+        if (refuse) {
+          return REFUSED;
+        }
         return apiOk({ items: [], nextCursor: url.searchParams.has('cursor') ? null : 'older' });
       },
     });
@@ -376,11 +380,18 @@ test.describe('a screen that waits for its data', () => {
 
     await page.getByTestId('audit-more').click();
     await expect(page.getByTestId('audit-more')).toHaveCount(0);
-    await page.getByTestId('audit-refresh').click();
+    // A refused «Оновити» leaves the rows, and its toast tells it.
+    const refresh = page.getByTestId('audit-refresh').getByRole('button');
+    refuse = true;
+    await refresh.click();
+    await expect(page.getByTestId('toast')).toBeVisible();
+    await expect(refresh).toBeEnabled();
+    refuse = false;
+    await refresh.click();
     await expect.poll(announced).toEqual([LOADED]);
     await choose(page.getByTestId('audit-filter-target-type'), 'Салон');
     await expect.poll(announced).toEqual([LOADED, LOADED]);
-    expect(asked).toHaveLength(4);
+    expect(asked).toHaveLength(5);
   });
 });
 

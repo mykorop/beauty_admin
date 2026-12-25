@@ -111,18 +111,21 @@ export class ActivityLogPage {
 
   /** How many times «Оновити» was pressed. */
   private readonly refreshes = signal(0);
+  /** The filters as the backend is asked for them: one object for as long as they stand. */
+  private readonly apiFilters = computed(() => toApiFilters(this.filters()));
   /**
    * What the backend is asked, or `null` for a period it would refuse as too long. Worked out anew
    * for new filters and for «Оновити», since the days are counted up to today and today moves on.
    */
   private readonly query = computed(() => {
     this.refreshes();
-    const filters = this.filters();
-    return isPeriodTooLong(filters, venueToday(PLATFORM_TIME_ZONE)) ? null : toApiFilters(filters);
+    return isPeriodTooLong(this.filters(), venueToday(PLATFORM_TIME_ZONE))
+      ? null
+      : this.apiFilters();
   });
   protected readonly periodTooLong = computed(() => this.query() === null);
 
-  /** Every new `query` starts the log over; a page asked under the old one is dropped. */
+  /** Every new `query` starts the log over at once; a page asked under the old one is dropped. */
   protected readonly log = activityFeed(this.query);
 
   /** The actions the dictionaries word, in their order. */
@@ -181,9 +184,16 @@ export class ActivityLogPage {
     this.navigate(next);
   }
 
-  /** Not `log.reload()`: that asks the old question, whose period may be too long by now. */
+  /**
+   * Asks the same question anew, unless today has made it another one: a period that is too long by
+   * now, or no longer is, starts the log over by itself.
+   */
   protected refresh(): void {
+    const asked = this.query();
     this.refreshes.update((presses) => presses + 1);
+    if (this.query() === asked) {
+      this.log.reload();
+    }
   }
 
   protected resetFilters(): void {

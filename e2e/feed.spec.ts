@@ -217,6 +217,95 @@ test.describe('«Ще» after a refusal', () => {
   });
 });
 
+test.describe('«Оновити»', () => {
+  test('leaves the rows on screen until the new first page has come, and when it is refused', async ({
+    page,
+    mockBackend,
+  }) => {
+    const cursors: (string | null)[] = [];
+    const refused = holdResponse(REFUSED);
+    let firstReads = 0;
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      [AUDIT]: (url) => {
+        const cursor = url.searchParams.get('cursor');
+        cursors.push(cursor);
+        if (cursor !== null) {
+          return pageOf([auditEntry({ auditId: 'a2' })]);
+        }
+        return ++firstReads === 2 ? refused.respond() : pageOf([auditEntry()], 'next-1');
+      },
+    });
+    await signIn(page, ADMIN, '/audit-log');
+    const rows = page.getByTestId('audit-row');
+    const details = page.getByTestId('audit-details');
+    const more = page.getByTestId('audit-more');
+    const refresh = page.getByTestId('audit-refresh').getByRole('button');
+    await expect(rows).toHaveCount(1);
+    await more.click();
+    await expect(rows).toHaveCount(2);
+    await rows.nth(1).getByTestId('audit-row-toggle').click();
+    await expect(details).toHaveCount(1);
+
+    await refresh.click();
+    await refused.requested;
+    await expect(refresh).toBeDisabled();
+    await expect(rows).toHaveCount(2);
+    await expect(page.getByTestId('audit-loading')).toHaveCount(0);
+    // Pressed through the busy look, as a second tap lands before the button has redrawn.
+    await refresh.dispatchEvent('click');
+    await refused.release();
+
+    await expect(page.getByTestId('toast')).toContainText('Помилка на сервері. Спробуйте пізніше.');
+    await expect(refresh).toBeEnabled();
+    await expect(rows).toHaveCount(2);
+    await expect(details).toHaveCount(1);
+    await expect(more).toHaveCount(0);
+    await expect(page.getByTestId('audit-failed')).toHaveCount(0);
+
+    await refresh.click();
+
+    await expect(rows).toHaveCount(1);
+    await expect(details).toHaveCount(0);
+    await more.click();
+    await expect(rows).toHaveCount(2);
+    await expect(details).toHaveCount(0);
+    await expect.poll(() => cursors).toEqual([null, 'next-1', null, null, 'next-1']);
+  });
+
+  test('gives way to a filter changed while it reads', async ({ page, mockBackend }) => {
+    const late = holdResponse(pageOf([auditEntry({ auditId: 'late', targetId: 's9' })], 'next-l'));
+    let unfiltered = 0;
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      [AUDIT]: (url) => {
+        if (url.searchParams.has('cursor')) {
+          return pageOf([auditEntry({ auditId: 'f2', targetId: 's3' })]);
+        }
+        if (url.searchParams.has('from')) {
+          return pageOf([auditEntry({ auditId: 'f1', targetId: 's2' })], 'next-f');
+        }
+        return ++unfiltered === 1 ? pageOf([auditEntry()]) : late.respond();
+      },
+    });
+    await signIn(page, ADMIN, '/audit-log');
+    const rows = page.getByTestId('audit-row');
+    await expect(rows).toHaveCount(1);
+
+    await page.getByTestId('audit-refresh').click();
+    await late.requested;
+    await page.getByTestId('audit-filter-from').fill('2026-09-01');
+    await expect(rows).toHaveText([/s2/]);
+
+    await late.release();
+    // The new list read further: by the time its page is drawn, the late one has had its chance.
+    await page.getByTestId('audit-more').click();
+
+    await expect(rows).toHaveText([/s2/, /s3/]);
+    await expect(page.getByTestId('audit-more')).toHaveCount(0);
+  });
+});
+
 test.describe('«Ще» while a page is on its way', () => {
   test('a second press asks for nothing more, and the page lands once', async ({
     page,

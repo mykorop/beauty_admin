@@ -151,7 +151,7 @@
                 [attr.data-testid]="row.hidden ? 'review-unhide' : 'review-hide'"
                 [severity]="row.hidden ? 'primary' : 'danger'"
                 [label]="(row.hidden ? 'reviews.action.unhide' : 'reviews.action.hide') | t"
-                [disabled]="moderation.busy()"
+                [disabled]="moderation.busy() || reviews.loading()"
                 (click)="moderation.ask(row.review)"
               ></button>
             </td>

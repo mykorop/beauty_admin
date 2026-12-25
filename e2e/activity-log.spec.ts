@@ -897,15 +897,19 @@ test.describe('activity log screen', () => {
     await expect(page.getByTestId('activity-period-too-long')).toHaveCount(0);
   });
 
-  test('loads older entries on demand under the same period, and «Оновити» starts over', async ({
+  test('loads older entries on demand under the same period, and «Оновити» starts over once it is answered', async ({
     page,
     mockBackend,
   }) => {
     const seen: URLSearchParams[] = [];
+    let refuse = false;
     await mockBackend(ADMIN, {
       'GET /admin/me': ME,
       [ACTIVITY]: (url) => {
         seen.push(url.searchParams);
+        if (refuse) {
+          return apiError(503, 'SERVICE_UNAVAILABLE');
+        }
         return url.searchParams.get('cursor') === 'next-1'
           ? pageOf([entry({ activityId: 'act-2', requestId: 'req-2' })])
           : pageOf([entry()], 'next-1');
@@ -924,11 +928,23 @@ test.describe('activity log screen', () => {
       .poll(() => Object.fromEntries(seen.at(-1)!))
       .toEqual({ ...period, cursor: 'next-1' });
 
+    // A refused one leaves the rows as they are, an opened one open.
+    await rows.nth(1).getByTestId('activity-row-toggle').click();
+    refuse = true;
+    await page.getByTestId('activity-refresh').click();
+    await expect(page.getByTestId('toast')).toBeVisible();
+    await expect(rows).toHaveCount(2);
+    await expect(page.getByTestId('activity-details')).toHaveCount(1);
+    await expect.poll(() => Object.fromEntries(seen.at(-1)!)).toEqual(period);
+
+    refuse = false;
     await page.getByTestId('activity-refresh').click();
 
     await expect(rows).toHaveCount(1);
+    await expect(page.getByTestId('activity-details')).toHaveCount(0);
     await expect(page.getByTestId('activity-more')).toBeVisible();
-    await expect.poll(() => Object.fromEntries(seen.at(-1)!)).toEqual(period);
+    await expect.poll(() => seen).toHaveLength(4);
+    expect(Object.fromEntries(seen.at(-1)!)).toEqual(period);
   });
 
   test('a page asked under the old period never lands under the new one', async ({ page, mockBackend }) => {

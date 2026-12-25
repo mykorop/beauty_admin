@@ -90,7 +90,10 @@ export class AuditLogPage {
   });
   protected readonly filtered = computed(() => Object.values(this.filters()).some((value) => value !== null));
 
-  /** New filters, or «Оновити», start the log over; a page asked under the old ones is dropped. */
+  /**
+   * New filters start the log over, and a page asked under the old ones is dropped; «Оновити»
+   * starts it over once the new first page has come.
+   */
   protected readonly log = feed({
     query: () => toApiFilters(this.filters()),
     read: (query, cursor) => this.client.list(query, cursor),
@@ -109,7 +112,7 @@ export class AuditLogPage {
   protected readonly chosenLabel = chosenLabel;
 
   constructor() {
-    announceLoads(() => this.log.items() && 'announce.loaded');
+    announceLoads(() => (this.log.arrived() ? 'announce.loaded' : null));
   }
 
   protected setFilter(change: Partial<AuditLogFilters>): void {

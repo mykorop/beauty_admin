@@ -500,16 +500,20 @@ test.describe('«Активність» on a card', () => {
     await expect.poll(() => asked(seen).at(-1)).toEqual({ actorId: 'c1' });
   });
 
-  test('loads older entries on demand, and «Оновити» starts over', async ({
+  test('loads older entries on demand, and «Оновити» starts over once it is answered', async ({
     page,
     mockBackend,
   }) => {
     const seen: URLSearchParams[] = [];
+    let refuse = false;
     await mockBackend(ADMIN, {
       'GET /admin/me': ME,
       'GET /admin/clients/c1': apiOk(client()),
       [ACTIVITY]: (url) => {
         seen.push(url.searchParams);
+        if (refuse) {
+          return apiError(503, 'SERVICE_UNAVAILABLE');
+        }
         return url.searchParams.get('cursor') === 'next-1'
           ? pageOf([entry({ activityId: 'act-2', requestId: 'req-2' })])
           : pageOf([entry()], 'next-1');
@@ -525,11 +529,21 @@ test.describe('«Активність» on a card', () => {
     await expect(page.getByTestId('activity-more')).toHaveCount(0);
     expect(asked(seen).at(-1)).toEqual({ actorId: 'c1', cursor: 'next-1' });
 
+    // A refused one leaves the rows as they are, an opened one open.
+    await rows.nth(1).getByTestId('activity-row-toggle').click();
+    refuse = true;
+    await page.getByTestId('activity-refresh').click();
+    await expect(page.getByTestId('toast')).toBeVisible();
+    await expect(rows).toHaveCount(2);
+    await expect(page.getByTestId('activity-details')).toHaveCount(1);
+
+    refuse = false;
     await page.getByTestId('activity-refresh').click();
 
     await expect(rows).toHaveCount(1);
+    await expect(page.getByTestId('activity-details')).toHaveCount(0);
     await expect(page.getByTestId('activity-more')).toBeVisible();
-    expect(asked(seen).at(-1)).toEqual({ actorId: 'c1' });
+    await expect.poll(() => asked(seen).slice(2)).toEqual([{ actorId: 'c1' }, { actorId: 'c1' }]);
   });
 
   test('says when it is loading, when it could not load, and when there is nothing', async ({

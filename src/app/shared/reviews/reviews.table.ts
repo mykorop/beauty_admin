@@ -94,8 +94,8 @@ export class ReviewsTable {
   );
 
   /**
-   * A new feed or new filters, or «Оновити», start it over; a page asked under the old ones is
-   * dropped.
+   * A new feed or new filters start it over, and a page asked under the old ones is dropped;
+   * «Оновити» starts it over once the new first page has come.
    */
   protected readonly reviews = feed({
     query: () => ({ source: this.feed(), timezone: this.timezone(), filters: this.filters() }),
@@ -113,8 +113,9 @@ export class ReviewsTable {
 
   /**
    * Приховання, or its undoing, of the review the dialog is open on. It belongs to the list it was
-   * taken in: a new list — other filters, «Оновити» — drops its answer, and its dialog with it.
-   * Returning a review only undoes the platform's own decision, so it is owed no explanation.
+   * taken in: a new list — other filters, an answered «Оновити» — drops its answer, and its dialog
+   * with the reason typed in it. So its buttons wait while the feed is being read. Returning a review
+   * only undoes the platform's own decision, so it is owed no explanation.
    */
   protected readonly moderation = reasonAction({
     scope: this.reviews.scope,
@@ -157,7 +158,7 @@ export class ReviewsTable {
   });
 
   constructor() {
-    announceLoads(() => this.reviews.items() && 'announce.loaded');
+    announceLoads(() => (this.reviews.arrived() ? 'announce.loaded' : null));
   }
 
   /**
