@@ -287,7 +287,6 @@ test.describe('salon master working schedule', () => {
 
     await page.getByTestId('hours-edit').click();
     await editRow(page, 0).getByTestId('hours-end').fill('14:00');
-    await page.getByTestId('hours-reason').fill('Master asked by phone');
     await page.getByTestId('hours-save').click();
 
     // Nothing is saved and nothing is cancelled: the week stays as typed, and the Записи are named.
@@ -299,13 +298,16 @@ test.describe('salon master working schedule', () => {
     await expect(page.locator('.p-toast-message')).toHaveCount(0);
     await expect(editRow(page, 0).getByTestId('hours-end')).toHaveValue('14:00');
 
+    // The reason is no part of the week: the question stays under it.
+    await page.getByTestId('hours-reason').fill('Master asked by phone');
+    await expect(conflict).toBeVisible();
     await page.getByTestId('hours-confirm').click();
 
     await expect(page.getByTestId('hours-form')).toHaveCount(0);
     await expect(weekRow(page, 0).getByTestId('schedule-day-master')).toContainText('10:00 – 14:00');
     await expect(page.locator('.p-toast-message')).toContainText('Тижневі години збережено.');
     expect(mock.bodies[PUT]).toEqual([
-      { masterHours: saved, reason: 'Master asked by phone' },
+      { masterHours: saved },
       { masterHours: saved, reason: 'Master asked by phone', allowExistingAppointments: true },
     ]);
   });

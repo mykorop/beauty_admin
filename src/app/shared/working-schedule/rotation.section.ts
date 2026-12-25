@@ -12,7 +12,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { MessageService } from 'primeng/api';
 import { ButtonDirective } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
-import { finalize, type Observable } from 'rxjs';
+import { finalize, merge, type Observable } from 'rxjs';
 import type { SchedulePattern } from '../../core/api/master-schedule.model';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
@@ -260,8 +260,18 @@ export class RotationSection {
   });
 
   constructor() {
-    // What was refused was another cycle: once the form changes, the refusal no longer fits it.
-    this.form.valueChanges.subscribe(() => this.refused.set(null));
+    // Every field but the reason, which is no part of the cycle.
+    const { reason, ...cycle } = this.form.controls;
+    merge(...Object.values(cycle).map((control) => control.valueChanges)).subscribe(() =>
+      this.dropConflict(),
+    );
+  }
+
+  /** The Записи were named for the cycle that was sent: once it changes, they no longer fit it. */
+  private dropConflict(): void {
+    if (this.conflict()) {
+      this.refused.set(null);
+    }
   }
 
   protected lengthInvalid(): boolean {
@@ -278,7 +288,7 @@ export class RotationSection {
   }
 
   protected toggle(offset: number): void {
-    this.refused.set(null);
+    this.dropConflict();
     this.working.update((working) => {
       const next = [...working];
       next[offset] = !next[offset];

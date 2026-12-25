@@ -264,7 +264,6 @@ test.describe('salon master Ротація', () => {
     await signIn(page, ADMIN, TAB);
 
     await page.getByTestId('rotation-edit').click();
-    await page.getByTestId('rotation-reason').fill('Master asked by phone');
     await page.getByTestId('rotation-save').click();
 
     // Nothing is stored and nothing is cancelled: the form stays, and says what is in the way.
@@ -274,6 +273,16 @@ test.describe('salon master Ротація', () => {
     // Worded in the form, not also as a toast.
     await expect(page.locator('.p-toast-message')).toHaveCount(0);
 
+    // Enter in the reason is «Зберегти», not the confirmation: the question is asked again.
+    const reason = page.getByTestId('rotation-reason');
+    await reason.fill('Master asked');
+    await reason.press('Enter');
+    await expect.poll(() => mock.bodies[PATTERN]?.length).toBe(2);
+    await expect(page.getByTestId('rotation-conflict')).toBeVisible();
+
+    // The reason is no part of the cycle the Записи were named for: the question stays while it is
+    // typed, and is answered with it.
+    await reason.fill('Master asked by phone');
     await page.getByTestId('rotation-confirm').click();
 
     await expect(page.getByTestId('rotation-form')).toHaveCount(0);
@@ -281,9 +290,41 @@ test.describe('salon master Ротація', () => {
     await expect(page.locator('.p-toast-message')).toContainText('Ротацію збережено.');
     const pattern = { patternType: 'CYCLE', anchorDate: day(7), cycleLength: 4, workingOffsets: [0, 1] };
     expect(mock.bodies[PATTERN]).toEqual([
-      { pattern, reason: 'Master asked by phone' },
+      { pattern },
+      { pattern, reason: 'Master asked' },
       { pattern, reason: 'Master asked by phone', allowExistingAppointments: true },
     ]);
+  });
+
+  test('asks about the Записи anew once the Ротація they were named for has changed', async ({
+    page,
+    mockBackend,
+  }) => {
+    const { day, routes } = backend();
+    await mockBackend(
+      ADMIN,
+      routes({
+        [PATTERN]: apiError(409, 'SCHEDULE_CHANGE_HAS_APPOINTMENTS', 'Booked appointments', {
+          dates: ['2026-10-12'],
+          appointmentCount: 1,
+          appointments: [],
+        }),
+      }),
+    );
+    await signIn(page, ADMIN, TAB);
+    await page.getByTestId('rotation-edit').click();
+
+    const changes: [string, () => Promise<void>][] = [
+      ['a day', () => rotationDay(page, 2).check()],
+      ['the length', () => page.getByTestId('rotation-length').fill('5')],
+      ['the date', () => page.getByTestId('rotation-anchor').fill(day(8))],
+    ];
+    for (const [what, change] of changes) {
+      await page.getByTestId('rotation-save').click();
+      await expect(page.getByTestId('rotation-conflict'), `before ${what}`).toBeVisible();
+      await change();
+      await expect(page.getByTestId('rotation-conflict'), `after ${what}`).toHaveCount(0);
+    }
   });
 });
 
@@ -451,14 +492,64 @@ test.describe('salon master Відсутності', () => {
     await expect(page.getByTestId('time-off-conflict')).toContainText('активні Записи: 2');
     await expect(page.getByTestId('time-off-form')).toBeVisible();
 
+    // Enter in a reason is «Створити», not the confirmation: the question is asked again.
+    const auditReason = page.getByTestId('time-off-audit-reason');
+    await auditReason.fill('Owner asked');
+    await auditReason.press('Enter');
+    await expect.poll(() => mock.bodies[TIME_OFF]?.length).toBe(2);
+    await expect(page.getByTestId('time-off-conflict')).toBeVisible();
+
+    // Neither reason changes the days the Записи were named for: the question stays while they are
+    // typed, and is answered with both.
+    await page.getByTestId('time-off-reason').fill('Training');
+    await auditReason.fill('Owner asked by phone');
     await page.getByTestId('time-off-confirm').click();
 
     await expect(page.getByTestId('time-off-form')).toHaveCount(0);
     const timeOff = { type: 'DAY_OFF', fromDate: day(8), toDate: day(9) };
     expect(mock.bodies[TIME_OFF]).toEqual([
       { timeOff },
-      { timeOff: { ...timeOff, allowExistingAppointments: true } },
+      { timeOff, reason: 'Owner asked' },
+      {
+        timeOff: { ...timeOff, reason: 'Training', allowExistingAppointments: true },
+        reason: 'Owner asked by phone',
+      },
     ]);
+  });
+
+  test('asks about the Записи anew once the dates, the type or the hours they were named for have changed', async ({
+    page,
+    mockBackend,
+  }) => {
+    const { day, routes } = backend();
+    await mockBackend(
+      ADMIN,
+      routes({
+        [TIME_OFF]: apiError(409, 'TIME_OFF_HAS_APPOINTMENTS', 'Booked appointments in range', {
+          dates: ['2026-10-12'],
+          appointmentCount: 1,
+          appointments: [],
+        }),
+      }),
+    );
+    await signIn(page, ADMIN, TAB);
+    await page.getByTestId('time-off-add').click();
+    await page.getByTestId('time-off-from').fill(day(8));
+    await page.getByTestId('time-off-to').fill(day(9));
+
+    const changes: [string, () => Promise<void>][] = [
+      ['the first date', () => page.getByTestId('time-off-from').fill(day(9))],
+      ['the last date', () => page.getByTestId('time-off-to').fill(day(10))],
+      ['the type', () => page.getByTestId('time-off-type-CUSTOM_HOURS').check()],
+      ['the start', () => page.getByTestId('time-off-start').fill('10:00')],
+      ['the end', () => page.getByTestId('time-off-end').fill('14:00')],
+    ];
+    for (const [what, change] of changes) {
+      await page.getByTestId('time-off-save').click();
+      await expect(page.getByTestId('time-off-conflict'), `before ${what}`).toBeVisible();
+      await change();
+      await expect(page.getByTestId('time-off-conflict'), `after ${what}`).toHaveCount(0);
+    }
   });
 
   test('words особливі години outside the Години роботи Салону, and keeps the form as typed', async ({
@@ -503,6 +594,11 @@ test.describe('salon master Відсутності', () => {
       },
     ]);
     await expect(page.getByTestId('time-off-start')).toHaveValue('08:00');
+
+    // A reason mends nothing in the hours: what is wrong with them stays in sight.
+    await page.getByTestId('time-off-reason').fill('Training');
+    await page.getByTestId('time-off-audit-reason').fill('Owner asked by phone');
+    await expect(page.getByTestId('time-off-refusal')).toBeVisible();
   });
 
   test('removes the whole group after a confirmation', async ({ page, mockBackend }) => {

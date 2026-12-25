@@ -13,7 +13,7 @@ import { MessageService } from 'primeng/api';
 import { ButtonDirective } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
-import { finalize, type Observable } from 'rxjs';
+import { finalize, merge, type Observable } from 'rxjs';
 import { withAllowedAppointments } from '../../core/api/allow-existing-appointments';
 import { ApiError, MASTER_HOURS_OUTSIDE_SALON_HOURS_CODE } from '../../core/api/api-error';
 import type { TimeOffGroup, TimeOffRequest } from '../../core/api/master-schedule.model';
@@ -380,8 +380,12 @@ export class TimeOffSection {
   });
 
   constructor() {
-    // What was refused was another request: once the form changes, the refusal no longer describes it.
-    this.form.valueChanges.subscribe(() => this.refused.set(null));
+    // What was refused was another Відсутність: once it changes, the refusal no longer describes it.
+    // Neither reason has a part in what is refused.
+    const { reason, auditReason, ...absence } = this.form.controls;
+    merge(...Object.values(absence).map((control) => control.valueChanges)).subscribe(() =>
+      this.refused.set(null),
+    );
   }
 
   protected open(): void {
