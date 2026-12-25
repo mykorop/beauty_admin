@@ -122,13 +122,8 @@
     color: var(--bm-bg);
     font-weight: 700;
   }
-  .calendar-count {
-    border: 1px solid #93c5fd;
-    border-radius: 1rem;
-    padding: 0 0.5rem;
-    background: #203140;
-    color: #bfdbfe;
-    font-size: 0.75rem;
+  .calendar-cell a {
+    color: var(--bm-accent);
   }
   @media (max-width: 39.999rem) {
     .hours-day-name {

@@ -462,6 +462,47 @@ test.describe('independent master working schedule', () => {
     );
   });
 
+  test('leads from the Записи of a day to his own tab «Записи» on that day', async ({
+    page,
+    mockBackend,
+  }) => {
+    await page.clock.setFixedTime(new Date('2026-12-10T09:00:00Z'));
+    const booked = {
+      appointmentId: 'a1',
+      startTime: '2026-12-07T08:00:00Z',
+      endTime: '2026-12-07T09:00:00Z',
+      status: 'BOOKED',
+      clientName: 'Maria Client',
+      masterId: 'm1',
+      masterName: 'Ion Popa',
+      salonId: null,
+      serviceNames: ['Haircut'],
+      totalPrice: 500,
+      currency: 'MDL',
+      isManual: false,
+    };
+    await mockBackend(
+      ADMIN,
+      scheduleRoutes({
+        'GET /admin/masters/m1/appointments': ({ searchParams: asked }) => {
+          const thatDay = ['from', 'to'].every((end) => asked.get(end) === '2026-12-07');
+          return apiOk({ timezone: 'Europe/Chisinau', items: thatDay ? [booked] : [] });
+        },
+      }),
+    );
+    await signIn(page, ADMIN, '/independent-masters/m1/schedule');
+
+    await page
+      .getByTestId('calendar-day')
+      .getByRole('link', { name: 'Записів: 1, 7 груд. 2026 р.', exact: true })
+      .click();
+
+    await expect(page).toHaveURL(
+      '/independent-masters/m1/appointments?from=2026-12-07&to=2026-12-07',
+    );
+    await expect(page.getByTestId('appointment-row-when')).toHaveText(['7 груд. 2026 р., 10:00']);
+  });
+
   test('sets and clears the Ротація on his own calendar', async ({ page, mockBackend }) => {
     const PATTERN = 'PUT /admin/masters/m1/schedule-pattern';
     const mock = await mockBackend(

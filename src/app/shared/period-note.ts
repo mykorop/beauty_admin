@@ -22,7 +22,7 @@ export function periodNoteText(i18n: I18nService, { kind, ...days }: PeriodNote)
  */
 export const handedOverNote = (router: Router): PeriodNote | null => {
   const info = router.currentNavigation()?.extras.info;
-  // A link of the menu asks something of the scroll instead (`SCROLL_TO`), and that is a string.
+  // A link may ask something of the scroll instead (`SCROLL_TO`), and that is a string.
   return typeof info === 'object' ? (info as PeriodNote | null) : null;
 };
 

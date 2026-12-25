@@ -8,6 +8,7 @@ import {
   type MockRoutes,
 } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { scrollOf } from './fixtures/scroll';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 const SCHEDULE = 'GET /admin/salons/s1/masters/m2/schedule';
@@ -323,7 +324,7 @@ test.describe('salon master working schedule', () => {
     // Monday of the second week: worked, today, two standing Записи and a cancelled one.
     await expect(cell(page, 7)).toHaveAttribute('data-status', 'OPEN');
     await expect(cell(page, 7).getByTestId('calendar-today')).toBeVisible();
-    await expect(cell(page, 7).getByTestId('calendar-appointments')).toHaveText('2');
+    await expect(cell(page, 7).getByTestId('calendar-appointments')).toHaveText('Записів: 2');
     await expect(cell(page, 7).getByTestId('calendar-cancelled')).toContainText('1');
     // Tuesday and Wednesday: a Відсутність with its reason.
     await expect(cell(page, 8)).toHaveAttribute('data-status', 'DAY_OFF');
@@ -333,12 +334,83 @@ test.describe('salon master working schedule', () => {
     await expect(cell(page, 10).getByTestId('calendar-day-hours')).toContainText('12:00 – 15:00');
     await expect(cell(page, 10).getByTestId('calendar-appointments')).toHaveCount(0);
     // Friday: the Запис booked late on Thursday UTC stands here, on the salon's clock.
-    await expect(cell(page, 11).getByTestId('calendar-appointments')).toHaveText('1');
+    await expect(cell(page, 11).getByTestId('calendar-appointments')).toHaveText('Записів: 1');
     // Saturday: the master works it, the salon is closed — a client finds no slot.
     await expect(cell(page, 12)).toHaveAttribute('data-status', 'BOUNDS_CLOSED');
     await expect(cell(page, 12).getByTestId('calendar-day-hours')).toHaveText('Салон зачинений');
     // Sunday: not worked.
     await expect(cell(page, 13)).toHaveAttribute('data-status', 'CLOSED');
+  });
+
+  test('leads from the Записи of a day to the tab «Записи» on that day', async ({
+    page,
+    mockBackend,
+  }) => {
+    await page.clock.setFixedTime(new Date('2026-12-10T09:00:00Z'));
+    // Too low for either tab, so the place of the calendar would be kept on the other one.
+    await page.setViewportSize({ width: 1440, height: 300 });
+    const row = (appointmentId: string, startTime: string, status: string) => ({
+      appointmentId,
+      startTime,
+      endTime: startTime.replace(/\d\d:00Z$/, '59:00Z'),
+      status,
+      clientName: 'Maria Client',
+      masterId: 'm2',
+      masterName: 'Ion Popa',
+      salonId: 's1',
+      serviceNames: ['Стрижка'],
+      totalPrice: 350,
+      currency: 'MDL',
+      isManual: false,
+    });
+    // By the day on the salon's clock, as admin-api cuts them.
+    const days: Record<string, unknown[]> = {
+      '2026-12-07': [
+        row('a1', '2026-12-07T08:00:00Z', 'BOOKED'),
+        row('a2', '2026-12-07T10:00:00Z', 'COMPLETED'),
+        row('a3', '2026-12-07T12:00:00Z', 'CANCELLED'),
+      ],
+      '2026-12-11': [row('a4', '2026-12-10T23:30:00Z', 'BOOKED')],
+    };
+    await mockBackend(
+      ADMIN,
+      routes({
+        'GET /admin/salons/s1/appointments': ({ searchParams: asked }) => {
+          const day = asked.get('from') ?? '';
+          const oneDay = asked.get('to') === day && asked.get('masterId') === 'm2';
+          return apiOk({ timezone: 'Europe/Chisinau', items: (oneDay && days[day]) || [] });
+        },
+      }),
+    );
+    await signIn(page, ADMIN, TAB);
+
+    const counted = cell(page, 7).getByRole('link', {
+      name: 'Записів: 2, 7 груд. 2026 р.',
+      exact: true,
+    });
+    await counted.scrollIntoViewIfNeeded();
+    expect(await scrollOf(page)).toBeGreaterThan(0);
+    await counted.click();
+    await expect(page).toHaveURL(
+      '/salons/s1/masters/m2/appointments?from=2026-12-07&to=2026-12-07',
+    );
+    // The two that were counted, and the cancelled one beside them.
+    await expect(page.getByTestId('appointment-row-status')).toHaveText([
+      'Заброньовано',
+      'Завершено',
+      'Скасовано',
+    ]);
+    await expect.poll(() => scrollOf(page)).toBe(0);
+
+    await page.goBack();
+    // From the keyboard, and late: this one starts on the 10th in UTC.
+    await cell(page, 11)
+      .getByRole('link', { name: 'Записів: 1, 11 груд. 2026 р.', exact: true })
+      .press('Enter');
+    await expect(page).toHaveURL(
+      '/salons/s1/masters/m2/appointments?from=2026-12-11&to=2026-12-11',
+    );
+    await expect(page.getByTestId('appointment-row-when')).toHaveText(['11 груд. 2026 р., 01:30']);
   });
 
   test('reads another month when asked for one', async ({ page, mockBackend }) => {

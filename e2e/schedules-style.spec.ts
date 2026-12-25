@@ -232,6 +232,11 @@ test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date(NOW));
 });
 
+const ONE_COUNTED: Record<string, string> = {
+  uk: 'Записів: 1',
+  ru: 'Записей: 1',
+  ro: 'Programări: 1',
+};
 const samples = [
   { width: 1440, height: 1000, language: 'uk' },
   { width: 1024, height: 900, language: 'ro' },
@@ -258,7 +263,9 @@ for (const sample of samples) {
         .getByTestId('calendar-day')
         .filter({ has: page.getByTestId('calendar-today') });
       await expect(today).toHaveCSS('background-color', 'rgb(30, 32, 36)');
-      await expect(today.getByTestId('calendar-appointments')).toHaveText('1');
+      await expect(today.getByTestId('calendar-appointments')).toHaveText(
+        ONE_COUNTED[sample.language],
+      );
       await expect(today.getByTestId('calendar-cancelled')).toContainText('1');
       await fits(page);
       if (sample.width === 1440) await capture(page, info, 'calendar');
@@ -536,6 +543,45 @@ test.describe('narrow dialogs', () => {
     await capture(page, info, 'bulk-result');
   });
 });
+
+for (const { code } of LANGUAGES) {
+  test(`a two-digit number of Записи keeps its words on one line of the narrowest day, ${code}`, async ({
+    page,
+    mockBackend,
+  }) => {
+    await page.setViewportSize({ width: 1024, height: 900 });
+    await page.addInitScript(
+      (language) => localStorage.setItem('bookme.admin.language', language),
+      code,
+    );
+    const appointments = Array.from({ length: 12 }, (_, index) => ({
+      ...schedule.appointments[0],
+      appointmentId: `a${index}`,
+    }));
+    await mockBackend(ADMIN, {
+      ...routes,
+      'GET /admin/salons/s1/masters/m2/schedule': apiOk({ ...schedule, appointments }),
+    });
+    await signIn(page, ADMIN, '/salons/s1/masters/m2/schedule');
+    const count = page.getByTestId('calendar-appointments');
+    await expect(count).toContainText('12');
+    await expect(page.locator('html')).toHaveAttribute('lang', code);
+    await page.evaluate(() => document.fonts.ready);
+
+    const { lines, room } = await count.evaluate((node) => {
+      const words = document.createRange();
+      words.selectNodeContents(node);
+      const cell = node.closest('[data-testid="calendar-day"]')!;
+      const padding = parseFloat(getComputedStyle(cell).paddingRight);
+      return {
+        lines: new Set([...words.getClientRects()].map((line) => line.top)).size,
+        room: cell.getBoundingClientRect().right - padding - words.getBoundingClientRect().right,
+      };
+    });
+    expect(lines).toBe(1);
+    expect(room).toBeGreaterThanOrEqual(0);
+  });
+}
 
 test('today remains legible in the next month and the calendar scrolls by keyboard', async ({
   page,

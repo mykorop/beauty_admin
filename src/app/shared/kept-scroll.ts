@@ -16,7 +16,7 @@ export const SCROLL_TO = {
    * the way here did not start there.
    */
   placeLeft: 'scrollTo:placeLeft',
-  /** The top: a section of the menu, another page of a list. */
+  /** The top: a section of the menu, another page of a list, the Записи of a day in the calendar. */
   top: 'scrollTo:top',
 } as const;
 

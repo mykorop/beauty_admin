@@ -1,12 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { ButtonDirective } from 'primeng/button';
 import type { DayHours, MasterSchedule } from '../../core/api/master-schedule.model';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
+import { SCROLL_TO } from '../kept-scroll';
 import { WEEK_ORDER } from '../weekday';
 import { buildMonthCalendar, type CalendarDayStatus } from './schedule-calendar';
 import { formatSlots } from './week-hours';
+import { formatCalendarDate } from './time-off';
 
 /** Why a day cannot be booked, in words; a worked day shows its windows instead. */
 const STATUS_KEYS: Record<Exclude<CalendarDayStatus, 'OPEN' | 'CUSTOM_HOURS'>, TranslationKey> = {
@@ -25,7 +28,7 @@ const STATUS_KEYS: Record<Exclude<CalendarDayStatus, 'OPEN' | 'CUSTOM_HOURS'>, T
  */
 @Component({
   selector: 'app-schedule-calendar',
-  imports: [ButtonDirective, TranslatePipe],
+  imports: [ButtonDirective, RouterLink, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="schedule-calendar max-w-5xl text-sm" data-testid="schedule-calendar">
@@ -92,7 +95,7 @@ const STATUS_KEYS: Record<Exclude<CalendarDayStatus, 'OPEN' | 'CUSTOM_HOURS'>, T
             [attr.data-status]="day.status"
             [attr.title]="day.reason"
           >
-            <div class="flex items-center justify-between">
+            <div class="flex">
               <span
                 class="calendar-date text-xs"
                 [class.is-today]="day.isToday"
@@ -100,19 +103,28 @@ const STATUS_KEYS: Record<Exclude<CalendarDayStatus, 'OPEN' | 'CUSTOM_HOURS'>, T
                 [attr.data-testid]="day.isToday ? 'calendar-today' : null"
                 >{{ day.dayOfMonth }}</span
               >
-              @if (day.appointments.active > 0) {
-                <span
-                  class="calendar-count"
-                  data-testid="calendar-appointments"
-                  [attr.title]="'schedule.calendar.appointments' | t: { count: day.appointments.active }"
-                  >{{ day.appointments.active }}</span
-                >
-              }
             </div>
             <div class="mt-1 text-xs" data-testid="calendar-day-hours">{{ day.label }}</div>
             @if (day.reason) {
               <div class="mt-1 text-xs text-muted" data-testid="calendar-day-reason">
                 {{ day.reason }}
+              </div>
+            }
+            @if (day.appointments.active > 0) {
+              @let counted =
+                'schedule.calendar.appointments' | t: { count: day.appointments.active };
+              <!-- The card of either kind of Майстер has the tab «Записи» beside this one. The name
+              says the day too: links are also read out of their place. -->
+              <div class="mt-1 text-xs">
+                <a
+                  class="hover:underline"
+                  data-testid="calendar-appointments"
+                  routerLink="../appointments"
+                  [queryParams]="{ from: day.date, to: day.date }"
+                  [info]="scrollTo.top"
+                  [attr.aria-label]="counted + ', ' + day.dateInWords"
+                  >{{ counted }}</a
+                >
               </div>
             }
             @if (day.appointments.cancelled > 0) {
@@ -129,6 +141,7 @@ const STATUS_KEYS: Record<Exclude<CalendarDayStatus, 'OPEN' | 'CUSTOM_HOURS'>, T
 })
 export class ScheduleCalendar {
   private readonly i18n = inject(I18nService);
+  protected readonly scrollTo = SCROLL_TO;
 
   /** `YYYY-MM`. */
   readonly month = input.required<string>();
@@ -164,6 +177,7 @@ export class ScheduleCalendar {
       .flat()
       .map((day) => ({
         ...day,
+        dateInWords: formatCalendarDate(day.date, this.i18n.locale()),
         label:
           day.status === 'OPEN'
             ? formatSlots(day.slots)
