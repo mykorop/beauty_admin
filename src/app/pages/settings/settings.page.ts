@@ -2,13 +2,14 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Checkbox } from 'primeng/checkbox';
-import { catchError, EMPTY } from 'rxjs';
+import { Subject } from 'rxjs';
 import { type PlatformSettings, PlatformSettingsClient } from '../../core/api/settings.client';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
 import { announceLoads } from '../../shared/announcer';
 import { reasonAction } from '../../shared/reason-dialog/reason-action';
 import { ReasonDialog } from '../../shared/reason-dialog/reason-dialog';
+import { LoadFailed, retriedOn } from '../../shared/load-failed';
 
 /**
  * The words of one direction of «Українські номери (+380)», spelled out rather than assembled from
@@ -52,7 +53,7 @@ const ukrainianPhonesCopyOf = (enabled: boolean): UkrainianPhonesCopy =>
  */
 @Component({
   selector: 'app-settings-page',
-  imports: [Checkbox, FormsModule, ReasonDialog, TranslatePipe],
+  imports: [Checkbox, FormsModule, LoadFailed, ReasonDialog, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'moderation-page' },
   templateUrl: './settings.page.html',
@@ -62,6 +63,7 @@ export class SettingsPage {
 
   protected readonly settings = signal<PlatformSettings | null>(null);
   protected readonly failed = signal(false);
+  protected readonly retries = new Subject<void>();
 
   /**
    * «Українські номери (+380)» set to the state the checkbox was turned to. The page becomes the
@@ -93,11 +95,7 @@ export class SettingsPage {
     announceLoads(() => this.settings() && 'announce.loaded');
     this.client
       .get()
-      // The interceptor has already worded the refusal as a toast; the page says it has nothing.
-      .pipe(
-        catchError(() => (this.failed.set(true), EMPTY)),
-        takeUntilDestroyed(),
-      )
+      .pipe(retriedOn(this.retries, this.failed), takeUntilDestroyed())
       .subscribe((settings) => this.settings.set(settings));
   }
 

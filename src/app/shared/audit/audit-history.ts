@@ -7,6 +7,7 @@ import { announceLoads } from '../announcer';
 import { feed } from '../feed';
 import { FocusAddedRow } from '../focus-added-row';
 import { LOADED_CARD } from '../profile-card/loaded-card';
+import { LoadFailed } from '../load-failed';
 import { formatVenueDateTime } from '../venue-date';
 import { askedEntry } from './asked-entry';
 import { AuditEntryDetails } from './audit-entry-details';
@@ -25,7 +26,7 @@ import { AuditEntryDetails } from './audit-entry-details';
  */
 @Component({
   selector: 'app-audit-history',
-  imports: [AuditEntryDetails, ButtonDirective, FocusAddedRow, TranslatePipe],
+  imports: [AuditEntryDetails, ButtonDirective, FocusAddedRow, LoadFailed, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'moderation-page' },
   template: `
@@ -65,7 +66,7 @@ import { AuditEntryDetails } from './audit-entry-details';
         }
       </div>
     } @else if (history.failed()) {
-      <p class="content-state text-danger" role="alert" data-testid="history-failed">{{ 'card.failed' | t }}</p>
+      <app-load-failed testId="history-failed" alert (retry)="history.reload()" />
     } @else {
       <p class="content-state text-muted" role="status" data-testid="history-loading">{{ 'common.loading' | t }}</p>
     }

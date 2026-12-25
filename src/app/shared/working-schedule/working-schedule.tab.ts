@@ -8,6 +8,7 @@ import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { announceLoads } from '../announcer';
 import { cardScope } from '../profile-card/loaded-card';
+import { LoadFailed, retriedOn } from '../load-failed';
 import { WEEK_ORDER, weekdayName } from '../weekday';
 import { RotationSection, type RotationSaveRequest } from './rotation.section';
 import { venueToday } from '../venue-date';
@@ -32,7 +33,7 @@ import { WeekHoursEditor, type WeekHoursSaveRequest } from './week-hours.editor'
  */
 @Component({
   selector: 'app-working-schedule',
-  imports: [ButtonDirective, RotationSection, ScheduleCalendar, TimeOffSection, TranslatePipe, WeekHoursEditor],
+  imports: [ButtonDirective, LoadFailed, RotationSection, ScheduleCalendar, TimeOffSection, TranslatePipe, WeekHoursEditor],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (schedule(); as schedule) {
@@ -124,7 +125,7 @@ import { WeekHoursEditor, type WeekHoursSaveRequest } from './week-hours.editor'
         (changed)="months.next($event ? monthOf($event) : latestMonth())"
       />
     } @else if (failed()) {
-      <p class="text-muted" data-testid="schedule-failed">{{ 'card.failed' | t }}</p>
+      <app-load-failed testId="schedule-failed" (retry)="retries.next()" />
     } @else {
       <p class="content-state text-muted" role="status" data-testid="schedule-loading">
         {{ 'common.loading' | t }}
@@ -142,6 +143,7 @@ export class WorkingScheduleTab {
   protected readonly month = signal('');
   protected readonly bounds = signal<DayHours[] | null>(null);
   protected readonly failed = signal(false);
+  protected readonly retries = new Subject<void>();
   protected readonly editing = signal(false);
   protected readonly months = new Subject<string>();
   /** The month on its way, until it is read or refused; `null` — none is. */
@@ -201,14 +203,10 @@ export class WorkingScheduleTab {
     this.month.set(monthOf(venueToday(scope.timezone)));
 
     forkJoin({ bounds: this.client.bounds(scope), schedule: this.read(this.month()) })
-      .pipe(takeUntilDestroyed())
-      .subscribe({
-        next: ({ bounds, schedule }) => {
-          this.bounds.set(bounds);
-          this.schedule.set(schedule);
-        },
-        // The interceptor has already worded the refusal as a toast.
-        error: () => this.failed.set(true),
+      .pipe(retriedOn(this.retries, this.failed), takeUntilDestroyed())
+      .subscribe(({ bounds, schedule }) => {
+        this.bounds.set(bounds);
+        this.schedule.set(schedule);
       });
 
     // Another month: the shown one stays until the asked one is read, and a refused read keeps it.

@@ -16,6 +16,7 @@ import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
 import { AppointmentDetailsPanel } from '../../shared/appointments/appointment-details';
+import { AppointmentDetailsFailed } from '../../shared/appointments/appointment-details-failed';
 import { isStaleBooking } from '../../shared/appointments/appointment-filters';
 import { AppointmentInteraction } from '../../shared/appointments/appointment-interaction';
 import { appointmentStatusLabel, formatPrice } from '../../shared/appointments/appointment-wording';
@@ -38,7 +39,7 @@ import { formatVenueDateTime } from '../../shared/venue-date';
  */
 @Component({
   selector: 'app-platform-appointments-table',
-  imports: [AppointmentDetailsPanel, ShownNamePipe, Tag, TranslatePipe],
+  imports: [AppointmentDetailsFailed, AppointmentDetailsPanel, ShownNamePipe, Tag, TranslatePipe],
   providers: [AppointmentInteraction],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -131,10 +132,8 @@ import { formatVenueDateTime } from '../../shared/venue-date';
                 <td class="px-4 py-4" colspan="7">
                   @if (interaction.opened()?.details; as details) {
                     <app-appointment-details [details]="details" />
-                  } @else if (interaction.opened()?.failed) {
-                    <p class="text-muted" data-testid="appointment-details-failed">
-                      {{ 'card.failed' | t }}
-                    </p>
+                  } @else if (interaction.opened()?.failure) {
+                    <app-appointment-details-failed />
                   } @else {
                     <p class="text-muted" data-testid="appointment-details-loading">
                       {{ 'appointments.details.loading' | t }}

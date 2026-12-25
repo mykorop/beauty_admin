@@ -137,6 +137,17 @@ describe('translation dictionaries', () => {
     expect(statutes).toEqual([]);
   });
 
+  it('no text of a failed read tells anybody to reload the page: the place offers to read again', () => {
+    const reload = /оновіть сторінку|обновите страницу|reîncărcați pagina/i;
+    const reloading = SUPPORTED_LANGUAGES.flatMap((language) =>
+      Object.entries(dictionaries[language])
+        .filter(([key, value]) => /failed(?:\.|$)/i.test(key) && reload.test(value))
+        .map(([key]) => `${language} ${key}`),
+    );
+
+    expect(reloading).toEqual([]);
+  });
+
   it('no wording explains itself with an endpoint, the file storage or the database table', () => {
     // «Таблиця» alone is fine, the panel has tables on screen; reading the whole one or its rows
     // means the database.

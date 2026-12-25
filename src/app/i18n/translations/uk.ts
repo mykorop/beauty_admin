@@ -203,7 +203,7 @@ export const UK_TRANSLATIONS = {
   'profile.unknown.client': 'Невідомий Клієнт',
 
   'card.tabs': 'Розділи картки',
-  'card.failed': 'Не вдалося завантажити дані. Оновіть сторінку.',
+  'card.failed': 'Не вдалося завантажити дані.',
   'salon.backToList': 'До списку Салонів',
   'salon.notFound': 'Салон не знайдено.',
   'salon.deletedBanner': 'Салон видалено {{date}}. Картка доступна лише для перегляду.',
@@ -1195,6 +1195,7 @@ export const UK_TRANSLATIONS = {
   'common.loading': 'Завантаження…',
   'announce.loaded': 'Дані завантажено.',
   'common.close': 'Закрити',
+  'common.retry': 'Спробувати ще раз',
   'media.unavailable': 'Зображення недоступне',
   'media.certificate.noScan': 'Без скана',
   'media.certificate.issued': 'Видано {{issued}}',

@@ -12,6 +12,7 @@ import { announceLoads } from '../../shared/announcer';
 import { feed } from '../../shared/feed';
 import { FocusAddedRow } from '../../shared/focus-added-row';
 import { cardDates, loadedCard } from '../../shared/profile-card/loaded-card';
+import { LoadFailed } from '../../shared/load-failed';
 import { specializationLabel } from '../../shared/specialization';
 import { SALON_CARD } from './salon-card';
 
@@ -23,7 +24,7 @@ import { SALON_CARD } from './salon-card';
  */
 @Component({
   selector: 'app-salon-invites-tab',
-  imports: [ButtonDirective, FocusAddedRow, Tag, TranslatePipe],
+  imports: [ButtonDirective, FocusAddedRow, LoadFailed, Tag, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (rows(); as rows) {
@@ -104,7 +105,7 @@ import { SALON_CARD } from './salon-card';
         </div>
       }
     } @else if (invites.failed()) {
-      <p class="text-muted" data-testid="invites-failed">{{ 'card.failed' | t }}</p>
+      <app-load-failed testId="invites-failed" (retry)="invites.reload()" />
     } @else {
       <p class="content-state text-muted" role="status" data-testid="invites-loading">
         {{ 'common.loading' | t }}

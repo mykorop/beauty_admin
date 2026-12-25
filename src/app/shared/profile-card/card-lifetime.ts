@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { ApiError } from '../../core/api/api-error';
 import { RequestScope } from '../request-scope';
 
-/** Why an opening has no profile to show. */
+/** Why an opening — of a card, or of a Запис in its list — has nothing to show. */
 export type CardFailure = 'notFound' | 'failed';
 
 /** Any refusal but `NOT_FOUND` has already been worded as a toast by the interceptor. */

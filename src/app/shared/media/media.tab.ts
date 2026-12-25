@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MessageService } from 'primeng/api';
 import { ButtonDirective } from 'primeng/button';
-import { catchError, EMPTY, map, type Observable, throwError } from 'rxjs';
+import { catchError, map, type Observable, Subject, throwError } from 'rxjs';
 import { refusalMessage } from '../../core/api/admin-api.interceptor';
 import { ApiError } from '../../core/api/api-error';
 import { type Certificate, MediaClient, type ProfileMedia } from '../../core/api/media.client';
@@ -11,6 +11,7 @@ import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
 import { announceLoads } from '../announcer';
 import { doneToasts } from '../done-toast';
+import { LoadFailed, retriedOn } from '../load-failed';
 import { reasonAction } from '../reason-dialog/reason-action';
 import { ReasonDialog } from '../reason-dialog/reason-dialog';
 import { LOADED_CARD } from '../profile-card/loaded-card';
@@ -55,7 +56,7 @@ const certificateName = (certificate: Certificate): string =>
  */
 @Component({
   selector: 'app-media',
-  imports: [ButtonDirective, ReasonDialog, TranslatePipe],
+  imports: [ButtonDirective, LoadFailed, ReasonDialog, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'moderation-page' },
   templateUrl: './media.tab.html',
@@ -76,6 +77,7 @@ export class MediaTab {
 
   protected readonly media = signal<ProfileMedia | null>(null);
   protected readonly failed = signal(false);
+  protected readonly retries = new Subject<void>();
   protected readonly unavailableImages = signal<ReadonlySet<string>>(new Set());
 
   /**
@@ -133,11 +135,7 @@ export class MediaTab {
     announceLoads(() => this.media() && 'announce.loaded');
     this.client
       .read(this.scope())
-      // The interceptor has already worded the refusal as a toast; the tab says it has nothing.
-      .pipe(
-        catchError(() => (this.failed.set(true), EMPTY)),
-        takeUntilDestroyed(),
-      )
+      .pipe(retriedOn(this.retries, this.failed), takeUntilDestroyed())
       .subscribe((media) => this.media.set(media));
   }
 

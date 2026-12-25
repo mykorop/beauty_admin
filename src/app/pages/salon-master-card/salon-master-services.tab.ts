@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MessageService } from 'primeng/api';
 import { ButtonDirective } from 'primeng/button';
 import { Tag } from 'primeng/tag';
-import { finalize, forkJoin } from 'rxjs';
+import { finalize, forkJoin, Subject } from 'rxjs';
 import { ApiError } from '../../core/api/api-error';
 import {
   type MasterService,
@@ -16,6 +16,7 @@ import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { announceLoads } from '../../shared/announcer';
 import { loadedCard } from '../../shared/profile-card/loaded-card';
+import { LoadFailed, retriedOn } from '../../shared/load-failed';
 import { serviceCategoryLabel } from '../../shared/service-category';
 import { ShownNamePipe } from '../../shared/shown-name';
 import { salonScope } from '../salon-card/salon-card';
@@ -31,7 +32,7 @@ import { SALON_MASTER_CARD } from './salon-master-card';
  */
 @Component({
   selector: 'app-salon-master-services-tab',
-  imports: [ButtonDirective, MasterServiceForm, ShownNamePipe, Tag, TranslatePipe],
+  imports: [ButtonDirective, LoadFailed, MasterServiceForm, ShownNamePipe, Tag, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (editing(); as editing) {
@@ -204,7 +205,7 @@ import { SALON_MASTER_CARD } from './salon-master-card';
         </p>
       }
     } @else if (failed()) {
-      <p class="text-muted" data-testid="copies-failed">{{ 'card.failed' | t }}</p>
+      <app-load-failed testId="copies-failed" (retry)="retries.next()" />
     } @else {
       <p class="content-state text-muted" role="status" data-testid="copies-loading">
         {{ 'common.loading' | t }}
@@ -224,6 +225,7 @@ export class SalonMasterServicesTab {
   private readonly bookingCounts = signal<ServiceBookingCounts>({});
   private readonly catalog = signal<SalonService[]>([]);
   protected readonly failed = signal(false);
+  protected readonly retries = new Subject<void>();
   protected readonly busy = signal(false);
   /** The open form: on a Копія, or on a new one (`copy: null`). */
   protected readonly editing = signal<{ copy: MasterService | null } | null>(null);
@@ -270,15 +272,11 @@ export class SalonMasterServicesTab {
       // The Каталог of his Салон, as the Салон's own card reads it: what a Копія is taken from.
       catalog: inject(ServiceCatalogClient).list<SalonService>(salonScope(this.card.context())),
     })
-      .pipe(takeUntilDestroyed())
-      .subscribe({
-        next: ({ copies, catalog }) => {
-          this.copies.set(copies.items);
-          this.bookingCounts.set(copies.bookingCounts ?? {});
-          this.catalog.set(catalog.items);
-        },
-        // The interceptor has already worded the refusal as a toast.
-        error: () => this.failed.set(true),
+      .pipe(retriedOn(this.retries, this.failed), takeUntilDestroyed())
+      .subscribe(({ copies, catalog }) => {
+        this.copies.set(copies.items);
+        this.bookingCounts.set(copies.bookingCounts ?? {});
+        this.catalog.set(catalog.items);
       });
   }
 

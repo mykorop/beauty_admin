@@ -205,7 +205,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'profile.unknown.client': 'Неизвестный Клиент',
 
   'card.tabs': 'Разделы карточки',
-  'card.failed': 'Не удалось загрузить данные. Обновите страницу.',
+  'card.failed': 'Не удалось загрузить данные.',
   'salon.backToList': 'К списку Салонов',
   'salon.notFound': 'Салон не найден.',
   'salon.deletedBanner': 'Салон удалён {{date}}. Карточка доступна только для просмотра.',
@@ -1198,6 +1198,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'common.loading': 'Загрузка…',
   'announce.loaded': 'Данные загружены.',
   'common.close': 'Закрыть',
+  'common.retry': 'Попробовать ещё раз',
   'media.unavailable': 'Изображение недоступно',
   'media.certificate.noScan': 'Без скана',
   'media.certificate.issued': 'Выдан {{issued}}',

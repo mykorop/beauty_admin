@@ -184,9 +184,7 @@
 
   <p class="mt-4 text-xs text-muted" data-testid="media-readonly">{{ 'media.readonly' | t }}</p>
 } @else if (failed()) {
-  <p class="content-state text-danger" role="alert" data-testid="media-failed">
-    {{ 'card.failed' | t }}
-  </p>
+  <app-load-failed testId="media-failed" alert (retry)="retries.next()" />
 } @else {
   <p class="content-state text-muted" role="status" data-testid="media-loading">
     {{ 'common.loading' | t }}

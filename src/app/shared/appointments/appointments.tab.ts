@@ -13,7 +13,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { Tag } from 'primeng/tag';
-import { catchError, EMPTY, filter, map, switchMap, tap } from 'rxjs';
+import { filter, map, Subject, switchMap, tap } from 'rxjs';
 import {
   type Appointment,
   APPOINTMENT_STATUS_SEVERITY,
@@ -25,6 +25,7 @@ import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { announceLoads } from '../announcer';
 import { FilterDay } from '../filter-day';
+import { LoadFailed, retriedOn } from '../load-failed';
 import type { PeriodNote } from '../period';
 import { handedOverNote, PeriodNoteLine } from '../period-note';
 import { cardScope } from '../profile-card/loaded-card';
@@ -34,6 +35,7 @@ import { shownName, ShownNamePipe, shownNames } from '../shown-name';
 import { formatVenueDateTime, venueToday } from '../venue-date';
 import { appointmentStatusLabel, formatPrice } from './appointment-wording';
 import { AppointmentDetailsPanel } from './appointment-details';
+import { AppointmentDetailsFailed } from './appointment-details-failed';
 import { AppointmentInteraction } from './appointment-interaction';
 import {
   type AppointmentFilters,
@@ -60,10 +62,12 @@ import {
 @Component({
   selector: 'app-appointments',
   imports: [
+    AppointmentDetailsFailed,
     AppointmentDetailsPanel,
     FilterDay,
     FormsModule,
     InputText,
+    LoadFailed,
     PeriodNoteLine,
     Select,
     ShownNamePipe,
@@ -206,8 +210,8 @@ import {
                   <td class="px-4 py-4" [attr.colspan]="columns()">
                     @if (interaction.opened()?.details; as details) {
                       <app-appointment-details [details]="details" />
-                    } @else if (interaction.opened()?.failed) {
-                      <p class="text-muted" data-testid="appointment-details-failed">{{ 'card.failed' | t }}</p>
+                    } @else if (interaction.opened()?.failure) {
+                      <app-appointment-details-failed />
                     } @else {
                       <p class="text-muted" data-testid="appointment-details-loading">{{ 'appointments.details.loading' | t }}</p>
                     }
@@ -227,7 +231,7 @@ import {
           {{ 'appointments.readonly' | t }}
         </p>
       } @else if (failed()) {
-        <p class="text-muted" data-testid="appointments-failed">{{ 'card.failed' | t }}</p>
+        <app-load-failed testId="appointments-failed" (retry)="retries.next()" />
       } @else {
         <p class="content-state text-muted" role="status" data-testid="appointments-loading">
           {{ 'common.loading' | t }}
@@ -272,6 +276,7 @@ export class AppointmentsTab implements OnInit {
   /** The clock the answered page was cut on — the venue's, as the backend states it. */
   private readonly timezone = signal('');
   protected readonly failed = signal(false);
+  protected readonly retries = new Subject<void>();
 
   protected readonly statusOptions = computed(() =>
     APPOINTMENT_STATUSES.map((value) => ({ value, label: this.i18n.t(`appointments.status.${value}`) })),
@@ -376,8 +381,7 @@ export class AppointmentsTab implements OnInit {
         switchMap(({ asked }) =>
           this.client
             .list(scope, toApiQuery(asked))
-            // The interceptor has already worded the refusal as a toast.
-            .pipe(catchError(() => (this.failed.set(true), EMPTY))),
+            .pipe(retriedOn(this.retries, this.failed)),
         ),
         takeUntilDestroyed(this.destroyRef),
       )

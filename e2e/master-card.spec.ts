@@ -365,9 +365,7 @@ test.describe('independent master card', () => {
     await loseFiles(page, { after: 'app-shell' });
     await page.reload();
 
-    await expect(page.getByTestId('card-failed')).toHaveText(
-      'Не вдалося завантажити дані. Оновіть сторінку.',
-    );
+    await expect(page.getByTestId('card-failed')).toHaveText('Не вдалося завантажити дані.');
     await expect(page.getByTestId('card-loading')).toHaveCount(0);
     await expect(page.locator('.p-toast-message')).toContainText(['Сторінку не вдалося відкрити.']);
     await expect(page).toHaveURL(/\/independent-masters\/m1/);

@@ -17,12 +17,14 @@ import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { announceLoads } from '../../shared/announcer';
 import { AppointmentDetailsPanel } from '../../shared/appointments/appointment-details';
+import { AppointmentDetailsFailed } from '../../shared/appointments/appointment-details-failed';
 import { AppointmentInteraction } from '../../shared/appointments/appointment-interaction';
 import { appointmentStatusLabel, formatPrice } from '../../shared/appointments/appointment-wording';
 import { isStaleBooking } from '../../shared/appointments/appointment-filters';
 import { feed } from '../../shared/feed';
 import { FocusAddedRow } from '../../shared/focus-added-row';
 import { oneOf } from '../../shared/one-of';
+import { LoadFailed } from '../../shared/load-failed';
 import { loadedCard } from '../../shared/profile-card/loaded-card';
 import { ShownNamePipe, shownNames } from '../../shared/shown-name';
 import { formatVenueDateTime } from '../../shared/venue-date';
@@ -52,10 +54,12 @@ const statusOf = (params: ParamMap): AppointmentStatus | null =>
 @Component({
   selector: 'app-client-appointments-tab',
   imports: [
+    AppointmentDetailsFailed,
     AppointmentDetailsPanel,
     ButtonDirective,
     FocusAddedRow,
     FormsModule,
+    LoadFailed,
     Select,
     ShownNamePipe,
     Tag,
@@ -155,8 +159,8 @@ const statusOf = (params: ParamMap): AppointmentStatus | null =>
                 <td class="px-4 py-4" colspan="6">
                   @if (interaction.opened()?.details; as details) {
                     <app-appointment-details [details]="details" />
-                  } @else if (interaction.opened()?.failed) {
-                    <p class="text-muted" data-testid="appointment-details-failed">{{ 'card.failed' | t }}</p>
+                  } @else if (interaction.opened()?.failure) {
+                    <app-appointment-details-failed />
                   } @else {
                     <p class="text-muted" data-testid="appointment-details-loading">
                       {{ 'appointments.details.loading' | t }}
@@ -194,7 +198,7 @@ const statusOf = (params: ParamMap): AppointmentStatus | null =>
         </div>
       }
     } @else if (appointments.failed()) {
-      <p class="text-muted" data-testid="appointments-failed">{{ 'card.failed' | t }}</p>
+      <app-load-failed testId="appointments-failed" (retry)="appointments.reload()" />
     } @else {
       <p class="content-state text-muted" role="status" data-testid="appointments-loading">
         {{ 'common.loading' | t }}

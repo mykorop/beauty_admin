@@ -12,6 +12,7 @@ import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { announceLoads } from '../announcer';
 import { SCROLL_TO } from '../kept-scroll';
+import { LoadFailed } from '../load-failed';
 import { ListAddress } from '../profile-table/list-address';
 import { CardLifetime } from './card-lifetime';
 import { CardStore } from './card-store';
@@ -30,7 +31,7 @@ import type { ProfileCardKind, Versioned } from './profile-card.model';
  */
 @Component({
   selector: 'app-profile-card',
-  imports: [LoadedProfileCard, RouterLink, TranslatePipe],
+  imports: [LoadedProfileCard, LoadFailed, RouterLink, TranslatePipe],
   providers: [CardLifetime, CardStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'contents' },
@@ -53,7 +54,7 @@ import type { ProfileCardKind, Versioned } from './profile-card.model';
       @if (store.failure() === 'notFound') {
         <p class="text-muted" data-testid="card-not-found">{{ kind().copy.notFound | t }}</p>
       } @else if (store.failure() === 'failed') {
-        <p class="text-muted" data-testid="card-failed">{{ 'card.failed' | t }}</p>
+        <app-load-failed testId="card-failed" (retry)="store.open(adapter(), ids())" />
       } @else {
         <p class="text-muted" role="status" data-testid="card-loading">
           {{ 'common.loading' | t }}

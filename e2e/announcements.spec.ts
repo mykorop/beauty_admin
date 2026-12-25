@@ -30,7 +30,7 @@ const REFUSED = apiError(500, 'INTERNAL_SERVER_ERROR');
 const BUILT_AT = '2026-09-20T10:00:00.000Z';
 const NO_ROWS = apiOk({ items: [], nextCursor: null });
 const LOADED = 'Дані завантажено.';
-const NOT_LOADED = 'Не вдалося завантажити дані. Оновіть сторінку.';
+const NOT_LOADED = 'Не вдалося завантажити дані.';
 
 const announcements = (page: Page): Locator => page.getByTestId('announcements');
 

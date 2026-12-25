@@ -33,9 +33,7 @@
     </div>
   </section>
 } @else if (failed()) {
-  <p class="content-state text-danger" role="alert" data-testid="settings-failed">
-    {{ 'card.failed' | t }}
-  </p>
+  <app-load-failed testId="settings-failed" alert (retry)="retries.next()" />
 } @else {
   <p class="content-state text-muted" role="status" data-testid="settings-loading">
     {{ 'common.loading' | t }}

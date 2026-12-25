@@ -5,15 +5,15 @@ import {
   type AppointmentDetails,
   AppointmentsClient,
 } from '../../core/api/appointments.client';
-import { listLevel } from '../profile-card/card-lifetime';
+import { type CardFailure, cardFailure, listLevel } from '../profile-card/card-lifetime';
 
 /** The Запис open in a list, as far as its read has got. */
 export type OpenedAppointment = {
   appointmentId: string;
   /** The whole Запис; `null` while it is being read, and after the read failed. */
   details: AppointmentDetails | null;
-  /** This opening's read failed — the next opening starts over with its own. */
-  failed: boolean;
+  /** Why this opening's read failed — the next opening starts over with its own. */
+  failure: CardFailure | null;
 };
 
 /**
@@ -90,6 +90,14 @@ export class AppointmentInteraction<R extends Appointment = Appointment> {
     return this.opened()?.appointmentId === appointmentId;
   }
 
+  /** Reads the open Запис again after its read failed, as if it were opened anew. */
+  retry(): void {
+    const opened = this.opened();
+    if (opened) {
+      this.open(opened.appointmentId);
+    }
+  }
+
   /**
    * Sends an action over a Запис of this list and takes in its answer — the whole Запис as the
    * action left it. The returned answer is the caller's to end its own wait on; the list takes it
@@ -108,11 +116,12 @@ export class AppointmentInteraction<R extends Appointment = Appointment> {
 
   private open(appointmentId: string): void {
     this.openedScope.renew();
-    this.openedNow.set({ appointmentId, details: null, failed: false });
+    this.openedNow.set({ appointmentId, details: null, failure: null });
     this.openedScope.run(this.client.details(appointmentId), {
-      next: (details) => this.openedNow.set({ appointmentId, details, failed: false }),
+      next: (details) => this.openedNow.set({ appointmentId, details, failure: null }),
       // Including a Запис that has since vanished: the row says so instead of a toast.
-      error: () => this.openedNow.set({ appointmentId, details: null, failed: true }),
+      error: (error) =>
+        this.openedNow.set({ appointmentId, details: null, failure: cardFailure(error) }),
     });
   }
 
@@ -133,7 +142,7 @@ export class AppointmentInteraction<R extends Appointment = Appointment> {
     if (this.isOpen(updated.appointmentId)) {
       // The row and the details now say the same; a read still under way would part them again.
       this.openedScope.renew();
-      this.openedNow.set({ appointmentId: updated.appointmentId, details: updated, failed: false });
+      this.openedNow.set({ appointmentId: updated.appointmentId, details: updated, failure: null });
     }
   }
 }

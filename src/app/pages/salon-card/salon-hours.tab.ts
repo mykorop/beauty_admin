@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { map } from 'rxjs';
+import { map, Subject } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SalonsClient, type SalonDayHours } from '../../core/api/salons.client';
 import { I18nService } from '../../i18n/i18n.service';
@@ -7,6 +7,7 @@ import { TranslatePipe } from '../../i18n/translate.pipe';
 import { ButtonDirective } from 'primeng/button';
 import { announceLoads } from '../../shared/announcer';
 import { loadedCard } from '../../shared/profile-card/loaded-card';
+import { LoadFailed, retriedOn } from '../../shared/load-failed';
 import { WEEK_ORDER, weekdayName } from '../../shared/weekday';
 import { SALON_CARD } from './salon-card';
 import { WeekHoursEditor, type WeekHoursSaveRequest } from '../../shared/working-schedule/week-hours.editor';
@@ -14,7 +15,7 @@ import { WeekHoursEditor, type WeekHoursSaveRequest } from '../../shared/working
 /** Години роботи of the Салон by day of week: read first, edited on demand — never a Видалений one. */
 @Component({
   selector: 'app-salon-hours-tab',
-  imports: [ButtonDirective, WeekHoursEditor, TranslatePipe],
+  imports: [ButtonDirective, LoadFailed, WeekHoursEditor, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (editing() && days(); as stored) {
@@ -54,7 +55,7 @@ import { WeekHoursEditor, type WeekHoursSaveRequest } from '../../shared/working
         </tbody>
       </table></div>
     } @else if (failed()) {
-      <p class="text-muted" data-testid="hours-failed">{{ 'card.failed' | t }}</p>
+      <app-load-failed testId="hours-failed" (retry)="retries.next()" />
     } @else {
       <p class="content-state text-muted" role="status" data-testid="hours-loading">
         {{ 'common.loading' | t }}
@@ -70,6 +71,7 @@ export class SalonHoursTab {
   protected readonly scope = this.card.scope;
   protected readonly days = signal<SalonDayHours[] | null>(null);
   protected readonly failed = signal(false);
+  protected readonly retries = new Subject<void>();
   protected readonly editing = signal(false);
 
   protected readonly save = (request: WeekHoursSaveRequest) =>
@@ -92,11 +94,7 @@ export class SalonHoursTab {
     announceLoads(() => (this.failed() ? 'card.failed' : this.days() && 'announce.loaded'));
     this.client
       .hours(this.card.profile().salonId)
-      .pipe(takeUntilDestroyed())
-      .subscribe({
-        next: (hours) => this.days.set(hours.days),
-        // The interceptor has already worded the refusal as a toast.
-        error: () => this.failed.set(true),
-      });
+      .pipe(retriedOn(this.retries, this.failed), takeUntilDestroyed())
+      .subscribe((hours) => this.days.set(hours.days));
   }
 }

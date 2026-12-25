@@ -106,7 +106,7 @@ describe('announceLoads', () => {
   it('says why there is nothing to show', () => {
     failed.set(true);
     render();
-    expect(saidTexts()).toEqual(['Не вдалося завантажити дані. Оновіть сторінку.']);
+    expect(saidTexts()).toEqual(['Не вдалося завантажити дані.']);
   });
 
   it('says nothing anew when the language is switched, and the next load in the new one', () => {

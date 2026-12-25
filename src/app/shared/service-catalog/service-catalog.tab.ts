@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MessageService } from 'primeng/api';
 import { ButtonDirective } from 'primeng/button';
 import { Tag } from 'primeng/tag';
-import { catchError, forkJoin, map, type Observable, throwError } from 'rxjs';
+import { catchError, forkJoin, map, type Observable, Subject, throwError } from 'rxjs';
 import { ApiError, EDIT_CONFLICT_CODE } from '../../core/api/api-error';
 import { type Dictionaries, DictionariesClient } from '../../core/api/dictionaries.client';
 import { ServiceCatalogClient } from '../../core/api/service-catalog.client';
@@ -12,6 +12,7 @@ import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
 import { announceLoads } from '../announcer';
 import { type NameListItem, NameList } from '../name-list/name-list';
+import { LoadFailed, retriedOn } from '../load-failed';
 import { actionLevel } from '../profile-card/card-lifetime';
 import { cardScope } from '../profile-card/loaded-card';
 import { serviceCategoryLabel } from '../service-category';
@@ -40,7 +41,15 @@ type ToggleOutcome = {
  */
 @Component({
   selector: 'app-service-catalog',
-  imports: [ButtonDirective, NameList, ServiceCatalogForm, ShownNamePipe, Tag, TranslatePipe],
+  imports: [
+    ButtonDirective,
+    LoadFailed,
+    NameList,
+    ServiceCatalogForm,
+    ShownNamePipe,
+    Tag,
+    TranslatePipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (editing(); as editing) {
@@ -189,7 +198,7 @@ type ToggleOutcome = {
         {{ (copies() ? 'services.copiesNote' : 'services.ownCatalogNote') | t }}
       </p>
     } @else if (failed()) {
-      <p class="text-muted" data-testid="services-failed">{{ 'card.failed' | t }}</p>
+      <app-load-failed testId="services-failed" (retry)="retries.next()" />
     } @else {
       <p class="content-state text-muted" role="status" data-testid="services-loading">
         {{ 'common.loading' | t }}
@@ -212,6 +221,7 @@ export class ServiceCatalogTab {
   private readonly bookingCounts = signal<ServiceBookingCounts>({});
   protected readonly dictionaries = signal<Dictionaries | null>(null);
   protected readonly failed = signal(false);
+  protected readonly retries = new Subject<void>();
   protected readonly busy = this.level.state(false);
   /** The open form: on a service, or on a new one (`service: null`). */
   protected readonly editing = signal<{ service: CatalogService | null } | null>(null);
@@ -247,15 +257,11 @@ export class ServiceCatalogTab {
       catalog: this.catalog.list(this.scope()),
       dictionaries: inject(DictionariesClient).get(),
     })
-      .pipe(takeUntilDestroyed())
-      .subscribe({
-        next: ({ catalog, dictionaries }) => {
-          this.services.set(catalog.items);
-          this.bookingCounts.set(catalog.bookingCounts ?? {});
-          this.dictionaries.set(dictionaries);
-        },
-        // The interceptor has already worded the refusal as a toast.
-        error: () => this.failed.set(true),
+      .pipe(retriedOn(this.retries, this.failed), takeUntilDestroyed())
+      .subscribe(({ catalog, dictionaries }) => {
+        this.services.set(catalog.items);
+        this.bookingCounts.set(catalog.bookingCounts ?? {});
+        this.dictionaries.set(dictionaries);
       });
   }
 

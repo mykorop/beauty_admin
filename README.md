@@ -170,6 +170,11 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
 - A navigation that fails is told and reported in one place, `tellPageNotLoaded`: whoever navigates
   adds nothing. Where the old page must not stay (after a sign-in, at the end of a session), navigate
   with `PageOpener`, which then loads the panel anew at that address (both in `src/app/core/navigation/`).
+- A place filled by a read — a card, a tab, a list of Записи — shows `<app-load-failed>`
+  (`src/app/shared/load-failed.ts`) when the read fails: it says so and has a button that reads again.
+  No such text tells anybody to reload the page. A read sent once goes through `retriedOn` of the same
+  file, a feed through its `reload()`. The lists of profiles, the journals and «Відгуки» have «Оновити»
+  instead. A profile or a Запис that is gone (`NOT_FOUND`) is said without the button.
 - A session that leaves the browser, by «Вийти» or a refusal in any tab, takes the other tabs along:
   while the shell is open, `SessionWatch` (`src/app/core/auth/session-watch.ts`) hides a page whose
   administrator is no longer the one signed in and loads its address anew. It signs nobody out:

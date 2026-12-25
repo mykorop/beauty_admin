@@ -21,6 +21,7 @@ import {
   of,
   type OperatorFunction,
   startWith,
+  Subject,
   switchMap,
   tap,
 } from 'rxjs';
@@ -37,6 +38,7 @@ import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { announceLoads } from '../../shared/announcer';
 import { FilterDay } from '../../shared/filter-day';
+import { LoadFailed, retriedOn } from '../../shared/load-failed';
 import type { PeriodNote } from '../../shared/period';
 import { handedOverNote, PeriodNoteLine } from '../../shared/period-note';
 import { PLATFORM_TIME_ZONE } from '../../shared/platform-clock';
@@ -85,6 +87,7 @@ const orEmpty = <T>(): OperatorFunction<T[], T[]> => catchError(() => of([]));
     FilterDay,
     FormsModule,
     InputText,
+    LoadFailed,
     PeriodNoteLine,
     PlatformAppointmentsTable,
     ProfilePicker,
@@ -112,6 +115,7 @@ export class AppointmentsPage {
   /** The narrowed list's answer — `null` while it loads, and whenever the view is a day instead. */
   protected readonly items = signal<VenueAppointment[] | null>(null);
   protected readonly failed = signal(false);
+  protected readonly retries = new Subject<void>();
 
   protected readonly statusOptions = computed(() =>
     APPOINTMENT_STATUSES.map((value) => ({
@@ -220,10 +224,7 @@ export class AppointmentsPage {
         switchMap(({ asked }) => {
           const query = toApiQuery(asked);
           return query
-            ? this.appointments
-                .platform(query)
-                // The interceptor has already worded the refusal as a toast.
-                .pipe(catchError(() => (this.failed.set(true), EMPTY)))
+            ? this.appointments.platform(query).pipe(retriedOn(this.retries, this.failed))
             : EMPTY;
         }),
         takeUntilDestroyed(destroyRef),

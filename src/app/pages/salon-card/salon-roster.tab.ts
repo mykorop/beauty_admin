@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { Tag } from 'primeng/tag';
+import { Subject } from 'rxjs';
 import { type RosterMaster, SalonMastersClient } from '../../core/api/salon-masters.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
@@ -10,6 +11,7 @@ import { announceLoads } from '../../shared/announcer';
 import { type NameListItem, NameList } from '../../shared/name-list/name-list';
 import { PersonAvatar } from '../../shared/person-avatar';
 import { cardDates, loadedCard } from '../../shared/profile-card/loaded-card';
+import { LoadFailed, retriedOn } from '../../shared/load-failed';
 import { ROSTER_STATUS_SEVERITY } from '../../shared/profile-status';
 import { formatRating } from '../../shared/rating';
 import { shownName, ShownNamePipe } from '../../shared/shown-name';
@@ -23,7 +25,7 @@ import { SALON_CARD } from './salon-card';
  */
 @Component({
   selector: 'app-salon-roster-tab',
-  imports: [NameList, PersonAvatar, RouterLink, ShownNamePipe, Tag, TranslatePipe],
+  imports: [LoadFailed, NameList, PersonAvatar, RouterLink, ShownNamePipe, Tag, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (rows(); as rows) {
@@ -115,7 +117,7 @@ import { SALON_CARD } from './salon-card';
         {{ 'roster.inviteOnly' | t }}
       </p>
     } @else if (failed()) {
-      <p class="text-muted" data-testid="roster-failed">{{ 'card.failed' | t }}</p>
+      <app-load-failed testId="roster-failed" (retry)="retries.next()" />
     } @else {
       <p class="content-state text-muted" role="status" data-testid="roster-loading">
         {{ 'common.loading' | t }}
@@ -130,6 +132,7 @@ export class SalonRosterTab {
   protected readonly salonId = loadedCard(SALON_CARD).profile().salonId;
   private readonly masters = signal<RosterMaster[] | null>(null);
   protected readonly failed = signal(false);
+  protected readonly retries = new Subject<void>();
 
   protected readonly rows = computed(() => {
     const locale = this.i18n.locale();
@@ -154,11 +157,7 @@ export class SalonRosterTab {
     announceLoads(() => (this.failed() ? 'card.failed' : this.masters() && 'announce.loaded'));
     inject(SalonMastersClient)
       .roster(this.salonId)
-      .pipe(takeUntilDestroyed())
-      .subscribe({
-        next: (roster) => this.masters.set(roster.items),
-        // The interceptor has already worded the refusal as a toast.
-        error: () => this.failed.set(true),
-      });
+      .pipe(retriedOn(this.retries, this.failed), takeUntilDestroyed())
+      .subscribe((roster) => this.masters.set(roster.items));
   }
 }

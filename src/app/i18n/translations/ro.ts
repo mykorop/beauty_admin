@@ -205,7 +205,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'profile.unknown.client': 'Client necunoscut',
 
   'card.tabs': 'Secțiunile fișei',
-  'card.failed': 'Datele nu au putut fi încărcate. Reîncărcați pagina.',
+  'card.failed': 'Datele nu au putut fi încărcate.',
   'salon.backToList': 'Înapoi la lista Saloanelor',
   'salon.notFound': 'Salonul nu a fost găsit.',
   'salon.deletedBanner': 'Salonul a fost șters la {{date}}. Fișa este disponibilă doar pentru vizualizare.',
@@ -1237,6 +1237,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'common.loading': 'Se încarcă…',
   'announce.loaded': 'Datele au fost încărcate.',
   'common.close': 'Închide',
+  'common.retry': 'Încercați din nou',
   'media.unavailable': 'Imagine indisponibilă',
   'media.certificate.noScan': 'Fără scan',
   'media.certificate.issued': 'Emis la {{issued}}',

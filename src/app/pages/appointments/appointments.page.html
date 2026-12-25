@@ -122,7 +122,7 @@
         [emptyKey]="filters.status ? 'appointments.emptyFiltered' : 'appointments.empty'"
       />
     } @else if (failed()) {
-      <p class="text-muted" data-testid="appointments-failed">{{ 'card.failed' | t }}</p>
+      <app-load-failed testId="appointments-failed" (retry)="retries.next()" />
     } @else {
       <p class="content-state text-muted" role="status" data-testid="appointments-loading">
         {{ 'common.loading' | t }}
