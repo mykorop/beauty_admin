@@ -975,7 +975,8 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'services.ownCatalogNote':
     'Цена и длительность здесь — именно те, которые видит и бронирует Клиент: Копий мастера у Независимого мастера нет.',
   'error.MASTER_DELETED': 'Мастер удалён — изменять его нельзя.',
-  'error.MASTER_ON_ROSTER': 'Это Мастер салона — его данные редактируются в его карточке в Списке мастеров Салона.',
+  'error.MASTER_ON_ROSTER':
+    'Теперь это Мастер салона, поэтому эта карточка устарела. Обновите страницу — откроется его карточка в Списке мастеров Салона.',
 
   // Категорії послуг — carried over from the mobile app's dictionaries
   'category.beard_and_mustache': 'Барберинг',

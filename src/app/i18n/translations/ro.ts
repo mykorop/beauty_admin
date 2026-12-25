@@ -1012,7 +1012,8 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'services.ownCatalogNote':
     'Prețul și durata de aici sunt exact cele pe care Clientul le vede și le rezervă: un Maestru independent nu are Copii de serviciu.',
   'error.MASTER_DELETED': 'Maestrul a fost șters — nu poate fi modificat.',
-  'error.MASTER_ON_ROSTER': 'Este un Maestru de salon — datele lui se editează în fișa lui din Lista maeștrilor Salonului.',
+  'error.MASTER_ON_ROSTER':
+    'Acum este Maestru al salonului, așa că această fișă nu mai este actuală. Reîncărcați pagina — se va deschide fișa lui din Lista maeștrilor Salonului.',
 
   // Категорії послуг — carried over from the mobile app's dictionaries
   'category.beard_and_mustache': 'Barbering',

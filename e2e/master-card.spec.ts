@@ -49,6 +49,35 @@ const formerSalon = {
   leftAt: '2026-07-01T12:00:00.000Z',
 };
 
+/** The same Майстер once he is on the Ростер of the Салон. */
+const onRoster = master({ salon: { ...formerSalon, current: true, leftAt: null } });
+
+/** His card inside that Салон. */
+const SALON_CARD_ROUTES = {
+  'GET /admin/salons/s1': apiOk({
+    salonId: 's1',
+    name: 'Beauty Lab',
+    status: 'active',
+    timezone: 'Europe/Chisinau',
+    shortLinks: { random: null, handle: null },
+  }),
+  'GET /admin/salons/s1/masters/m1': apiOk({
+    masterId: 'm1',
+    isOwner: false,
+    masterName: 'Ion Popa',
+    masterAvatar: '',
+    email: 'ion@bookme.md',
+    specialization: 'barber',
+    status: 'ACTIVE',
+    commissionPercent: 40,
+    bookingForwardDays: 14,
+    rating: 4.6,
+    reviewCount: 7,
+    joinedAt: '2026-02-01T09:00:00.000Z',
+    updatedAt: null,
+  }),
+};
+
 const auditEntry = (overrides: Record<string, unknown> = {}) => ({
   auditId: 'a1',
   adminId: 'e2e-user-sub',
@@ -64,6 +93,33 @@ const auditEntry = (overrides: Record<string, unknown> = {}) => ({
 });
 
 const input = (page: Page, name: string) => page.getByTestId(`edit-${name}`);
+
+/** What can be asked of a card read before he joined: an action, a save and a read. */
+const ASKED_OF_AN_OLD_CARD = [
+  {
+    what: '«Заблокувати»',
+    refusedRoute: 'POST /admin/masters/m1/block',
+    ask: async (page: Page) => {
+      await page.getByTestId('block-open').click();
+      await page.getByTestId('reason-input').fill('Fraud reports');
+      await page.getByTestId('reason-confirm').click();
+    },
+  },
+  {
+    what: 'a save of «Профіль»',
+    refusedRoute: PATCH,
+    ask: async (page: Page) => {
+      await page.getByTestId('profile-edit').click();
+      await input(page, 'name').fill('New');
+      await page.getByTestId('edit-save').click();
+    },
+  },
+  {
+    what: 'opening «Каталог послуг»',
+    refusedRoute: 'GET /admin/masters/m1/services',
+    ask: (page: Page) => page.getByTestId('card-tab').filter({ hasText: 'Каталог послуг' }).click(),
+  },
+];
 
 test.describe('independent master card', () => {
   test('shows the whole profile, with every tab of the card', async ({ page, mockBackend }) => {
@@ -146,29 +202,8 @@ test.describe('independent master card', () => {
   }) => {
     await mockBackend(ADMIN, {
       'GET /admin/me': ME,
-      'GET /admin/masters/m1': apiOk(master({ salon: { ...formerSalon, current: true, leftAt: null } })),
-      'GET /admin/salons/s1': apiOk({
-        salonId: 's1',
-        name: 'Beauty Lab',
-        status: 'active',
-        timezone: 'Europe/Chisinau',
-        shortLinks: { random: null, handle: null },
-      }),
-      'GET /admin/salons/s1/masters/m1': apiOk({
-        masterId: 'm1',
-        isOwner: false,
-        masterName: 'Ion Popa',
-        masterAvatar: '',
-        email: 'ion@bookme.md',
-        specialization: 'barber',
-        status: 'ACTIVE',
-        commissionPercent: 40,
-        bookingForwardDays: 14,
-        rating: 4.6,
-        reviewCount: 7,
-        joinedAt: '2026-02-01T09:00:00.000Z',
-        updatedAt: null,
-      }),
+      'GET /admin/masters/m1': apiOk(onRoster),
+      ...SALON_CARD_ROUTES,
     });
 
     await signIn(page, ADMIN, '/independent-masters/m1');
@@ -177,6 +212,42 @@ test.describe('independent master card', () => {
     await expect(page.getByTestId('card-title')).toHaveText('Ion Popa');
     await expect(page.getByTestId('card-context')).toContainText('Beauty Lab');
   });
+
+  for (const { what, refusedRoute, ask } of ASKED_OF_AN_OLD_CARD) {
+    test(`says that he has joined a Салон since, and how to get to his card there: ${what}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      let joined = false;
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/masters/m1': () => apiOk(joined ? onRoster : master()),
+        // Answered, so that the toast is about what was asked and nothing else.
+        'GET /admin/masters/m1/appointments/upcoming-count': apiOk({ count: 0 }),
+        'GET /admin/dictionaries': apiOk({
+          serviceCategories: [],
+          specializations: [],
+          serviceCurrencies: ['MDL'],
+        }),
+        [refusedRoute]: apiError(409, 'MASTER_ON_ROSTER'),
+        ...SALON_CARD_ROUTES,
+      });
+      await signIn(page, ADMIN, '/independent-masters/m1/profile');
+      await expect(page.getByTestId('card-title')).toHaveText('Ion Popa');
+
+      joined = true;
+      await ask(page);
+
+      await expect(page.locator('.p-toast-detail')).toHaveText(
+        'Тепер це Майстер салону, тому ця картка застаріла. ' +
+          'Оновіть сторінку — відкриється його картка в Списку майстрів Салону.',
+      );
+
+      await page.reload();
+      await expect(page).toHaveURL(/\/salons\/s1\/masters\/m1\/profile$/);
+      await expect(page.getByTestId('card-context')).toContainText('Beauty Lab');
+    });
+  }
 
   test('shows why a Заблокований master is blocked, and still lets him be edited', async ({ page, mockBackend }) => {
     await mockBackend(ADMIN, {
@@ -383,7 +454,7 @@ test.describe('independent master profile editing', () => {
     await input(page, 'name').fill('New');
     await page.getByTestId('edit-save').click();
 
-    await expect(page.locator('.p-toast-message')).toContainText('Це Майстер салону');
+    await expect(page.locator('.p-toast-message')).toContainText('Тепер це Майстер салону');
     await expect(input(page, 'name')).toHaveValue('New');
   });
 });

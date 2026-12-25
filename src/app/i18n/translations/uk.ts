@@ -973,7 +973,8 @@ export const UK_TRANSLATIONS = {
   'services.ownCatalogNote':
     'Ціна й тривалість тут — саме ті, які бачить і бронює Клієнт: Копій майстра в Незалежного майстра немає.',
   'error.MASTER_DELETED': 'Майстра видалено — змінювати його не можна.',
-  'error.MASTER_ON_ROSTER': 'Це Майстер салону — його дані редагуються в його картці в Списку майстрів Салону.',
+  'error.MASTER_ON_ROSTER':
+    'Тепер це Майстер салону, тому ця картка застаріла. Оновіть сторінку — відкриється його картка в Списку майстрів Салону.',
 
   // Категорії послуг — carried over from the mobile app's dictionaries
   'category.beard_and_mustache': 'Барберинг',
