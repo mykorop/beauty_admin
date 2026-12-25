@@ -51,6 +51,8 @@ describe('readNumber', () => {
     [' 500 ', 500, 500],
     ['\u00a07,5\t', null, 7.5],
     ['500 MDL', null, null],
+    // A price as it is copied from a table of the panel.
+    ['500\u00a0MDL', null, null],
     ['7,5%', null, null],
     ['1’500', null, null],
     // What a browser's own number field takes for a number.

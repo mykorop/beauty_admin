@@ -43,16 +43,20 @@ describe('the services a new Копія can be taken from', () => {
       value: 'svc1',
       name: 'QA Укладка',
       category: 'Укладка',
-      details: 'Укладка · 45 хв · 250\u00a0MDL',
-      label: 'QA Укладка · Укладка · 45 хв · 250\u00a0MDL',
+      details: 'Укладка · 45\u00a0хв · 250\u00a0MDL',
+      label: 'QA Укладка · Укладка · 45\u00a0хв · 250\u00a0MDL',
     });
     expect(haircut.name).toBe(styling.name);
-    expect(haircut.details).toBe('Стрижки · 45 хв · 1\u00a0250\u00a0MDL');
+    expect(haircut.details).toBe('Стрижки · 45\u00a0хв · 1\u00a0250\u00a0MDL');
   });
 
   it('name a price per hour, and put a Деактивована first', () => {
-    expect(detailsOf({ priceUnit: 'PER_HOUR' })).toBe('Укладка · 45 хв · 250\u00a0MDL / год');
-    expect(detailsOf({ isActive: false })).toBe('Деактивована · Укладка · 45 хв · 250\u00a0MDL');
+    expect(detailsOf({ priceUnit: 'PER_HOUR' })).toBe(
+      'Укладка · 45\u00a0хв · 250\u00a0MDL /\u00a0год',
+    );
+    expect(detailsOf({ isActive: false })).toBe(
+      'Деактивована · Укладка · 45\u00a0хв · 250\u00a0MDL',
+    );
   });
 
   it('keep the order they are given in', () => {
@@ -74,7 +78,7 @@ describe('the services a new Копія can be taken from', () => {
     i18n.setLanguage('ro');
 
     expect(detailsOf({ category: 'haircut', price: 1250, priceUnit: 'PER_HOUR' })).toBe(
-      'Tunsori · 45 min · 1.250\u00a0MDL / oră',
+      'Tunsori · 45\u00a0min · 1.250\u00a0MDL /\u00a0oră',
     );
   });
 });
