@@ -9,6 +9,7 @@ import { masterClientVisibility } from '../../shared/client-visibility/client-vi
 import { ClientVisibilityFields } from '../../shared/client-visibility/client-visibility.fields';
 import { cardDates, loadedCard } from '../../shared/profile-card/loaded-card';
 import { formatRating } from '../../shared/rating';
+import { ShownNamePipe } from '../../shared/shown-name';
 import { specializationLabel } from '../../shared/specialization';
 import { MASTER_CARD } from './master-card';
 import { MasterProfileForm } from './master-profile.form';
@@ -19,7 +20,14 @@ import { MasterProfileForm } from './master-profile.form';
  */
 @Component({
   selector: 'app-master-profile-tab',
-  imports: [ButtonDirective, ClientVisibilityFields, MasterProfileForm, RouterLink, TranslatePipe],
+  imports: [
+    ButtonDirective,
+    ClientVisibilityFields,
+    MasterProfileForm,
+    RouterLink,
+    ShownNamePipe,
+    TranslatePipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './master-profile.tab.html',
 })

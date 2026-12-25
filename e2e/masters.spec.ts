@@ -67,6 +67,39 @@ test.describe('independent masters list', () => {
     await expect(page.getByTestId('masters-built-at')).toHaveText(/^Оновлено \d/);
   });
 
+  test('one named with spaces only shows «—» in the list and on his card, by a link that can be pressed', async ({
+    page,
+    mockBackend,
+  }) => {
+    const nameless = master('m5', { name: '   ' });
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/masters': apiOk({ builtAt: '2026-09-20T10:00:00.000Z', items: [nameless] }),
+      'GET /admin/masters/m5': apiOk({
+        ...nameless,
+        timezone: 'Europe/Chisinau',
+        shortLinks: { random: null, handle: null },
+        salon: {
+          salonId: 's5',
+          name: '   ',
+          status: 'active',
+          current: false,
+          joinedAt: '2026-02-01T09:00:00.000Z',
+          leftAt: '2026-07-01T12:00:00.000Z',
+        },
+      }),
+    });
+    await signIn(page, ADMIN, '/independent-masters');
+
+    await page.getByRole('link', { name: '—', exact: true }).click();
+
+    await expect(page.getByTestId('card-title')).toHaveText('—');
+    await expect(page.getByTestId('field-name')).toHaveText('—');
+    // The Салон he has left is called by its id, as one without a name is.
+    await expect(page.getByTestId('field-formerSalon').getByRole('link')).toHaveText('s5');
+    await expect(page.getByTestId('card-former-salon')).toContainText('s5');
+  });
+
   test('searches by name, email and phone, keeping the query in the address', async ({ page, mockBackend }) => {
     await mockBackend(ADMIN, { 'GET /admin/me': ME, 'GET /admin/masters': MASTERS });
     await signIn(page, ADMIN, '/independent-masters');

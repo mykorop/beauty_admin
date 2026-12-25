@@ -36,6 +36,7 @@ import { numberWithin } from '../../shared/field-rules';
 import { HeldChoice } from '../../shared/held-choice';
 import { isMarked } from '../../shared/marked-field';
 import { NumberField } from '../../shared/number-field';
+import { ShownNamePipe } from '../../shared/shown-name';
 import { serviceOptions } from './master-service-options';
 import {
   buildMasterServicePatch,
@@ -63,6 +64,7 @@ import {
     Message,
     NumberField,
     Select,
+    ShownNamePipe,
     TranslatePipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -79,7 +81,7 @@ import {
 
       <label class="pt-2 text-muted" for="copy-service">{{ 'copies.field.service' | t }}</label>
       @if (current(); as copy) {
-        <p class="pt-2 font-medium" data-testid="copy-service-name">{{ copy.name || '—' }}</p>
+        <p class="pt-2 font-medium" data-testid="copy-service-name">{{ copy.name | shownName }}</p>
       } @else {
         <!-- PrimeNG never makes the list narrower than the field, so «w-0» makes it exactly as wide. -->
         <p-select

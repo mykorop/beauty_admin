@@ -96,7 +96,7 @@
           class="font-medium hover:underline"
           data-testid="client-name"
           [routerLink]="['/clients', client.clientId]"
-          >{{ client.name || '—' }}</a
+          >{{ client.name | shownName }}</a
         >
       </td>
       <td>{{ client.email || '—' }}</td>

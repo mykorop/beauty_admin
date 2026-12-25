@@ -27,6 +27,7 @@ import { UpcomingAppointments } from '../appointments/upcoming-appointments';
 import { ENTRY_PARAM } from '../audit/asked-entry';
 import { BlockAction } from '../block-action/block-action';
 import { reasonAction } from '../reason-dialog/reason-action';
+import { ShownNamePipe } from '../shown-name';
 import { CardStore } from './card-store';
 import { cardDates, LOADED_CARD, type LoadedCardOfKind } from './loaded-card';
 import type { CardAdapter, Loaded, ProfileCardKind, Versioned } from './profile-card.model';
@@ -60,6 +61,7 @@ const TAB_MATCH: IsActiveMatchOptions = {
     RouterLink,
     RouterLinkActive,
     RouterOutlet,
+    ShownNamePipe,
     Tag,
     TranslatePipe,
     UpcomingAppointments,
@@ -71,7 +73,7 @@ const TAB_MATCH: IsActiveMatchOptions = {
     @let header = view();
     <div class="mb-4 flex flex-wrap items-center gap-3">
       <h1 class="min-w-0 text-2xl font-semibold [overflow-wrap:anywhere]" data-testid="card-title">
-        {{ header.title || '—' }}
+        {{ header.title | shownName }}
       </h1>
       <p-tag
         data-testid="card-status"
@@ -85,7 +87,7 @@ const TAB_MATCH: IsActiveMatchOptions = {
         @if (blockable()) {
           <app-block-action
             [blocked]="!!header.blocked"
-            [subject]="header.subject"
+            [subject]="header.subject | shownName"
             [action]="block"
             [upcomingCount]="upcomingCount()"
             (cancelUpcoming)="offerUpcomingCancel()"
@@ -98,7 +100,7 @@ const TAB_MATCH: IsActiveMatchOptions = {
         <p class="profile-context -mt-2 mb-4 text-sm text-muted" data-testid="card-context">
           {{ (context.presentCard ? 'salonMaster.formerInSalon' : 'salonMaster.inSalon') | t }}
           <a class="font-medium hover:underline" [routerLink]="['/salons', context.salonId]">{{
-            context.name || '—'
+            context.name | shownName
           }}</a>
           @if (context.presentCard; as presentCard) {
             ·
@@ -146,7 +148,7 @@ const TAB_MATCH: IsActiveMatchOptions = {
     }
     @if (scope().capabilities.bulkCancel) {
       <app-upcoming-appointments
-        [subject]="header.subject"
+        [subject]="header.subject | shownName"
         [warn]="!header.active"
         [asked]="block.open()"
         [(count)]="upcomingCount"

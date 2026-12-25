@@ -1,6 +1,7 @@
 import type { SalonService } from '../../core/api/salon-services.client';
 import type { I18nService } from '../../i18n/i18n.service';
 import { serviceCategoryLabel } from '../../shared/service-category';
+import { shownName } from '../../shared/shown-name';
 
 /** A послуга of the Каталог as the form of a new Копія offers it. */
 export type ServiceOption = {
@@ -25,7 +26,7 @@ export function serviceOptions(
 ): ServiceOption[] {
   const format = new Intl.NumberFormat(i18n.locale());
   return services.map((service) => {
-    const name = service.name.trim() || '—';
+    const name = shownName(service.name);
     const category = serviceCategoryLabel(i18n, service.category);
     const price = `${format.format(service.price)}\u00a0${service.currency}`;
     const details = [

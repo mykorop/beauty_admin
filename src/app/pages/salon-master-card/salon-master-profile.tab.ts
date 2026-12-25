@@ -10,6 +10,7 @@ import { cardDates, loadedCard } from '../../shared/profile-card/loaded-card';
 import { formatRating } from '../../shared/rating';
 import { reasonAction } from '../../shared/reason-dialog/reason-action';
 import { ReasonDialog } from '../../shared/reason-dialog/reason-dialog';
+import { ShownNamePipe } from '../../shared/shown-name';
 import { specializationLabel } from '../../shared/specialization';
 import { canRemoveFromRoster, SALON_MASTER_CARD } from './salon-master-card';
 import { SalonMasterForm } from './salon-master.form';
@@ -23,7 +24,14 @@ import { SalonMasterForm } from './salon-master.form';
  */
 @Component({
   selector: 'app-salon-master-profile-tab',
-  imports: [ButtonDirective, ClientVisibilityFields, ReasonDialog, SalonMasterForm, TranslatePipe],
+  imports: [
+    ButtonDirective,
+    ClientVisibilityFields,
+    ReasonDialog,
+    SalonMasterForm,
+    ShownNamePipe,
+    TranslatePipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (editing()) {
@@ -64,7 +72,10 @@ import { SalonMasterForm } from './salon-master.form';
         (visibleChange)="$event || removal.dismiss()"
         (confirmed)="removal.confirm($event)"
       >
-        {{ 'salonMaster.remove.message' | t: { master: master.masterName, salon: salon().name } }}
+        {{
+          'salonMaster.remove.message'
+            | t: { master: (master.masterName | shownName), salon: (salon().name | shownName) }
+        }}
       </app-reason-dialog>
       <dl class="profile-fields">
         <dt class="text-muted">{{ 'master.field.name' | t }}</dt>
@@ -72,7 +83,7 @@ import { SalonMasterForm } from './salon-master.form';
           @if (master.masterAvatar) {
             <img class="size-10 rounded-full object-cover" alt="" [src]="master.masterAvatar" />
           }
-          {{ master.masterName || '—' }}
+          {{ master.masterName | shownName }}
         </dd>
 
         <dt class="text-muted">{{ 'master.field.email' | t }}</dt>

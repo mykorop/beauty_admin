@@ -17,7 +17,7 @@
   }
   <dl class="profile-fields">
     <dt class="text-muted">{{ 'master.field.name' | t }}</dt>
-    <dd data-testid="field-name">{{ master.name || '—' }}</dd>
+    <dd data-testid="field-name">{{ master.name | shownName }}</dd>
 
     <dt class="text-muted">{{ 'salon.field.description' | t }}</dt>
     <dd class="whitespace-pre-line" data-testid="field-description">
@@ -97,7 +97,7 @@
       <dt class="text-muted">{{ 'master.field.formerSalon' | t }}</dt>
       <dd data-testid="field-formerSalon">
         <a class="font-medium hover:underline" [routerLink]="['/salons', salon.salonId]">{{
-          salon.name || salon.salonId
+          salon.name | shownName: salon.salonId
         }}</a>
         @if (salon.status && salon.status !== 'active') {
           <span class="ml-2 text-xs text-muted">{{ salonStatusKey(salon.status) | t }}</span>

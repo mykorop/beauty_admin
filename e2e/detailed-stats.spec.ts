@@ -954,6 +954,40 @@ test.describe('Детальна статистика: топи, якість, «
     await expect(salons.getByTestId('top-salons-row')).toHaveCount(2);
   });
 
+  test('a profile named with spaces only is called by its id in every list', async ({
+    page,
+    mockBackend,
+  }) => {
+    const { tops, quality, attention } = result();
+    const nameless = <T extends object>(item: T) => ({ ...item, name: '   ' });
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/stats/basic': EMPTY_STATS,
+      'GET /admin/stats/detailed': detailed({
+        run: run({ status: 'succeeded' }),
+        result: result({
+          tops: {
+            ...tops,
+            salons: tops.salons.map(nameless),
+            independentMasters: tops.independentMasters.map(nameless),
+          },
+          quality: { ...quality, lowRatedProfiles: quality.lowRatedProfiles.map(nameless) },
+          attention: {
+            ...attention,
+            items: attention.items.map((item) => ({ ...nameless(item), salonName: '   ' })),
+          },
+        }),
+      }),
+    });
+    await signIn(page, ADMIN);
+
+    await expect(page.getByTestId('top-salons').getByRole('link')).toHaveText(['s1', 's2']);
+    await expect(page.getByTestId('top-independentMasters').getByRole('link')).toHaveText(['m1']);
+    await expect(page.getByTestId('quality-profile').getByRole('link')).toHaveText(['s2', 'm1']);
+    await expect(page.getByTestId('attention-link')).toHaveText(['s3', 'm4', 'm9']);
+    await expect(page.getByTestId('attention-row').nth(2)).toContainText('Салону «dead»');
+  });
+
   test('the quality block counts the week and opens the moderation feed where the bad reviews are', async ({
     page,
     mockBackend,

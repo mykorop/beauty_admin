@@ -31,7 +31,7 @@ export function ownClientVisibility(
   profile: ProfileClientVisibility & { status: ProfileStatus },
 ): ClientVisibilityView {
   const at = profile.clientVisibilityUpdatedAt ?? null;
-  const by = profile.clientVisibilityUpdatedBy?.actorName || null;
+  const by = profile.clientVisibilityUpdatedBy?.actorName?.trim() || null;
   return {
     decidedBy: 'own',
     visibility: profile.clientVisibility ?? null,

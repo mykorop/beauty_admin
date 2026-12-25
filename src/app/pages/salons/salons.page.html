@@ -119,13 +119,13 @@
           class="font-medium hover:underline"
           data-testid="salon-name"
           [routerLink]="['/salons', salon.salonId]"
-          >{{ salon.name || '—' }}</a
+          >{{ salon.name | shownName }}</a
         >
         <div class="text-xs text-muted">{{ salon.phone }}</div>
       </td>
       <td>{{ salon.city || '—' }}</td>
       <td>
-        <div>{{ salon.ownerName || '—' }}</div>
+        <div>{{ salon.ownerName | shownName }}</div>
         <div class="text-xs text-muted">{{ salon.email }}</div>
       </td>
       <td>{{ salon.reviewCount > 0 ? formatRating(salon.rating) : '—' }}</td>

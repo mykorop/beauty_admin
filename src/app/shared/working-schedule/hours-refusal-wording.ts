@@ -1,5 +1,6 @@
 import type { ApiError } from '../../core/api/api-error';
 import type { I18nService } from '../../i18n/i18n.service';
+import { shownName } from '../shown-name';
 import { weekdayName } from '../weekday';
 import { hoursRefusals } from './week-hours';
 
@@ -15,7 +16,7 @@ export function wordHoursRefusals(i18n: I18nService, error: ApiError): string[] 
     return i18n.t(key, {
       // A day opens its sentence everywhere but in the master's.
       day: masterName === undefined ? day.charAt(0).toLocaleUpperCase(locale) + day.slice(1) : day,
-      master: masterName,
+      master: shownName(masterName),
       slot,
       bounds,
     });

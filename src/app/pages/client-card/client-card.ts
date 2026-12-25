@@ -12,6 +12,7 @@ import {
 } from '../../shared/profile-card/profile-card.model';
 import { PLATFORM_TIME_ZONE } from '../../shared/platform-clock';
 import { profileHeader } from '../../shared/profile-status';
+import { shownName } from '../../shared/shown-name';
 
 /**
  * How a Клієнт's card reads and describes him.
@@ -36,7 +37,7 @@ export class ClientCardAdapter implements CardAdapter<string, Client, null> {
   }
 
   header({ profile }: Loaded<Client, null>): CardHeader {
-    return profileHeader(profile, profile.name, profile.name || profile.email);
+    return profileHeader(profile, profile.name, shownName(profile.name, profile.email));
   }
 
   scope({ profile }: Loaded<Client, null>): CardScope {

@@ -19,6 +19,7 @@ import { AppointmentDetailsPanel } from '../../shared/appointments/appointment-d
 import { isStaleBooking } from '../../shared/appointments/appointment-filters';
 import { AppointmentInteraction } from '../../shared/appointments/appointment-interaction';
 import { appointmentStatusLabel, formatPrice } from '../../shared/appointments/appointment-wording';
+import { ShownNamePipe, shownNames } from '../../shared/shown-name';
 import { formatVenueDateTime } from '../../shared/venue-date';
 
 /**
@@ -37,7 +38,7 @@ import { formatVenueDateTime } from '../../shared/venue-date';
  */
 @Component({
   selector: 'app-platform-appointments-table',
-  imports: [AppointmentDetailsPanel, Tag, TranslatePipe],
+  imports: [AppointmentDetailsPanel, ShownNamePipe, Tag, TranslatePipe],
   providers: [AppointmentInteraction],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -87,16 +88,16 @@ import { formatVenueDateTime } from '../../shared/venue-date';
                 }
               </td>
               <td class="px-4 py-3" data-testid="appointment-row-venue">
-                {{ row.appointment.venueName || '—' }}
+                {{ row.appointment.venueName | shownName }}
                 @if (!row.appointment.salonId) {
                   <p class="text-xs text-muted">{{ 'appointments.details.independent' | t }}</p>
                 }
               </td>
               <td class="px-4 py-3" data-testid="appointment-row-client">
-                {{ row.appointment.clientName || '—' }}
+                {{ row.appointment.clientName | shownName }}
               </td>
               <td class="px-4 py-3" data-testid="appointment-row-master">
-                {{ row.appointment.masterName || '—' }}
+                {{ row.appointment.masterName | shownName }}
               </td>
               <td class="px-4 py-3" data-testid="appointment-row-services">
                 {{ row.services }}
@@ -179,7 +180,7 @@ export class PlatformAppointmentsTable {
       appointment,
       // Each row on the clock its own Запис was booked under: this list spans venues.
       when: formatVenueDateTime(appointment.startTime, locale, appointment.timezone),
-      services: appointment.serviceNames.join(', ') || '—',
+      services: shownNames(appointment.serviceNames),
       price: formatPrice(money, appointment.totalPrice),
       status: appointmentStatusLabel(this.i18n, appointment.status),
       statusSeverity: APPOINTMENT_STATUS_SEVERITY[appointment.status] ?? 'secondary',

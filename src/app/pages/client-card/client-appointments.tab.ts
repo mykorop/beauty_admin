@@ -22,6 +22,7 @@ import { isStaleBooking } from '../../shared/appointments/appointment-filters';
 import { feed } from '../../shared/feed';
 import { oneOf } from '../../shared/one-of';
 import { loadedCard } from '../../shared/profile-card/loaded-card';
+import { ShownNamePipe, shownNames } from '../../shared/shown-name';
 import { formatVenueDateTime } from '../../shared/venue-date';
 import { CLIENT_CARD } from './client-card';
 
@@ -48,7 +49,15 @@ const statusOf = (params: ParamMap): AppointmentStatus | null =>
  */
 @Component({
   selector: 'app-client-appointments-tab',
-  imports: [AppointmentDetailsPanel, ButtonDirective, FormsModule, Select, Tag, TranslatePipe],
+  imports: [
+    AppointmentDetailsPanel,
+    ButtonDirective,
+    FormsModule,
+    Select,
+    ShownNamePipe,
+    Tag,
+    TranslatePipe,
+  ],
   providers: [AppointmentInteraction],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -110,12 +119,14 @@ const statusOf = (params: ParamMap): AppointmentStatus | null =>
                 }
               </td>
               <td class="px-4 py-3" data-testid="appointment-row-venue">
-                {{ row.appointment.venueName || '—' }}
+                {{ row.appointment.venueName | shownName }}
                 @if (!row.appointment.salonId) {
                   <p class="text-xs text-muted">{{ 'appointments.details.independent' | t }}</p>
                 }
               </td>
-              <td class="px-4 py-3" data-testid="appointment-row-master">{{ row.appointment.masterName || '—' }}</td>
+              <td class="px-4 py-3" data-testid="appointment-row-master">
+                {{ row.appointment.masterName | shownName }}
+              </td>
               <td class="px-4 py-3" data-testid="appointment-row-services">
                 {{ row.services }}
                 @if (row.appointment.isManual) {
@@ -224,7 +235,7 @@ export class ClientAppointmentsTab {
         // Each row on the clock its own Запис was booked under: this feed spans venues.
         when: formatVenueDateTime(appointment.startTime, locale, appointment.timezone),
         timezone: appointment.timezone,
-        services: appointment.serviceNames.join(', ') || '—',
+        services: shownNames(appointment.serviceNames),
         price: formatPrice(money, appointment.totalPrice),
         status: appointmentStatusLabel(this.i18n, appointment.status),
         statusSeverity: APPOINTMENT_STATUS_SEVERITY[appointment.status] ?? 'secondary',

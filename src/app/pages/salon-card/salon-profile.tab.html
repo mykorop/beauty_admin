@@ -18,7 +18,7 @@
   <dl class="profile-fields">
     <dt class="text-muted">{{ 'salon.field.name' | t }}</dt>
     <dd data-testid="field-name">
-      {{ salon.name || '—' }}
+      {{ salon.name | shownName }}
       <!-- The only Салон of its Власник has nothing to be told from. -->
       @if (salon.isPrimary && salon.otherSalons?.length) {
         <p-tag class="ml-2" severity="info" [value]="'salon.value.primary' | t" />
@@ -26,7 +26,7 @@
     </dd>
 
     <dt class="text-muted">{{ 'salon.field.owner' | t }}</dt>
-    <dd data-testid="field-owner">{{ salon.ownerName || '—' }}</dd>
+    <dd data-testid="field-owner">{{ salon.ownerName | shownName }}</dd>
 
     @if (salon.otherSalons?.length) {
       <dt class="text-muted">{{ 'salon.field.otherSalons' | t }}</dt>
@@ -35,7 +35,7 @@
           @for (other of salon.otherSalons; track other.salonId) {
             <li data-testid="other-salon">
               <a class="hover:underline" [routerLink]="cardLink('salon', other.salonId)">{{
-                other.name || '—'
+                other.name | shownName
               }}</a>
               @if (other.isPrimary) {
                 <p-tag class="ml-2" severity="info" [value]="'salon.value.primary' | t" />
@@ -64,7 +64,7 @@
                   class="hover:underline"
                   [routerLink]="administrator.logLink.path"
                   [queryParams]="administrator.logLink.queryParams"
-                  >{{ administrator.name || '—' }}</a
+                  >{{ administrator.name | shownName }}</a
                 >
                 <div class="text-xs text-muted">{{ administrator.rights }}</div>
               </li>
@@ -182,6 +182,6 @@
     (visibleChange)="$event || smsChange.dismiss()"
     (confirmed)="smsChange.confirm($event)"
   >
-    {{ smsCopy().message | t: { name: salon.name } }}
+    {{ smsCopy().message | t: { name: (salon.name | shownName) } }}
   </app-reason-dialog>
 }

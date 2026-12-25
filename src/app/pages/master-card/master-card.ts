@@ -13,6 +13,7 @@ import {
   type ProfileCardKind,
 } from '../../shared/profile-card/profile-card.model';
 import { profileHeader } from '../../shared/profile-status';
+import { shownName } from '../../shared/shown-name';
 
 /**
  * The tabs that his card inside a Салон has as well. «Каталог послуг» is not one of them: there,
@@ -52,7 +53,7 @@ export class MasterCardAdapter implements CardAdapter<string, Master, null> {
       ...profileHeader(profile, profile.name),
       context: salon && {
         kind: 'formerSalon',
-        name: salon.name || salon.salonId,
+        name: shownName(salon.name, salon.salonId),
         leftAt: salon.leftAt,
       },
     };

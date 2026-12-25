@@ -150,6 +150,9 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
   called by its value. With `[filter]` it also takes `[ariaFilterLabel]`: `list.search` with the same
   name in it.
 - Clients return the payload, not the envelope: the interceptor has already unwrapped it.
+- A stored name may be of spaces only. Show the name of a profile or a послуга through `shownName`
+  (`src/app/shared/shown-name.ts`; in a template the pipe of the same name), never as `name || '—'`:
+  a name of spaces then reads as a missing one, «—» or the fallback given.
 - Only a refusal ends a session: Cognito's to renew the token, or `admin-api`'s of a renewed one. When
   Cognito could not be asked (`SessionNotRenewed`), the page stays with what was typed on it, and the
   request fails with a toast like any other. If the refused request is not a GET, the sign-in form

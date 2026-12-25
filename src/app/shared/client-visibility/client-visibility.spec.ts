@@ -28,6 +28,16 @@ describe('the Видимість a card shows', () => {
       });
     });
 
+    it('says when alone of a choice made under a name of spaces only', () => {
+      expect(
+        ownClientVisibility({
+          status: 'active',
+          clientVisibilityUpdatedAt: CHOSEN_AT,
+          clientVisibilityUpdatedBy: { ...OLENA, actorName: '   ' },
+        }).lastChange,
+      ).toEqual({ at: CHOSEN_AT, by: null });
+    });
+
     it('names no change where nobody ever chose it — a Прихований set by the backfill', () => {
       expect(
         ownClientVisibility({

@@ -3,6 +3,7 @@ import { Tag } from 'primeng/tag';
 import { APPOINTMENT_STATUS_SEVERITY, type AppointmentDetails } from '../../core/api/appointments.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { shownName } from '../shown-name';
 import { formatVenueDateTime } from '../venue-date';
 import { AppointmentActions } from './appointment-actions';
 import { appointmentStatusLabel, formatPrice } from './appointment-wording';
@@ -46,12 +47,12 @@ import { appointmentStatusLabel, formatPrice } from './appointment-wording';
         </div>
         <div>
           <p class="text-xs text-muted">{{ 'appointments.details.master' | t }}</p>
-          <p class="font-medium" data-testid="appointment-details-master">{{ view.details.masterName || '—' }}</p>
+          <p class="font-medium" data-testid="appointment-details-master">{{ view.masterName }}</p>
         </div>
         <div>
           <p class="text-xs text-muted">{{ 'appointments.details.salon' | t }}</p>
           <p class="font-medium" data-testid="appointment-details-salon">
-            {{ view.details.salonName || ('appointments.details.independent' | t) }}
+            {{ view.salonName ?? ('appointments.details.independent' | t) }}
           </p>
         </div>
         <div class="sm:col-span-2">
@@ -114,12 +115,19 @@ export class AppointmentDetailsPanel {
     const at = (iso: string) => formatVenueDateTime(iso, locale, details.timezone);
     return {
       details,
-      clientName: details.clientName || '—',
+      clientName: shownName(details.clientName),
       clientPhone: details.clientPhone || '—',
+      masterName: shownName(details.masterName),
+      // By the id, not the name: a Салон without a name, or one that is gone, is still a Салон.
+      salonName: details.salonId ? shownName(details.salonName) : null,
       timezone: details.timezone,
       start: at(details.startTime),
       end: at(details.endTime),
-      services: details.services.map((service) => ({ ...service, price: formatPrice(money, service.price) })),
+      services: details.services.map((service) => ({
+        ...service,
+        name: shownName(service.name),
+        price: formatPrice(money, service.price),
+      })),
       total: formatPrice(money, details.totalPrice),
       status: appointmentStatusLabel(this.i18n, details.status),
       statusSeverity: APPOINTMENT_STATUS_SEVERITY[details.status] ?? 'secondary',

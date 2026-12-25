@@ -2,6 +2,7 @@ import type { AuditEntry, AuditFieldChange } from '../../core/api/audit.client';
 import type { I18nService } from '../../i18n/i18n.service';
 import { NEW_SERVICE_CURRENCY } from '../service-catalog/service-catalog-patch';
 import { serviceCategoryLabel } from '../service-category';
+import { shownName } from '../shown-name';
 import { specializationLabel } from '../specialization';
 import { formatVenueDateTime } from '../venue-date';
 import { weekdayName } from '../weekday';
@@ -133,11 +134,12 @@ function valueText(
   side: Side,
 ): string {
   const { field, [side]: value } = change;
-  // An emptied list — the windows of a day that closed — reads as nothing, like an emptied field.
+  // An emptied list — the windows of a day that closed — reads as nothing, like an emptied field or
+  // a name of spaces only.
   if (
     value === null ||
     value === undefined ||
-    value === '' ||
+    (typeof value === 'string' && value.trim() === '') ||
     (Array.isArray(value) && value.length === 0)
   ) {
     return '—';
@@ -183,7 +185,7 @@ function valueText(
   if (isService(value)) {
     const price = priceText(value.price, value.currency);
     const facts = [
-      value.name,
+      shownName(value.name),
       ...(value.category === undefined ? [] : [serviceCategoryLabel(i18n, value.category)]),
       i18n.t('services.value.minutes', { count: value.durationMinutes }),
       value.priceUnit === 'PER_HOUR' ? `${price} ${i18n.t('services.value.perHour')}` : price,

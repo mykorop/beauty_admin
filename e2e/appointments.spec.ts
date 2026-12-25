@@ -203,6 +203,37 @@ test.describe('appointments in a salon card', () => {
     await expect(opened.getByTestId('appointment-details-when')).toContainText('09:00');
   });
 
+  test('shows «—» for a name of spaces only, and offers such a Майстер by his id', async ({
+    page,
+    mockBackend,
+  }) => {
+    const nameless = { clientName: '   ', masterName: '   ' };
+    await mockBackend(
+      ADMIN,
+      salonRoutes({
+        'GET /admin/salons/s1/masters': apiOk({ items: [{ ...rosterMaster, masterName: '   ' }] }),
+        [SALON_LIST]: listOf([appointment(nameless)]),
+        // A Салон that is gone has no name at all.
+        [DETAILS]: apiOk(details({ ...nameless, salonName: null })),
+      }),
+    );
+    await signIn(page, ADMIN, '/salons/s1/appointments');
+
+    const row = page.getByTestId('appointment-row');
+    await expect(row.getByTestId('appointment-row-client')).toHaveText('—');
+    await expect(row.getByTestId('appointment-row-master')).toHaveText('—');
+
+    await row.getByTestId('appointment-row-toggle').click();
+    const opened = page.getByTestId('appointment-details');
+    await expect(opened.getByTestId('appointment-details-client')).toHaveText('—');
+    await expect(opened.getByTestId('appointment-details-master')).toHaveText('—');
+    // The Запис was made in a Салон all the same, not by a Майстер on his own.
+    await expect(opened.getByTestId('appointment-details-salon')).toHaveText('—');
+
+    await choose(page.getByTestId('appointments-filter-master'), 'm2');
+    await expect(page).toHaveURL(/masterId=m2/);
+  });
+
   test('marks a past Запис that is still «заброньовано», and leaves a closed one alone', async ({
     page,
     mockBackend,

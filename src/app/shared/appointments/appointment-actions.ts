@@ -17,6 +17,7 @@ import {
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { reasonAction } from '../reason-dialog/reason-action';
 import { ReasonDialog } from '../reason-dialog/reason-dialog';
+import { ShownNamePipe } from '../shown-name';
 import type { TranslationKey } from '../../i18n/translations';
 import { AppointmentInteraction } from './appointment-interaction';
 import { AppointmentRescheduleDialog } from './appointment-reschedule-dialog';
@@ -85,7 +86,13 @@ const OFFERS: StatusOffer[] = [
 
 @Component({
   selector: 'app-appointment-actions',
-  imports: [AppointmentRescheduleDialog, ButtonDirective, ReasonDialog, TranslatePipe],
+  imports: [
+    AppointmentRescheduleDialog,
+    ButtonDirective,
+    ReasonDialog,
+    ShownNamePipe,
+    TranslatePipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (actionable()) {
@@ -129,7 +136,7 @@ const OFFERS: StatusOffer[] = [
           (visibleChange)="$event || statusChange.dismiss()"
           (confirmed)="statusChange.confirm($event)"
         >
-          {{ offer.messageKey | t: { client: details().clientName || '—' } }}
+          {{ offer.messageKey | t: { client: (details().clientName | shownName) } }}
         </app-reason-dialog>
       }
 

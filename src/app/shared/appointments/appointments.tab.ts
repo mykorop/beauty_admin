@@ -29,6 +29,7 @@ import { handedOverNote, PeriodNoteLine } from '../period-note';
 import { cardScope } from '../profile-card/loaded-card';
 import { nameInRows } from '../profile-picker/name-in-rows';
 import { type PickableProfile, withChosen } from '../profile-picker/profile-options';
+import { shownName, ShownNamePipe, shownNames } from '../shown-name';
 import { formatVenueDateTime, venueToday } from '../venue-date';
 import { appointmentStatusLabel, formatPrice } from './appointment-wording';
 import { AppointmentDetailsPanel } from './appointment-details';
@@ -64,6 +65,7 @@ import {
     InputText,
     PeriodNoteLine,
     Select,
+    ShownNamePipe,
     Tag,
     TranslatePipe,
   ],
@@ -170,10 +172,12 @@ import {
                     </p>
                   }
                 </td>
-                <td class="px-4 py-3" data-testid="appointment-row-client">{{ row.appointment.clientName || '—' }}</td>
+                <td class="px-4 py-3" data-testid="appointment-row-client">
+                  {{ row.appointment.clientName | shownName }}
+                </td>
                 @if (showMaster()) {
                   <td class="px-4 py-3" data-testid="appointment-row-master">
-                    {{ row.appointment.masterName || '—' }}
+                    {{ row.appointment.masterName | shownName }}
                   </td>
                 }
                 <td class="px-4 py-3" data-testid="appointment-row-services">
@@ -300,7 +304,7 @@ export class AppointmentsTab implements OnInit {
       this.interaction.rows()?.map((appointment) => ({
         appointment,
         when: formatVenueDateTime(appointment.startTime, locale, timezone),
-        services: appointment.serviceNames.join(', ') || '—',
+        services: shownNames(appointment.serviceNames),
         price: formatPrice(money, appointment.totalPrice),
         status: appointmentStatusLabel(this.i18n, appointment.status),
         statusSeverity: APPOINTMENT_STATUS_SEVERITY[appointment.status] ?? 'secondary',
@@ -321,7 +325,11 @@ export class AppointmentsTab implements OnInit {
         .roster(roster.salonId)
         .pipe(
           map(({ items }) =>
-            items.map(({ masterId, masterName }) => ({ id: masterId, name: masterName })),
+            items.map(({ masterId, masterName }) => ({
+              id: masterId,
+              // Two of them may have no name, so it is the id here, as in the picker of «Записи».
+              name: shownName(masterName, masterId),
+            })),
           ),
           takeUntilDestroyed(this.destroyRef),
         )

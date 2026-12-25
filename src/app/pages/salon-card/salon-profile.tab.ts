@@ -17,6 +17,7 @@ import { PROFILE_STATUS_SEVERITY } from '../../shared/profile-status';
 import { formatRating } from '../../shared/rating';
 import { reasonAction } from '../../shared/reason-dialog/reason-action';
 import { ReasonDialog } from '../../shared/reason-dialog/reason-dialog';
+import { ShownNamePipe } from '../../shared/shown-name';
 import { administratorRightsLine } from './administrator-rights';
 import { SALON_CARD } from './salon-card';
 import { SalonProfileForm } from './salon-profile.form';
@@ -74,6 +75,7 @@ const smsCopyOf = (enabled: boolean): SmsCopy => (enabled ? SMS_ENABLE_COPY : SM
     ReasonDialog,
     RouterLink,
     SalonProfileForm,
+    ShownNamePipe,
     Tag,
     TranslatePipe,
   ],

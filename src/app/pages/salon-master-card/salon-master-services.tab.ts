@@ -16,6 +16,7 @@ import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { loadedCard } from '../../shared/profile-card/loaded-card';
 import { serviceCategoryLabel } from '../../shared/service-category';
+import { ShownNamePipe } from '../../shared/shown-name';
 import { salonScope } from '../salon-card/salon-card';
 import { MasterServiceForm } from './master-service.form';
 import { isOffered, servicesWithoutCopy } from './master-service-patch';
@@ -29,7 +30,7 @@ import { SALON_MASTER_CARD } from './salon-master-card';
  */
 @Component({
   selector: 'app-salon-master-services-tab',
-  imports: [ButtonDirective, MasterServiceForm, Tag, TranslatePipe],
+  imports: [ButtonDirective, MasterServiceForm, ShownNamePipe, Tag, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (editing(); as editing) {
@@ -88,7 +89,7 @@ import { SALON_MASTER_CARD } from './salon-master-card';
             @for (row of rows; track row.copy.serviceId) {
               <tr class="border-b border-divider last:border-0" data-testid="copy-row">
                 <td class="px-4 py-3 font-medium" data-testid="copy-row-name">
-                  {{ row.copy.name || '—' }}
+                  {{ row.copy.name | shownName }}
                 </td>
                 <td class="px-4 py-3" data-testid="copy-row-category">{{ row.category }}</td>
                 <td

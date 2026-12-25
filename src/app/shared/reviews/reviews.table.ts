@@ -17,6 +17,7 @@ import { readPeriodNote } from '../period';
 import { PeriodNoteLine } from '../period-note';
 import { reasonAction } from '../reason-dialog/reason-action';
 import { ReasonDialog } from '../reason-dialog/reason-dialog';
+import { ShownNamePipe } from '../shown-name';
 import { formatVenueDateTime } from '../venue-date';
 import type { ReviewFilterName, ReviewsFeed } from './reviews.feed';
 import { NO_REVIEW_FILTERS, parseReviewFilters, toQueryParams, type ReviewFilters } from './review-filters';
@@ -45,6 +46,7 @@ import { NO_REVIEW_FILTERS, parseReviewFilters, toQueryParams, type ReviewFilter
     PeriodNoteLine,
     ReasonDialog,
     Select,
+    ShownNamePipe,
     Tag,
     TranslatePipe,
   ],

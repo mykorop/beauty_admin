@@ -25,6 +25,7 @@ import { countFormat } from '../../shared/count';
 import { PLATFORM_TIME_ZONE } from '../../shared/platform-clock';
 import { profileCardLink } from '../../shared/profile-card-link';
 import { formatRating } from '../../shared/rating';
+import { shownName } from '../../shared/shown-name';
 import { TableRunFollower } from '../../shared/table-run';
 import { TableRunProgress } from '../../shared/table-run-progress';
 import { TableRunRecheck } from '../../shared/table-run-recheck';
@@ -346,7 +347,7 @@ export class DetailedStatsSection {
           titleKey: 'stats.tops.salons' as TranslationKey,
           rows: tops.salons.map((salon) => ({
             key: salon.salonId,
-            name: salon.name || salon.salonId,
+            name: shownName(salon.name, salon.salonId),
             city: salon.city,
             appointments: formats.count(salon.appointments),
             link: profileCardLink('salon', salon.salonId) as string[] | null,
@@ -357,7 +358,7 @@ export class DetailedStatsSection {
           titleKey: 'stats.tops.independentMasters' as TranslationKey,
           rows: tops.independentMasters.map((master) => ({
             key: master.masterId,
-            name: master.name || master.masterId,
+            name: shownName(master.name, master.masterId),
             city: master.city,
             appointments: formats.count(master.appointments),
             link: profileCardLink('independentMaster', master.masterId) as string[] | null,
@@ -383,7 +384,7 @@ export class DetailedStatsSection {
         lowRated: formats.count(quality.lowRated),
         profiles: quality.lowRatedProfiles.map((profile) => ({
           key: `${profile.kind}:${profile.id}`,
-          name: profile.name || profile.id,
+          name: shownName(profile.name, profile.id),
           kindKey: `stats.quality.kind.${profile.kind}` as TranslationKey,
           lowRated: formats.count(profile.lowRated),
           feed: lowRatedFeed(profile, quality.window),
@@ -400,9 +401,12 @@ export class DetailedStatsSection {
         })),
         rows: attentionFiltered(attention.items, this.attentionChosen()).map((item) => ({
           key: `${item.kind}:${item.salonId ?? ''}:${item.id}`,
-          name: item.name || item.id,
+          name: shownName(item.name, item.id),
           kindKey: `stats.attention.kind.${item.kind}` as TranslationKey,
-          salonName: item.kind === 'salonMaster' ? item.salonName || item.salonId : null,
+          salonName:
+            item.kind === 'salonMaster'
+              ? shownName(item.salonName, item.salonId ?? undefined)
+              : null,
           city: item.city || '—',
           link: attentionLink(item),
           registered: formats.platformDay(item.createdAt),

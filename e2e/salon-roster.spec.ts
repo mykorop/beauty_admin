@@ -194,6 +194,29 @@ test.describe('salon roster', () => {
     await expect(rows.nth(0).getByTestId('roster-rating')).toHaveText('—');
   });
 
+  test('one named with spaces only shows «—» on the Ростер and on his card, by a link that can be pressed', async ({
+    page,
+    mockBackend,
+  }) => {
+    const nameless = master({ masterName: '   ' });
+    await mockBackend(ADMIN, {
+      ...cardOf(nameless),
+      'GET /admin/salons/s1': apiOk(salon({ name: '   ' })),
+      'GET /admin/salons/s1/masters': apiOk({ items: [nameless] }),
+    });
+    await signIn(page, ADMIN, '/salons/s1/roster');
+
+    await page.getByRole('link', { name: '—', exact: true }).click();
+
+    await expect(page.getByTestId('card-title')).toHaveText('—');
+    await expect(page.getByTestId('card-context').getByRole('link')).toHaveText('—');
+    await expect(page.getByTestId('field-name')).toHaveText('—');
+    await page.getByTestId('master-remove').click();
+    await expect(page.getByTestId('reason-dialog')).toContainText(
+      '— перестане бути Майстром салону «—»',
+    );
+  });
+
   test('counts the Копії of each master and names them on hover, each opening his Копії tab', async ({
     page,
     mockBackend,

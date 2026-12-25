@@ -786,6 +786,7 @@ test.describe('Кого пропонують Салон, Майстер і Кл�
           { ...SALON, salonId: 's3', name: 'Closed Doors', status: 'deleted' },
           { ...SALON, salonId: 's2', name: 'Nails Bar', city: 'Bălți', status: 'blocked' },
           SALON,
+          { ...SALON, salonId: 's4', name: '   ', email: 'blank@bookme.md' },
         ]),
         'GET /admin/masters': listOf([
           { ...MASTER, ...erased, masterId: 'e54c8428-1011-70ea-6b10-1e4b7a6f3c55' },
@@ -808,6 +809,8 @@ test.describe('Кого пропонують Салон, Майстер і Кл�
         'appointments-scope-salon',
         [
           'Beauty Lab · Chișinău · s1@bookme.md · +37360000000',
+          // A name of spaces only is no name.
+          'blank@bookme.md · Chișinău · +37360000000',
           'Nails Bar · Заблокований · Bălți · s1@bookme.md · +37360000000',
         ],
       ],

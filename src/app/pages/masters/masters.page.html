@@ -121,7 +121,7 @@
           class="font-medium hover:underline"
           data-testid="master-name"
           [routerLink]="['/independent-masters', master.masterId]"
-          >{{ master.name || '—' }}</a
+          >{{ master.name | shownName }}</a
         >
         <div class="text-xs text-muted">{{ master.email }}</div>
         <div class="text-xs text-muted">{{ master.phone }}</div>

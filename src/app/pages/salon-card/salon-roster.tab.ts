@@ -10,6 +10,7 @@ import { type NameListItem, NameList } from '../../shared/name-list/name-list';
 import { cardDates, loadedCard } from '../../shared/profile-card/loaded-card';
 import { ROSTER_STATUS_SEVERITY } from '../../shared/profile-status';
 import { formatRating } from '../../shared/rating';
+import { shownName, ShownNamePipe } from '../../shared/shown-name';
 import { specializationLabel } from '../../shared/specialization';
 import { SALON_CARD } from './salon-card';
 
@@ -20,7 +21,7 @@ import { SALON_CARD } from './salon-card';
  */
 @Component({
   selector: 'app-salon-roster-tab',
-  imports: [NameList, RouterLink, Tag, TranslatePipe],
+  imports: [NameList, RouterLink, ShownNamePipe, Tag, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (rows(); as rows) {
@@ -66,7 +67,7 @@ import { SALON_CARD } from './salon-card';
                         class="font-medium hover:underline"
                         data-testid="roster-name"
                         [routerLink]="['/salons', salonId, 'masters', row.master.masterId]"
-                        >{{ row.master.masterName || '—' }}</a
+                        >{{ row.master.masterName | shownName }}</a
                       >
                       @if (row.master.isOwner) {
                         <p-tag
@@ -149,7 +150,7 @@ export class SalonRosterTab {
         joinedAt: this.dates.day(master.joinedAt),
         services: (master.services ?? []).map((service): NameListItem => ({
           id: service.serviceId,
-          label: service.name || '—',
+          label: shownName(service.name),
           link: ['/salons', this.salonId, 'masters', master.masterId, 'services'],
         })),
       })) ?? null

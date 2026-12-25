@@ -14,6 +14,7 @@ import { type NameListItem, NameList } from '../name-list/name-list';
 import { actionLevel } from '../profile-card/card-lifetime';
 import { cardScope } from '../profile-card/loaded-card';
 import { serviceCategoryLabel } from '../service-category';
+import { shownName, ShownNamePipe } from '../shown-name';
 import { ServiceCatalogForm } from './service-catalog.form';
 import type { CatalogService, ServiceBookingCounts } from './service-catalog.model';
 
@@ -38,7 +39,7 @@ type ToggleOutcome = {
  */
 @Component({
   selector: 'app-service-catalog',
-  imports: [ButtonDirective, NameList, ServiceCatalogForm, Tag, TranslatePipe],
+  imports: [ButtonDirective, NameList, ServiceCatalogForm, ShownNamePipe, Tag, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (editing(); as editing) {
@@ -92,7 +93,7 @@ type ToggleOutcome = {
             @for (row of rows; track row.service.serviceId) {
               <tr class="border-b border-divider last:border-0" data-testid="service-row">
                 <td class="px-4 py-3 font-medium" data-testid="service-row-name">
-                  {{ row.service.name || '—' }}
+                  {{ row.service.name | shownName }}
                 </td>
                 <td class="px-4 py-3" data-testid="service-row-category">{{ row.category }}</td>
                 <td class="px-4 py-3" data-testid="service-row-duration">
@@ -230,7 +231,7 @@ export class ServiceCatalogTab {
         price: format.format(service.price),
         copies: (service.masterCopies ?? []).map((holder): NameListItem => ({
           id: holder.masterId,
-          label: holder.masterName || '—',
+          label: shownName(holder.masterName),
           link: ['/salons', salonId, 'masters', holder.masterId],
         })),
         // A service written since the list was read has had no Запис yet.

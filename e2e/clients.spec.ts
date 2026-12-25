@@ -124,6 +124,30 @@ test.describe('clients list', () => {
     await expect(page.getByTestId('clients-built-at')).toHaveText(/^Оновлено \d/);
   });
 
+  test('one named with spaces only shows «—» in the list and on his card, by a link that can be pressed', async ({
+    page,
+    mockBackend,
+  }) => {
+    const nameless = { name: '   ', email: 'nameless@bookme.md' };
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/clients': apiOk({
+        builtAt: '2026-09-20T10:00:00.000Z',
+        items: [listItem('c1', nameless)],
+      }),
+      'GET /admin/clients/c1': apiOk(client(nameless)),
+    });
+    await signIn(page, ADMIN, '/clients');
+
+    await page.getByRole('link', { name: '—', exact: true }).click();
+
+    await expect(page.getByTestId('card-title')).toHaveText('—');
+    await expect(page.getByTestId('field-name')).toHaveText('—');
+    // The dialogs call him by his email, as they call one without a name.
+    await page.getByTestId('block-open').click();
+    await expect(page.getByTestId('reason-dialog')).toContainText('nameless@bookme.md');
+  });
+
   test('searches by name, email and phone, keeping the query in the address', async ({ page, mockBackend }) => {
     await mockBackend(ADMIN, { 'GET /admin/me': ME, 'GET /admin/clients': CLIENTS });
     await signIn(page, ADMIN, '/clients');

@@ -97,6 +97,38 @@ test.describe('salons list', () => {
     expect(await heightOf(3)).toBeLessThan(await heightOf(2));
   });
 
+  test('a Салон named with spaces only shows «—» in the list and on its card, by a link that can be pressed', async ({
+    page,
+    mockBackend,
+  }) => {
+    const nameless = salon('s5', { name: '   ', ownerName: '  ' });
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons': apiOk({ builtAt: '2026-09-20T10:00:00.000Z', items: [nameless] }),
+      'GET /admin/salons/s5': apiOk({
+        ...nameless,
+        timezone: 'Europe/Chisinau',
+        shortLinks: { random: null, handle: null },
+        otherSalons: [{ salonId: 's6', name: '   ', isPrimary: true, blocked: false }],
+      }),
+      'GET /admin/salons/s5/appointments/upcoming-count': apiOk({ count: 0 }),
+    });
+    await signIn(page, ADMIN, '/salons');
+
+    await expect(page.getByTestId('salon-row').locator('td:nth-child(3)')).toHaveText(
+      '— s5@bookme.md',
+      { useInnerText: true },
+    );
+    await page.getByRole('link', { name: '—', exact: true }).click();
+
+    await expect(page.getByTestId('card-title')).toHaveText('—');
+    await expect(page.getByTestId('field-name')).toHaveText('—');
+    await expect(page.getByTestId('field-owner')).toHaveText('—');
+    await expect(page.getByTestId('other-salon').getByRole('link')).toHaveText('—');
+    await page.getByTestId('block-open').click();
+    await expect(page.getByTestId('reason-dialog')).toContainText('Профіль «—» зникне');
+  });
+
   test('searches by name, email and phone, keeping the query in the address', async ({ page, mockBackend }) => {
     await mockBackend(ADMIN, { 'GET /admin/me': ME, 'GET /admin/salons': SALONS });
     await signIn(page, ADMIN, '/salons');

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
 import { appLanguageLabel } from '../../i18n/language.model';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { cardDates, loadedCard } from '../../shared/profile-card/loaded-card';
+import { ShownNamePipe } from '../../shared/shown-name';
 import { CLIENT_CARD } from './client-card';
 
 /**
@@ -13,13 +14,13 @@ import { CLIENT_CARD } from './client-card';
  */
 @Component({
   selector: 'app-client-profile-tab',
-  imports: [TranslatePipe],
+  imports: [ShownNamePipe, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let client = profile();
     <dl class="profile-fields">
       <dt class="text-muted">{{ 'client.field.name' | t }}</dt>
-      <dd data-testid="field-name">{{ client.name || '—' }}</dd>
+      <dd data-testid="field-name">{{ client.name | shownName }}</dd>
 
       <dt class="text-muted">{{ 'client.field.email' | t }}</dt>
       <dd data-testid="field-email">{{ client.email || '—' }}</dd>

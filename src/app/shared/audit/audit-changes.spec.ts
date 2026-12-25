@@ -73,6 +73,12 @@ describe('auditChangeLinesOf', () => {
     });
   });
 
+  it('reads an old name of spaces only as a missing one', () => {
+    expect(read(SALON_UPDATE, [{ field: 'name', before: '   ', after: 'Beauty Lab' }])).toEqual([
+      'Назва | — | Beauty Lab',
+    ]);
+  });
+
   describe('states and codes', () => {
     for (const [language, line] of [
       ['uk', 'Статус лінку | Активний | Співпрацю завершено'],
