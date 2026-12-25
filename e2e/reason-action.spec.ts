@@ -314,8 +314,8 @@ const CASES: ReasonActionCase[] = [
     named: 'Ion Popa',
     landed: status('Заблокований'),
     refusal: {
-      answer: apiError(409, 'PROFILE_ALREADY_BLOCKED'),
-      worded: 'Профіль уже заблоковано. Оновіть сторінку.',
+      answer: apiError(500, 'INTERNAL_SERVER_ERROR'),
+      worded: 'Помилка на сервері. Спробуйте пізніше.',
       untouched: status('Активний'),
     },
   },
@@ -331,8 +331,8 @@ const CASES: ReasonActionCase[] = [
     named: 'Maria Rusu',
     landed: status('Активний'),
     refusal: {
-      answer: apiError(409, 'PROFILE_NOT_BLOCKED'),
-      worded: 'Профіль не заблоковано. Оновіть сторінку.',
+      answer: apiError(500, 'INTERNAL_SERVER_ERROR'),
+      worded: 'Помилка на сервері. Спробуйте пізніше.',
       untouched: status('Заблокований'),
     },
   },
@@ -910,6 +910,50 @@ test.describe('an action whose page is left before its answer', () => {
         await expect(toasts(page)).toHaveText([told]);
       });
     }
+  }
+
+  // The refusals after which a card that is still there reads its profile again.
+  for (const { name, answer, told, read } of [
+    {
+      name: 'зняття Блокування Клієнта',
+      answer: apiError(409, 'PROFILE_NOT_BLOCKED'),
+      told: 'Помилка Maria Rusu Профіль не заблоковано. Оновіть сторінку.',
+      read: 'GET /admin/clients/c1',
+    },
+    {
+      name: 'Масове скасування',
+      answer: apiError(409, 'PROFILE_NOT_BLOCKED'),
+      told: 'Помилка Beauty Lab Профіль не заблоковано. Оновіть сторінку.',
+      read: 'GET /admin/salons/s1',
+    },
+    {
+      name: 'вилучення зі Списку майстрів',
+      answer: apiError(404, 'NOT_FOUND'),
+      told: 'Помилка Ion Popa Не знайдено.',
+      read: 'GET /admin/salons/s1/masters/m2',
+    },
+  ]) {
+    test(`${name}: a refusal by the state of the profile is told, and nothing is read for it`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const left = LEFT.find((action) => action.name === name)!;
+      const held = holdResponse(answer);
+      const mock = await mockBackend(ADMIN, {
+        ...left.routes(),
+        [left.action]: held.respond,
+        'GET /admin/audit': NO_ENTRIES,
+      });
+      await signIn(page, ADMIN, left.path);
+      await left.press(page);
+      await held.requested;
+
+      await leave(page);
+      await held.release();
+
+      await expect(toasts(page)).toHaveText([told]);
+      expect(mock.bodies[read]).toHaveLength(1);
+    });
   }
 
   // The card is still there, so its toasts are what they are on it. A Відгук belongs to its list, and

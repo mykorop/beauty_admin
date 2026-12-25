@@ -155,6 +155,11 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
   the page shown. For a refusal to be named too, its request takes `sent.context()`. Nothing of it
   outlives the session (`AuthService.thisSession`): after «Вийти» it is neither sent nor told. What is
   sent with `RequestScope.run`, as the saves of `concurrentEdit` are, is cancelled with its page.
+- An action over a profile that somebody else may have taken first (a Блокування, its lifting, the
+  Масове скасування, a removal from the Ростер) goes through `attempt` of the loaded card. Its client
+  leaves the refusals that say so unsaid. After one of them the card reads the profile again and shows
+  it; `overtaken` tells by that profile whether anything is left to do. If not, the dialog closes and
+  the toast says why; otherwise the refusal is worded and the dialog stays, with the reason as typed.
 - U+00A0 joins a number to its currency or short unit («400 MDL», «45 хв», «/ год»), so that no line
   ends between the two: `\u00a0` in a dictionary or in TypeScript, `&nbsp;` in a template.
   `translations.spec.ts` fails a text with an ordinary space between a parameter and its unit. In e2e

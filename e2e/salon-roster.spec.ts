@@ -138,6 +138,13 @@ const FORMER_MASTER = {
   ro: { line: 'Fost maestru al salonului Beauty Lab · Fișa Maestrului', link: 'Fișa Maestrului' },
 } as const;
 
+/** How the removal of one who is off the Ростер already is told, and the state of his link. */
+const ALREADY_LEFT = {
+  uk: { status: 'Співпрацю завершено', told: 'Співпрацю з Майстром уже завершено.' },
+  ru: { status: 'Сотрудничество завершено', told: 'Сотрудничество с Мастером уже завершено.' },
+  ro: { status: 'Colaborare încheiată', told: 'Colaborarea cu Maestrul s-a încheiat deja.' },
+} as const;
+
 /** The form of a Майстер who has left, for his Спеціалізація alone: why there is no Комісія in it. */
 const FORM_OF_A_FORMER_MASTER = {
   uk: {
@@ -1434,6 +1441,68 @@ test.describe('removal from the Ростер', () => {
       .poll(() => mock.bodies[`PATCH ${MASTER_PATH}`])
       .toEqual([{ updatedAt: REMOVED_AT, specialization: 'cosmetologist' }]);
   });
+
+  for (const { code, name } of LANGUAGES) {
+    test(`says that he has been removed in another tab, or has left by himself, in ${name}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const { status, told } = ALREADY_LEFT[code];
+      let link = master();
+      const mock = await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/salons/s1': apiOk(salon()),
+        [`GET ${MASTER_PATH}`]: () => apiOk(link),
+        [`DELETE ${MASTER_PATH}`]: apiError(404, 'NOT_FOUND'),
+      });
+      await page.addInitScript(
+        (language) => localStorage.setItem('bookme.admin.language', language),
+        code,
+      );
+      await signIn(page, ADMIN, '/salons/s1/masters/m2/profile');
+      await page.getByTestId('master-remove').click();
+      link = master({ status: 'INACTIVE', updatedAt: REMOVED_AT });
+      await page.getByTestId('reason-input').fill('Salon closed');
+      await page.getByTestId('reason-confirm').click();
+
+      await expect(page.locator('.p-toast-message')).toHaveText([told]);
+      await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+      await expect(page.getByTestId('card-status')).toHaveText(status);
+      await expect(page.getByTestId('card-context')).toHaveText(FORMER_MASTER[code].line);
+      await expect(page.getByTestId('master-remove')).toHaveCount(0);
+      // Asked for once, and read again once: the link has come whole.
+      expect(mock.bodies[`DELETE ${MASTER_PATH}`]).toEqual([{ reason: 'Salon closed' }]);
+      expect(mock.bodies[`GET ${MASTER_PATH}`]).toHaveLength(2);
+    });
+  }
+
+  for (const { now, answer } of [
+    { now: 'is gone with its row', answer: apiError(404, 'NOT_FOUND') },
+    { now: 'still stands', answer: apiOk(master()) },
+  ]) {
+    test(`keeps the dialog and the reason when he is not found and his link ${now}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      let reads = 0;
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/salons/s1': apiOk(salon()),
+        [`GET ${MASTER_PATH}`]: () => (reads++ === 0 ? apiOk(master()) : answer),
+        [`DELETE ${MASTER_PATH}`]: apiError(404, 'NOT_FOUND'),
+      });
+      await signIn(page, ADMIN, '/salons/s1/masters/m2/profile');
+
+      await page.getByTestId('master-remove').click();
+      await page.getByTestId('reason-input').fill('Salon closed');
+      await page.getByTestId('reason-confirm').click();
+
+      await expect(page.locator('.p-toast-message')).toHaveText(['Помилка Не знайдено.']);
+      await expect(page.getByTestId('reason-confirm')).toBeEnabled();
+      await expect(page.getByTestId('reason-input')).toHaveValue('Salon closed');
+      await expect(page.getByTestId('card-status')).toHaveText('Активний');
+    });
+  }
 
   test('cancelling sends nothing and forgets what was typed', async ({ page, mockBackend }) => {
     const mock = await mockBackend(ADMIN, {

@@ -1,6 +1,14 @@
+import type { Page } from '@playwright/test';
 import { listenTo } from './fixtures/announcements';
-import { apiError, apiOk, holdResponse } from './fixtures/api-mock';
+import {
+  apiError,
+  apiOk,
+  holdResponse,
+  type MockResponse,
+  type MockRoutes,
+} from './fixtures/api-mock';
 import { ADMIN, expect, LANGUAGES, signIn, switchLanguage, test } from './fixtures/app.fixture';
+import { holdFade } from './fixtures/dialog-fade';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 
@@ -435,7 +443,7 @@ test.describe('блокування Салону', () => {
       'GET /admin/salons/s1': apiOk(salon()),
       // The Блокування dialog states how many Записи the profile still has ahead of it (§12).
       'GET /admin/salons/s1/appointments/upcoming-count': apiOk({ count: 0 }),
-      'POST /admin/salons/s1/block': apiError(409, 'PROFILE_ALREADY_BLOCKED'),
+      'POST /admin/salons/s1/block': apiError(500, 'INTERNAL_SERVER_ERROR'),
     });
     await signIn(page, ADMIN, '/salons/s1/profile');
 
@@ -445,7 +453,7 @@ test.describe('блокування Салону', () => {
 
     await expect(page.getByTestId('reason-dialog')).toBeVisible();
     await expect(page.getByTestId('reason-input')).toHaveValue('Fraud reports');
-    await expect(page.getByText('Профіль уже заблоковано. Оновіть сторінку.')).toBeVisible();
+    await expect(page.getByText('Помилка на сервері. Спробуйте пізніше.')).toBeVisible();
     await expect(page.getByTestId('card-status')).toHaveText('Активний');
   });
 
@@ -528,6 +536,268 @@ test.describe('блокування Незалежного майстра', () =
     expect(mock.bodies['POST /admin/masters/m1/block']).toEqual([{ reason: 'Fraud reports' }]);
     expect(mock.bodies['POST /admin/masters/m1/unblock']).toEqual([{ reason: 'Sorted out' }]);
   });
+});
+
+/** The Блокування a colleague has laid while the card was open. */
+const THEIRS = {
+  status: 'blocked',
+  blockedAt: '2026-09-23T06:30:00.000Z',
+  blockedReason: 'Laid by a colleague',
+};
+const DELETED = { status: 'deleted', deletedAt: '2026-09-23T06:30:00.000Z' };
+
+const PROFILES = [
+  {
+    kind: 'Салон',
+    path: '/salons/s1/profile',
+    api: '/admin/salons/s1',
+    card: salon,
+    deletedCode: 'SALON_DELETED',
+    deletedWords: 'Салон видалено — змінювати його не можна.',
+  },
+  {
+    kind: 'Незалежний майстер',
+    path: '/independent-masters/m1/profile',
+    api: '/admin/masters/m1',
+    card: master,
+    deletedCode: 'MASTER_DELETED',
+    deletedWords: 'Майстра видалено — змінювати його не можна.',
+  },
+];
+
+test.describe('a Блокування that somebody else was first with', () => {
+  const toasts = (page: Page) => page.locator('.p-toast-message');
+
+  const confirm = async (page: Page, reason: string): Promise<void> => {
+    await page.getByTestId('block-open').click();
+    await page.getByTestId('reason-input').fill(reason);
+    await page.getByTestId('reason-confirm').click();
+  };
+
+  /** The first read of the profile is what the card opens on, every later one is as it is now. */
+  const readThen = (first: unknown, now: () => MockResponse | Promise<MockResponse>) => {
+    let reads = 0;
+    return () => (reads++ === 0 ? apiOk(first) : now());
+  };
+
+  for (const { kind, path, api, card, deletedCode, deletedWords } of PROFILES) {
+    const routes = (extra: MockRoutes): MockRoutes => ({
+      'GET /admin/me': ME,
+      [`GET ${api}/appointments/upcoming-count`]: apiOk({ count: 3 }),
+      ...extra,
+    });
+
+    test(`${kind}: lifted in another tab, the card turns active and says so`, async ({
+      page,
+      mockBackend,
+    }) => {
+      // No route for a Блокування: a lifting sent as one would fail the test as unmatched.
+      const mock = await mockBackend(
+        ADMIN,
+        routes({
+          [`GET ${api}`]: readThen(card(BLOCKED_NOW), () => apiOk(card())),
+          [`POST ${api}/unblock`]: apiError(409, 'PROFILE_NOT_BLOCKED'),
+        }),
+      );
+      await signIn(page, ADMIN, path);
+      await expect(page.getByTestId('card-upcoming-banner')).toBeVisible();
+
+      await confirm(page, 'Documents received');
+
+      await expect(toasts(page)).toHaveText(['Блокування вже знято.']);
+      await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+      await expect(page.getByTestId('card-status')).toHaveText('Активний');
+      await expect(page.getByTestId('card-blocked-banner')).toHaveCount(0);
+      await expect(page.getByTestId('card-upcoming-banner')).toHaveCount(0);
+      await expect(page.getByTestId('block-open')).toHaveText('Заблокувати');
+      await expect(page.getByTestId('block-open')).toBeFocused();
+      expect(mock.bodies[`POST ${api}/unblock`]).toEqual([{ reason: 'Documents received' }]);
+
+      // The reason went with the dialog, and the next one asks the other way.
+      await page.getByTestId('block-open').click();
+      await expect(page.getByTestId('reason-input')).toHaveValue('');
+      await expect(page.getByTestId('reason-confirm')).toHaveText('Заблокувати');
+    });
+
+    test(`${kind}: blocked in another tab, the card shows the reason and the time that stand`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const mock = await mockBackend(
+        ADMIN,
+        routes({
+          [`GET ${api}`]: readThen(card(), () => apiOk(card(THEIRS))),
+          [`POST ${api}/block`]: apiError(409, 'PROFILE_ALREADY_BLOCKED'),
+        }),
+      );
+      await signIn(page, ADMIN, path);
+
+      await confirm(page, 'Fraud reports');
+
+      await expect(toasts(page)).toHaveText([
+        'Профіль уже заблоковано. Чинна причина — на картці.',
+      ]);
+      await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+      await expect(page.getByTestId('card-status')).toHaveText('Заблокований');
+      const banner = page.getByTestId('card-blocked-banner');
+      await expect(banner).toContainText('Laid by a colleague');
+      await expect(banner).toContainText('23 вер. 2026 р., 09:30');
+      await expect(page.getByTestId('block-open')).toHaveText('Зняти Блокування');
+      // Read by the dialog, and once more for the banner of a profile that is Заблокований now.
+      await expect(page.getByTestId('card-upcoming-count')).toContainText('3');
+      await expect
+        .poll(() => mock.bodies[`GET ${api}/appointments/upcoming-count`])
+        .toHaveLength(2);
+      expect(mock.bodies[`POST ${api}/block`]).toEqual([{ reason: 'Fraud reports' }]);
+    });
+
+    for (const { action, before } of [
+      { action: 'block', before: {} },
+      { action: 'unblock', before: BLOCKED_NOW },
+    ]) {
+      test(`${kind}: deleted before the ${action}, the card is read-only and says so`, async ({
+        page,
+        mockBackend,
+      }) => {
+        await mockBackend(
+          ADMIN,
+          routes({
+            [`GET ${api}`]: readThen(card(before), () => apiOk(card({ ...before, ...DELETED }))),
+            [`POST ${api}/${action}`]: apiError(409, deletedCode),
+          }),
+        );
+        await signIn(page, ADMIN, path);
+
+        await confirm(page, 'Fraud reports');
+
+        await expect(toasts(page)).toHaveText([`Помилка ${deletedWords}`]);
+        await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+        await expect(page.getByTestId('card-status')).toHaveText('Видалений');
+        await expect(page.getByTestId('card-deleted-banner')).toBeVisible();
+        await expect(page.getByTestId('block-open')).toHaveCount(0);
+        await expect(page.getByTestId('profile-edit')).toHaveCount(0);
+      });
+    }
+
+    for (const { read, now } of [
+      { read: 'fails', now: apiError(500, 'INTERNAL_SERVER_ERROR') },
+      { read: 'shows it still active', now: apiOk(card()) },
+    ]) {
+      test(`${kind}: keeps the dialog and the reason when the new read ${read}`, async ({
+        page,
+        mockBackend,
+      }) => {
+        await mockBackend(
+          ADMIN,
+          routes({
+            [`GET ${api}`]: readThen(card(), () => now),
+            [`POST ${api}/block`]: apiError(409, 'PROFILE_ALREADY_BLOCKED'),
+          }),
+        );
+        await signIn(page, ADMIN, path);
+
+        await confirm(page, 'Fraud reports');
+
+        await expect(toasts(page)).toHaveText([
+          'Помилка Профіль уже заблоковано. Оновіть сторінку.',
+        ]);
+        await expect(page.getByTestId('reason-confirm')).toBeEnabled();
+        await expect(page.getByTestId('reason-confirm')).toHaveText('Заблокувати');
+        await expect(page.getByTestId('reason-input')).toHaveValue('Fraud reports');
+        await expect(page.getByTestId('card-status')).toHaveText('Активний');
+      });
+    }
+  }
+
+  test('is busy until the profile has been read, and the dialog goes with the words it was confirmed with', async ({
+    page,
+    mockBackend,
+  }) => {
+    const again = holdResponse(apiOk(salon(THEIRS)));
+    const mock = await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': readThen(salon(), again.respond),
+      'GET /admin/salons/s1/appointments/upcoming-count': apiOk({ count: 0 }),
+      'POST /admin/salons/s1/block': apiError(409, 'PROFILE_ALREADY_BLOCKED'),
+    });
+    await signIn(page, ADMIN, '/salons/s1/profile');
+    await confirm(page, 'Fraud reports');
+    await again.requested;
+
+    const dialog = page.getByTestId('reason-dialog');
+    await expect(page.getByTestId('reason-confirm')).toBeDisabled();
+    await expect(page.getByTestId('reason-cancel')).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeVisible();
+    expect(await toasts(page).count(), 'told once it is known').toBe(0);
+    const words = await dialog.innerText();
+
+    const fade = await holdFade(page);
+    await again.release();
+    await fade.begun();
+    await expect(page.getByTestId('block-open')).toHaveText('Зняти Блокування');
+    await expect(dialog).toHaveText(words, { useInnerText: true });
+    await expect(page.getByTestId('reason-confirm')).toHaveText('Заблокувати');
+    await fade.end();
+
+    await expect(dialog).toHaveCount(0);
+    expect(mock.bodies['POST /admin/salons/s1/block']).toHaveLength(1);
+  });
+
+  const TOLD = {
+    uk: {
+      lifted: 'Блокування вже знято.',
+      blocked: 'Профіль уже заблоковано. Чинна причина — на картці.',
+      stands: 'Записи не скасовано: Блокування вже знято.',
+    },
+    ru: {
+      lifted: 'Блокировка уже снята.',
+      blocked: 'Профиль уже заблокирован. Действующая причина — на карточке.',
+      stands: 'Записи не отменены: Блокировка уже снята.',
+    },
+    ro: {
+      lifted: 'Profilul a fost deja deblocat.',
+      blocked: 'Profilul este deja blocat. Motivul în vigoare este în fișă.',
+      stands: 'Programările nu au fost anulate: profilul a fost deja deblocat.',
+    },
+  };
+  for (const { code, name } of LANGUAGES) {
+    test(`is told in ${name}, the масове скасування too`, async ({ page, mockBackend }) => {
+      const api = '/admin/salons/s1';
+      let now = salon(BLOCKED_NOW);
+      /** Refused, because the profile has just become `next`. */
+      const refused = (refusal: string, next: Record<string, unknown>) => () => {
+        now = salon(next);
+        return apiError(409, refusal);
+      };
+      await page.addInitScript(
+        (language) => localStorage.setItem('bookme.admin.language', language),
+        code,
+      );
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        [`GET ${api}`]: () => apiOk(now),
+        [`GET ${api}/appointments/upcoming-count`]: apiOk({ count: 3 }),
+        [`POST ${api}/unblock`]: refused('PROFILE_NOT_BLOCKED', {}),
+        [`POST ${api}/block`]: refused('PROFILE_ALREADY_BLOCKED', THEIRS),
+        [`POST ${api}/appointments/cancel-upcoming`]: refused('PROFILE_NOT_BLOCKED', {}),
+      });
+      await signIn(page, ADMIN, '/salons/s1/profile');
+      const { lifted, blocked, stands } = TOLD[code];
+
+      for (const { open, told } of [
+        { open: 'block-open', told: lifted },
+        { open: 'block-open', told: blocked },
+        { open: 'upcoming-cancel-open', told: stands },
+      ]) {
+        await page.getByTestId(open).click();
+        await page.getByTestId('reason-input').fill('Fraud reports');
+        await page.getByTestId('reason-confirm').click();
+        await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+        await expect(toasts(page).getByText(told, { exact: true })).toBeVisible();
+      }
+    });
+  }
 });
 
 test.describe('Журнал дій', () => {

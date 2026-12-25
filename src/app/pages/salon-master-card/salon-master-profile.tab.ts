@@ -32,7 +32,7 @@ import { ActiveAppointmentsView } from './active-appointments.view';
 import { waitingProposal } from './commission-proposal';
 import { CommissionProposalLine } from './commission-proposal.line';
 import { commissionWithdrawal } from './commission-withdrawal';
-import { canRemoveFromRoster, SALON_MASTER_CARD } from './salon-master-card';
+import { canRemoveFromRoster, hasLeftSalon, SALON_MASTER_CARD } from './salon-master-card';
 import { SalonMasterForm } from './salon-master.form';
 
 /**
@@ -201,6 +201,8 @@ export class SalonMasterProfileTab {
    *
    * A refusal over active Записи is worded here, since the client leaves it unsaid: in the dialog,
    * or as any other refusal once this tab, and the dialog with it, has been left.
+   *
+   * He may have left by himself, or been removed in another tab: then there is nobody to remove.
    */
   protected readonly removal = reasonAction({
     run: (reason, _subject, sent) => {
@@ -208,29 +210,41 @@ export class SalonMasterProfileTab {
       const { masterId } = this.profile();
       const tabIsOpen = this.level.thisOpening();
       this.appointmentsRefusal.set(null);
-      return this.card
-        .change(
-          this.masters.remove(salonId, masterId, reason, sent.context()),
-          (master, { status }) => ({ ...master, status }),
-        )
-        .pipe(
-          tap({
-            error: (error: unknown) => {
-              if (!isOverActiveAppointments(error)) {
-                return;
-              }
-              if (tabIsOpen()) {
-                this.appointmentsRefusal.set(error);
-              } else {
-                sent.refuse(error.code);
-              }
-            },
-          }),
-        );
+      return this.card.attempt(
+        this.card
+          .change(
+            this.masters.remove(salonId, masterId, reason, sent.context()),
+            (master, { status }) => ({ ...master, status }),
+          )
+          .pipe(
+            tap({
+              error: (error: unknown) => {
+                if (!isOverActiveAppointments(error)) {
+                  return;
+                }
+                if (tabIsOpen()) {
+                  this.appointmentsRefusal.set(error);
+                } else {
+                  sent.refuse(error.code);
+                }
+              },
+            }),
+          ),
+        sent,
+        {
+          codes: ['NOT_FOUND'],
+          overtaken: ({ profile }) =>
+            hasLeftSalon(profile) ? { key: 'salonMaster.remove.already', warn: true } : null,
+        },
+      );
     },
     about: () => this.card.subject(),
-    accept: () => this.card.refresh(),
-    toast: 'salonMaster.remove.done',
+    accept: ({ overtaken }) => {
+      if (!overtaken) {
+        this.card.refresh();
+      }
+    },
+    toast: (end) => (end.overtaken ? end.toast : 'salonMaster.remove.done'),
   });
 
   /** One for the card and its form, so that leaving the form does not offer it again on its way. */

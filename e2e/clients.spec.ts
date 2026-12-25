@@ -695,7 +695,7 @@ test.describe('client card', () => {
     await mockBackend(ADMIN, {
       'GET /admin/me': ME,
       'GET /admin/clients/c1': apiOk(client()),
-      'POST /admin/clients/c1/block': apiError(409, 'PROFILE_ALREADY_BLOCKED'),
+      'POST /admin/clients/c1/block': apiError(500, 'INTERNAL_SERVER_ERROR'),
     });
     await signIn(page, ADMIN, '/clients/c1/profile');
 
@@ -705,43 +705,97 @@ test.describe('client card', () => {
 
     await expect(page.getByTestId('reason-dialog')).toBeVisible();
     await expect(page.getByTestId('reason-input')).toHaveValue('Repeated no-shows');
-    await expect(page.getByText('Профіль уже заблоковано. Оновіть сторінку.')).toBeVisible();
+    await expect(page.getByText('Помилка на сервері. Спробуйте пізніше.')).toBeVisible();
     await expect(page.getByTestId('card-status')).toHaveText('Активний');
   });
+
+  const theirBlock = {
+    status: 'blocked',
+    blockedAt: '2026-09-23T06:30:00.000Z',
+    blockedReason: 'Laid by a colleague',
+  };
+  for (const { action, code, before, after, told, status, banners } of [
+    {
+      action: 'unblock',
+      code: 'PROFILE_NOT_BLOCKED',
+      before: client({ status: 'blocked', ...BLOCKED }),
+      after: client(),
+      told: 'Блокування вже знято.',
+      status: 'Активний',
+      banners: [],
+    },
+    {
+      action: 'block',
+      code: 'PROFILE_ALREADY_BLOCKED',
+      before: client(),
+      after: client(theirBlock),
+      told: 'Профіль уже заблоковано. Чинна причина — на картці.',
+      status: 'Заблокований',
+      banners: ['Клієнта заблоковано 23 вер. 2026 р., 09:30. Причина: Laid by a colleague'],
+    },
+  ]) {
+    test(`shows the Клієнт as he is when another tab was first with the ${action}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      let reads = 0;
+      const mock = await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/clients/c1': () => apiOk(reads++ === 0 ? before : after),
+        [`POST /admin/clients/c1/${action}`]: apiError(409, code),
+      });
+      await signIn(page, ADMIN, '/clients/c1/profile');
+
+      await page.getByTestId('block-open').click();
+      await page.getByTestId('reason-input').fill('Repeated no-shows');
+      await page.getByTestId('reason-confirm').click();
+
+      await expect(page.locator('.p-toast-message')).toHaveText([told]);
+      await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+      await expect(page.getByTestId('card-status')).toHaveText(status);
+      await expect(page.getByTestId('card-blocked-banner')).toHaveText(banners);
+      expect(mock.bodies[`POST /admin/clients/c1/${action}`]).toHaveLength(1);
+    });
+  }
 
   const clientDeletedWords = {
     uk: 'Клієнта видалено — змінювати його не можна.',
     ru: 'Клиент удалён — изменять его нельзя.',
     ro: 'Clientul a fost șters — nu poate fi modificat.',
   };
-  for (const { action, card } of [
-    { action: 'block', card: client() },
-    { action: 'unblock', card: client({ status: 'blocked', ...BLOCKED }) },
+  for (const { action, before } of [
+    { action: 'block', before: {} },
+    { action: 'unblock', before: { status: 'blocked', ...BLOCKED } },
   ]) {
-    test(`says in words that the Клієнт was deleted before the ${action}`, async ({
-      page,
-      mockBackend,
-    }) => {
-      await mockBackend(ADMIN, {
-        'GET /admin/me': ME,
-        'GET /admin/clients/c1': apiOk(card),
-        [`POST /admin/clients/c1/${action}`]: apiError(409, 'CLIENT_DELETED'),
-      });
-      await signIn(page, ADMIN, '/clients/c1/profile');
-
-      for (const { code, name, close } of LANGUAGES) {
-        await switchLanguage(page, name);
+    for (const { code, name } of LANGUAGES) {
+      test(`says in words that the Клієнт was deleted before the ${action}, in ${name}`, async ({
+        page,
+        mockBackend,
+      }) => {
+        await page.addInitScript(
+          (language) => localStorage.setItem('bookme.admin.language', language),
+          code,
+        );
+        let deleted = {};
+        await mockBackend(ADMIN, {
+          'GET /admin/me': ME,
+          'GET /admin/clients/c1': () => apiOk(client({ ...before, ...deleted })),
+          [`POST /admin/clients/c1/${action}`]: () => {
+            deleted = { status: 'deleted', deletedAt: '2026-09-23T06:30:00.000Z' };
+            return apiError(409, 'CLIENT_DELETED');
+          },
+        });
+        await signIn(page, ADMIN, '/clients/c1/profile');
         await page.getByTestId('block-open').click();
         await page.getByTestId('reason-input').fill('Repeated no-shows');
         await page.getByTestId('reason-confirm').click();
 
-        await expect(
-          page.locator('.p-toast-message').filter({ hasText: clientDeletedWords[code] }),
-        ).toBeVisible();
-        await page.getByRole('dialog').getByRole('button', { name: close, exact: true }).click();
+        await expect(page.locator('.p-toast-message')).toContainText([clientDeletedWords[code]]);
         await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
-      }
-    });
+        await expect(page.getByTestId('card-deleted-banner')).toBeVisible();
+        await expect(page.getByTestId('block-open')).toHaveCount(0);
+      });
+    }
   }
 
   test('is not offered on a Видалений Клієнт — every write action refuses there', async ({ page, mockBackend }) => {

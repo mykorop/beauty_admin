@@ -26,6 +26,9 @@ export const NETWORK_ERROR_CODE = 'NETWORK_ERROR';
 /** The record changed after the form was opened; every edit form answers it by offering a reload. */
 export const EDIT_CONFLICT_CODE = 'EDIT_CONFLICT';
 
+/** The profile is active: there is no Блокування to lift, and its future Записи stand. */
+export const PROFILE_NOT_BLOCKED_CODE = 'PROFILE_NOT_BLOCKED';
+
 /** The proposal of a new Комісія to be taken back was made by somebody else, or waits no more. */
 export const COMMISSION_PROPOSAL_CHANGED_CODE = 'COMMISSION_PROPOSAL_CHANGED';
 

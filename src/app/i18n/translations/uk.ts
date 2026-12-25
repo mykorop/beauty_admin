@@ -544,6 +544,7 @@ export const UK_TRANSLATIONS = {
     'У Майстра є активні Записи в цьому Салоні: {{count}} ({{dates}}). Спершу їх треба скасувати.',
   'salonMaster.remove.openAppointments': 'Відкрити ці Записи',
   'salonMaster.remove.done': 'Майстра вилучено зі Списку майстрів.',
+  'salonMaster.remove.already': 'Співпрацю з Майстром уже завершено.',
   'block.open': 'Заблокувати',
   'block.title': 'Блокування профілю',
   'block.message.salon':
@@ -556,6 +557,7 @@ export const UK_TRANSLATIONS = {
     'Клієнт «{{name}}» не зможе створювати нові Записи й переносити наявні. Наявні Записи лишаються чинними, скасувати їх він зможе. Увійти в додаток він теж зможе. Він отримає сповіщення з причиною — саме так, як ви її напишете. Салони й Майстрів не сповіщають.',
   'block.confirm': 'Заблокувати',
   'block.done': 'Профіль заблоковано.',
+  'block.already': 'Профіль уже заблоковано. Чинна причина — на картці.',
   'unblock.open': 'Зняти Блокування',
   'unblock.title': 'Зняття Блокування',
   'unblock.message.salon':
@@ -568,6 +570,7 @@ export const UK_TRANSLATIONS = {
     'Клієнт «{{name}}» знову зможе створювати й переносити Записи. Він отримає сповіщення з причиною — саме так, як ви її напишете.',
   'unblock.confirm': 'Зняти Блокування',
   'unblock.done': 'Блокування знято.',
+  'unblock.already': 'Блокування вже знято.',
   'error.PROFILE_ALREADY_BLOCKED': 'Профіль уже заблоковано. Оновіть сторінку.',
   'error.PROFILE_NOT_BLOCKED': 'Профіль не заблоковано. Оновіть сторінку.',
   'audit.action.salon.block': 'Блокування Салону',
@@ -1224,6 +1227,7 @@ export const UK_TRANSLATIONS = {
   'upcoming.partial':
     'Скасовано Записів: {{cancelled}}. Лишилось: {{remaining}} — запустіть дію ще раз.',
   'upcoming.none': 'Майбутніх Записів не залишилось.',
+  'upcoming.notBlocked': 'Записи не скасовано: Блокування вже знято.',
   'upcoming.counting': 'Рахуємо майбутні Записи…',
   'upcoming.failed': 'Не вдалося дізнатися, скільки в профілю майбутніх Записів.',
   'block.upcoming':

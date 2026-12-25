@@ -15,7 +15,7 @@ import {
 import { ButtonDirective } from 'primeng/button';
 import { Message } from 'primeng/message';
 import { tap } from 'rxjs';
-import { ApiError } from '../../core/api/api-error';
+import { ApiError, PROFILE_NOT_BLOCKED_CODE } from '../../core/api/api-error';
 import { AppointmentsClient } from '../../core/api/appointments.client';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
@@ -55,7 +55,9 @@ const refusedOutright = (error: unknown): boolean =>
  * The answer to a run is authoritative about what is left (`remaining` — the Записи the backend
  * refused plus whatever its cap left behind), so the count is taken from it rather than re-read.
  * A run that leaves something behind says so and invites another press: the action is idempotent.
- * A run whose answer is lost may have cancelled them all, so then the number is read again.
+ * A run whose answer is lost may have cancelled them all, so then the number is read again. One
+ * refused because the Блокування has been lifted meanwhile ends with the banner: the Записи of an
+ * active profile are not cancelled all at once.
  *
  * Whose Записи these are is the card's scope — the warning and the масове скасування read the same
  * for a Салон and for a Незалежний майстер. The run belongs to the opening of the card it was asked
@@ -142,20 +144,37 @@ export class UpcomingAppointments {
     scope: actionLevel(),
     about: () => this.card.subject(),
     run: (reason, _subject, sent) =>
-      this.client.cancelUpcoming(this.card.scope(), reason, sent.context()).pipe(
-        tap({
-          error: (error: unknown) => {
-            if (!refusedOutright(error)) {
-              this.upcoming().read();
-            }
-          },
-        }),
+      this.card.attempt(
+        this.client.cancelUpcoming(this.card.scope(), reason, sent.context()).pipe(
+          tap({
+            error: (error: unknown) => {
+              if (!refusedOutright(error)) {
+                this.upcoming().read();
+              }
+            },
+          }),
+        ),
+        sent,
+        {
+          codes: [PROFILE_NOT_BLOCKED_CODE],
+          overtaken: ({ header }) =>
+            header.active ? { key: 'upcoming.notBlocked', warn: true } : null,
+        },
       ),
-    accept: ({ remaining }) => this.upcoming().set(remaining),
-    toast: ({ cancelled, remaining }) =>
-      remaining > 0
+    accept: (end) => {
+      if (!end.overtaken) {
+        this.upcoming().set(end.answer.remaining);
+      }
+    },
+    toast: (end) => {
+      if (end.overtaken) {
+        return end.toast;
+      }
+      const { cancelled, remaining } = end.answer;
+      return remaining > 0
         ? { key: 'upcoming.partial', params: { cancelled, remaining }, warn: true }
-        : { key: cancelled > 0 ? 'upcoming.done' : 'upcoming.none', params: { cancelled } },
+        : { key: cancelled > 0 ? 'upcoming.done' : 'upcoming.none', params: { cancelled } };
+    },
   });
 
   /** The number as the dialog states it, also while it fades out; the banner has the number itself. */

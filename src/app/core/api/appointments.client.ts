@@ -5,6 +5,7 @@ import type { CardScope } from '../../shared/profile-card/card-scope';
 import type { ProfileStatus } from '../../shared/profile-status';
 import { adminApiUrl, salonPath } from './admin-api-url';
 import { CHANGES_NOTHING, SILENT_ERROR_CODES } from './admin-api.interceptor';
+import { PROFILE_NOT_BLOCKED_CODE } from './api-error';
 import type { TableRun } from './table-run.model';
 
 /** The four states of a Запис, as the business apps write them. */
@@ -290,17 +291,18 @@ export class AppointmentsClient {
 
   /**
    * Every future Запис of the profile called off with one reason. Allowed over a Видалений profile
-   * — that is the profile the exception exists for.
+   * — that is the profile the exception exists for. An active one refuses with
+   * `PROFILE_NOT_BLOCKED`, left to the caller, which reads the profile anew before it words that.
    */
   cancelUpcoming(
     scope: CardScope,
     reason: string,
-    context?: HttpContext,
+    context = new HttpContext(),
   ): Observable<BulkCancelResult> {
     return this.http.post<BulkCancelResult>(
       adminApiUrl(`${scope.base}/appointments/cancel-upcoming`),
       { reason },
-      { context },
+      { context: context.set(SILENT_ERROR_CODES, [PROFILE_NOT_BLOCKED_CODE]) },
     );
   }
 

@@ -13,7 +13,7 @@ import {
 import { Message } from 'primeng/message';
 import { Tag } from 'primeng/tag';
 import { filter } from 'rxjs';
-import type { BlockDirection } from '../../core/api/profile.client';
+import { BLOCK_STATE_CODES, type BlockDirection } from '../../core/api/profile.client';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { UpcomingAppointments } from '../appointments/upcoming-appointments';
 import { upcomingCount } from '../appointments/upcoming-count';
@@ -185,12 +185,31 @@ export class LoadedProfileCard {
     () => this.scope().capabilities.block && this.scope().writable,
   );
 
-  /** Блокування, or its lifting — whichever way the dialog asks. */
+  /**
+   * Блокування, or its lifting — whichever way the dialog asks. Another administrator, or this one
+   * in another tab, may have done it already, and the owner may have closed the account.
+   */
   protected readonly block = reasonAction({
     run: (reason, direction: BlockDirection, sent) =>
-      this.store.block(direction, reason, sent.context()),
+      this.store.attempt(this.store.block(direction, reason, sent.context()), sent, {
+        codes: BLOCK_STATE_CODES,
+        overtaken: ({ header }) => {
+          if (header.deleted) {
+            return 'refusal';
+          }
+          if (!!header.blocked !== (direction === 'block')) {
+            return null;
+          }
+          return { key: header.blocked ? 'block.already' : 'unblock.already', warn: true };
+        },
+      }),
     about: () => this.view().subject,
-    toast: (header) => (header.blocked ? 'block.done' : 'unblock.done'),
+    toast: (end) => {
+      if (end.overtaken) {
+        return end.toast;
+      }
+      return end.answer.blocked ? 'block.done' : 'unblock.done';
+    },
   });
 
   /** One number for all who state it: the Блокування dialog, the banner and the масове скасування. */
@@ -235,6 +254,7 @@ export class LoadedProfileCard {
       reload: () => this.store.reload(),
       refresh: () => this.store.refresh(),
       change: (request, fold) => this.store.change(request, fold),
+      attempt: (request, sent, action) => this.store.attempt(request, sent, action),
     };
   }
 }

@@ -547,6 +547,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
     'У Мастера есть активные Записи в этом Салоне: {{count}} ({{dates}}). Сначала их нужно отменить.',
   'salonMaster.remove.openAppointments': 'Открыть эти Записи',
   'salonMaster.remove.done': 'Мастер исключён из Списка мастеров.',
+  'salonMaster.remove.already': 'Сотрудничество с Мастером уже завершено.',
   'block.open': 'Заблокировать',
   'block.title': 'Блокировка профиля',
   'block.message.salon':
@@ -559,6 +560,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
     'Клиент «{{name}}» не сможет создавать новые Записи и переносить существующие. Существующие Записи остаются в силе, отменить их он сможет. Войти в приложение он тоже сможет. Он получит уведомление с причиной — ровно так, как вы её напишете. Салоны и Мастеров не уведомляют.',
   'block.confirm': 'Заблокировать',
   'block.done': 'Профиль заблокирован.',
+  'block.already': 'Профиль уже заблокирован. Действующая причина — на карточке.',
   'unblock.open': 'Снять Блокировку',
   'unblock.title': 'Снятие Блокировки',
   'unblock.message.salon':
@@ -571,6 +573,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
     'Клиент «{{name}}» снова сможет создавать и переносить Записи. Он получит уведомление с причиной — ровно так, как вы её напишете.',
   'unblock.confirm': 'Снять Блокировку',
   'unblock.done': 'Блокировка снята.',
+  'unblock.already': 'Блокировка уже снята.',
   'error.PROFILE_ALREADY_BLOCKED': 'Профиль уже заблокирован. Обновите страницу.',
   'error.PROFILE_NOT_BLOCKED': 'Профиль не заблокирован. Обновите страницу.',
   'audit.action.salon.block': 'Блокировка Салона',
@@ -1228,6 +1231,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'upcoming.partial':
     'Отменено Записей: {{cancelled}}. Осталось: {{remaining}} — запустите действие ещё раз.',
   'upcoming.none': 'Будущих Записей не осталось.',
+  'upcoming.notBlocked': 'Записи не отменены: Блокировка уже снята.',
   'upcoming.counting': 'Считаем будущие Записи…',
   'upcoming.failed': 'Не удалось узнать, сколько у профиля будущих Записей.',
   'block.upcoming':

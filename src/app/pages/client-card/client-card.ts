@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { map, type Observable } from 'rxjs';
 import { clientPath } from '../../core/api/admin-api-url';
 import { type Client, ClientsClient } from '../../core/api/clients.client';
+import type { ProfileReadOptions } from '../../core/api/profile.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { clientName } from '../../shared/client-name';
 import type { CardScope } from '../../shared/profile-card/card-scope';
@@ -37,6 +38,10 @@ export class ClientCardAdapter implements CardAdapter<string, Client, null> {
 
   read(clientId: string): Observable<Loaded<Client, null>> {
     return this.clients.get(clientId).pipe(map((client) => ({ profile: client, context: null })));
+  }
+
+  reload({ profile }: Loaded<Client, null>, options?: ProfileReadOptions): Observable<Client> {
+    return this.clients.get(profile.clientId, options);
   }
 
   header({ profile }: Loaded<Client, null>): CardHeader {

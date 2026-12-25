@@ -1,9 +1,9 @@
-import { HttpClient, HttpContext } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import type { Observable } from 'rxjs';
-import { SILENT_ERROR_CODES } from './admin-api.interceptor';
 import { adminApiUrl, clientPath } from './admin-api-url';
 import type { AppointmentStatus, VenueAppointment } from './appointments.client';
+import { profileReadContext, type ProfileReadOptions } from './profile.client';
 import type { ReviewsPage } from './reviews.client';
 
 /** A Клієнт wears the same three states as a Салон and a Майстер. */
@@ -78,10 +78,8 @@ export class ClientsClient {
   }
 
   /** A missing client is the card's own screen, not a toast: `NOT_FOUND` is left to the caller. */
-  get(clientId: string): Observable<Client> {
-    return this.http.get<Client>(clientUrl(clientId), {
-      context: new HttpContext().set(SILENT_ERROR_CODES, ['NOT_FOUND']),
-    });
+  get(clientId: string, options?: ProfileReadOptions): Observable<Client> {
+    return this.http.get<Client>(clientUrl(clientId), { context: profileReadContext(options) });
   }
 
   /**

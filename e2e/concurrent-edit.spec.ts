@@ -18,8 +18,9 @@ import { leaveUnsaved } from './fixtures/unsaved';
  *
  * Each form's own suite covers what it sends and the reload itself. This one runs all five through
  * the same steps, and adds what was not covered yet: that saving stays shut until the reload, an own
- * Блокування under the two open forms of a Профіль, what the card itself reads after a refused save,
- * late answers for the forms that were not bound to the card, and a Копія майстра removed meanwhile.
+ * Блокування, and a refused one, under the two open forms of a Профіль, what the card itself reads
+ * after a refused save, late answers for the forms that were not bound to the card, and a Копія
+ * майстра removed meanwhile.
  */
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
@@ -614,6 +615,66 @@ test.describe('own Блокування under the open form of a Профіль'
 
 const tab = (page: Page, path: string) =>
   page.locator(`a[data-testid="card-tab"][href$="/${path}"]`);
+
+test.describe('a Блокування refused under the open form of a Профіль', () => {
+  for (const { name, path, api, save, row } of PROFILES) {
+    /** A colleague was first: the card reads the profile as `now`. */
+    const routes = (now: Record<string, unknown>, saved: Record<string, unknown>): MockRoutes => ({
+      'GET /admin/me': ME,
+      [`GET ${api}`]: readThenFresh(row(), row(now)),
+      [`GET ${api}/appointments/upcoming-count`]: apiOk({ count: 0 }),
+      [`POST ${api}/block`]: apiError(409, 'PROFILE_ALREADY_BLOCKED'),
+      [save]: apiOk(row({ ...now, ...saved })),
+    });
+
+    test(`${name}: what was typed stays and is saved when only the Блокування is new`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const mock = await mockBackend(ADMIN, routes(BLOCKED, { bufferMinutes: 25 }));
+      await signIn(page, ADMIN, path);
+      await page.getByTestId('profile-edit').click();
+      await page.getByTestId('edit-bufferMinutes').fill('25');
+
+      await toggleBlock(page, 'Заблокований');
+
+      await expect(page.getByTestId('edit-conflict')).toHaveCount(0);
+      await expect(page.getByTestId('edit-bufferMinutes')).toHaveValue('25');
+      await page.getByTestId('edit-save').click();
+      await expect(page.getByTestId('profile-form')).toHaveCount(0);
+      await expect
+        .poll(() => mock.bodies[save])
+        .toEqual([{ updatedAt: BLOCKED_AT, bufferMinutes: 25 }]);
+    });
+
+    test(`${name}: what somebody else has saved meanwhile is told and never sent back`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const now = { ...BLOCKED, ...THEIRS, updatedAt: FRESH };
+      const mock = await mockBackend(ADMIN, routes(now, { bufferMinutes: 25 }));
+      await signIn(page, ADMIN, path);
+      await page.getByTestId('profile-edit').click();
+      await page.getByTestId('edit-bufferMinutes').fill('25');
+
+      await toggleBlock(page, 'Заблокований');
+
+      await expect(page.getByTestId('edit-conflict')).toBeVisible();
+      await expect(page.getByTestId('edit-bufferMinutes')).toHaveValue('25');
+      await expect(page.getByTestId('edit-save')).toBeDisabled();
+      await page.getByTestId('edit-reload').click();
+      await expect(page.getByTestId('edit-conflict')).toHaveCount(0);
+      for (const [field, value] of Object.entries(THEIRS)) {
+        await expect(page.getByTestId(`edit-${field}`)).toHaveValue(String(value));
+      }
+      await page.getByTestId('edit-bufferMinutes').fill('25');
+      await page.getByTestId('edit-save').click();
+
+      await expect(page.getByTestId('profile-form')).toHaveCount(0);
+      await expect.poll(() => mock.bodies[save]).toEqual([{ updatedAt: FRESH, bufferMinutes: 25 }]);
+    });
+  }
+});
 
 /**
  * A save refused with `EDIT_CONFLICT` tells the panel that the profile has moved. The card reads it

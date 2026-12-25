@@ -5,10 +5,26 @@ import type { CardScope } from '../../shared/profile-card/card-scope';
 import { SILENT_ERROR_CODES } from './admin-api.interceptor';
 import { adminApiUrl, type AdminPath } from './admin-api-url';
 import { withReason } from './reason-body';
-import { EDIT_CONFLICT_CODE } from './api-error';
+import { EDIT_CONFLICT_CODE, PROFILE_NOT_BLOCKED_CODE } from './api-error';
 
 /** Laying a Блокування, or lifting it: the request of either is called by it. */
 export type BlockDirection = 'block' | 'unblock';
+
+/**
+ * Refusals of a Блокування, or of its lifting, by the state of the profile: it is already as asked,
+ * or Видалений. `block` and `unblock` leave these to the caller, which reads the profile anew before
+ * it words them.
+ */
+export const BLOCK_STATE_CODES: readonly string[] = [
+  'PROFILE_ALREADY_BLOCKED',
+  PROFILE_NOT_BLOCKED_CODE,
+  'SALON_DELETED',
+  'MASTER_DELETED',
+  'CLIENT_DELETED',
+];
+
+const stateUnsaid = (context = new HttpContext()): HttpContext =>
+  context.set(SILENT_ERROR_CODES, BLOCK_STATE_CODES);
 
 /** How the profile of a card is read, whichever its kind. */
 export type ProfileReadOptions = {
@@ -29,15 +45,23 @@ export class ProfileClient {
   private readonly http = inject(HttpClient);
 
   /**
-   * Блокування, and its lifting — both heavy actions, so both carry a mandatory reason. The refusals
-   * they can earn (a Видалений profile, a Майстер on a Ростер, the repeat codes) are ordinary toasts.
+   * Блокування, and its lifting — both heavy actions, so both carry a mandatory reason. A refusal
+   * is an ordinary toast (a Майстер on a Ростер), but for those of `BLOCK_STATE_CODES`.
    */
   block<P>(scope: CardScope, reason: string, context?: HttpContext): Observable<P> {
-    return this.http.post<P>(adminApiUrl(`${scope.base}/block`), { reason }, { context });
+    return this.http.post<P>(
+      adminApiUrl(`${scope.base}/block`),
+      { reason },
+      { context: stateUnsaid(context) },
+    );
   }
 
   unblock<P>(scope: CardScope, reason: string, context?: HttpContext): Observable<P> {
-    return this.http.post<P>(adminApiUrl(`${scope.base}/unblock`), { reason }, { context });
+    return this.http.post<P>(
+      adminApiUrl(`${scope.base}/unblock`),
+      { reason },
+      { context: stateUnsaid(context) },
+    );
   }
 
   /**

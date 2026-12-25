@@ -1,12 +1,20 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { type Observable, of, Subject } from 'rxjs';
+import { EMPTY, type Observable, of, Subject } from 'rxjs';
 import { ApiError, EDIT_CONFLICT_CODE } from '../../core/api/api-error';
 import { ProfileClient, type ProfileReadOptions } from '../../core/api/profile.client';
+import type { SentAction } from '../sent-action';
 import { CardLifetime } from './card-lifetime';
 import type { CardScope } from './card-scope';
 import { CardStore } from './card-store';
-import type { CardAdapter, CardHeader, Loaded, Versioned } from './profile-card.model';
+import type {
+  ActionEnd,
+  CardAdapter,
+  CardHeader,
+  Loaded,
+  OvertakenAction,
+  Versioned,
+} from './profile-card.model';
 
 type Place = Versioned & { name: string };
 
@@ -192,5 +200,172 @@ describe('CardStore, reading the profile again in the background', () => {
 
     expect(client.block).toHaveBeenCalledOnceWith(jasmine.anything(), 'Fraud', undefined);
     expect(client.unblock).toHaveBeenCalledOnceWith(jasmine.anything(), 'Sorted out', undefined);
+  });
+});
+
+describe('CardStore, an action that somebody else may have taken first', () => {
+  type State = Versioned & { status: 'active' | 'blocked' | 'deleted' };
+  const ACTIVE: State = { status: 'active', updatedAt: 'opened' };
+  const BLOCKED: State = { status: 'blocked', updatedAt: 'theirs' };
+  const DELETED: State = { status: 'deleted', updatedAt: 'theirs' };
+  const REFUSED = 'PROFILE_ALREADY_BLOCKED';
+
+  let store: CardStore;
+  let sent: jasmine.SpyObj<SentAction>;
+  /** The reads after the one the card opened with, each answered by the test. */
+  let reads: { answer: Subject<Versioned>; options?: ProfileReadOptions }[];
+  let request: Subject<string>;
+  /** What the sender hears, and what the card shows at that moment. */
+  let heard: unknown[];
+
+  const adapter = {
+    read: () => of({ profile: ACTIVE, context: null }),
+    reload: (_loaded: Loaded<Versioned, unknown>, options?: ProfileReadOptions) => {
+      const answer = new Subject<Versioned>();
+      reads.push({ answer, options });
+      return answer;
+    },
+    header: ({ profile }: Loaded<Versioned, unknown>) => {
+      const { status } = profile as State;
+      return {
+        active: status === 'active',
+        deleted: status === 'deleted' ? {} : null,
+      } as CardHeader;
+    },
+    scope: () => ({}) as CardScope,
+  } satisfies CardAdapter<unknown, Versioned, unknown>;
+
+  /** A Блокування: nothing is left for it to do on a Заблокований profile, nor on a Видалений one. */
+  const blocking: OvertakenAction<Versioned> = {
+    codes: [REFUSED, 'SALON_DELETED'],
+    overtaken: ({ header }) => {
+      if (header.deleted) {
+        return 'refusal';
+      }
+      return header.active ? null : { key: 'block.done', warn: true };
+    },
+  };
+  const attempt = (): void => {
+    const status = () => (store.loaded()?.profile as State).status;
+    store.attempt(request, sent, blocking).subscribe({
+      next: (end: ActionEnd<string>) => heard.push(end, status()),
+      error: (error: ApiError) => heard.push(error.code, status()),
+    });
+  };
+  const refuse = (code = REFUSED): void => request.error(new ApiError(code, 'Refused', 409));
+  const land = (profile: Versioned): void => {
+    reads[0].answer.next(profile);
+    reads[0].answer.complete();
+  };
+
+  beforeEach(() => {
+    reads = [];
+    heard = [];
+    request = new Subject();
+    sent = jasmine.createSpyObj<SentAction>('SentAction', ['context', 'run', 'tell', 'refuse']);
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        CardLifetime,
+        CardStore,
+        { provide: ProfileClient, useValue: {} },
+      ],
+    });
+    store = TestBed.inject(CardStore);
+    store.open(adapter, 's1');
+  });
+
+  it('answers a success as it came, and reads nothing', () => {
+    attempt();
+    request.next('done');
+
+    expect(heard).toEqual([{ overtaken: false, answer: 'done' }, 'active']);
+    expect(reads).toHaveSize(0);
+  });
+
+  it('ends once the profile read again is past it, and is the card by then', () => {
+    attempt();
+    refuse();
+    expect(heard).withContext('not before the read has ended').toEqual([]);
+    expect(reads.map(({ options }) => options)).toEqual([{ inBackground: true }]);
+
+    land(BLOCKED);
+
+    expect(heard).toEqual([
+      { overtaken: true, toast: { key: 'block.done', warn: true } },
+      'blocked',
+    ]);
+    expect(sent.refuse).not.toHaveBeenCalled();
+  });
+
+  it('ends in the words of the refusal where they say what has happened', () => {
+    attempt();
+    refuse('SALON_DELETED');
+    land(DELETED);
+
+    expect(heard).toEqual([{ overtaken: true, toast: null }, 'deleted']);
+    expect(sent.refuse).toHaveBeenCalledOnceWith('SALON_DELETED');
+  });
+
+  const unsettled: [string, () => void][] = [
+    ['the read fails', () => reads[0].answer.error(new ApiError('NETWORK_ERROR', 'Down', 0))],
+    ['the read answers nothing', () => reads[0].answer.complete()],
+    ['the profile is still what it was meant for', () => land({ ...ACTIVE, updatedAt: 'theirs' })],
+  ];
+  for (const [why, end] of unsettled) {
+    it(`stays refused, in today’s words, when ${why}`, () => {
+      attempt();
+      refuse();
+      end();
+
+      expect(heard).toEqual([REFUSED, 'active']);
+      expect(sent.refuse).toHaveBeenCalledOnceWith(REFUSED);
+    });
+  }
+
+  it('shows the profile it has read, also when the refusal stands', () => {
+    attempt();
+    refuse();
+    land({ ...ACTIVE, updatedAt: 'theirs' });
+
+    expect(store.loaded()?.profile.updatedAt).toBe('theirs');
+  });
+
+  it('reads nothing after a refusal that says nothing of the profile, and leaves it to the interceptor', () => {
+    attempt();
+    refuse('VALIDATION_ERROR');
+
+    expect(heard).toEqual(['VALIDATION_ERROR', 'active']);
+    expect(reads).toHaveSize(0);
+    expect(sent.refuse).not.toHaveBeenCalled();
+  });
+
+  it('reads nothing once the card has been left, and the refusal is told', () => {
+    attempt();
+    store.open(adapter, 's1');
+    refuse();
+
+    expect(heard).toEqual([REFUSED, 'active']);
+    expect(reads).toHaveSize(0);
+    expect(sent.refuse).toHaveBeenCalledOnceWith(REFUSED);
+  });
+
+  it('is told by what the read brings when the card is left meanwhile, and does not land on the next', () => {
+    attempt();
+    refuse();
+    store.open(adapter, 's1');
+    land(BLOCKED);
+
+    expect(heard).toEqual([
+      { overtaken: true, toast: { key: 'block.done', warn: true } },
+      'active',
+    ]);
+  });
+
+  it('is not sent from a card that shows no profile', () => {
+    store.open({ ...adapter, read: () => EMPTY }, 's1');
+    attempt();
+
+    expect(request.observed).toBeFalse();
   });
 });

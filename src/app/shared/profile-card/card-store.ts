@@ -1,10 +1,18 @@
 import type { HttpContext } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
-import { EMPTY, map, type Observable, tap } from 'rxjs';
+import { catchError, defaultIfEmpty, EMPTY, map, type Observable, tap, throwError } from 'rxjs';
 import { ApiError, EDIT_CONFLICT_CODE } from '../../core/api/api-error';
 import { type BlockDirection, ProfileClient } from '../../core/api/profile.client';
+import type { SentAction } from '../sent-action';
 import { type CardFailure, cardFailure, CardLifetime } from './card-lifetime';
-import type { CardAdapter, CardHeader, Loaded, Versioned } from './profile-card.model';
+import type {
+  ActionEnd,
+  CardAdapter,
+  CardHeader,
+  Loaded,
+  OvertakenAction,
+  Versioned,
+} from './profile-card.model';
 
 type Shown = Loaded<Versioned, unknown>;
 
@@ -90,23 +98,23 @@ export class CardStore {
     );
   }
 
-  /** Reads the profile again, where the kind can. */
+  /** Reads the profile again. */
   reload(): Observable<Versioned> {
     const shown = this.current();
-    const reload = shown && this.adapter?.reload?.(shown);
+    const reload = shown && this.adapter?.reload(shown);
     return reload ? this.accept(reload) : EMPTY;
   }
 
   /**
-   * Reads the profile again in the background, where the kind can: the panel knows that it has
-   * moved, and the card would go on under old values and an old `updatedAt`. Sent for the opening of
-   * the card, so a tab left at once does not drop it. Nobody waits for it: a failure changes nothing
-   * and is not told. Any other answer that becomes the card meanwhile is the newer one, and drops
-   * it; so does a later read of this kind.
+   * Reads the profile again in the background: the panel knows that it has moved, and the card
+   * would go on under old values and an old `updatedAt`. Sent for the opening of the card, so a tab
+   * left at once does not drop it. Nobody waits for it: a failure changes nothing and is not told.
+   * Any other answer that becomes the card meanwhile is the newer one, and drops it; so does a later
+   * read of this kind.
    */
   refresh(): void {
     const shown = this.current();
-    const read = shown && this.adapter?.reload?.(shown, { inBackground: true });
+    const read = shown && this.adapter?.reload(shown, { inBackground: true });
     if (read) {
       this.background.renew();
       this.background.run(read, { next: (profile) => this.show(() => profile) });
@@ -126,6 +134,50 @@ export class CardStore {
           this.show((profile) => fold(profile, answer));
         }
       }),
+    );
+  }
+
+  /**
+   * An action that somebody else may have taken first, or closed the profile to. After a refusal
+   * that says so (`codes`) the profile is read again and becomes the card, before the sender hears
+   * how the action has ended: `overtaken` once nothing is left for it to do. While the profile still
+   * is what the action was meant for, or could not be read, the refusal stands, and is worded here,
+   * for its request has left it unsaid. Once the card has been left nothing is read any more.
+   */
+  attempt<T>(
+    request: Observable<T>,
+    sent: SentAction,
+    { codes, overtaken }: OvertakenAction<Versioned>,
+  ): Observable<ActionEnd<T>> {
+    const shown = this.current();
+    const adapter = this.adapter;
+    if (!shown || !adapter) {
+      return EMPTY;
+    }
+    const lasts = this.lifetime.thisOpening();
+    const readAnew = (refusal: ApiError): Observable<ActionEnd<T>> =>
+      (lasts() ? this.accept(adapter.reload(shown, { inBackground: true })) : EMPTY).pipe(
+        catchError(() => EMPTY),
+        map((profile) => overtaken({ profile, header: adapter.header({ ...shown, profile }) })),
+        defaultIfEmpty(null),
+        map((told) => {
+          if (!told || told === 'refusal') {
+            sent.refuse(refusal.code);
+          }
+          if (!told) {
+            throw refusal;
+          }
+          return { overtaken: true, toast: told === 'refusal' ? null : told };
+        }),
+      );
+
+    return request.pipe(
+      map((answer): ActionEnd<T> => ({ overtaken: false, answer })),
+      catchError((error: unknown) =>
+        error instanceof ApiError && codes.includes(error.code)
+          ? readAnew(error)
+          : throwError(() => error),
+      ),
     );
   }
 

@@ -130,8 +130,9 @@ export class SalonMastersClient {
 
   /**
    * Вилучення з Ростеру — a heavy action, so the reason is mandatory. Works in a Видалений salon
-   * too. There is nothing to read back but the ended link's status. A refusal over active Записи is
-   * left to the caller, whose dialog names them.
+   * too. There is nothing to read back but the ended link's status. Two refusals are left to the
+   * caller: one over active Записи, which its dialog names, and `NOT_FOUND`, of a link that has ended
+   * already, before which it reads the link anew.
    */
   remove(
     salonId: string,
@@ -143,7 +144,10 @@ export class SalonMastersClient {
       salonUrl(salonId, `masters/${encodeURIComponent(masterId)}`),
       {
         body: { reason },
-        context: context.set(SILENT_ERROR_CODES, [MASTER_HAS_ACTIVE_APPOINTMENTS_CODE]),
+        context: context.set(SILENT_ERROR_CODES, [
+          'NOT_FOUND',
+          MASTER_HAS_ACTIVE_APPOINTMENTS_CODE,
+        ]),
       },
     );
   }

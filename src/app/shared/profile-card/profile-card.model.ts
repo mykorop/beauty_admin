@@ -4,6 +4,8 @@ import type { Observable } from 'rxjs';
 import type { BlockDirection, ProfileReadOptions } from '../../core/api/profile.client';
 import type { TranslationParams } from '../../i18n/i18n.service';
 import type { TranslationKey } from '../../i18n/translations';
+import type { DoneToast } from '../done-toast';
+import type { SentAction } from '../sent-action';
 import type { CardScope } from './card-scope';
 
 /** A profile edited under the `updatedAt` it was read with — every kind of them has one. */
@@ -74,7 +76,7 @@ export interface CardAdapter<I, P extends Versioned, C> {
    * in the background (`CardStore.refresh`) answers nothing where this one would send the reader to
    * another card.
    */
-  reload?(loaded: Loaded<P, C>, options?: ProfileReadOptions): Observable<P>;
+  reload(loaded: Loaded<P, C>, options?: ProfileReadOptions): Observable<P>;
   header(loaded: Loaded<P, C>): CardHeader;
   scope(loaded: Loaded<P, C>): CardScope;
 }
@@ -132,6 +134,22 @@ export function cardRoutes(tabs: readonly CardTab[]): Routes {
   ];
 }
 
+/** How an action that somebody else may have taken first tells that by the profile (`attempt`). */
+export type OvertakenAction<P> = {
+  /** The refusals that say so. The request of the action leaves them unsaid (`SILENT_ERROR_CODES`). */
+  codes: readonly string[];
+  /**
+   * Whether the profile, read again after one of them, leaves the action nothing to do, and how that
+   * is told: in words of its own, or in those of the refusal. `null` while it still is what the
+   * action was meant for.
+   */
+  overtaken: (fresh: { profile: P; header: CardHeader }) => DoneToast | 'refusal' | null;
+};
+
+/** How such an action has ended: with its answer, or overtaken; `toast` is `null` once it is told. */
+export type ActionEnd<T> =
+  { overtaken: false; answer: T } | { overtaken: true; toast: DoneToast | null };
+
 /**
  * The profile a card has loaded, as its tabs are given it (`loadedCard`). There is no profile to
  * miss: a tab exists only inside a loaded card, and a new opening builds every tab anew.
@@ -167,4 +185,15 @@ export type LoadedCard<P, C> = {
    * answer that is only a part of the profile is followed by a `refresh`.
    */
   change<T>(request: Observable<T>, fold: (profile: P, answer: T) => P): Observable<T>;
+  /**
+   * An action whose refusal may say that the profile has changed, so that no retry can succeed: the
+   * card then reads the profile again and shows it as it is now. The action ends as `overtaken` if
+   * that leaves it nothing to do, and closes its dialog like a success. Otherwise it is refused, in
+   * the words of the refusal: also when the read fails, and when the card was left before it.
+   */
+  attempt<T>(
+    request: Observable<T>,
+    sent: SentAction,
+    action: OvertakenAction<P>,
+  ): Observable<ActionEnd<T>>;
 };

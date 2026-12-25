@@ -552,6 +552,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
     'Maestrul are Programări active în acest Salon: {{count}} ({{dates}}). Mai întâi trebuie anulate.',
   'salonMaster.remove.openAppointments': 'Deschide aceste Programări',
   'salonMaster.remove.done': 'Maestrul a fost exclus din Lista maeștrilor.',
+  'salonMaster.remove.already': 'Colaborarea cu Maestrul s-a încheiat deja.',
   'block.open': 'Blochează',
   'block.title': 'Blocarea profilului',
   'block.message.salon':
@@ -564,6 +565,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
     'Clientul „{{name}}” nu va mai putea crea Programări noi și nici muta cele existente. Programările existente rămân valabile, iar el le va putea anula. Se va putea și autentifica în aplicație. Va primi o notificare cu motivul, exact așa cum îl scrieți. Saloanele și Maeștrii nu sunt anunțați.',
   'block.confirm': 'Blochează',
   'block.done': 'Profilul a fost blocat.',
+  'block.already': 'Profilul este deja blocat. Motivul în vigoare este în fișă.',
   'unblock.open': 'Deblochează',
   'unblock.title': 'Deblocarea profilului',
   'unblock.message.salon':
@@ -576,6 +578,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
     'Clientul „{{name}}” va putea din nou să creeze și să mute Programări. Va primi o notificare cu motivul, exact așa cum îl scrieți.',
   'unblock.confirm': 'Deblochează',
   'unblock.done': 'Profilul a fost deblocat.',
+  'unblock.already': 'Profilul a fost deja deblocat.',
   'error.PROFILE_ALREADY_BLOCKED': 'Profilul este deja blocat. Reîncărcați pagina.',
   'error.PROFILE_NOT_BLOCKED': 'Profilul nu este blocat. Reîncărcați pagina.',
   'audit.action.salon.block': 'Blocarea Salonului',
@@ -1267,6 +1270,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'upcoming.partial':
     'Programări anulate: {{cancelled}}. Au rămas: {{remaining}} — rulați acțiunea din nou.',
   'upcoming.none': 'Nu au mai rămas Programări viitoare.',
+  'upcoming.notBlocked': 'Programările nu au fost anulate: profilul a fost deja deblocat.',
   'upcoming.counting': 'Se numără Programările viitoare…',
   'upcoming.failed': 'Nu s-a putut afla câte Programări viitoare are profilul.',
   'block.upcoming':

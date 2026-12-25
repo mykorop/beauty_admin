@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { listenTo } from './fixtures/announcements';
 import { apiError, apiOk, holdResponse } from './fixtures/api-mock';
 import { ADMIN, expect, LANGUAGES, signIn, switchLanguage, test } from './fixtures/app.fixture';
@@ -83,6 +84,8 @@ const KINDS = [
     card: master,
   },
 ];
+
+const toasts = (page: Page) => page.locator('.p-toast-message');
 
 const SALON_COUNT = 'GET /admin/salons/s1/appointments/upcoming-count';
 const SALON_CANCEL = 'POST /admin/salons/s1/appointments/cancel-upcoming';
@@ -461,6 +464,101 @@ test.describe('попередження «N майбутніх Записів»'
     // Refused, it has cancelled nothing: the number stands.
     expect(mock.bodies[SALON_COUNT]).toHaveLength(2);
   });
+
+  for (const { kind, path, api, card } of KINDS) {
+    test(`ends with the banner on a ${kind} whose Блокування another tab has lifted`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const countRoute = `GET ${api}/appointments/upcoming-count`;
+      const cancelRoute = `POST ${api}/appointments/cancel-upcoming`;
+      let reads = 0;
+      const mock = await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        [`GET ${api}`]: () => apiOk(card(reads++ === 0 ? { status: 'blocked', ...BLOCKED } : {})),
+        [countRoute]: apiOk({ count: 3 }),
+        [cancelRoute]: apiError(409, 'PROFILE_NOT_BLOCKED'),
+      });
+      await signIn(page, ADMIN, path);
+
+      await page.getByTestId('upcoming-cancel-open').click();
+      await page.getByTestId('reason-input').fill('Профіль заблоковано');
+      await page.getByTestId('reason-confirm').click();
+
+      await expect(toasts(page)).toHaveText(['Записи не скасовано: Блокування вже знято.']);
+      await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+      await expect(page.getByTestId('card-upcoming-banner')).toHaveCount(0);
+      await expect(page.getByTestId('card-blocked-banner')).toHaveCount(0);
+      await expect(page.getByTestId('card-status')).toHaveText('Активний');
+      // The button has gone with the banner, so the keyboard goes on from the page.
+      await expect(page.locator('main')).toBeFocused();
+      expect(mock.bodies[cancelRoute]).toEqual([{ reason: 'Профіль заблоковано' }]);
+      // By the banner and by the dialog: an active profile states no number.
+      expect(mock.bodies[countRoute]).toHaveLength(2);
+    });
+  }
+
+  test('ends likewise when its dialog was open as the card itself turned active', async ({
+    page,
+    mockBackend,
+  }) => {
+    const lifted = holdResponse(apiOk(salon({ updatedAt: '2026-09-23T09:00:00.000Z' })));
+    let reads = 0;
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': () =>
+        reads++ === 0 ? apiOk(salon({ status: 'blocked', ...BLOCKED })) : lifted.respond(),
+      [SALON_COUNT]: apiOk({ count: 3 }),
+      [SALON_CANCEL]: apiError(409, 'PROFILE_NOT_BLOCKED'),
+      'PATCH /admin/salons/s1/profile': apiError(409, 'EDIT_CONFLICT'),
+    });
+    await signIn(page, ADMIN, '/salons/s1/profile');
+    // A refused save has the card read the profile again, behind whatever is open by then.
+    await page.getByTestId('profile-edit').click();
+    await page.getByTestId('edit-bufferMinutes').fill('25');
+    await page.getByTestId('edit-save').click();
+    await lifted.requested;
+    await page.getByTestId('upcoming-cancel-open').click();
+    await page.getByTestId('reason-input').fill('Салон заблоковано');
+
+    await lifted.release();
+    await expect(page.getByTestId('card-status')).toHaveText('Активний');
+    await expect(page.getByTestId('card-upcoming-banner')).toHaveCount(0);
+    await expect(page.getByTestId('reason-input')).toHaveValue('Салон заблоковано');
+    await page.getByTestId('reason-confirm').click();
+
+    await expect(toasts(page)).toHaveText(['Записи не скасовано: Блокування вже знято.']);
+    await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+  });
+
+  for (const { read, now } of [
+    { read: 'fails', now: apiError(500, 'INTERNAL_SERVER_ERROR') },
+    { read: 'shows it still Заблокований', now: apiOk(salon({ status: 'blocked', ...BLOCKED })) },
+  ]) {
+    test(`keeps the dialog and the reason when the Салон, read anew, ${read}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      let reads = 0;
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/salons/s1': () =>
+          reads++ === 0 ? apiOk(salon({ status: 'blocked', ...BLOCKED })) : now,
+        [SALON_COUNT]: apiOk({ count: 3 }),
+        [SALON_CANCEL]: apiError(409, 'PROFILE_NOT_BLOCKED'),
+      });
+      await signIn(page, ADMIN, '/salons/s1/profile');
+
+      await page.getByTestId('upcoming-cancel-open').click();
+      await page.getByTestId('reason-input').fill('Салон заблоковано');
+      await page.getByTestId('reason-confirm').click();
+
+      await expect(toasts(page)).toHaveText(['Помилка Профіль не заблоковано. Оновіть сторінку.']);
+      await expect(page.getByTestId('reason-confirm')).toBeEnabled();
+      await expect(page.getByTestId('reason-input')).toHaveValue('Салон заблоковано');
+      await expect(page.getByTestId('card-upcoming-count')).toContainText('3');
+    });
+  }
 
   // API Gateway gives up on a run that goes on, and the last write of a finished one can fail.
   for (const { answer, lost } of [
