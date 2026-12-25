@@ -76,21 +76,26 @@ export class CardStore {
 
   /**
    * Saves an edit of the Профіль under the `updatedAt` the card shows, where the kind has one. When
-   * somebody else has saved since, the sender hears of it at once, and the card reads what stands
-   * now behind the form.
+   * somebody else has saved since, the sender hears of it at once, and the card, unless it has opened
+   * anew, reads what stands now behind the form.
    */
-  update(change: { patch: object; reason?: string }): Observable<Versioned> {
+  update(change: { patch: object; reason?: string }, context?: HttpContext): Observable<Versioned> {
     const shown = this.current();
     const path = shown && this.adapter?.scope(shown).capabilities.profileEdit;
     if (!shown || !path) {
       return EMPTY;
     }
+    const lasts = this.lifetime.thisOpening();
     return this.accept(
-      this.profiles.update<Versioned>(path, { updatedAt: shown.profile.updatedAt, ...change }),
+      this.profiles.update<Versioned>(
+        path,
+        { updatedAt: shown.profile.updatedAt, ...change },
+        context,
+      ),
     ).pipe(
       tap({
         error: (error: unknown) => {
-          if (error instanceof ApiError && error.code === EDIT_CONFLICT_CODE) {
+          if (lasts() && error instanceof ApiError && error.code === EDIT_CONFLICT_CODE) {
             this.refresh();
           }
         },

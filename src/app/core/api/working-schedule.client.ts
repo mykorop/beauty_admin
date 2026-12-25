@@ -57,6 +57,7 @@ export class WorkingScheduleClient {
       reason?: string;
       allowExistingAppointments?: boolean;
     },
+    context = new HttpContext(),
   ): Observable<{ days: DayHours[] }> {
     const { days, seenHours, reason, allowExistingAppointments } = request;
     return this.http.put<{ days: DayHours[] }>(
@@ -67,7 +68,7 @@ export class WorkingScheduleClient {
         ...withReason(reason),
         ...withAllowedAppointments(allowExistingAppointments),
       },
-      { context: new HttpContext().set(SILENT_ERROR_CODES, HOURS_REFUSAL_CODES) },
+      { context: context.set(SILENT_ERROR_CODES, HOURS_REFUSAL_CODES) },
     );
   }
 
@@ -85,6 +86,7 @@ export class WorkingScheduleClient {
       reason?: string;
       allowExistingAppointments?: boolean;
     },
+    context = new HttpContext(),
   ): Observable<{ schedulePattern: SchedulePattern | null }> {
     const { pattern, seenPattern, reason, allowExistingAppointments } = request;
     return this.http.put<{ schedulePattern: SchedulePattern | null }>(
@@ -95,7 +97,7 @@ export class WorkingScheduleClient {
         ...withReason(reason),
         ...withAllowedAppointments(allowExistingAppointments),
       },
-      { context: new HttpContext().set(SILENT_ERROR_CODES, ROTATION_REFUSAL_CODES) },
+      { context: context.set(SILENT_ERROR_CODES, ROTATION_REFUSAL_CODES) },
     );
   }
 
@@ -108,12 +110,13 @@ export class WorkingScheduleClient {
   createTimeOff(
     scope: CardScope,
     request: { timeOff: TimeOffRequest; reason?: string },
+    context = new HttpContext(),
   ): Observable<TimeOffGroup> {
     const { timeOff, reason } = request;
     return this.http.post<TimeOffGroup>(
       adminApiUrl(`${scope.base}/time-off`),
       { timeOff, ...withReason(reason) },
-      { context: new HttpContext().set(SILENT_ERROR_CODES, TIME_OFF_REFUSAL_CODES) },
+      { context: context.set(SILENT_ERROR_CODES, TIME_OFF_REFUSAL_CODES) },
     );
   }
 
@@ -125,10 +128,11 @@ export class WorkingScheduleClient {
     scope: CardScope,
     groupId: string,
     reason?: string,
+    context?: HttpContext,
   ): Observable<{ removed: boolean }> {
     return this.http.delete<{ removed: boolean }>(
       adminApiUrl(`${scope.base}/time-off/${encodeURIComponent(groupId)}`),
-      reason ? { body: { reason } } : {},
+      { ...(reason ? { body: { reason } } : {}), context },
     );
   }
 }

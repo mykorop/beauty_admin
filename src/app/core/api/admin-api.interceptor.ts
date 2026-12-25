@@ -20,9 +20,9 @@ import { ApiError, NETWORK_ERROR_CODE } from './api-error';
 import { REFUSAL_LIFE_MS, ToldRefusals } from './told-refusals';
 
 /**
- * Error codes the caller words itself, so the interceptor must not also raise a toast for them;
- * `'all'` for a read nobody waits for, whose failure nobody is told, or one whose caller has its own
- * words for any failure. The `ApiError` is thrown either way.
+ * Error codes the caller words itself, so the interceptor must not also raise a toast for them while
+ * the caller is there (`UNSAID_REFUSAL`); `'all'` for a read nobody waits for, whose failure nobody is
+ * told, or one whose caller has its own words for any failure. The `ApiError` is thrown either way.
  */
 export const SILENT_ERROR_CODES = new HttpContextToken<readonly string[] | 'all'>(() => []);
 
@@ -32,6 +32,17 @@ export const SILENT_ERROR_CODES = new HttpContextToken<readonly string[] | 'all'
  * Asked when the refusal has come.
  */
 export const REFUSAL_ABOUT = new HttpContextToken<() => string | null>(() => () => null);
+
+/** What the toast of a refusal says: its title, and why. */
+export type RefusalWords = { title: string; reason: string };
+
+/**
+ * The words for a refusal the caller was to word itself (`SILENT_ERROR_CODES`), once the caller is
+ * gone and nobody else says it; `null` while it is there. Asked when such a refusal has come.
+ */
+export const UNSAID_REFUSAL = new HttpContextToken<(refusal: ApiError) => RefusalWords | null>(
+  () => () => null,
+);
 
 /**
  * For a request that is no GET and still changes nothing, as one that only starts a count: without
@@ -105,13 +116,16 @@ const sessionExpiredError = (): ApiError => new ApiError('UNAUTHORIZED', 'Sessio
  */
 export function refusalMessage(
   i18n: I18nService,
-  code: string,
+  refusal: string | RefusalWords,
   about: string | null = null,
 ): ToastMessageOptions {
-  const reason = i18n.errorMessage(code);
+  const { title, reason } =
+    typeof refusal === 'string'
+      ? { title: i18n.t('error.title'), reason: i18n.errorMessage(refusal) }
+      : refusal;
   return {
     severity: 'error',
-    summary: i18n.t('error.title'),
+    summary: title,
     // The toast keeps the line break (`pre-line`).
     detail: about ? `${about}\n${reason}` : reason,
     life: REFUSAL_LIFE_MS,
@@ -133,8 +147,10 @@ export function refusalMessage(
  *
  * A path that names no record is refused as `NOT_FOUND` here, and nothing is sent.
  *
- * A failed read whose words were told moments ago adds no second toast (`ToldRefusals`). The answer
- * to an action is told every time: nothing else says that the action was refused.
+ * A failed read whose words were told moments ago adds no second toast (`ToldRefusals`), unless it is
+ * about somebody by name (`REFUSAL_ABOUT`): the toast on screen does not say whom. The answer to an
+ * action is told every time: nothing else says that the action was refused. So is a code its caller
+ * words itself, once the caller is gone (`UNSAID_REFUSAL`).
  */
 export const adminApiInterceptor: HttpInterceptorFn = (req, next) => {
   if (!req.url.startsWith(`${environment.adminApiUrl}/`)) {
@@ -201,9 +217,15 @@ export const adminApiInterceptor: HttpInterceptorFn = (req, next) => {
         apiError.status === UNAUTHORIZED ||
         silentCodes === 'all' ||
         silentCodes.includes(apiError.code);
-      const repeated = req.method === 'GET' && refusals.toldRecently(wordedAs);
-      if (!silent && !repeated) {
-        const about = req.context.get(REFUSAL_ABOUT)();
+      const about = req.context.get(REFUSAL_ABOUT)();
+      const repeated = !about && req.method === 'GET' && refusals.toldRecently(wordedAs);
+      if (silent) {
+        const unsaid =
+          apiError.status === UNAUTHORIZED ? null : req.context.get(UNSAID_REFUSAL)(apiError);
+        if (unsaid) {
+          messages.add(refusalMessage(i18n, unsaid, about));
+        }
+      } else if (!repeated) {
         // One that names somebody says nothing of the page shown now.
         if (!about) {
           refusals.record(wordedAs);

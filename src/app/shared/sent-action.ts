@@ -2,7 +2,11 @@ import { HttpContext } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { MessageService } from 'primeng/api';
 import type { Observable } from 'rxjs';
-import { REFUSAL_ABOUT, refusalMessage } from '../core/api/admin-api.interceptor';
+import {
+  REFUSAL_ABOUT,
+  refusalMessage,
+  type RefusalWords,
+} from '../core/api/admin-api.interceptor';
 import { AuthService } from '../core/auth/auth.service';
 import { I18nService } from '../i18n/i18n.service';
 import { type DoneToast, doneToasts } from './done-toast';
@@ -29,8 +33,11 @@ export type SentAction = {
   run<T>(request: Observable<T>, answer: ActionAnswer<T>): void;
   /** Tells a success. */
   tell(toast: DoneToast): void;
-  /** Words a refusal that the client has left unsaid (`SILENT_ERROR_CODES`), as the interceptor would. */
-  refuse(code: string): void;
+  /**
+   * Words a refusal that the client has left unsaid (`SILENT_ERROR_CODES`), as the interceptor would
+   * its code, or in words of its own.
+   */
+  refuse(refusal: string | RefusalWords): void;
 };
 
 /**
@@ -92,9 +99,9 @@ export function sentActions(level: RequestScope): (about: string | null) => Sent
           tell(toast, nameOnceLeft());
         }
       },
-      refuse: (code) => {
+      refuse: (refusal) => {
         if (sessionLasts()) {
-          messages.add(refusalMessage(i18n, code, nameOnceLeft()));
+          messages.add(refusalMessage(i18n, refusal, nameOnceLeft()));
         }
       },
     };

@@ -15,6 +15,7 @@ import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { announceLoads } from '../../shared/announcer';
 import { EditFocus } from '../../shared/edit-focus';
+import { listLevel } from '../../shared/profile-card/card-lifetime';
 import { loadedCard } from '../../shared/profile-card/loaded-card';
 import { LoadFailed, retriedOn } from '../../shared/load-failed';
 import { reasonAction } from '../../shared/reason-dialog/reason-action';
@@ -250,9 +251,11 @@ export class SalonMasterServicesTab {
 
   /**
    * The removal of a Копія. One that somebody else has removed first (`NOT_FOUND`) is no refusal:
-   * it is gone, as asked, and the toast says so. After any other the dialog stays open.
+   * it is gone, as asked, and the toast says so. After any other the dialog stays open. It is about
+   * a row of this tab, so with the tab left the toast names the Майстер.
    */
   protected readonly removal = reasonAction({
+    scope: listLevel(),
     reasonRequired: false,
     run: (reason, copy: MasterService, sent) =>
       this.client.remove(this.salonId, this.masterId, copy.serviceId, reason, sent.context()).pipe(

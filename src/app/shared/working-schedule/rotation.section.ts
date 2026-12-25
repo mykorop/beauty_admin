@@ -1,3 +1,4 @@
+import type { HttpContext } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -11,7 +12,6 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { MessageService } from 'primeng/api';
 import { ButtonDirective } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
 import { finalize, merge, type Observable } from 'rxjs';
@@ -27,6 +27,8 @@ import { reasonControl } from '../field-rules';
 import { HeldChoice } from '../held-choice';
 import { markedIn } from '../marked-field';
 import { NumberField } from '../number-field';
+import { listLevel } from '../profile-card/card-lifetime';
+import { sentSaves } from '../sent-save';
 import { appointmentsConflict } from './appointments-conflict';
 import { AppointmentsConflictView } from './appointments-conflict.view';
 import { EditConflictView, isEditConflict } from './edit-conflict.view';
@@ -271,7 +273,7 @@ export type RotationSaveRequest = {
 })
 export class RotationSection {
   private readonly i18n = inject(I18nService);
-  private readonly messages = inject(MessageService);
+  private readonly send = sentSaves(listLevel());
 
   /** The stored Ротація; `null` — a plain weekly week. */
   readonly pattern = input.required<SchedulePattern | null>();
@@ -284,9 +286,11 @@ export class RotationSection {
   readonly writable = input(true);
   /** Whether a Клієнт could book him here at all: where none could, no lost day is warned about. */
   readonly bookable = input(true);
-  /** Stores the Ротація — or clears it — and answers with it as stored. */
+  /** Stores the Ротація — or clears it — and answers with it as stored. The request takes `context`. */
   readonly save =
-    input.required<(request: RotationSaveRequest) => Observable<SchedulePattern | null>>();
+    input.required<
+      (request: RotationSaveRequest, context: HttpContext) => Observable<SchedulePattern | null>
+    >();
   /** Reads the stored Ротація anew. Brings nothing when that is refused, which is already a toast. */
   readonly reload = input.required<() => Observable<SchedulePattern | null>>();
 
@@ -447,26 +451,29 @@ export class RotationSection {
     }
     this.busy.set(true);
     this.refused.set(null);
-    this.save()({
-      pattern,
-      seenPattern: this.filledWith(),
-      reason: this.form.controls.reason.value.trim() || undefined,
-      allowExistingAppointments: confirmed,
-    })
-      .pipe(finalize(() => this.busy.set(false)))
-      .subscribe({
-        next: (stored) => {
-          this.messages.add({
-            severity: 'success',
-            summary: this.i18n.t(stored ? 'rotation.saved' : 'rotation.removed'),
-            life: 4000,
-          });
-          this.saved.emit(stored);
-          this.editing.set(false);
-        },
-        // Записи in the way, and a Ротація changed meanwhile, are named here; any other refusal has
-        // already been worded as a toast. Either way the form stays as typed.
-        error: (error: unknown) => this.refused.set(error),
-      });
+    const sent = this.send();
+    const request = this.save()(
+      {
+        pattern,
+        seenPattern: this.filledWith(),
+        reason: this.form.controls.reason.value.trim() || undefined,
+        allowExistingAppointments: confirmed,
+      },
+      sent.context(),
+    );
+    const tell = (stored: SchedulePattern | null) =>
+      sent.tell({ key: stored ? 'rotation.saved' : 'rotation.removed' });
+    sent.run(request, {
+      next: (stored) => {
+        tell(stored);
+        this.saved.emit(stored);
+        this.editing.set(false);
+      },
+      late: tell,
+      // Записи in the way, and a Ротація changed meanwhile, are named here; any other refusal has
+      // already been worded as a toast. Either way the form stays as typed.
+      error: (error: unknown) => this.refused.set(error),
+      done: () => this.busy.set(false),
+    });
   }
 }

@@ -1,3 +1,4 @@
+import type { HttpContext } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -11,7 +12,6 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { MessageService } from 'primeng/api';
 import { ButtonDirective } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
@@ -28,6 +28,8 @@ import { REASON_MAX_LENGTH } from '../field-limits';
 import { reasonControl } from '../field-rules';
 import { HeldChoice } from '../held-choice';
 import { markedIn } from '../marked-field';
+import { listLevel } from '../profile-card/card-lifetime';
+import { sentSaves } from '../sent-save';
 import { WEEK_ORDER, weekdayName } from '../weekday';
 import { appointmentsConflict } from './appointments-conflict';
 import { AppointmentsConflictView } from './appointments-conflict.view';
@@ -96,7 +98,11 @@ type DayGroup = ReturnType<typeof dayGroup>;
 })
 export class WeekHoursEditor implements OnInit {
   private readonly i18n = inject(I18nService);
-  private readonly messages = inject(MessageService);
+  /** Of the refusals the editor words, the first sentence is enough once it has been left. */
+  private readonly send = sentSaves(
+    listLevel(),
+    (refusal) => wordHoursRefusals(this.i18n, refusal)[0].text,
+  );
 
   /** The stored week the editor opens on. */
   readonly stored = input.required<DayHours[]>();
@@ -107,8 +113,11 @@ export class WeekHoursEditor implements OnInit {
    * way of: the refusal links to it, in a new tab, so that the week typed here stays.
    */
   readonly masterScheduleLink = input<((masterId: string) => string[]) | null>(null);
-  /** Writes the week and answers with it as stored. */
-  readonly save = input.required<(request: WeekHoursSaveRequest) => Observable<DayHours[]>>();
+  /** Writes the week and answers with it as stored. The request takes `context`. */
+  readonly save =
+    input.required<
+      (request: WeekHoursSaveRequest, context: HttpContext) => Observable<DayHours[]>
+    >();
   /** Reads the stored week anew. Brings nothing when that is refused, which is already a toast. */
   readonly reload = input.required<() => Observable<DayHours[]>>();
   readonly savedMessage = input<TranslationKey>('hours.edit.saved');
@@ -245,27 +254,31 @@ export class WeekHoursEditor implements OnInit {
     }
     this.busy.set(true);
     this.refused.set(null);
-    this.save()({
-      days,
-      seenHours: this.opened(),
-      reason: this.reason.value.trim() || undefined,
-      allowExistingAppointments: confirmed,
-    })
-      .pipe(finalize(() => this.busy.set(false)))
-      .subscribe({
-        next: (stored) => {
-          this.messages.add({
-            severity: 'success',
-            summary: this.i18n.t(this.savedMessage()),
-            life: 4000,
-          });
-          this.saved.emit(stored);
-          this.closed.emit();
-        },
-        // Any other refusal has already been worded as a toast; the form stays as typed.
-        error: (error: unknown) =>
-          this.refused.set(error instanceof ApiError && HOURS_REFUSAL_CODES.includes(error.code) ? error : null),
-      });
+    const sent = this.send();
+    const request = this.save()(
+      {
+        days,
+        seenHours: this.opened(),
+        reason: this.reason.value.trim() || undefined,
+        allowExistingAppointments: confirmed,
+      },
+      sent.context(),
+    );
+    const tell = () => sent.tell({ key: this.savedMessage() });
+    sent.run(request, {
+      next: (stored) => {
+        tell();
+        this.saved.emit(stored);
+        this.closed.emit();
+      },
+      late: tell,
+      // Any other refusal has already been worded as a toast; the form stays as typed.
+      error: (error: unknown) =>
+        this.refused.set(
+          error instanceof ApiError && HOURS_REFUSAL_CODES.includes(error.code) ? error : null,
+        ),
+      done: () => this.busy.set(false),
+    });
   }
 
   /** Drops the week as typed and fills the form with the one stored now. The reason stays. */

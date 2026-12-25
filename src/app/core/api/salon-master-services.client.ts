@@ -76,12 +76,14 @@ export class SalonMasterServicesClient {
     salonId: string,
     masterId: string,
     request: { serviceId: string; price: number; durationMinutes: number; reason?: string },
+    context?: HttpContext,
   ): Observable<MasterService> {
     const { reason, ...fields } = request;
-    return this.http.post<MasterService>(copiesUrl(salonId, masterId), {
-      ...fields,
-      ...withReason(reason),
-    });
+    return this.http.post<MasterService>(
+      copiesUrl(salonId, masterId),
+      { ...fields, ...withReason(reason) },
+      { context },
+    );
   }
 
   /**
@@ -93,12 +95,13 @@ export class SalonMasterServicesClient {
     masterId: string,
     serviceId: string,
     request: { updatedAt: string; patch: MasterServicePatch; reason?: string },
+    context = new HttpContext(),
   ): Observable<MasterService> {
     const { updatedAt, patch, reason } = request;
     return this.http.patch<MasterService>(
       copiesUrl(salonId, masterId, serviceId),
       { updatedAt, ...patch, ...withReason(reason) },
-      { context: new HttpContext().set(SILENT_ERROR_CODES, [EDIT_CONFLICT_CODE, 'NOT_FOUND']) },
+      { context: context.set(SILENT_ERROR_CODES, [EDIT_CONFLICT_CODE, 'NOT_FOUND']) },
     );
   }
 

@@ -285,8 +285,10 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'salon.edit.brandColorHint': 'HEX, de exemplu #aa3366. Gol — fără culoare.',
   'salon.edit.conflict':
     'Datele s-au schimbat în timp ce editați. Reîncărcați formularul — modificările nesalvate se vor pierde.',
+  'salon.edit.changedMeanwhile': 'Între timp, datele au fost modificate de altcineva.',
   'salon.edit.reload': 'Reîncarcă',
   'salon.edit.saved': 'Modificările au fost salvate.',
+  'salon.edit.notSaved': 'Modificările nu au fost salvate.',
   'salon.edit.savedAddressNotFound':
     'Modificările au fost salvate, dar adresa nu a fost găsită pe hartă: coordonatele sunt centrul localității.',
   'field.error.requiredText': 'Câmp obligatoriu, cel mult {{max}} de caractere.',

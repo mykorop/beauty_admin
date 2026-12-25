@@ -387,25 +387,28 @@ export class ServiceCatalogForm implements OnInit {
     form: this.form,
     current: this.current,
     changes: buildCatalogServicePatch,
-    save: (patch, reason) => {
+    save: (patch, reason, context) => {
       const service = this.current();
       if (service) {
-        return this.catalog.update(this.scope(), service.serviceId, {
-          updatedAt: service.updatedAt,
-          patch: patch ?? {},
-          reason,
-        });
+        return this.catalog.update(
+          this.scope(),
+          service.serviceId,
+          { updatedAt: service.updatedAt, patch: patch ?? {}, reason },
+          context,
+        );
       }
       const fields = toCatalogServiceFields(this.form.getRawValue());
       return (
         fields &&
-        this.catalog.create(this.scope(), { serviceId: this.newServiceId, fields, reason }).pipe(
-          tap({
-            error: (error: unknown) => {
-              this.answerLost ||= error instanceof ApiError && error.mayBeDone;
-            },
-          }),
-        )
+        this.catalog
+          .create(this.scope(), { serviceId: this.newServiceId, fields, reason }, context)
+          .pipe(
+            tap({
+              error: (error: unknown) => {
+                this.answerLost ||= error instanceof ApiError && error.mayBeDone;
+              },
+            }),
+          )
       );
     },
     reload: (service) => this.catalog.get(this.scope(), service.serviceId),

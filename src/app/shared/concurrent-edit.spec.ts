@@ -1,9 +1,16 @@
-import { provideZonelessChangeDetection, signal, type WritableSignal } from '@angular/core';
+import {
+  createEnvironmentInjector,
+  EnvironmentInjector,
+  provideZonelessChangeDetection,
+  signal,
+  type WritableSignal,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { MessageService } from 'primeng/api';
 import { type Observable, of, Subject, throwError } from 'rxjs';
 import { ApiError, EDIT_CONFLICT_CODE } from '../core/api/api-error';
+import { UNSAID_REFUSAL } from '../core/api/admin-api.interceptor';
 import { UnsavedChanges } from '../core/navigation/unsaved-changes';
 import { type ConcurrentEdit, concurrentEdit } from './concurrent-edit';
 import { isMarked } from './marked-field';
@@ -533,6 +540,88 @@ describe('concurrentEdit, when the record has been removed meanwhile', () => {
 
     expect(gone).toEqual([OPENED]);
     expect(edit.busy()).toBeFalse();
+    expect(toasts).not.toHaveBeenCalled();
+  });
+});
+
+describe('concurrentEdit, left while a save is on its way', () => {
+  const SAVED: Place = { ...OPENED, bufferMinutes: 25, updatedAt: 'saved' };
+  let place: EnvironmentInjector;
+  let answer: Subject<Place>;
+  let words: (code: string) => { title: string; reason: string } | null;
+  let toasts: jasmine.Spy;
+  let saved: Place[];
+
+  /** Types and saves; what the save goes with is kept for the test. */
+  const save = (): ConcurrentEdit<Patch> => {
+    const form = new FormGroup({
+      name: new FormControl('', { nonNullable: true }),
+      bufferMinutes: new FormControl<number | null>(null),
+    });
+    const edit = place.runInContext(() =>
+      concurrentEdit<Place, Typed, Patch>({
+        form,
+        current: signal(OPENED),
+        changes: changesOf,
+        save: (_changes, _reason, context) => {
+          words = (code) => context.get(UNSAID_REFUSAL)(new ApiError(code, 'no', 409));
+          return answer;
+        },
+        reload: () => of(OPENED),
+        fill: () => undefined,
+        saved: (value) => saved.push(value),
+        toast: ({ bufferMinutes }, typed, changes) => ({
+          key: 'salon.edit.saved',
+          warn: bufferMinutes !== typed.bufferMinutes || changes?.bufferMinutes !== bufferMinutes,
+        }),
+        gone: () => fail('nobody is there to close the form'),
+        reasonOnceLeft: ({ code }) => (code === 'NOT_FOUND' ? 'Його вже прибрано.' : null),
+      }),
+    );
+    form.reset({ name: OPENED.name, bufferMinutes: OPENED.bufferMinutes });
+    type(form.controls.bufferMinutes, 25);
+    edit.save();
+    return edit;
+  };
+
+  beforeEach(() => {
+    answer = new Subject();
+    saved = [];
+    toasts = jasmine.createSpy('add');
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: MessageService, useValue: { add: toasts } },
+      ],
+    });
+    place = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+  });
+
+  it('is told as the form tells it, and hands nothing over', () => {
+    save();
+    place.destroy();
+    expect(answer.observed).withContext('it goes on to its end').toBeTrue();
+
+    answer.next(SAVED);
+    answer.complete();
+
+    expect(toasts.calls.allArgs().map(([{ severity, summary }]) => [severity, summary])).toEqual([
+      ['success', 'Зміни збережено.'],
+    ]);
+    expect(saved).toEqual([]);
+  });
+
+  it('has words for the refusals the form would have said', () => {
+    save();
+    expect(words('EDIT_CONFLICT')).toBeNull();
+    expect(words('NOT_FOUND')).toBeNull();
+
+    place.destroy();
+
+    const title = 'Зміни не збережено.';
+    expect(words('EDIT_CONFLICT')).toEqual({ title, reason: 'Дані тим часом змінив хтось інший.' });
+    expect(words('NOT_FOUND')).toEqual({ title, reason: 'Його вже прибрано.' });
+    answer.error(new ApiError('NOT_FOUND', 'Not found', 404));
     expect(toasts).not.toHaveBeenCalled();
   });
 });

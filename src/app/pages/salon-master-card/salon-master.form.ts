@@ -268,7 +268,7 @@ export class SalonMasterForm {
     form: this.form,
     current: this.profile,
     changes: buildSalonMasterPatch,
-    save: (patch, reason) => this.card.update({ patch: patch ?? {}, reason }),
+    save: (patch, reason, context) => this.card.update({ patch: patch ?? {}, reason }, context),
     reload: () => this.card.reload(),
     fill: (master) => this.resetTo(master),
     saved: () => this.closed.emit(),

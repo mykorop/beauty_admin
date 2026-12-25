@@ -154,7 +154,15 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
   wherever the administrator is by then, with the name of whom it was about, and changes nothing on
   the page shown. For a refusal to be named too, its request takes `sent.context()`. Nothing of it
   outlives the session (`AuthService.thisSession`): after «Вийти» it is neither sent nor told. What is
-  sent with `RequestScope.run`, as the saves of `concurrentEdit` are, is cancelled with its page.
+  sent with `RequestScope.run` alone is cancelled with its page.
+- A save of a form, and what a tab changes at once, goes through `sentSaves`
+  (`src/app/shared/sent-save.ts`), as `concurrentEdit` does: the same rule, under a level of the tab
+  (`listLevel`), so that the outcome is named as soon as the form is gone, be it with the card or with
+  its tab only. A code in `SILENT_ERROR_CODES` is then worded by the interceptor (`UNSAID_REFUSAL`):
+  «Зміни не збережено.», the name, and the reason. A conflict has a reason of its own; any other code
+  says `error.<CODE>`, unless the form gives `reasonOnceLeft`. The request must take `sent.context()`,
+  or such a refusal is told to nobody. An action of the card itself, as a Блокування or the withdrawal
+  of a Комісія, stays with `sentActions(actionLevel())`: its other tabs still say whose card it is.
 - An action over a profile that somebody else may have taken first (a Блокування, its lifting, the
   Масове скасування, a removal from the Ростер) goes through `attempt` of the loaded card. Its client
   leaves the refusals that say so unsaid. After one of them the card reads the profile again and shows

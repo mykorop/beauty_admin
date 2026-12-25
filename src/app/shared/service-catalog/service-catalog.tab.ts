@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { MessageService } from 'primeng/api';
 import { ButtonDirective } from 'primeng/button';
 import { Tag } from 'primeng/tag';
 import {
@@ -18,13 +17,14 @@ import { type Dictionaries, DictionariesClient } from '../../core/api/dictionari
 import { ServiceCatalogClient } from '../../core/api/service-catalog.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
-import type { TranslationKey } from '../../i18n/translations';
 import { announceLoads } from '../announcer';
+import type { DoneToast } from '../done-toast';
 import { EditFocus } from '../edit-focus';
 import { type NameListItem, NameList } from '../name-list/name-list';
 import { LoadFailed, retriedOn } from '../load-failed';
-import { actionLevel } from '../profile-card/card-lifetime';
+import { listLevel } from '../profile-card/card-lifetime';
 import { cardScope } from '../profile-card/loaded-card';
+import { type SentSave, sentSaves } from '../sent-save';
 import { serviceCategoryLabel } from '../service-category';
 import { shownName, ShownNamePipe } from '../shown-name';
 import { ServiceCatalogForm } from './service-catalog.form';
@@ -33,9 +33,9 @@ import type { CatalogService, ServiceBookingCounts } from './service-catalog.mod
 /** What «Активувати» or «Деактивувати» brought: the service as it is now, and how that is told. */
 type ToggleOutcome = {
   service: CatalogService;
-  message: TranslationKey;
+  toast: DoneToast;
   /** Somebody saved the service first, so the press changed nothing. */
-  refused?: boolean;
+  refusal?: ApiError;
 };
 
 /**
@@ -234,10 +234,10 @@ type ToggleOutcome = {
 })
 export class ServiceCatalogTab {
   private readonly i18n = inject(I18nService);
-  private readonly messages = inject(MessageService);
   private readonly catalog = inject(ServiceCatalogClient);
   private readonly scope = cardScope();
-  private readonly level = actionLevel();
+  private readonly level = listLevel();
+  private readonly send = sentSaves(this.level);
 
   protected readonly writable = computed(() => this.scope().writable);
   /** Копії майстрів can exist in this Каталог: the column and the cascade note belong to it. */
@@ -318,46 +318,50 @@ export class ServiceCatalogTab {
   }
 
   protected deactivate({ serviceId }: CatalogService): void {
-    this.toggle(
+    this.toggle((sent) =>
       this.catalog
-        .deactivate(this.scope(), serviceId)
-        .pipe(map((service) => ({ service, message: 'services.deactivated' }))),
+        .deactivate(this.scope(), serviceId, sent.context())
+        .pipe(map((service) => ({ service, toast: { key: 'services.deactivated' } }))),
     );
   }
 
   /**
    * Refused when somebody saved the service since the row was read. There is no form here to
    * reload, so the row itself takes what was saved, and the next press goes under its `updatedAt`.
+   * With the tab left there is no row to take it, and only the refusal is told.
    */
   protected activate({ serviceId, updatedAt }: CatalogService): void {
     const scope = this.scope();
-    this.toggle(
-      this.catalog.update(scope, serviceId, { updatedAt, patch: { isActive: true } }).pipe(
-        map((service): ToggleOutcome => ({ service, message: 'services.activated' })),
-        catchError((error: unknown) =>
-          error instanceof ApiError && error.code === EDIT_CONFLICT_CODE
-            ? this.catalog.get(scope, serviceId).pipe(map(changedMeanwhile))
-            : throwError(() => error),
+    const rowStands = this.level.thisOpening();
+    this.toggle((sent) =>
+      this.catalog
+        .update(scope, serviceId, { updatedAt, patch: { isActive: true } }, sent.context())
+        .pipe(
+          map((service): ToggleOutcome => ({ service, toast: { key: 'services.activated' } })),
+          catchError((error: unknown) =>
+            rowStands() && error instanceof ApiError && error.code === EDIT_CONFLICT_CODE
+              ? this.catalog
+                  .get(scope, serviceId, sent.context())
+                  .pipe(map((service) => changedMeanwhile(service, error)))
+              : throwError(() => error),
+          ),
         ),
-      ),
     );
   }
 
   /** Any other refusal the interceptor has already worded as a toast; the row stays as it was. */
-  private toggle(request: Observable<ToggleOutcome>): void {
+  private toggle(request: (sent: SentSave) => Observable<ToggleOutcome>): void {
     if (this.busy()) {
       return;
     }
+    const sent = this.send();
     this.busy.set(true);
-    this.level.run(request, {
-      next: ({ service, message, refused }) => {
+    sent.run(request(sent), {
+      next: ({ service, toast }) => {
         this.put(service);
-        this.messages.add({
-          severity: refused ? 'warn' : 'success',
-          summary: this.i18n.t(message),
-          life: refused ? 6000 : 4000,
-        });
+        sent.tell(toast);
       },
+      late: ({ toast, refusal }) => (refusal ? sent.refuse(refusal) : sent.tell(toast)),
       done: () => this.busy.set(false),
     });
   }
@@ -380,7 +384,7 @@ export class ServiceCatalogTab {
 }
 
 /** «Активувати» came too late: another press is asked for only while the service is still off. */
-function changedMeanwhile(service: CatalogService): ToggleOutcome {
-  const message = service.isActive ? 'services.alreadyActive' : 'services.changedMeanwhile';
-  return { service, message, refused: true };
+function changedMeanwhile(service: CatalogService, refusal: ApiError): ToggleOutcome {
+  const key = service.isActive ? 'services.alreadyActive' : 'services.changedMeanwhile';
+  return { service, toast: { key, warn: true }, refusal };
 }

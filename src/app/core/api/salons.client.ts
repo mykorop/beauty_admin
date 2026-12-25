@@ -204,6 +204,7 @@ export class SalonsClient {
       reason?: string;
       allowExistingAppointments?: boolean;
     },
+    context = new HttpContext(),
   ): Observable<SalonHours> {
     const { days, seenHours, reason, allowExistingAppointments } = request;
     return this.http.put<SalonHours>(
@@ -214,7 +215,7 @@ export class SalonsClient {
         ...withReason(reason),
         ...withAllowedAppointments(allowExistingAppointments),
       },
-      { context: new HttpContext().set(SILENT_ERROR_CODES, HOURS_REFUSAL_CODES) },
+      { context: context.set(SILENT_ERROR_CODES, HOURS_REFUSAL_CODES) },
     );
   }
 }

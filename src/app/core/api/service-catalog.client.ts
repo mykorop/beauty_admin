@@ -32,8 +32,8 @@ export class ServiceCatalogClient {
     return this.http.get<{ items: S[]; bookingCounts: ServiceBookingCounts }>(servicesUrl(scope));
   }
 
-  get(scope: CardScope, serviceId: string): Observable<CatalogService> {
-    return this.http.get<CatalogService>(servicesUrl(scope, serviceId));
+  get(scope: CardScope, serviceId: string, context?: HttpContext): Observable<CatalogService> {
+    return this.http.get<CatalogService>(servicesUrl(scope, serviceId), { context });
   }
 
   /**
@@ -44,12 +44,14 @@ export class ServiceCatalogClient {
   create(
     scope: CardScope,
     request: { serviceId: string; fields: CatalogServiceFields; reason?: string },
+    context?: HttpContext,
   ): Observable<CatalogService> {
-    return this.http.post<CatalogService>(servicesUrl(scope), {
-      serviceId: request.serviceId,
-      ...request.fields,
-      ...withReason(request.reason),
-    });
+    const { serviceId, fields, reason } = request;
+    return this.http.post<CatalogService>(
+      servicesUrl(scope),
+      { serviceId, ...fields, ...withReason(reason) },
+      { context },
+    );
   }
 
   /** `EDIT_CONFLICT` is the form's or the row's own message, so it is left to the caller. */
@@ -57,17 +59,22 @@ export class ServiceCatalogClient {
     scope: CardScope,
     serviceId: string,
     request: { updatedAt: string; patch: CatalogServicePatch; reason?: string },
+    context = new HttpContext(),
   ): Observable<CatalogService> {
     const { updatedAt, patch, reason } = request;
     return this.http.patch<CatalogService>(
       servicesUrl(scope, serviceId),
       { updatedAt, ...patch, ...withReason(reason) },
-      { context: new HttpContext().set(SILENT_ERROR_CODES, [EDIT_CONFLICT_CODE]) },
+      { context: context.set(SILENT_ERROR_CODES, [EDIT_CONFLICT_CODE]) },
     );
   }
 
   /** Deactivation, never a deletion; `update` with `isActive: true` brings the service back. */
-  deactivate(scope: CardScope, serviceId: string): Observable<CatalogService> {
-    return this.http.delete<CatalogService>(servicesUrl(scope, serviceId));
+  deactivate(
+    scope: CardScope,
+    serviceId: string,
+    context?: HttpContext,
+  ): Observable<CatalogService> {
+    return this.http.delete<CatalogService>(servicesUrl(scope, serviceId), { context });
   }
 }

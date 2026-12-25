@@ -14,7 +14,8 @@ import { leaveUnsaved } from './fixtures/unsaved';
  * Every form edited under `updatedAt` behaves the same: a save refused with `EDIT_CONFLICT` says so
  * and saves nothing more until the form is reloaded; the reload opens it on what was saved
  * meanwhile, and the next save goes under that record's `updatedAt`. A save that lands closes the
- * form and says so. A save answered after the card moved on changes nothing there.
+ * form and says so. A save answered after the card moved on changes nothing there: it is only told,
+ * with the name of whom it was about.
  *
  * Each form's own suite covers what it sends and the reload itself. This one runs all five through
  * the same steps, and adds what was not covered yet: that saving stays shut until the reload, an own
@@ -1004,12 +1005,11 @@ test.describe('конкурентна правка, answered after the card move
     await page.getByTestId('service-price').fill('350');
 
     await lateSave.release();
-    // A read of this card's own, drawn after the late answer had its chance. A toast would still
-    // be up then — counted at once, since waiting for none would only wait it out.
+    await expect(page.locator('.p-toast-message')).toHaveText([`${SAVED} Beauty Lab`]);
+    // A read of this card's own, drawn after the late answer.
     await tab(page, 'history').click();
     await leaveUnsaved(page);
     await expect(page.getByTestId('history-empty')).toBeVisible();
-    expect(await page.getByText(SAVED).count()).toBe(0);
     await tab(page, 'services').click();
 
     await expect(page.getByTestId('service-row')).toHaveCount(1);
@@ -1017,7 +1017,7 @@ test.describe('конкурентна правка, answered after the card move
     await expect(page.getByTestId('service-row-price')).toContainText('300');
   });
 
-  test('an «Активувати» refused for one Салон neither reads its service anew nor speaks on the next one’s card', async ({
+  test('an «Активувати» refused for one Салон is told, and neither reads its service anew nor touches the next one’s', async ({
     page,
     mockBackend,
   }) => {
@@ -1043,10 +1043,12 @@ test.describe('конкурентна правка, answered after the card move
     await expect(page.getByTestId('service-activate')).toBeEnabled();
 
     await lateRefusal.release();
-    // A read of this card's own, drawn after the late answer had its chance.
+    await expect(page.locator('.p-toast-message')).toHaveText([
+      'Зміни не збережено. Beauty Lab Дані тим часом змінив хтось інший.',
+    ]);
+    // A read of this card's own, drawn after the late answer.
     await tab(page, 'history').click();
     await expect(page.getByTestId('history-empty')).toBeVisible();
-    expect(await page.getByText('Рядок оновлено').count()).toBe(0);
     await tab(page, 'services').click();
     await expect(page.getByTestId('service-row')).toHaveCount(1);
     await expect(page.getByTestId('service-row-name')).toHaveText('Manicure');
@@ -1083,13 +1085,13 @@ test.describe('конкурентна правка, answered after the card move
     await page.getByTestId('copy-price').fill('680');
 
     await lateSave.release();
+    await expect(page.locator('.p-toast-message')).toHaveText([`${SAVED} Ion Popa`]);
     // This Майстер's own form is still open, as typed.
     await expect(page.getByTestId('copy-form')).toBeVisible();
     await expect(page.getByTestId('copy-price')).toHaveValue('680');
     await page.getByTestId('copy-cancel').click();
     await tab(page, 'reviews').click();
     await expect(page.getByTestId('reviews-empty')).toBeVisible();
-    expect(await page.getByText(SAVED).count()).toBe(0);
     await tab(page, 'services').click();
 
     await expect(page.getByTestId('copy-row-price')).toContainText('650 MDL');
@@ -1195,6 +1197,8 @@ test.describe('Копія майстра removed meanwhile', () => {
     await expect(page.getByTestId('field-commission')).toBeVisible();
     await lateRefusal.release();
 
-    await expect(page.locator('.p-toast-message')).toHaveText([GONE.uk]);
+    await expect(page.locator('.p-toast-message')).toHaveText([
+      `Зміни не збережено. Ion Popa ${GONE.uk}`,
+    ]);
   });
 });

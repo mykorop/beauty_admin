@@ -1,3 +1,4 @@
+import type { HttpContext } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { catchError, EMPTY, map, Subject, tap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -85,8 +86,10 @@ export class SalonHoursTab {
   protected readonly retries = new Subject<void>();
   protected readonly editing = signal(false);
 
-  protected readonly save = (request: WeekHoursSaveRequest) =>
-    this.client.updateHours(this.card.profile().salonId, request).pipe(map((hours) => hours.days));
+  protected readonly save = (request: WeekHoursSaveRequest, context: HttpContext) =>
+    this.client
+      .updateHours(this.card.profile().salonId, request, context)
+      .pipe(map((hours) => hours.days));
 
   protected readonly masterScheduleLink = (masterId: string) => [
     ...masterCardLink(masterId, this.card.profile().salonId),

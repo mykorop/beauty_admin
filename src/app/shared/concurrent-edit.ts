@@ -1,3 +1,4 @@
+import type { HttpContext } from '@angular/common/http';
 import {
   afterNextRender,
   computed,
@@ -10,16 +11,17 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { type AbstractControl, type FormControl, FormResetEvent } from '@angular/forms';
 import { filter, map, type Observable } from 'rxjs';
-import { ApiError, EDIT_CONFLICT_CODE } from '../core/api/api-error';
+import { type ApiError, EDIT_CONFLICT_CODE, refusedWith } from '../core/api/api-error';
 import { reportUnsaved } from '../core/navigation/unsaved-changes';
 import type { TranslationKey } from '../i18n/translations';
-import { type DoneToast, doneToasts, SAVED_TOAST } from './done-toast';
+import { type DoneToast, SAVED_TOAST } from './done-toast';
 import { focusFirstField, focusReload } from './edit-focus';
 import { reasonControl } from './field-rules';
 import { focusFirstMarked, markedIn } from './marked-field';
 import { holdsNoNumber } from './number-field';
-import { actionLevel } from './profile-card/card-lifetime';
+import { actionLevel, listLevel } from './profile-card/card-lifetime';
 import { markRefused, refusalIn } from './refused-fields';
+import { sentSaves } from './sent-save';
 
 const NOT_FOUND_CODE = 'NOT_FOUND';
 
@@ -44,9 +46,14 @@ export type ConcurrentEditSource<V, F, P extends object> = {
   changes: (current: V, typed: F) => P;
   /**
    * Sends the changes under the `updatedAt` of `current` — or, on a new one (`changes` is `null`),
-   * creates it; `null` while there is nothing to send. The answer is what was saved.
+   * creates it; `null` while there is nothing to send. The answer is what was saved. The request
+   * takes `context`: it says what the form no longer can once it has been left.
    */
-  save: (changes: P | null, reason: string | undefined) => Observable<V> | null;
+  save: (
+    changes: P | null,
+    reason: string | undefined,
+    context: HttpContext,
+  ) => Observable<V> | null;
   /** Reads `current` anew: what was saved meanwhile — `null` when it is not there any more. */
   reload: (current: V) => Observable<V | null>;
   /** Types `value` into the form — what a reload brought. */
@@ -64,6 +71,11 @@ export type ConcurrentEditSource<V, F, P extends object> = {
    * the code unsaid (`SILENT_ERROR_CODES`). Without it `NOT_FOUND` is a refusal like any other.
    */
   gone?: (current: V) => void;
+  /**
+   * Why a save was refused, told once the form has been left, for a code the client leaves unsaid;
+   * `null` for what the code says elsewhere. A conflict has its words already.
+   */
+  reasonOnceLeft?: (refusal: ApiError) => string | null;
 };
 
 /** A form edited under `updatedAt`, as its buttons and its conflict banner draw it. */
@@ -116,15 +128,16 @@ export type ConcurrentEdit<P, F = unknown> = {
  *
  * What is typed and not saved is asked about before the page is left (`UnsavedChanges`).
  *
- * Bound to the opening of the card the form is on (`actionLevel`): a save or a reload answered
- * after the card opened anew is dropped, and changes nothing there. Made in the form's injection
+ * A save goes on to its end when the form is left, for another tab or another page: its outcome is
+ * told there, with the name of the profile (`sentSaves`), and changes nothing on what is shown by
+ * then. A reload is dropped once the card opens anew (`actionLevel`). Made in the form's injection
  * context, after the form itself.
  */
 export function concurrentEdit<V, F, P extends object>(
   source: ConcurrentEditSource<V, F, P>,
 ): ConcurrentEdit<P, F> {
   const level = actionLevel();
-  const tell = doneToasts();
+  const send = sentSaves(listLevel(), source.reasonOnceLeft);
   const injector = inject(Injector);
   const host = inject<ElementRef<HTMLElement>>(ElementRef, { optional: true });
   const destroyRef = inject(DestroyRef);
@@ -197,11 +210,11 @@ export function concurrentEdit<V, F, P extends object>(
   };
 
   /**
-   * Tells what the backend refused. The form may have been left since the save, or the focus taken
-   * out of it, as by «Заблокувати»: it is not brought back then.
+   * Tells what the backend refused. The focus may have been taken out of the form since the save, as
+   * by «Заблокувати»: it is not brought back then.
    */
   const showRefusedFields = (error: unknown): void => {
-    if (markRefused(source.form, error) && host && !destroyRef.destroyed) {
+    if (markRefused(source.form, error) && host) {
       const element = host.nativeElement;
       const { activeElement, body } = element.ownerDocument;
       if (activeElement === body || element.contains(activeElement)) {
@@ -233,18 +246,22 @@ export function concurrentEdit<V, F, P extends object>(
         markAll();
         return;
       }
-      const sent = source.form.getRawValue();
+      const asTyped = source.form.getRawValue();
       const patch = changes();
-      const request = source.save(patch, reason.value.trim() || undefined);
+      const sent = send();
+      const request = source.save(patch, reason.value.trim() || undefined, sent.context());
       if (!request) {
         return;
       }
+      const tell = (saved: V): void =>
+        sent.tell(source.toast?.(saved, asTyped, patch) ?? SAVED_TOAST);
       busy.set(true);
-      level.run(request, {
+      sent.run(request, {
         next: (saved) => {
-          tell(source.toast?.(saved, sent, patch) ?? SAVED_TOAST);
+          tell(saved);
           source.saved(saved);
         },
+        late: tell,
         error: (error) => {
           const current = source.current();
           if (source.gone && current && refusedWith(error, NOT_FOUND_CODE)) {
@@ -280,8 +297,4 @@ export function concurrentEdit<V, F, P extends object>(
       });
     },
   };
-}
-
-function refusedWith(error: unknown, code: string): boolean {
-  return error instanceof ApiError && error.code === code;
 }

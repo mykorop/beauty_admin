@@ -1,4 +1,5 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { answerRenewal } from './cognito-mock';
 
 /** Where Amplify keeps everything it stores of a session. */
 const PREFIX = 'CognitoIdentityServiceProvider.';
@@ -30,6 +31,17 @@ export async function expireToken(page: Page): Promise<void> {
     if (!key) throw new Error('no session is kept in this browser');
     localStorage.setItem(key, String(2 * 60 * 60 * 1000));
   }, PREFIX);
+}
+
+/** Lets the token run out, and holds the answer to its renewal until it is let go. */
+export async function holdRenewal(
+  page: Page,
+): Promise<{ asked: () => Promise<void>; letGo: () => void }> {
+  let letGo!: () => void;
+  const released = new Promise<void>((resolve) => (letGo = resolve));
+  const asked = await answerRenewal(page.context(), () => released.then(() => 'usual' as const));
+  await expireToken(page);
+  return { asked: () => expect.poll(() => asked.length).toBe(1), letGo };
 }
 
 /** Makes the kept session one of an account with another role, which the panel never lets stand. */

@@ -285,8 +285,10 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'salon.edit.brandColorHint': 'HEX, например #aa3366. Пусто — без цвета.',
   'salon.edit.conflict':
     'Данные изменились, пока вы редактировали. Перезагрузите форму — несохранённые изменения будут потеряны.',
+  'salon.edit.changedMeanwhile': 'Данные тем временем изменил кто-то другой.',
   'salon.edit.reload': 'Перезагрузить',
   'salon.edit.saved': 'Изменения сохранены.',
+  'salon.edit.notSaved': 'Изменения не сохранены.',
   'salon.edit.savedAddressNotFound':
     'Изменения сохранены, но адрес на карте не найден: координаты — центр населённого пункта.',
   'field.error.requiredText': 'Обязательное поле, до {{max}} символов.',

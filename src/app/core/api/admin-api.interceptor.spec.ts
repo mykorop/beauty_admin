@@ -12,7 +12,12 @@ import { environment } from '../../../environments/environment';
 import { AuthService } from '../auth/auth.service';
 import { SessionExpiry } from '../auth/session-expiry';
 import { SessionNotRenewed } from '../auth/session-not-renewed';
-import { adminApiInterceptor, REFUSAL_ABOUT, SILENT_ERROR_CODES } from './admin-api.interceptor';
+import {
+  adminApiInterceptor,
+  REFUSAL_ABOUT,
+  SILENT_ERROR_CODES,
+  UNSAID_REFUSAL,
+} from './admin-api.interceptor';
 import { ApiError } from './api-error';
 import { AppointmentsClient } from './appointments.client';
 import { StatsClient } from './stats.client';
@@ -172,6 +177,36 @@ describe('adminApiInterceptor', () => {
     expect(messages.add).not.toHaveBeenCalled();
   });
 
+  it('tells a code the caller words itself once the caller is gone, in the words left for it', async () => {
+    let gone = false;
+    const refuse = async (code: string): Promise<void> => {
+      const context = new HttpContext()
+        .set(SILENT_ERROR_CODES, ['EDIT_CONFLICT'])
+        .set(REFUSAL_ABOUT, () => (gone ? 'Beauty Lab' : null))
+        .set(UNSAID_REFUSAL, (refusal) =>
+          gone
+            ? { title: 'Зміни не збережено.', reason: `${refusal.code} ${refusal.status}` }
+            : null,
+        );
+      http.patch(ME_URL, {}, { context }).subscribe({ error: () => undefined });
+      await flushPromises();
+      backend
+        .expectOne(ME_URL)
+        .flush({ success: false, error: { code, message: 'no' } }, { status: 409, statusText: '' });
+    };
+
+    await refuse('EDIT_CONFLICT');
+    expect(messages.add).not.toHaveBeenCalled();
+
+    gone = true;
+    await refuse('EDIT_CONFLICT');
+    await refuse('SALON_DELETED');
+    expect(messages.add.calls.allArgs().map(([{ summary, detail }]) => [summary, detail])).toEqual([
+      ['Зміни не збережено.', 'Beauty Lab\nEDIT_CONFLICT 409'],
+      ['Помилка', 'Beauty Lab\nСалон видалено — змінювати його не можна.'],
+    ]);
+  });
+
   it('tells nothing of a read nobody waits for, and still tells the same refusal of the next one', async () => {
     const refuse = async (context?: HttpContext): Promise<void> => {
       http.get(ME_URL, { context }).subscribe({ error: () => undefined });
@@ -232,6 +267,24 @@ describe('adminApiInterceptor', () => {
     expect(messages.add.calls.allArgs().map(([{ detail }]) => detail)).toEqual([
       'Beauty Lab\nПомилка на сервері. Спробуйте пізніше.',
       'Помилка на сервері. Спробуйте пізніше.',
+    ]);
+  });
+
+  it('tells a read about somebody by name although the same words were told moments ago', async () => {
+    const context = new HttpContext().set(REFUSAL_ABOUT, () => 'Beauty Lab');
+    http.get(ME_URL).subscribe({ error: () => undefined });
+    http.get(ME_URL, { context }).subscribe({ error: () => undefined });
+    await flushPromises();
+    for (const request of backend.match(ME_URL)) {
+      request.flush(
+        { success: false, error: { code: 'INTERNAL_SERVER_ERROR', message: 'no' } },
+        { status: 500, statusText: '' },
+      );
+    }
+
+    expect(messages.add.calls.allArgs().map(([{ detail }]) => detail)).toEqual([
+      'Помилка на сервері. Спробуйте пізніше.',
+      'Beauty Lab\nПомилка на сервері. Спробуйте пізніше.',
     ]);
   });
 

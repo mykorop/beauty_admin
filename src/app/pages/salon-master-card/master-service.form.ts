@@ -374,17 +374,21 @@ export class MasterServiceForm implements OnInit {
     form: this.form,
     current: this.current,
     changes: buildMasterServicePatch,
-    save: (patch, reason) => {
+    save: (patch, reason, context) => {
       const copy = this.current();
       if (copy) {
-        return this.client.update(this.salonId(), this.masterId(), copy.serviceId, {
-          updatedAt: copy.updatedAt,
-          patch: patch ?? {},
-          reason,
-        });
+        return this.client.update(
+          this.salonId(),
+          this.masterId(),
+          copy.serviceId,
+          { updatedAt: copy.updatedAt, patch: patch ?? {}, reason },
+          context,
+        );
       }
       const fresh = toNewMasterService(this.form.getRawValue());
-      return fresh && this.client.add(this.salonId(), this.masterId(), { ...fresh, reason });
+      return (
+        fresh && this.client.add(this.salonId(), this.masterId(), { ...fresh, reason }, context)
+      );
     },
     reload: (copy) =>
       this.client
@@ -403,10 +407,18 @@ export class MasterServiceForm implements OnInit {
         ? { key: 'copies.form.alreadyHeld', warn: true }
         : SAVED_TOAST;
     },
-    // Told here, not by the tab: a save may be answered when the tab, and this form, have been left.
+    // Told here, not by the tab: a reload may be answered when the tab, and this form, have been left.
     gone: (copy) => {
       this.tell(copyGoneToast(copy));
       this.gone.emit(copy.serviceId);
+    },
+    reasonOnceLeft: ({ code }) => {
+      const copy = this.current();
+      if (!copy || code !== 'NOT_FOUND') {
+        return null;
+      }
+      const { key, params } = copyGoneToast(copy);
+      return this.i18n.t(key, params);
     },
   });
 

@@ -1,3 +1,4 @@
+import type { HttpContext } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ButtonDirective } from 'primeng/button';
@@ -207,12 +208,12 @@ export class WorkingScheduleTab {
     }));
   });
 
-  protected readonly save = (request: WeekHoursSaveRequest) =>
-    this.client.updateHours(this.scope(), request).pipe(map((hours) => hours.days));
+  protected readonly save = (request: WeekHoursSaveRequest, context: HttpContext) =>
+    this.client.updateHours(this.scope(), request, context).pipe(map((hours) => hours.days));
 
-  protected readonly saveRotation = (request: RotationSaveRequest) =>
+  protected readonly saveRotation = (request: RotationSaveRequest, context: HttpContext) =>
     this.client
-      .updateSchedulePattern(this.scope(), request)
+      .updateSchedulePattern(this.scope(), request, context)
       .pipe(map((stored) => stored.schedulePattern));
 
   protected readonly reloadWeek = () =>
@@ -221,11 +222,14 @@ export class WorkingScheduleTab {
   protected readonly reloadRotation = () =>
     this.readAgain().pipe(map(({ schedulePattern }) => schedulePattern));
 
-  protected readonly createTimeOff = (request: TimeOffCreateRequest) =>
-    this.client.createTimeOff(this.scope(), request);
+  protected readonly createTimeOff = (request: TimeOffCreateRequest, context: HttpContext) =>
+    this.client.createTimeOff(this.scope(), request, context);
 
-  protected readonly removeTimeOff = (groupId: string, reason?: string) =>
-    this.client.removeTimeOff(this.scope(), groupId, reason);
+  protected readonly removeTimeOff = (
+    groupId: string,
+    reason: string | undefined,
+    context: HttpContext,
+  ) => this.client.removeTimeOff(this.scope(), groupId, reason, context);
 
   protected readonly monthOf = monthOf;
 

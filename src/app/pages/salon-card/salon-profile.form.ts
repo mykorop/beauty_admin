@@ -99,7 +99,7 @@ export class SalonProfileForm {
     form: this.form,
     current: this.profile,
     changes: buildSalonProfilePatch,
-    save: (patch, reason) => this.card.update({ patch: patch ?? {}, reason }),
+    save: (patch, reason, context) => this.card.update({ patch: patch ?? {}, reason }, context),
     reload: () => this.card.reload(),
     fill: (salon) => this.resetTo(salon),
     saved: () => this.closed.emit(),

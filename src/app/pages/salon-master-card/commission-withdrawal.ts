@@ -1,16 +1,16 @@
 import { computed, inject, type Signal } from '@angular/core';
-import { MessageService } from 'primeng/api';
-import { refusalMessage } from '../../core/api/admin-api.interceptor';
+import { tap } from 'rxjs';
 import {
-  ApiError,
   COMMISSION_PROPOSAL_CHANGED_CODE,
   EDIT_CONFLICT_CODE,
+  refusedWith,
 } from '../../core/api/api-error';
+import type { SalonMaster } from '../../core/api/salon-masters.client';
 import { I18nService } from '../../i18n/i18n.service';
-import { doneToasts } from '../../shared/done-toast';
 import { formatPercent } from '../../shared/percent';
 import { actionLevel } from '../../shared/profile-card/card-lifetime';
 import { loadedCard } from '../../shared/profile-card/loaded-card';
+import { sentActions } from '../../shared/sent-action';
 import { waitingProposal } from './commission-proposal';
 import { SALON_MASTER_CARD } from './salon-master-card';
 
@@ -29,16 +29,16 @@ export type CommissionWithdrawal = {
  * Салон or a request of the Майстер is never offered.
  *
  * It goes under the `updatedAt` of the card, which every answer to a proposal and every new one
- * moves: what is no longer there to take back is refused, and the card reads the link again.
+ * moves: what is no longer there to take back is refused, and the card reads the link again. Once the
+ * card has been left, only the outcome is told, with the name of the Майстер (`sentActions`).
  *
  * Made in an injection context of the card of a Майстер салону.
  */
 export function commissionWithdrawal(): CommissionWithdrawal {
   const card = loadedCard(SALON_MASTER_CARD);
   const i18n = inject(I18nService);
-  const messages = inject(MessageService);
-  const tell = doneToasts();
   const level = actionLevel();
+  const send = sentActions(level);
   const busy = level.state(false);
 
   const offered = computed(
@@ -53,18 +53,27 @@ export function commissionWithdrawal(): CommissionWithdrawal {
         return;
       }
       busy.set(true);
-      level.run(card.update({ patch: { commissionProposal: null } }), {
-        next: ({ commissionPercent }) =>
-          tell({
-            key: 'salonMaster.commission.withdrawn',
-            params: { current: formatPercent(i18n.locale(), commissionPercent) },
-          }),
+      const sent = send(card.subject());
+      const request = card.update({ patch: { commissionProposal: null } }, sent.context()).pipe(
+        tap({
+          error: (error: unknown) => {
+            if (refusedWith(error, EDIT_CONFLICT_CODE)) {
+              // Left unsaid by `update`, which has the card read again. Its own words speak of a form.
+              sent.refuse(COMMISSION_PROPOSAL_CHANGED_CODE);
+            }
+          },
+        }),
+      );
+      const tell = ({ commissionPercent }: SalonMaster): void =>
+        sent.tell({
+          key: 'salonMaster.commission.withdrawn',
+          params: { current: formatPercent(i18n.locale(), commissionPercent) },
+        });
+      sent.run(request, {
+        next: tell,
+        late: tell,
         error: (error) => {
-          const code = error instanceof ApiError ? error.code : null;
-          if (code === EDIT_CONFLICT_CODE) {
-            // Left unsaid by `update`, which has the card read again. Its own words speak of a form.
-            messages.add(refusalMessage(i18n, COMMISSION_PROPOSAL_CHANGED_CODE));
-          } else if (code === COMMISSION_PROPOSAL_CHANGED_CODE) {
+          if (refusedWith(error, COMMISSION_PROPOSAL_CHANGED_CODE)) {
             card.refresh();
           }
         },

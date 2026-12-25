@@ -281,8 +281,10 @@ export const UK_TRANSLATIONS = {
   'salon.edit.cityCodeNamed': '{{code}}: {{city}}. Індекс має належати цьому населеному пункту.',
   'salon.edit.brandColorHint': 'HEX, наприклад #aa3366. Порожньо — без кольору.',
   'salon.edit.conflict': 'Дані змінились, поки ви редагували. Перезавантажте форму — незбережені зміни буде втрачено.',
+  'salon.edit.changedMeanwhile': 'Дані тим часом змінив хтось інший.',
   'salon.edit.reload': 'Перезавантажити',
   'salon.edit.saved': 'Зміни збережено.',
+  'salon.edit.notSaved': 'Зміни не збережено.',
   'salon.edit.savedAddressNotFound':
     'Зміни збережено, але адресу на карті не знайдено: координати — центр населеного пункту.',
   'field.error.requiredText': 'Обов’язкове поле, до {{max}} символів.',

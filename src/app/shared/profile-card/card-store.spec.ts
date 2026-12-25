@@ -96,6 +96,17 @@ describe('CardStore, reading the profile again in the background', () => {
     expect(shown()).toEqual(THEIRS);
   });
 
+  it('reads nothing after a save of an earlier opening is refused with EDIT_CONFLICT', () => {
+    let refused = false;
+    store.update({ patch: { name: 'Nails' } }).subscribe({ error: () => (refused = true) });
+    store.open(adapter, 's2');
+
+    changes[0].error(conflict());
+
+    expect(refused).withContext('whoever sent it still hears of it').toBeTrue();
+    expect(reads).toHaveSize(0);
+  });
+
   it('reads nothing after any other refusal of a save', () => {
     store.update({ patch: { name: 'Nails' } }).subscribe({ error: () => undefined });
 
@@ -106,6 +117,7 @@ describe('CardStore, reading the profile again in the background', () => {
 
   const outlasting: [string, () => Observable<unknown>][] = [
     ['a Блокування', () => store.block('block', 'Spam')],
+    ['a save', () => store.update({ patch: { name: 'Nails' } })],
     ['a part of the profile', () => store.change(sent(), (_profile, answer) => answer)],
   ];
   for (const [change, send] of outlasting) {

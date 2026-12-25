@@ -32,19 +32,21 @@ export class CardLifetime extends RequestScope {
 }
 
 /**
- * The level of a list, or of a tab: inside the opening of the card it is shown on, so a new opening
- * drops what the list asked — or a level of its own on a screen that is no card. Made in the
- * injection context of the list or the tab, and ends with it.
+ * The level of a list, a tab or a form: inside the opening of the card it is shown on, so a new
+ * opening drops what the list asked — or a level of its own on a screen that is no card. Made in the
+ * injection context of the list, the tab or the form, and ends with it. A save goes on past that end
+ * (`sentSaves`).
  */
 export function listLevel(): RequestScope {
   return inject(CardLifetime, { optional: true })?.nested() ?? new RequestScope();
 }
 
 /**
- * The level an action or an edit is bound to: the opening of the card it is taken on itself, not a
- * level inside it — after a new opening the card does not take the answer in, while a tab left in the
- * meantime changes nothing, so the card still takes in what the backend did. On a screen that is no
- * card, a level of its own, made in the injection context of whoever acts and ending with it.
+ * The level an action of the card, or the reload of an edit, is bound to: the opening of the card it
+ * is taken on itself, not a level inside it — after a new opening the card does not take the answer
+ * in, while a tab left in the meantime changes nothing, so the card still takes in what the backend
+ * did. On a screen that is no card, a level of its own, made in the injection context of whoever acts
+ * and ending with it.
  */
 export function actionLevel(): RequestScope {
   return inject(CardLifetime, { optional: true }) ?? new RequestScope();

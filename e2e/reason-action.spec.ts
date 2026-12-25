@@ -18,10 +18,10 @@ import {
   submitTotp,
   test,
 } from './fixtures/app.fixture';
-import { answerRenewal, VALID_TOTP } from './fixtures/cognito-mock';
+import { VALID_TOTP } from './fixtures/cognito-mock';
 import { holdFade } from './fixtures/dialog-fade';
 import { expectMarked, expectUnmarked, paste } from './fixtures/field';
-import { expireToken } from './fixtures/stored-session';
+import { holdRenewal } from './fixtures/stored-session';
 
 /**
  * Every «дія з причиною» behaves the same, whatever it acts on: while it is on its way nothing can
@@ -997,15 +997,6 @@ test.describe('an action whose page is left before its answer', () => {
       await expect(toasts(page)).toHaveText([told]);
     });
   }
-
-  /** Lets the token run out, and holds the answer to its renewal until it is let go. */
-  const holdRenewal = async (page: Page) => {
-    let letGo!: () => void;
-    const released = new Promise<void>((resolve) => (letGo = resolve));
-    const asked = await answerRenewal(page.context(), () => released.then(() => 'usual' as const));
-    await expireToken(page);
-    return { asked: () => expect.poll(() => asked.length).toBe(1), letGo };
-  };
 
   test('is sent and told although it still waited for its token', async ({ page, mockBackend }) => {
     const mock = await mockBackend(ADMIN, {

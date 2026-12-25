@@ -98,3 +98,8 @@ export const TIME_OFF_REFUSAL_CODES: readonly string[] = [
   MASTER_HOURS_OUTSIDE_SALON_HOURS_CODE,
   BOOKING_DATE_TOO_FAR_CODE,
 ];
+
+/** Whether a request was refused, and with this code. */
+export function refusedWith(error: unknown, code: string): boolean {
+  return error instanceof ApiError && error.code === code;
+}

@@ -72,12 +72,13 @@ export class ProfileClient {
   update<P>(
     path: AdminPath,
     request: { updatedAt: string | null; patch: object; reason?: string },
+    context = new HttpContext(),
   ): Observable<P> {
     const { updatedAt, patch, reason } = request;
     return this.http.patch<P>(
       adminApiUrl(path),
       { updatedAt, ...patch, ...withReason(reason) },
-      { context: new HttpContext().set(SILENT_ERROR_CODES, [EDIT_CONFLICT_CODE]) },
+      { context: context.set(SILENT_ERROR_CODES, [EDIT_CONFLICT_CODE]) },
     );
   }
 }

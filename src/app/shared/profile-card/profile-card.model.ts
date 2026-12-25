@@ -1,3 +1,4 @@
+import type { HttpContext } from '@angular/common/http';
 import type { Signal, Type } from '@angular/core';
 import type { Routes } from '@angular/router';
 import type { Observable } from 'rxjs';
@@ -157,9 +158,8 @@ export type ActionEnd<T> =
  * Nothing outside writes the profile. Every change of it is a request made here whose answer
  * becomes the card — header and every tab — before the sender hears of it. The requests are cold, and
  * the card binds each to the opening it was made in: an answer that lands after the card has moved on
- * leaves it alone, whichever profile it is about. Whether the sender still hears of it is the
- * sender's: an action goes on to its end (`sentActions`), a concurrent edit is dropped. Only
- * `refresh` sends at once.
+ * leaves it alone, whichever profile it is about. The sender still hears of it: an action and a save
+ * go on to their end (`sentActions`). Only `refresh` sends at once.
  */
 export type LoadedCard<P, C> = {
   readonly profile: Signal<P>;
@@ -172,7 +172,7 @@ export type LoadedCard<P, C> = {
    * Saves an edit of the Профіль under the `updatedAt` the card shows: if the owner saved since,
    * the backend refuses with `EDIT_CONFLICT` instead of overwriting that save.
    */
-  update(change: { patch: Partial<P>; reason?: string }): Observable<P>;
+  update(change: { patch: Partial<P>; reason?: string }, context?: HttpContext): Observable<P>;
   /** Reads the profile again — what was saved meanwhile, after an edit conflict. */
   reload(): Observable<P>;
   /**

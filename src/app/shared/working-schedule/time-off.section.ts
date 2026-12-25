@@ -1,3 +1,4 @@
+import type { HttpContext } from '@angular/common/http';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -13,11 +14,10 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { MessageService } from 'primeng/api';
 import { ButtonDirective } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
-import { finalize, merge, type Observable } from 'rxjs';
+import { merge, type Observable } from 'rxjs';
 import { withAllowedAppointments } from '../../core/api/allow-existing-appointments';
 import {
   ApiError,
@@ -36,6 +36,8 @@ import { REASON_MAX_LENGTH, TIME_OFF_REASON_MAX_LENGTH } from '../field-limits';
 import { reasonControl } from '../field-rules';
 import { HeldChoice } from '../held-choice';
 import { markedIn } from '../marked-field';
+import { listLevel } from '../profile-card/card-lifetime';
+import { sentSaves } from '../sent-save';
 import { appointmentsConflict } from './appointments-conflict';
 import { AppointmentsConflictView } from './appointments-conflict.view';
 import { wordHoursRefusals } from './hours-refusal-wording';
@@ -427,7 +429,10 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
 })
 export class TimeOffSection {
   private readonly i18n = inject(I18nService);
-  private readonly messages = inject(MessageService);
+  private readonly send = sentSaves(
+    listLevel(),
+    (refusal) => this.wordRefusal(refusal)[0] ?? null,
+  );
 
   /** The Відсутності to list — the host decides over which dates. */
   readonly groups = input.required<TimeOffGroup[]>();
@@ -438,9 +443,13 @@ export class TimeOffSection {
   readonly writable = input(true);
   /** A Майстер салону: his Салон sees the reason too. A Незалежний майстер has none to see it. */
   readonly inSalon = input.required<boolean>();
-  readonly create = input.required<(request: TimeOffCreateRequest) => Observable<unknown>>();
+  /** Files a Відсутність. The request takes `context`, and so does that of `remove`. */
+  readonly create =
+    input.required<(request: TimeOffCreateRequest, context: HttpContext) => Observable<unknown>>();
   readonly remove =
-    input.required<(groupId: string, reason?: string) => Observable<unknown>>();
+    input.required<
+      (groupId: string, reason: string | undefined, context: HttpContext) => Observable<unknown>
+    >();
 
   /**
    * Something was filed or removed. A new Відсутність replaces older ones on the days they share,
@@ -534,17 +543,7 @@ export class TimeOffSection {
 
   protected readonly refusals = computed(() => {
     const error = this.refused();
-    if (!(error instanceof ApiError)) {
-      return [];
-    }
-    switch (error.code) {
-      case MASTER_HOURS_OUTSIDE_SALON_HOURS_CODE:
-        return wordHoursRefusals(this.i18n, error).map(({ text }) => text);
-      case BOOKING_DATE_TOO_FAR_CODE:
-        return [this.wordTooFar(error)];
-      default:
-        return [];
-    }
+    return error instanceof ApiError ? this.wordRefusal(error) : [];
   });
 
   constructor() {
@@ -611,28 +610,30 @@ export class TimeOffSection {
     this.filing.set(true);
     this.refused.set(null);
     this.lastConfirmed = confirmed;
-    this.create()({
-      timeOff: {
-        ...buildTimeOff(value),
-        ...(this.replacing.length > 0 ? { replaceGroupIds: this.replacing } : {}),
-        ...withAllowedAppointments(confirmed),
-      },
-      reason: auditReason.trim() || undefined,
-    })
-      .pipe(finalize(() => this.filing.set(false)))
-      .subscribe({
-        next: () => {
-          this.messages.add({
-            severity: 'success',
-            summary: this.i18n.t('timeOff.created'),
-            life: 4000,
-          });
-          this.adding.set(false);
-          this.changed.emit(value.fromDate);
+    const sent = this.send();
+    const request = this.create()(
+      {
+        timeOff: {
+          ...buildTimeOff(value),
+          ...(this.replacing.length > 0 ? { replaceGroupIds: this.replacing } : {}),
+          ...withAllowedAppointments(confirmed),
         },
-        // Any other refusal has already been worded as a toast; the form stays as typed.
-        error: (error: unknown) => this.refused.set(error),
-      });
+        reason: auditReason.trim() || undefined,
+      },
+      sent.context(),
+    );
+    const tell = () => sent.tell({ key: 'timeOff.created' });
+    sent.run(request, {
+      next: () => {
+        tell();
+        this.adding.set(false);
+        this.changed.emit(value.fromDate);
+      },
+      late: tell,
+      // Any other refusal has already been worded as a toast; the form stays as typed.
+      error: (error: unknown) => this.refused.set(error),
+      done: () => this.filing.set(false),
+    });
   }
 
   /**
@@ -642,6 +643,18 @@ export class TimeOffSection {
   protected replace({ timeOff }: TimeOffOverlap): void {
     this.replacing = timeOff.map(({ groupId }) => groupId);
     this.submit(this.lastConfirmed);
+  }
+
+  /** What the form says of a refusal that asks nothing; `[]` for any other. */
+  private wordRefusal(refusal: ApiError): string[] {
+    switch (refusal.code) {
+      case MASTER_HOURS_OUTSIDE_SALON_HOURS_CODE:
+        return wordHoursRefusals(this.i18n, refusal).map(({ text }) => text);
+      case BOOKING_DATE_TOO_FAR_CODE:
+        return [this.wordTooFar(refusal)];
+      default:
+        return [];
+    }
   }
 
   private wordTooFar(refusal: ApiError): string {
@@ -663,26 +676,25 @@ export class TimeOffSection {
       return;
     }
     this.dropping.set(groupId);
-    this.remove()(groupId, this.removeReason.value.trim() || undefined)
-      .pipe(finalize(() => this.dropping.set(null)))
-      .subscribe({
-        next: () => {
-          this.messages.add({
-            severity: 'success',
-            summary: this.i18n.t('timeOff.removed'),
-            life: 4000,
-          });
-          this.closeQuestion(groupId);
+    const sent = this.send();
+    const reason = this.removeReason.value.trim() || undefined;
+    const tell = () => sent.tell({ key: 'timeOff.removed' });
+    sent.run(this.remove()(groupId, reason, sent.context()), {
+      next: () => {
+        tell();
+        this.closeQuestion(groupId);
+        this.changed.emit(null);
+      },
+      late: tell,
+      // Already a toast. `NOT_FOUND` means somebody removed it first — then it is gone here too.
+      error: (error: unknown) => {
+        this.closeQuestion(groupId);
+        if (error instanceof ApiError && error.code === 'NOT_FOUND') {
           this.changed.emit(null);
-        },
-        // Already a toast. `NOT_FOUND` means somebody removed it first — then it is gone here too.
-        error: (error: unknown) => {
-          this.closeQuestion(groupId);
-          if (error instanceof ApiError && error.code === 'NOT_FOUND') {
-            this.changed.emit(null);
-          }
-        },
-      });
+        }
+      },
+      done: () => this.dropping.set(null),
+    });
   }
 
   /**

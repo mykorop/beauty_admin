@@ -250,7 +250,7 @@ export class LoadedProfileCard {
       context: computed(() => this.loaded().context),
       scope: this.scope,
       subject: computed(() => this.view().subject),
-      update: (change) => this.store.update(change),
+      update: (change, context) => this.store.update(change, context),
       reload: () => this.store.reload(),
       refresh: () => this.store.refresh(),
       change: (request, fold) => this.store.change(request, fold),
