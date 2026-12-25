@@ -15,7 +15,10 @@ export type ClientStatus = 'active' | 'blocked' | 'deleted';
  */
 export type ClientListItem = {
   clientId: string;
-  /** `firstName lastName`; empty on a profile that never filled them in. */
+  /**
+   * `firstName lastName`; empty on a profile that never filled them in. A Видалений has Ukrainian
+   * words here instead: show it through `clientName`.
+   */
   name: string;
   email: string;
   phone: string;
@@ -36,6 +39,7 @@ export type ClientList = {
  */
 export type Client = {
   clientId: string;
+  /** As in `ClientListItem`. */
   name: string;
   firstName: string;
   lastName: string;

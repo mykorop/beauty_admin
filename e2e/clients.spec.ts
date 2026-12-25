@@ -7,6 +7,16 @@ const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 
 const BLOCKED = { blockedAt: '2026-09-22T08:00:00.000Z', blockedReason: 'Repeated no-shows' };
 
+/** What admin-api answers of a Видалений Клієнт: words in place of the name, and no contacts. */
+const ERASED = { name: 'Видалений клієнт', email: '', phone: '' };
+
+/** What the panel calls one, and enough of it to find him by. */
+const DELETED_NAMES = {
+  uk: { name: 'Видалений клієнт', query: 'видалений' },
+  ru: { name: 'Удалённый клиент', query: 'удаленный' },
+  ro: { name: 'Client șters', query: 'sters' },
+};
+
 const listItem = (clientId: string, overrides: Record<string, unknown> = {}) => ({
   clientId,
   name: clientId,
@@ -21,7 +31,7 @@ const ITEMS = [
   listItem('c1', { name: 'Maria Rusu', createdAt: '2026-03-01T00:00:00.000Z' }),
   listItem('c2', { name: 'Ion Popa', phone: '+37369555000' }),
   listItem('c3', { name: 'Vasile Ciobanu', status: 'blocked', createdAt: '2026-02-01T00:00:00.000Z' }),
-  listItem('c4', { name: 'Gone Client', status: 'deleted', email: 'gone@bookme.md' }),
+  listItem('c4', { ...ERASED, status: 'deleted' }),
 ];
 
 const CLIENTS = apiOk({ builtAt: '2026-09-20T10:00:00.000Z', items: ITEMS });
@@ -171,7 +181,7 @@ test.describe('clients list', () => {
     await signIn(page, ADMIN, '/clients');
 
     await pick(page, 'clients-status-filter', 'Видалений');
-    await expect(rowNames(page)).toHaveText(['Gone Client']);
+    await expect(rowNames(page)).toHaveText(['Видалений клієнт']);
     await expect(page.getByTestId('client-row')).toHaveAttribute('data-status', 'deleted');
     await expect(page).toHaveURL(/status=deleted/);
 
@@ -195,6 +205,36 @@ test.describe('clients list', () => {
     await pick(page, 'clients-status-filter', 'Toate, inclusiv starea „Șters”');
 
     await expect(rowNames(page)).toHaveCount(4);
+  });
+
+  test('names a Видалений Клієнт in the language of the panel, and sorts and finds him by that name', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, { 'GET /admin/me': ME, 'GET /admin/clients': CLIENTS });
+    await signIn(page, ADMIN, '/clients?status=all&sort=name&dir=asc');
+    const living = ['Ion Popa', 'Maria Rusu', 'Vasile Ciobanu'];
+    await expect(rowNames(page)).toHaveCount(4);
+
+    // Each right after the one before, on the list as it stands.
+    for (const { code, name } of [...LANGUAGES].reverse()) {
+      const deleted = DELETED_NAMES[code];
+      await switchLanguage(page, name);
+      // In Romanian by the Latin C; in Ukrainian and Russian the Cyrillic letters go first.
+      await expect(rowNames(page)).toHaveText([deleted.name, ...living]);
+
+      await page.getByTestId('clients-search').fill(deleted.query);
+      await expect(rowNames(page)).toHaveText([deleted.name]);
+      await expect(page.getByTestId('client-row')).toHaveAttribute('data-status', 'deleted');
+      await page.getByTestId('clients-search').fill('');
+      await expect(rowNames(page)).toHaveCount(4);
+    }
+
+    // The words of admin-api are on the screen in Ukrainian alone, so only there do they find him.
+    await page.getByTestId('clients-search').fill(DELETED_NAMES.uk.query);
+    await expect(rowNames(page)).toHaveText([DELETED_NAMES.uk.name]);
+    await switchLanguage(page, 'Română');
+    await expect(page.getByTestId('clients-empty')).toBeVisible();
   });
 
   test('ignores a ?city= it draws no control for, instead of emptying itself', async ({ page, mockBackend }) => {
@@ -247,6 +287,33 @@ test.describe('client card', () => {
     await expect(page.getByTestId('client-readonly')).toBeVisible();
     // The card that edits a Салон has this button; a person's card never does.
     await expect(page.getByTestId('profile-edit')).toHaveCount(0);
+  });
+
+  test('calls a Видалений Клієнт by its own words for one, in each language', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/clients/c4': apiOk(
+        client({
+          ...ERASED,
+          clientId: 'c4',
+          firstName: '',
+          lastName: '',
+          language: '',
+          status: 'deleted',
+          deletedAt: '2026-08-01T09:00:00.000Z',
+        }),
+      ),
+    });
+    await signIn(page, ADMIN, '/clients/c4/profile');
+
+    for (const { code, name } of [...LANGUAGES].reverse()) {
+      await switchLanguage(page, name);
+      await expect(page.getByTestId('card-title')).toHaveText(DELETED_NAMES[code].name);
+      await expect(page.getByTestId('field-name')).toHaveText(DELETED_NAMES[code].name);
+    }
   });
 
   test('names the language of the app in its own words, and «—» when none was chosen', async ({

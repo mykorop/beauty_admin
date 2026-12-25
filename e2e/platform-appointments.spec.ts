@@ -7,7 +7,7 @@ import {
   type MockResponse,
   type MockRoutes,
 } from './fixtures/api-mock';
-import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { ADMIN, expect, signIn, switchLanguage, test } from './fixtures/app.fixture';
 import { expectEveryAction, expectOnlyCancellation } from './fixtures/appointment-offers';
 import {
   choose,
@@ -947,6 +947,23 @@ test.describe('Кого пропонують Салон, Майстер і Кл�
       'Видалений клієнт · Видалений',
       'Zoe Client · c1@bookme.md',
     ]);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('listbox')).toBeHidden();
+
+    // The panel's own words, not those of admin-api.
+    for (const [language, label] of [
+      ['Русский', 'Удалённый клиент · Удалён'],
+      ['Română', 'Client șters · Șters'],
+    ]) {
+      await switchLanguage(page, language);
+      await expect(picker.getByRole('combobox')).toHaveText(label);
+    }
+    await openSelect(picker);
+    await expect
+      .poll(() => optionNames(picker))
+      .toEqual(['Client șters · Șters', 'Zoe Client · c1@bookme.md']);
+    await searchOf(picker).fill('sters');
+    await expect(optionsOf(picker)).toHaveCount(1);
   });
 
   test('one of the address whom no list holds is named by the Записи shown', async ({

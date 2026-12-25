@@ -116,7 +116,7 @@
           >
             <td class="px-3 py-3 whitespace-nowrap" data-testid="review-when">{{ row.when }}</td>
             <td class="px-3 py-3">
-              <span data-testid="review-client">{{ row.review.clientName | shownName }}</span>
+              <span data-testid="review-client">{{ authorOf(row.review) | shownName }}</span>
               <p class="mt-2 text-xs text-muted" data-testid="review-appointment">
                 {{ 'appointments.auditField' | t }}: {{ row.review.appointmentId }}
               </p>
@@ -206,6 +206,6 @@
     (visibleChange)="$event || moderation.dismiss()"
     (confirmed)="moderation.confirm($event)"
   >
-    {{ messageKey(asked) | t: { client: (asked.clientName | shownName) } }}
+    {{ messageKey(asked) | t: { client: (authorOf(asked) | shownName) } }}
   </app-reason-dialog>
 }

@@ -12,6 +12,7 @@ import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
 import { announceLoads } from '../announcer';
+import { clientName } from '../client-name';
 import { feed } from '../feed';
 import { FilterDay } from '../filter-day';
 import { FocusAddedRow } from '../focus-added-row';
@@ -159,6 +160,11 @@ export class ReviewsTable {
 
   constructor() {
     announceLoads(() => (this.reviews.arrived() ? 'announce.loaded' : null));
+  }
+
+  /** Who wrote a review, in the row and in the dialog alike. */
+  protected authorOf(review: Review): string {
+    return clientName(this.i18n, review.clientName, review.clientDeleted === true);
   }
 
   /**

@@ -65,6 +65,15 @@ export abstract class ProfileTablePage<Row extends ProfileRow, Sort extends keyo
   protected abstract fetch(options: { refresh: boolean }): Observable<ProfileList<Row>>;
   protected abstract idOf(row: Row): string;
 
+  /**
+   * Overridden by a page that shows a row otherwise than it came. What this answers is what the table
+   * draws, sorts by and searches in; it is asked again when the language changes. For a column that
+   * is only sorted by other words than the stored ones, `sortValue` is enough.
+   */
+  protected shownRow(row: Row): Row {
+    return row;
+  }
+
   /** Overridden by a page whose cell shows something other than the stored value. */
   protected sortValue(row: Row, field: Sort): unknown {
     return row[field];
@@ -86,9 +95,13 @@ export abstract class ProfileTablePage<Row extends ProfileRow, Sort extends keyo
   /** A load was refused with no list to show, as in `feed()`. */
   protected readonly failed = signal(false);
 
+  private readonly rows = computed(() =>
+    (this.list()?.items ?? []).map((row) => this.shownRow(row)),
+  );
+
   protected readonly state = computed(() => this.addressState());
   protected readonly view = computed(() =>
-    applyProfileTableState(this.list()?.items ?? [], this.state(), this.i18n.locale(), {
+    applyProfileTableState(this.rows(), this.state(), this.i18n.locale(), {
       idOf: (row) => this.idOf(row),
       sortValueOf: (row, field) => this.sortValue(row, field),
     }),

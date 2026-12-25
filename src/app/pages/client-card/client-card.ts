@@ -2,6 +2,8 @@ import { inject, Injectable } from '@angular/core';
 import { map, type Observable } from 'rxjs';
 import { clientPath } from '../../core/api/admin-api-url';
 import { type Client, ClientsClient } from '../../core/api/clients.client';
+import { I18nService } from '../../i18n/i18n.service';
+import { clientName } from '../../shared/client-name';
 import type { CardScope } from '../../shared/profile-card/card-scope';
 import {
   type CardAdapter,
@@ -31,13 +33,15 @@ import { shownName } from '../../shared/shown-name';
 @Injectable({ providedIn: 'root' })
 export class ClientCardAdapter implements CardAdapter<string, Client, null> {
   private readonly clients = inject(ClientsClient);
+  private readonly i18n = inject(I18nService);
 
   read(clientId: string): Observable<Loaded<Client, null>> {
     return this.clients.get(clientId).pipe(map((client) => ({ profile: client, context: null })));
   }
 
   header({ profile }: Loaded<Client, null>): CardHeader {
-    return profileHeader(profile, profile.name, shownName(profile.name, profile.email));
+    const name = clientName(this.i18n, profile.name, profile.status === 'deleted');
+    return profileHeader(profile, name, shownName(name, profile.email));
   }
 
   scope({ profile }: Loaded<Client, null>): CardScope {

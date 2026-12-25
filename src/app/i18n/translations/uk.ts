@@ -1265,6 +1265,7 @@ export const UK_TRANSLATIONS = {
   'clients.column.registeredAt': 'Зареєстрований',
   'client.backToList': 'До списку Клієнтів',
   'client.notFound': 'Клієнта не знайдено.',
+  'client.deletedName': 'Видалений клієнт',
   'client.deletedBanner': 'Акаунт видалено {{date}}. Картка доступна лише для перегляду.',
   'client.deletedBannerNoDate': 'Акаунт видалено. Картка доступна лише для перегляду.',
   'client.blockedBanner': 'Клієнта заблоковано {{date}}. Причина: {{reason}}',

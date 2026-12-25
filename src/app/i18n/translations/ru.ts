@@ -1268,6 +1268,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'clients.column.registeredAt': 'Зарегистрирован',
   'client.backToList': 'К списку Клиентов',
   'client.notFound': 'Клиент не найден.',
+  'client.deletedName': 'Удалённый клиент',
   'client.deletedBanner': 'Аккаунт удалён {{date}}. Карточка доступна только для просмотра.',
   'client.deletedBannerNoDate': 'Аккаунт удалён. Карточка доступна только для просмотра.',
   'client.blockedBanner': 'Клиент заблокирован {{date}}. Причина: {{reason}}',

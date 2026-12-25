@@ -87,6 +87,25 @@ describe('the options of a profile picker', () => {
     expect(labels([erased], 'a3')).toEqual(['a3 · [deleted]']);
   });
 
+  it('calls a chosen Видалений by the words given for one, also in the search and the order', () => {
+    const profiles = [
+      person('gone', { name: 'Видалений клієнт', email: '', phone: '', status: 'deleted' }),
+      person('zoe', { name: 'Zoe', status: 'blocked' }),
+      person('ana', { name: 'Ana' }),
+    ];
+    const options = profileOptions(profiles, {
+      chosen: 'gone',
+      locale: 'ro',
+      stateLabel: (status) => `[${status}]`,
+      deletedName: 'Client șters',
+    });
+
+    expect(options.map(({ title }) => title)).toEqual(['Ana', 'Client șters', 'Zoe']);
+    expect(options[1]).toEqual(
+      jasmine.objectContaining({ name: 'Client șters', label: 'Client șters · [deleted]' }),
+    );
+  });
+
   it('offers a whole Ростер by name, whose Майстри come without a state', () => {
     expect(
       optionsOf([

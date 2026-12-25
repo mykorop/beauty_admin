@@ -18,7 +18,10 @@ export type Review = {
   reviewId: string;
   appointmentId: string;
   clientId: string;
+  /** Ukrainian words instead of a name when `clientDeleted`: show it through `clientName`. */
   clientName: string;
+  /** `true` when the author has deleted the account; absent otherwise, and from an older admin-api. */
+  clientDeleted?: true;
   masterId: string;
   /** `null` for a visit to a Незалежний майстер: there is no Салон behind it. */
   salonId: string | null;

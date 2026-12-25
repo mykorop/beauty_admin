@@ -16,6 +16,7 @@ import {
 } from '../../core/api/clients.client';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
+import { clientName } from '../../shared/client-name';
 import { PROFILE_STATUS_SEVERITY } from '../../shared/profile-status';
 import { ProfileTablePage, type ProfileList } from '../../shared/profile-table/profile-table.page';
 import { ShownNamePipe } from '../../shared/shown-name';
@@ -57,6 +58,10 @@ export class ClientsPage extends ProfileTablePage<ClientListItem, ClientSortFiel
 
   protected idOf(client: ClientListItem): string {
     return client.clientId;
+  }
+
+  protected override shownRow(client: ClientListItem): ClientListItem {
+    return { ...client, name: clientName(this.i18n, client.name, client.status === 'deleted') };
   }
 
   // PrimeNG hands the row template an untyped `$implicit`; these give the row its types back.

@@ -74,6 +74,8 @@ export class ProfilePicker {
   readonly nameInRows = input('');
   /** What to call it when they do not name it either. */
   readonly unknownLabel = input.required<string>();
+  /** What to call a Видалений of a kind whose name does not outlive the account, as a Клієнт's. */
+  readonly deletedName = input<string>();
   /** The id of the profile chosen, or `null` once the field is cleared. */
   readonly picked = output<string | null>();
 
@@ -91,6 +93,7 @@ export class ProfilePicker {
       chosen,
       locale: this.i18n.locale(),
       stateLabel: (status) => this.i18n.t(`profile.status.${status}`),
+      deletedName: this.deletedName(),
     });
   });
   protected readonly chosenLabel = computed(() => chosenLabel(this.options(), this.chosen()));

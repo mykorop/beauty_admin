@@ -1308,6 +1308,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'clients.column.registeredAt': 'Înregistrat',
   'client.backToList': 'La lista Clienților',
   'client.notFound': 'Clientul nu a fost găsit.',
+  'client.deletedName': 'Client șters',
   'client.deletedBanner': 'Contul a fost șters la {{date}}. Fișa este doar pentru citire.',
   'client.deletedBannerNoDate': 'Contul a fost șters. Fișa este doar pentru citire.',
   'client.blockedBanner': 'Clientul a fost blocat la {{date}}. Motiv: {{reason}}',

@@ -37,12 +37,17 @@ export function profileOptions(
     chosen: string | null;
     locale: string;
     stateLabel: (status: ProfileStatus) => string;
+    /** What a Видалений is called whatever name came for him; without it, by that name. */
+    deletedName?: string;
   },
 ): ProfileOption[] {
   const { compare } = new Intl.Collator(wording.locale, { sensitivity: 'base' });
   return profiles
     .filter(({ id, status }) => status !== 'deleted' || id === wording.chosen)
-    .map((profile) => profileOption(profile, wording.stateLabel))
+    .map((profile) => {
+      const name = (profile.status === 'deleted' && wording.deletedName) || profile.name;
+      return profileOption({ ...profile, name }, wording.stateLabel);
+    })
     .sort((a, b) => compare(a.title, b.title) || compare(a.details, b.details));
 }
 

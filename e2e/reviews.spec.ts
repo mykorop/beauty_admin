@@ -533,6 +533,53 @@ test.describe('стрічка модерації відгуків', () => {
     });
   }
 
+  test('names the author who deleted the account in the language of the panel, also in the dialogs', async ({
+    page,
+    mockBackend,
+  }) => {
+    const erased = { clientName: 'Видалений клієнт', clientDeleted: true };
+    const hidden = { hiddenAt: '2026-09-22T09:00:00.000Z', hiddenReason: 'Insulte' };
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons': SALONS,
+      'GET /admin/masters': MASTERS,
+      [REVIEWS]: apiOk({
+        items: [review(erased), review({ reviewId: 'r2' })],
+        nextCursor: null,
+      }),
+      'POST /admin/reviews/r1/hide': apiOk(review({ ...erased, ...hidden })),
+      'POST /admin/reviews/r1/unhide': apiOk(review(erased)),
+    });
+    await signIn(page, ADMIN, '/reviews?salonId=s1');
+    const authors = page.getByTestId('review-client');
+    const message = page.getByTestId('reason-message');
+    await expect(authors).toHaveText(['Видалений клієнт', 'Maria Client']);
+
+    for (const [language, name] of [
+      ['Русский', 'Удалённый клиент'],
+      ['Română', 'Client șters'],
+    ]) {
+      await switchLanguage(page, language);
+      await expect(authors).toHaveText([name, 'Maria Client']);
+
+      await page.getByTestId('review-hide').first().click();
+      await expect(message).toContainText(name);
+      await expect(message).not.toContainText('Видалений клієнт');
+      await page.getByTestId('reason-input').fill('Insulte');
+      await page.getByTestId('reason-confirm').click();
+      await expect(message).toHaveCount(0);
+
+      // The row is drawn from the answer now.
+      await expect(authors).toHaveText([name, 'Maria Client']);
+      await page.getByTestId('review-unhide').click();
+      await expect(message).toContainText(name);
+      await expect(message).not.toContainText('Видалений клієнт');
+      await page.getByTestId('reason-confirm').click();
+      await expect(message).toHaveCount(0);
+      await expect(authors).toHaveText([name, 'Maria Client']);
+    }
+  });
+
   test('pages the feed and says so when a filtered page comes back empty', async ({ page, mockBackend }) => {
     let call = 0;
     await mockBackend(ADMIN, {

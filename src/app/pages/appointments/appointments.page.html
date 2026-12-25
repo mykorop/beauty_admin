@@ -50,6 +50,7 @@
         [placeholder]="'platformAppointments.scope.clientPlaceholder' | t"
         [nameInRows]="clientNameInRows()"
         [unknownLabel]="'profile.unknown.client' | t"
+        [deletedName]="'client.deletedName' | t"
         [label]="'platformAppointments.scope.client' | t"
         [chosen]="filters.clientId"
         (picked)="pick({ clientId: $event })"
