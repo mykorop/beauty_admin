@@ -113,7 +113,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'stats.appointments.series.completed': 'Finalizate',
   'stats.appointments.series.pastBooked': '„Rezervate” trecute',
   'stats.appointments.series.upcoming': 'Rezervate în avans',
-  'stats.appointments.series.noShow': 'Nu s-a prezentat',
+  'stats.appointments.series.noShow': 'Neprezentare',
   'stats.appointments.series.cancelled': 'Anulate',
   'stats.appointments.pastBookedHint':
     '„Rezervate” trecute — programări a căror oră a trecut, dar statusul nu l-a schimbat nimeni: de cele mai multe ori Clientul a venit, iar programarea pur și simplu nu a fost închisă.',
@@ -147,7 +147,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'stats.quality.none': 'Nicio recenzie cu nota ≤ 2 în aceste zile.',
   'stats.attention.title': 'Necesită atenție',
   'stats.attention.hint':
-    'Saloanele și Maeștrii independenți activi cu care ceva nu e în regulă și Maeștrii de salon blocați într-un Salon Șters. Sunt afișate profilurile cu oricare dintre semnele alese; fără alegere — toate.',
+    'Saloanele și Maeștrii independenți activi cu care ceva nu e în regulă și Maeștrii de salon rămași într-un Salon Șters. Sunt afișate profilurile cu oricare dintre semnele alese; fără alegere — toate.',
   'stats.attention.flag.noRecentAppointments': 'Fără Programări în 30 de zile',
   'stats.attention.flag.noServices': 'Fără servicii',
   'stats.attention.flag.noSchedule': 'Fără program de lucru',
@@ -179,7 +179,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
 
   'list.updatedAt': 'Actualizat la {{time}}',
   'list.refresh': 'Actualizează',
-  'list.total': 'Găsite: {{count}}',
+  'list.total': 'Rezultate: {{count}}',
   'list.empty': 'Nu s-a găsit nimic.',
   'list.failed': 'Lista nu a putut fi încărcată. Apăsați „Actualizează”.',
   'list.options': 'Listă de opțiuni',
@@ -270,7 +270,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'administrators.rights.module.services': 'Servicii',
   'administrators.rights.module.profile': 'Profilul salonului',
   'administrators.rights.module.finance': 'Finanțe',
-  'salon.datesInVenueZone': 'Data și ora sunt afișate în fusul orar al localului ({{timezone}}).',
+  'salon.datesInVenueZone': 'Data și ora sunt afișate în fusul orar al Locului ({{timezone}}).',
   'salon.edit.open': 'Editează',
   'salon.edit.save': 'Salvează',
   'salon.edit.cancel': 'Anulează',
@@ -380,7 +380,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'timeOff.to': 'Până la data',
   'timeOff.window': 'Orele în care Maestrul lucrează',
   'timeOff.window.hint':
-    'Acesta este intervalul care rămâne lucrător, nu timpul absenței. Orele speciale se aplică doar în zilele în care Maestrul lucrează conform săptămânii.',
+    'Acesta este intervalul care rămâne lucrător, nu timpul absenței. Orele speciale se aplică doar în zilele în care Maestrul lucrează conform orelor săptămânale.',
   'timeOff.window.from': 'început',
   'timeOff.window.to': 'sfârșit',
   'timeOff.reason': 'Motivul Absenței — îl văd Maestrul și Salonul (opțional)',
@@ -492,7 +492,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'appointments.status.BOOKED': 'Rezervată',
   'appointments.status.COMPLETED': 'Finalizată',
   'appointments.status.CANCELLED': 'Anulată',
-  'appointments.status.NO_SHOW': 'Nu s-a prezentat',
+  'appointments.status.NO_SHOW': 'Neprezentare',
   'appointments.manual': 'Programare manuală',
   'appointments.stale': 'Ora a trecut, dar programarea este încă rezervată',
   'appointments.empty': 'Nicio programare în această perioadă.',
@@ -503,7 +503,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'appointments.details.loading': 'Se încarcă…',
   'appointments.details.client': 'Client',
   'appointments.details.walkIn': 'Fără cont: telefonul a fost introdus de afacere',
-  'appointments.details.when': 'Ora în fusul locației',
+  'appointments.details.when': 'Ora în fusul orar al Locului',
   'appointments.details.master': 'Maestru',
   'appointments.details.salon': 'Salon',
   'appointments.details.independent': 'Maestru independent',
@@ -524,9 +524,9 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'salonMaster.presentCard': 'Fișa Maestrului',
   'salonMaster.notFound': 'Acest Maestru nu este în Lista maeștrilor acestui Salon.',
   'salonMaster.salonDeletedBanner':
-    'Salonul este șters — datele Maestrului salonului sunt doar pentru vizualizare; el poate fi doar exclus din Lista maeștrilor.',
+    'Salonul este șters — datele Maestrului salonului sunt disponibile doar pentru vizualizare; el poate fi doar exclus din Lista maeștrilor.',
   'salonMaster.salonDeletedBannerNoRemoval':
-    'Salonul este șters — datele Maestrului salonului sunt doar pentru vizualizare.',
+    'Salonul este șters — datele Maestrului salonului sunt disponibile doar pentru vizualizare.',
   'salonMaster.horizonDecidedBySalon':
     'Îl stabilește Salonul: Maestrul salonului nu are un orizont propriu.',
   'salonMaster.commission.proposed':
@@ -712,7 +712,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'activityLog.effect.result.skipped': 'Omis',
   'activityLog.effect.code.recipient-deleted': 'cont șters',
   'activityLog.effect.noAccount': 'fără cont',
-  'activityLog.effect.openHistory': 'Deschide «Istoric»',
+  'activityLog.effect.openHistory': 'Deschide „Istoric”',
   'activityLog.effect.openAuditLog': 'Deschide în Jurnalul de acțiuni',
   'activityLog.effectsOmitted': 'Alte livrări pe care înregistrarea nu le enumeră: {{count}}',
   'activityLog.field.service': 'Serviciu tehnic',
@@ -1041,7 +1041,8 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'services.column.masterCopies': 'Maeștri cu Copie',
   'services.copies.off': 'Copie dezactivată',
   'services.column.bookings': 'Programări',
-  'services.column.bookingsHint': 'Programările la serviciu din tot timpul, fără cele anulate și cele la care Clientul nu s-a prezentat',
+  'services.column.bookingsHint':
+    'Programările pentru acest serviciu din toată perioada, fără cele anulate și cele la care Clientul nu s-a prezentat',
   'services.value.minutes': '{{count}}\u00a0min',
   'services.value.perHour': '/\u00a0oră',
   'services.value.priceUnit.PER_HOUR': 'pe oră',
@@ -1112,10 +1113,12 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   // Незалежні майстри
   'masters.search': 'Nume, email sau telefon',
   'masters.column.name': 'Nume',
-  'master.backToList': 'La lista Maeștrilor independenți',
+  'master.backToList': 'Înapoi la lista Maeștrilor independenți',
   'master.notFound': 'Maestrul independent nu a fost găsit.',
-  'master.deletedBanner': 'Maestrul a fost șters la {{date}}. Fișa poate fi doar consultată.',
-  'master.deletedBannerNoDate': 'Maestrul a fost șters. Fișa poate fi doar consultată.',
+  'master.deletedBanner':
+    'Maestrul a fost șters la {{date}}. Fișa este disponibilă doar pentru vizualizare.',
+  'master.deletedBannerNoDate':
+    'Maestrul a fost șters. Fișa este disponibilă doar pentru vizualizare.',
   'master.blockedBanner': 'Maestrul a fost blocat la {{date}}. Motiv: {{reason}}',
   'master.formerSalon': 'Salonul anterior: {{salon}} · colaborarea s-a încheiat la {{date}}',
   'master.formerSalon.period': 'Din {{from}} până la {{to}}',
@@ -1225,11 +1228,11 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
     'Vizita Clientului {{client}} va fi închisă ca finalizată. Acțiunea nu poate fi anulată, iar intervalul rămâne ocupat.',
   'appointments.action.complete.confirm': 'Marchează finalizată',
   'appointments.action.complete.done': 'Vizita a fost închisă ca finalizată.',
-  'appointments.action.noShow': 'Nu s-a prezentat',
-  'appointments.action.noShow.title': 'Marchează «nu s-a prezentat»',
+  'appointments.action.noShow': 'Neprezentare',
+  'appointments.action.noShow.title': 'Marchează neprezentarea',
   'appointments.action.noShow.message':
-    'Vizita Clientului {{client}} va fi închisă ca «nu s-a prezentat». Acțiunea nu poate fi anulată, iar intervalul rămâne ocupat.',
-  'appointments.action.noShow.confirm': 'Marchează «nu s-a prezentat»',
+    'Vizita Clientului {{client}} va fi închisă ca neprezentare. Acțiunea nu poate fi anulată, iar intervalul rămâne ocupat.',
+  'appointments.action.noShow.confirm': 'Marchează neprezentarea',
   'appointments.action.noShow.done': 'Vizita a fost închisă ca neprezentare.',
   'appointments.action.reschedule': 'Reprogramează',
   'appointments.action.closed': 'Programarea este deja închisă — nu se mai poate acționa asupra ei.',
@@ -1268,7 +1271,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'upcoming.cancelAll': 'Anulează toate Programările viitoare',
   'upcoming.title': 'Anulare în masă a Programărilor',
   'upcoming.message':
-    'Toate Programările viitoare ale profilului «{{name}}» — acum sunt {{count}} — vor fi anulate, intervalele se eliberează, iar fiecare Client primește notificarea obișnuită de anulare. Acțiunea nu poate fi anulată.',
+    'Toate Programările viitoare ale profilului „{{name}}” — acum sunt {{count}} — vor fi anulate, intervalele se eliberează, iar fiecare Client primește notificarea obișnuită de anulare. Acțiunea nu poate fi anulată.',
   'upcoming.confirm': 'Anulează tot',
   'upcoming.done': 'Programări anulate: {{cancelled}}.',
   'upcoming.partial':
@@ -1389,11 +1392,13 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'clients.column.email': 'Email',
   'clients.column.phone': 'Telefon',
   'clients.column.registeredAt': 'Înregistrat',
-  'client.backToList': 'La lista Clienților',
+  'client.backToList': 'Înapoi la lista Clienților',
   'client.notFound': 'Clientul nu a fost găsit.',
   'client.deletedName': 'Client șters',
-  'client.deletedBanner': 'Contul a fost șters la {{date}}. Fișa este doar pentru citire.',
-  'client.deletedBannerNoDate': 'Contul a fost șters. Fișa este doar pentru citire.',
+  'client.deletedBanner':
+    'Contul a fost șters la {{date}}. Fișa este disponibilă doar pentru vizualizare.',
+  'client.deletedBannerNoDate':
+    'Contul a fost șters. Fișa este disponibilă doar pentru vizualizare.',
   'client.blockedBanner': 'Clientul a fost blocat la {{date}}. Motiv: {{reason}}',
   'client.readonly': 'Profilul Clientului nu poate fi modificat: panoul nu editează datele personale ale altcuiva.',
   'client.field.name': 'Nume',
@@ -1403,7 +1408,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'client.field.registeredAt': 'Înregistrat',
   'client.field.blockedAt': 'Blocat',
   'client.field.blockedReason': 'Motivul Blocării',
-  'client.appointments.column.venue': 'Unitatea',
+  'client.appointments.column.venue': 'Locul',
   'client.appointments.empty': 'Nu există programări.',
   'client.history.empty': 'Încă nu există acțiuni asupra acestui Client.',
   'audit.targetType.client': 'Client',

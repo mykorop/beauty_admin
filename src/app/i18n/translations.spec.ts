@@ -140,6 +140,75 @@ describe('translation dictionaries', () => {
     expect(statutes).toEqual([]);
   });
 
+  it('ro quotes with „ ”, as the apps do, never with « »', () => {
+    const guillemets = Object.entries(dictionaries['ro'])
+      .filter(([, value]) => /[«»]/.test(value))
+      .map(([key]) => key);
+
+    expect(guillemets).withContext('write „…” in ro').toEqual([]);
+  });
+
+  it('ru and ro have one word for one thing', () => {
+    // `say` is the word of the thing, `not` finds another one for it. A key where that other word
+    // means something else goes into `except`.
+    const words: { language: string; not: RegExp; say: string; except?: string[] }[] = [
+      {
+        language: 'ro',
+        not: /(?<!\p{L})(?:unitate|unităț|locați|localul)/iu,
+        say: '«Locul» for a venue',
+        except: ['services.field.priceUnit'],
+      },
+      {
+        language: 'ro',
+        not: /pentru citire(?!\p{L})|doar consultat|(?:este|sunt) doar pentru vizualizare/iu,
+        say: '«este disponibilă doar pentru vizualizare» for what is read-only',
+      },
+      { language: 'ro', not: /^la lista/i, say: '«Înapoi la lista …» for a link back' },
+      { language: 'ro', not: /^găsite:/i, say: '«Rezultate: …» for how many a list has found' },
+      { language: 'ro', not: /din tot timpul/i, say: '«din toată perioada»' },
+      { language: 'ro', not: /conform săptămânii/i, say: '«conform orelor săptămânale»' },
+      { language: 'ru', not: /работает по неделе/i, say: '«по недельным часам»' },
+      {
+        language: 'ru',
+        not: /часы подаются/i,
+        say: '«действуют» or «можно задать» of Особые часы',
+      },
+      // NO_SHOW as the apps call it. In a sentence «Клиент не пришёл» and «Clientul nu s-a
+      // prezentat» stay: there it is a plain verb.
+      {
+        language: 'ru',
+        not: /^не приш[её]л(?![\p{L} ])|«не приш[её]л»/iu,
+        say: '«Не явился» or «неявка» for NO_SHOW',
+      },
+      {
+        language: 'ro',
+        not: /^nu s-a prezentat(?![\p{L} ])|„nu s-a prezentat”/iu,
+        say: '«Neprezentare» for NO_SHOW',
+      },
+    ];
+    const strays = words.flatMap(({ language, not, say, except = [] }) =>
+      Object.entries(dictionaries[language])
+        .filter(([key, value]) => !except.includes(key) && not.test(value))
+        .map(([key]) => `${language} ${key}: say ${say}`),
+    );
+
+    expect(strays).toEqual([]);
+  });
+
+  it('the filter, the chip, the button and the chart name NO_SHOW with one word', () => {
+    for (const language of SUPPORTED_LANGUAGES) {
+      const names = [
+        'appointments.status.NO_SHOW',
+        'appointments.action.noShow',
+        'stats.appointments.series.noShow',
+      ].map((key) => dictionaries[language][key]);
+
+      expect(new Set(names).size)
+        .withContext(`${language}: ${names.join(', ')}`)
+        .toBe(1);
+    }
+  });
+
   it('no text of a failed read tells anybody to reload the page: the place offers to read again', () => {
     const reload = /оновіть сторінку|обновите страницу|reîncărcați pagina/i;
     const reloading = SUPPORTED_LANGUAGES.flatMap((language) =>

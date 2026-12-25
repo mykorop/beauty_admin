@@ -75,7 +75,7 @@ for (const list of [
       for (const { language, nobody, one } of [
         { language: 'Українська', nobody: 'Нічого не знайдено.', one: 'Знайдено: 1' },
         { language: 'Русский', nobody: 'Ничего не найдено.', one: 'Найдено: 1' },
-        { language: 'Română', nobody: 'Nu s-a găsit nimic.', one: 'Găsite: 1' },
+        { language: 'Română', nobody: 'Nu s-a găsit nimic.', one: 'Rezultate: 1' },
       ]) {
         // The switch itself finds nothing new.
         await switchLanguage(page, language);

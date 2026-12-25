@@ -122,7 +122,7 @@ for (const list of [
       await expect(total).toHaveText(/^Знайдено: 1\u00a0539$/);
 
       await switchLanguage(page, 'Română');
-      await expect(total).toHaveText('Găsite: 1.539');
+      await expect(total).toHaveText('Rezultate: 1.539');
 
       await switchLanguage(page, 'Русский');
       await expect(total).toHaveText(/^Найдено: 1\u00a0539$/);

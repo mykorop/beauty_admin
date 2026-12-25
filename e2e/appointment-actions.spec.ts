@@ -20,6 +20,7 @@ import { expectOnlyCancellation } from './fixtures/appointment-offers';
 import { MARIA_ROUTES } from './fixtures/client';
 import { expectMarked, expectUnmarked, paste } from './fixtures/field';
 import { scrollOf, scrollPageTo } from './fixtures/scroll';
+import { choose } from './fixtures/select';
 
 /**
  * Дії над Записом from the card the Запис is read on: скасування with a mandatory reason, closing
@@ -290,6 +291,29 @@ test.describe('closing a visit that happened', () => {
     await expect(page.getByTestId('appointment-row-status')).toHaveText('Не з’явився');
   });
 
+  for (const { language, status, mark } of [
+    { language: 'Русский', status: 'Не явился', mark: 'Отметить неявку' },
+    { language: 'Română', status: 'Neprezentare', mark: 'Marchează neprezentarea' },
+  ]) {
+    test(`calls a no-show «${status}», as the apps do, from the button to the filter`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await mockBackend(ADMIN, routes({ [STATUS]: apiOk(details({ status: 'NO_SHOW' })) }));
+      await openTheAppointment(page);
+      await switchLanguage(page, language);
+
+      await expect(page.getByTestId('appointment-action-NO_SHOW')).toHaveText(status);
+      await page.getByTestId('appointment-action-NO_SHOW').click();
+      await expect(page.getByRole('dialog', { name: mark, exact: true })).toBeVisible();
+      await expect(page.getByTestId('reason-confirm')).toHaveText(mark);
+      await page.getByTestId('reason-confirm').click();
+
+      await expect(page.getByTestId('appointment-row-status')).toHaveText(status);
+      await choose(page.getByTestId('appointments-filter-status'), status);
+    });
+  }
+
   test('words «Завершено» and its dialog in Russian to fit «Запись»', async ({
     page,
     mockBackend,
@@ -304,8 +328,8 @@ test.describe('closing a visit that happened', () => {
       await expect(switcher).toContainText('Русский', { timeout: 2_000 });
     }).toPass();
 
-    // Waits for the redraw: «Завершено» is the Ukrainian label too, «Не пришёл» is only Russian.
-    await expect(page.getByTestId('appointment-action-NO_SHOW')).toHaveText('Не пришёл');
+    // Waits for the redraw: «Завершено» is the Ukrainian label too, «Не явился» is only Russian.
+    await expect(page.getByTestId('appointment-action-NO_SHOW')).toHaveText('Не явился');
     const complete = page.getByTestId('appointment-action-COMPLETED');
     await expect(complete).toHaveText('Завершено');
     await complete.click();

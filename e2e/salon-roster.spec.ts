@@ -89,8 +89,9 @@ const DELETED_SALON_BANNERS = {
   },
   ro: {
     removable:
-      'Salonul este șters — datele Maestrului salonului sunt doar pentru vizualizare; el poate fi doar exclus din Lista maeștrilor.',
-    readOnly: 'Salonul este șters — datele Maestrului salonului sunt doar pentru vizualizare.',
+      'Salonul este șters — datele Maestrului salonului sunt disponibile doar pentru vizualizare; el poate fi doar exclus din Lista maeștrilor.',
+    readOnly:
+      'Salonul este șters — datele Maestrului salonului sunt disponibile doar pentru vizualizare.',
   },
 } as const;
 

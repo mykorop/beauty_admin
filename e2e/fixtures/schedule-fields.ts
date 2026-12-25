@@ -104,9 +104,9 @@ export async function expectSplitDayWarned(
 /** What stands under the times of особливі години, and describes them after any error. */
 export const TIME_OFF_WINDOW_HINT: Record<string, string> = {
   Русский:
-    'Это окно, которое остаётся рабочим, а не время отсутствия. Особые часы подаются только на дни, когда Мастер работает по неделе.',
+    'Это окно, которое остаётся рабочим, а не время отсутствия. Особые часы действуют только в дни, когда Мастер работает по недельным часам.',
   Română:
-    'Acesta este intervalul care rămâne lucrător, nu timpul absenței. Orele speciale se aplică doar în zilele în care Maestrul lucrează conform săptămânii.',
+    'Acesta este intervalul care rămâne lucrător, nu timpul absenței. Orele speciale se aplică doar în zilele în care Maestrul lucrează conform orelor săptămânale.',
   Українська:
     'Це вікно, що лишається робочим, а не час відсутності. Особливі години подаються лише на дні, коли Майстер працює за тижнем.',
 };
@@ -115,8 +115,8 @@ const TIME_OFF_FORM = [
   {
     language: 'Русский',
     type: 'Тип',
-    from: 'Часы, которые Мастер работает: начало',
-    to: 'Часы, которые Мастер работает: конец',
+    from: 'Часы, в которые Мастер работает: начало',
+    to: 'Часы, в которые Мастер работает: конец',
     reason: {
       independent: 'Причина Отсутствия — её видит Мастер (необязательно)',
       inSalon: 'Причина Отсутствия — её видят Мастер и Салон (необязательно)',
