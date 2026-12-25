@@ -5,6 +5,7 @@ import { ADMIN, expect, LANGUAGES, signIn, switchLanguage, test } from './fixtur
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 
 const BLOCKED = { blockedAt: '2026-09-22T08:00:00.000Z', blockedReason: 'Fraud reports' };
+const BLOCKED_NOW = { status: 'blocked', ...BLOCKED };
 
 const salon = (overrides: Record<string, unknown> = {}) => ({
   salonId: 's1',
@@ -73,6 +74,18 @@ const master = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+/** Another Салон of the same Власник, as the card of «Beauty Lab» names it. */
+const added = (overrides: Record<string, unknown> = {}) => ({
+  salonId: 's2',
+  name: 'Nail Studio',
+  isPrimary: false,
+  blocked: false,
+  ...overrides,
+});
+/** The Основний салон of that Власник, named on the card of an added one. */
+const primary = (overrides: Record<string, unknown> = {}) =>
+  added({ salonId: 'owner-1', name: 'Atelier Ana', isPrimary: true, ...overrides });
+
 /** What the dialog says of each kind: what is lost or comes back, and who reads the reason. */
 const DIALOGS = [
   {
@@ -117,6 +130,42 @@ const DIALOGS = [
       ro: [
         'Salonul „Beauty Lab” va putea primi din nou Programări. Dacă va apărea în căutare',
         'Proprietarul și Administratorii care au acces la profilul Salonului vor primi o notificare cu motivul',
+      ],
+    },
+  },
+  {
+    kind: 'Основний салон with others beside it',
+    action: 'block',
+    path: '/salons/s1/profile',
+    api: '/admin/salons/s1',
+    card: salon({ isPrimary: true, otherSalons: [added(), added({ salonId: 's3' })] }),
+    says: {
+      uk: [
+        'Майстрів і Клієнтів не сповіщають. Це Основний салон Власника: ті самі обмеження діятимуть для нього й в інших його Салонах (2). Самі ці Салони не блокуються: Клієнти, Майстри й Адміністратори користуються ними, як і раніше.',
+      ],
+      ru: [
+        'Мастеров и Клиентов не уведомляют. Это Основной салон Владельца: те же ограничения будут действовать для него и в других его Салонах (2). Сами эти Салоны не блокируются: Клиенты, Мастера и Администраторы пользуются ими, как и раньше.',
+      ],
+      ro: [
+        'Maeștrii și Clienții nu sunt anunțați. Acesta este Salonul principal al Proprietarului: aceleași restricții i se vor aplica și în celelalte Saloane ale sale (2). Saloanele acestea nu se blochează: Clienții, Maeștrii și Administratorii le folosesc ca până acum.',
+      ],
+    },
+  },
+  {
+    kind: 'Салон whose Основний is Заблокований',
+    action: 'unblock',
+    path: '/salons/s1/profile',
+    api: '/admin/salons/s1',
+    card: salon({ ...BLOCKED_NOW, isPrimary: false, otherSalons: [primary({ blocked: true })] }),
+    says: {
+      uk: [
+        'саме так, як ви її напишете. Власник і далі не зможе створювати й переносити Записи та змінювати профіль (крім Видимості й Прихованих цін), послуги, Години роботи й Робочий графік у цьому Салоні: його Основний салон «Atelier Ana» Заблокований.',
+      ],
+      ru: [
+        'ровно так, как вы её напишете. Владелец по-прежнему не сможет создавать и переносить Записи и менять профиль (кроме Видимости и Скрытых цен), услуги, Часы работы и Рабочий график в этом Салоне: его Основной салон «Atelier Ana» Заблокирован.',
+      ],
+      ro: [
+        'exact așa cum îl scrieți. Proprietarul tot nu va putea crea sau muta Programări și nici modifica profilul (cu excepția Vizibilității și a Prețurilor ascunse), serviciile și Programul de lucru în acest Salon: Salonul său principal „Atelier Ana” este blocat.',
       ],
     },
   },
@@ -167,6 +216,50 @@ const DIALOGS = [
   },
 ];
 
+const REACHES_THE_OTHERS =
+  'Це Основний салон Власника: ті самі обмеження діятимуть для нього й в інших його Салонах (2).';
+const STAYS_REFUSED = 'його Основний салон «Atelier Ana» Заблокований.';
+
+/** «Beauty Lab» among the Салони of its Власник, and what its dialog says of the others: `null` for nothing. */
+const NETWORKS = [
+  {
+    // A Прихований one looks the same here: admin-api names the others without their Видимість.
+    name: 'the Блокування of the Основний, with the others active',
+    card: { isPrimary: true, otherSalons: [added(), added({ salonId: 's3' })] },
+    says: REACHES_THE_OTHERS,
+  },
+  {
+    name: 'the Блокування of the Основний, with one of the others Заблокований already',
+    card: { isPrimary: true, otherSalons: [added({ blocked: true }), added({ salonId: 's3' })] },
+    says: REACHES_THE_OTHERS,
+  },
+  {
+    name: 'the Блокування of the only Салон',
+    card: { isPrimary: true, otherSalons: [] },
+    says: null,
+  },
+  {
+    name: 'the Блокування of an added Салон',
+    card: { isPrimary: false, otherSalons: [primary(), added()] },
+    says: null,
+  },
+  {
+    name: 'the lifting on an added Салон, with the Основний Заблокований',
+    card: { ...BLOCKED_NOW, isPrimary: false, otherSalons: [primary({ blocked: true }), added()] },
+    says: STAYS_REFUSED,
+  },
+  {
+    name: 'the lifting on an added Салон, with the Основний active',
+    card: { ...BLOCKED_NOW, isPrimary: false, otherSalons: [primary(), added({ blocked: true })] },
+    says: null,
+  },
+  {
+    name: 'the lifting on the Основний',
+    card: { ...BLOCKED_NOW, isPrimary: true, otherSalons: [added(), added({ blocked: true })] },
+    says: null,
+  },
+];
+
 test.describe('слова діалогу Блокування', () => {
   for (const { kind, action, path, api, card, says } of DIALOGS) {
     test(`says what the ${action} of a ${kind} does and who reads the reason`, async ({
@@ -192,6 +285,29 @@ test.describe('слова діалогу Блокування', () => {
     });
   }
 
+  for (const { name, card, says } of NETWORKS) {
+    test(`says ${says ? 'what the Власник loses in' : 'nothing of'} another Салон of his: ${name}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/salons/s1': apiOk(salon(card)),
+        'GET /admin/salons/s1/appointments/upcoming-count': apiOk({ count: 0 }),
+      });
+      await signIn(page, ADMIN, '/salons/s1/profile');
+      await page.getByTestId('block-open').click();
+
+      const message = page.getByTestId('reason-message');
+      await expect(message).toContainText('Салон «Beauty Lab»');
+      if (says) {
+        await expect(message).toContainText(says);
+      } else {
+        await expect(message).not.toContainText('Основний');
+      }
+    });
+  }
+
   test('describes the reason field by the dialog’s text, and says the number of Записи that comes after it', async ({
     page,
     mockBackend,
@@ -199,7 +315,7 @@ test.describe('слова діалогу Блокування', () => {
     const count = holdResponse(apiOk({ count: 5 }));
     await mockBackend(ADMIN, {
       'GET /admin/me': ME,
-      'GET /admin/salons/s1': apiOk(salon()),
+      'GET /admin/salons/s1': apiOk(salon({ isPrimary: true, otherSalons: [added()] })),
       'GET /admin/salons/s1/appointments/upcoming-count': count.respond,
     });
     await signIn(page, ADMIN, '/salons/s1/profile');
@@ -209,7 +325,7 @@ test.describe('слова діалогу Блокування', () => {
     const reason = page.getByTestId('reason-input');
     await expect(reason).toBeFocused();
     await expect(reason).toHaveAccessibleDescription(
-      /^Клієнти не знайдуть Салон «Beauty Lab» .* Майстрів і Клієнтів не сповіщають\. Рахуємо майбутні Записи…$/,
+      /^Клієнти не знайдуть Салон «Beauty Lab» .* Майстрів і Клієнтів не сповіщають\. Це Основний салон Власника: .* як і раніше\. Рахуємо майбутні Записи…$/,
     );
 
     const heard = await listenTo(page.getByRole('dialog').getByRole('status'));
@@ -227,7 +343,7 @@ test.describe('слова діалогу Блокування', () => {
     await page.addInitScript(() => localStorage.setItem('bookme.admin.language', 'ro'));
     await mockBackend(ADMIN, {
       'GET /admin/me': ME,
-      'GET /admin/salons/s1': apiOk(salon()),
+      'GET /admin/salons/s1': apiOk(salon({ isPrimary: true, otherSalons: [added()] })),
       'GET /admin/salons/s1/appointments/upcoming-count': apiOk({ count: 1284 }),
     });
     await signIn(page, ADMIN, '/salons/s1/profile');
@@ -236,6 +352,7 @@ test.describe('слова діалогу Блокування', () => {
     for (const height of [844, 600]) {
       await page.setViewportSize({ width: 390, height });
       await page.getByTestId('block-open').click();
+      await expect(page.getByTestId('block-note')).toContainText('Salonul principal');
       await expect(page.getByTestId('block-upcoming')).toContainText('Programări viitoare: 1284');
       const reason = page.getByTestId('reason-input');
       await reason.scrollIntoViewIfNeeded();

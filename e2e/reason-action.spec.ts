@@ -59,6 +59,24 @@ const salon = (overrides: Record<string, unknown> = {}) => ({
 
 const NAIL_STUDIO = { salonId: 's2', name: 'Nail Studio', ownerName: 'Olga Rusu' };
 
+/** The added «Beauty Lab», with the Основний салон of its Власник Заблокований or active again. */
+const addedSalon = (primaryBlocked: boolean) => ({
+  isPrimary: false,
+  otherSalons: [
+    { salonId: 'owner-1', name: 'Atelier Ana', isPrimary: true, blocked: primaryBlocked },
+  ],
+});
+/** «Beauty Lab» as the Основний салон, with `count` added ones. */
+const primarySalon = (count: number) => ({
+  isPrimary: true,
+  otherSalons: Array.from({ length: count }, (_, index) => ({
+    salonId: `added-${index}`,
+    name: 'Nail Studio',
+    isPrimary: false,
+    blocked: false,
+  })),
+});
+
 const master = (overrides: Record<string, unknown> = {}) => ({
   masterId: 'm1',
   name: 'Ion Popa',
@@ -518,6 +536,28 @@ const FADING: FadingCase[] = [
     says: 'Салон «Beauty Lab» знову зможе приймати Записи.',
     label: OWED,
     landed: status('Активний'),
+  },
+  {
+    name: 'зняття Блокування з доданого Салону, чий Основний щойно розблокували',
+    path: '/salons/s1/profile',
+    routes: countedSalon({ ...BLOCKED, ...addedSalon(true) }, [apiOk({ count: 0 })]),
+    action: 'POST /admin/salons/s1/unblock',
+    answer: apiOk(salon(addedSalon(false))),
+    open: (page) => page.getByTestId('block-open').click(),
+    says: 'його Основний салон «Atelier Ana» Заблокований.',
+    label: OWED,
+    landed: status('Активний'),
+  },
+  {
+    name: 'Блокування Основного салону, до якого щойно додали ще один',
+    path: '/salons/s1/profile',
+    routes: countedSalon(primarySalon(1), [apiOk({ count: 0 }), apiOk({ count: 0 })]),
+    action: 'POST /admin/salons/s1/block',
+    answer: apiOk(salon({ ...BLOCKED, ...primarySalon(2) })),
+    open: (page) => page.getByTestId('block-open').click(),
+    says: 'й в інших його Салонах (1).',
+    label: OWED,
+    landed: status('Заблокований'),
   },
   {
     name: 'Блокування з майбутніми Записами',

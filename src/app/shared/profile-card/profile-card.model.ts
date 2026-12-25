@@ -2,6 +2,7 @@ import type { Signal, Type } from '@angular/core';
 import type { Routes } from '@angular/router';
 import type { Observable } from 'rxjs';
 import type { BlockDirection, ProfileReadOptions } from '../../core/api/profile.client';
+import type { TranslationParams } from '../../i18n/i18n.service';
 import type { TranslationKey } from '../../i18n/translations';
 import type { CardScope } from './card-scope';
 
@@ -25,6 +26,15 @@ export type CardContext =
   | { kind: 'salon'; salonId: string; name: string; presentCard: string[] | null }
   | { kind: 'formerSalon'; name: string; leftAt: string | null };
 
+/**
+ * What the dialog of each direction of a Блокування adds about this one profile to the text of its
+ * kind (`BlockMessages`); `null` where there is nothing to add.
+ */
+export type BlockNotes = Record<
+  BlockDirection,
+  { key: TranslationKey; params: TranslationParams } | null
+>;
+
 /** Everything the card draws above its tabs, as one kind of profile describes itself. */
 export type CardHeader = {
   title: string;
@@ -43,6 +53,8 @@ export type CardHeader = {
    */
   deleted: { at: string | null; bannerKey?: TranslationKey } | null;
   blocked: { at: string | null; reason: string | null } | null;
+  /** Only a Салон has any: a Блокування of the Основний reaches its Власник in his other Салони. */
+  blockNotes?: BlockNotes;
 };
 
 /**

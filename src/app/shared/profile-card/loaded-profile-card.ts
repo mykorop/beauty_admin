@@ -82,6 +82,7 @@ const TAB_MATCH: IsActiveMatchOptions = {
             [blocked]="!!header.blocked"
             [subject]="header.subject | shownName"
             [messages]="messages"
+            [notes]="header.blockNotes"
             [action]="block"
             [upcoming]="scope().capabilities.bulkCancel ? upcoming : null"
           />

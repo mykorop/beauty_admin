@@ -5,7 +5,7 @@ import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
 import { type UpcomingCount, upcomingInDialog } from '../appointments/upcoming-count';
 import { UpcomingUnknown } from '../appointments/upcoming-unknown';
-import type { BlockMessages } from '../profile-card/profile-card.model';
+import type { BlockMessages, BlockNotes } from '../profile-card/profile-card.model';
 import type { ReasonAction } from '../reason-dialog/reason-action';
 import { ReasonDialog } from '../reason-dialog/reason-dialog';
 
@@ -67,6 +67,11 @@ const COPY: Record<BlockDirection, BlockCopy> = {
       (confirmed)="action().confirm($event)"
     >
       {{ messageKey() | t: { name: subject() } }}
+      @if (note(); as note) {
+        <span class="mt-2 block font-medium text-warning" data-testid="block-note">
+          {{ note.key | t: note.params }}
+        </span>
+      }
       <!-- In place before the number comes: a region that comes with its text is often not read. Not
       the Announcer's, which is outside this aria-modal dialog, where some browsers hide it. -->
       <div role="status">
@@ -91,6 +96,8 @@ export class BlockAction {
   readonly subject = input.required<string>();
   /** What the dialog says will happen, in either direction. */
   readonly messages = input.required<BlockMessages>();
+  /** What it adds about this one profile, in either direction; most have nothing of their own. */
+  readonly notes = input<BlockNotes>();
   /**
    * The card's Блокування, or its lifting: the direction is what its dialog was opened on. The
    * profile may change behind an open dialog, and must not turn the decision round.
@@ -122,6 +129,18 @@ export class BlockAction {
   protected readonly asked = linkedSignal<BlockDirection | null, BlockDirection>({
     source: () => this.action().asked(),
     computation: (asked, last) => asked ?? last?.value ?? 'block',
+  });
+
+  /**
+   * The note of that way. It follows the card while the dialog is open and is kept once it closes,
+   * so that the answer neither adds nor takes away a sentence as the dialog fades out.
+   */
+  protected readonly note = linkedSignal<
+    { open: boolean; now: BlockNotes[BlockDirection] },
+    BlockNotes[BlockDirection]
+  >({
+    source: () => ({ open: this.action().open(), now: this.notes()?.[this.asked()] ?? null }),
+    computation: ({ open, now }, before) => (open || !before ? now : before.value),
   });
 
   /** The number as the dialog states it: a Блокування has it read again as the dialog fades out. */

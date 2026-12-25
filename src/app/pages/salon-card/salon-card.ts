@@ -12,6 +12,7 @@ import {
   type ProfileCardKind,
 } from '../../shared/profile-card/profile-card.model';
 import { profileHeader } from '../../shared/profile-status';
+import { ownerBlockNotes } from './owner-block-notes';
 
 /**
  * The scope of a Салон's card. Exported, because it is also how a Майстер салону's card names the
@@ -57,7 +58,7 @@ export class SalonCardAdapter implements CardAdapter<string, Salon, null> {
   }
 
   header({ profile }: Loaded<Salon, null>): CardHeader {
-    return profileHeader(profile, profile.name);
+    return { ...profileHeader(profile, profile.name), blockNotes: ownerBlockNotes(profile) };
   }
 
   scope({ profile }: Loaded<Salon, null>): CardScope {
