@@ -1451,32 +1451,82 @@ test.describe('a visit that has not begun', () => {
     await expectOnlyCancellation(page);
   });
 
-  test('can be closed as soon as it begins, with its details and a dialog open over it', async ({
+  /** Opens the Запис before its visit, which then begins under the open details. */
+  const openBeforeItBegins = async (page: Page): Promise<void> => {
+    await page.clock.setFixedTime(new Date(BEFORE));
+    await openTheAppointment(page);
+    await expectNotBegun(page);
+    await page.clock.setFixedTime(new Date(START));
+  };
+
+  for (const { answer, action, refusal, reread } of [
+    {
+      answer: 'a refused cancellation',
+      action: 'CANCELLED',
+      refusal: apiError(400, 'BAD_REQUEST'),
+      reread: null,
+    },
+    {
+      answer: 'a refused move',
+      action: 'reschedule',
+      refusal: apiError(400, 'BAD_REQUEST'),
+      reread: null,
+    },
+    {
+      answer: 'a refusal after which it is read anew',
+      action: 'CANCELLED',
+      refusal: apiError(409, 'EDIT_CONFLICT'),
+      reread: apiOk(details({ updatedAt: '2026-09-25T05:59:00.000Z' })),
+    },
+    {
+      answer: 'a refusal after which it could not be read anew',
+      action: 'CANCELLED',
+      refusal: apiError(409, 'EDIT_CONFLICT'),
+      reread: apiError(500, 'INTERNAL_SERVER_ERROR'),
+    },
+  ]) {
+    test(`can be closed after ${answer}, if it has begun under its open details`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const held = holdResponse(refusal);
+      const mock = await mockBackend(
+        ADMIN,
+        routes({
+          [DETAILS]: inTurn(apiOk(details()), ...(reread ? [reread] : [])),
+          [SLOTS]: slotsPage,
+          [STATUS]: held.respond,
+          [RESCHEDULE]: held.respond,
+        }),
+      );
+      await openBeforeItBegins(page);
+      await confirmAction(page, action);
+      await held.requested;
+      // Not by itself, and not by the press: the clock is read with the answer.
+      await expectNotBegun(page);
+
+      await held.release();
+
+      await expectEveryAction(page);
+      await expect(toasts(page)).toHaveCount(1);
+      const reason = action === 'reschedule' ? 'reschedule-reason' : 'reason-input';
+      await expect(page.getByTestId(reason)).toHaveValue('Салон не відповідає');
+      expect(mock.bodies[DETAILS]).toHaveLength(reread ? 2 : 1);
+    });
+  }
+
+  test('can be closed once it is opened again, if it has begun meanwhile', async ({
     page,
     mockBackend,
   }) => {
-    // The page's clock stands, so the panel looks at it every half a second: all that is left.
-    await page.clock.setFixedTime(new Date(Date.parse(START) - 500));
-    const mock = await mockBackend(
-      ADMIN,
-      routes({ [STATUS]: apiOk(details({ status: 'NO_SHOW' })) }),
-    );
-    await openTheAppointment(page);
-    await expectNotBegun(page);
-    await page.getByTestId('appointment-action-CANCELLED').click();
-    await page.getByTestId('reason-input').fill('Салон не відповідає');
+    await mockBackend(ADMIN, routes());
+    await openBeforeItBegins(page);
 
-    await page.clock.setFixedTime(new Date(START));
+    await page.getByTestId('appointment-row').click();
+    await expect(page.getByTestId('appointment-details')).toHaveCount(0);
+    await page.getByTestId('appointment-row').click();
 
     await expectEveryAction(page);
-    await expect(page.getByTestId('reason-input')).toHaveValue('Салон не відповідає');
-    await page.getByTestId('reason-cancel').click();
-    await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
-    await page.getByTestId('appointment-action-NO_SHOW').click();
-    await page.getByTestId('reason-confirm').click();
-    await expect(page.getByTestId('appointment-row-status')).toHaveText('Не з’явився');
-    expect(mock.bodies[STATUS]).toEqual([{ status: 'NO_SHOW', updatedAt: SEEN }]);
-    expect(mock.bodies[DETAILS], 'the Запис is not read again for it').toHaveLength(1);
   });
 
   for (const { when, now } of [

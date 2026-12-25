@@ -9,6 +9,7 @@ import {
   type MockRoutes,
 } from './fixtures/api-mock';
 import { ADMIN, expect, goBackTo, signIn, test } from './fixtures/app.fixture';
+import { expectEveryAction, expectNotBegun } from './fixtures/appointment-offers';
 import { choose } from './fixtures/select';
 
 /**
@@ -1543,6 +1544,25 @@ test.describe('Записи платформи за день', () => {
     await expect(opened(page).getByTestId('appointment-actions-closed')).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(statusOf(page, 0)).toHaveText('Завершено');
+    await expectOpen(page, 0);
+  });
+
+  test('a Запис whose visit has begun meanwhile can be closed once the day is gathered again', async ({
+    page,
+    mockBackend,
+  }) => {
+    await page.clock.setFixedTime(new Date(`${DAY}T05:50:00Z`));
+    const day = gatheredAgain([venueRow('a1'), venueRow('a2'), venueRow('a3')]);
+    await mockBackend(ADMIN, platformRoutes(day.routes));
+    await signIn(page, ADMIN, DAY_VIEW);
+    await rows(page).nth(0).click();
+    await expectNotBegun(page);
+
+    await page.clock.setFixedTime(new Date(NOW));
+    day.finish();
+
+    await expect(rows(page)).toHaveCount(3, FOLLOW);
+    await expectEveryAction(page);
     await expectOpen(page, 0);
   });
 

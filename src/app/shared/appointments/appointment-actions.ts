@@ -5,10 +5,12 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
 import { ButtonDirective } from 'primeng/button';
+import { type Observable, tap } from 'rxjs';
 import { ApiError } from '../../core/api/api-error';
 import {
   AppointmentsClient,
@@ -23,14 +25,14 @@ import type { DoneToast } from '../done-toast';
 import { actionLevel } from '../profile-card/card-lifetime';
 import { reasonAction } from '../reason-dialog/reason-action';
 import { ReasonDialog } from '../reason-dialog/reason-dialog';
-import { sentActions } from '../sent-action';
+import { type SentAction, sentActions } from '../sent-action';
 import { shownNames } from '../shown-name';
 import type { TranslationKey } from '../../i18n/translations';
 import { formatVenueDateTime } from '../venue-date';
 import { AppointmentInteraction } from './appointment-interaction';
 import { AppointmentRescheduleDialog } from './appointment-reschedule-dialog';
 import { clientNoticeKey } from './appointment-wording';
-import { watchBegun } from './visit-begun';
+import { hasBegun } from './visit-begun';
 
 /**
  * What the Адміністратор платформи may do to one Запис: скасувати it with a reason, close it as
@@ -42,7 +44,7 @@ import { watchBegun } from './visit-begun';
  * question a disabled row raises.
  *
  * «Завершено» and «не з'явився» say what became of a visit, so they come with its booked start
- * (`watchBegun`), and a line says so till then: one still ahead is cancelled, which frees the hour.
+ * (`hasBegun`), and a line says so till then: one still ahead is cancelled, which frees the hour.
  * The line is the backend's own refusal of the two before the start, which can still come where the
  * browser's clock is ahead.
  *
@@ -197,7 +199,12 @@ export class AppointmentActions {
     return venue === 'active' || venue === 'blocked';
   });
 
-  private readonly begun = watchBegun(this.details);
+  /**
+   * The clock, read when the Запис is opened and after every answer about it: one that brings it
+   * anew, and a refusal that leaves it as shown (`act`). Never in between, for the backend decides.
+   */
+  private readonly now = linkedSignal({ source: this.details, computation: () => Date.now() });
+  private readonly begun = computed(() => hasBegun(this.details(), this.now()));
   /** «Завершено» and «не з'явився» are still to come. */
   protected readonly awaitsStart = computed(() => this.writable() && !this.begun());
 
@@ -222,11 +229,7 @@ export class AppointmentActions {
       // overwritten, and read anew.
       const { appointmentId, updatedAt } = this.details();
       const change = { status: offer.status, updatedAt, ...(reason ? { reason } : {}) };
-      return this.interaction.act(
-        appointmentId,
-        this.client.updateStatus(appointmentId, change, sent.context()),
-        sent,
-      );
+      return this.act(this.client.updateStatus(appointmentId, change, sent.context()), sent);
     },
     about: () => this.details().clientName,
     toast: (_answer, offer) => offer.doneKey,
@@ -284,8 +287,7 @@ export class AppointmentActions {
     });
     // As in `statusChange`: the list takes the answer in by itself.
     sent.run(
-      this.interaction.act(
-        appointmentId,
+      this.act(
         this.client.reschedule(appointmentId, { ...request, updatedAt }, sent.context()),
         sent,
       ),
@@ -303,5 +305,15 @@ export class AppointmentActions {
         done: () => this.moving.set(false),
       },
     );
+  }
+
+  /** Sends the action through the list, which takes its answer in, and reads the clock if refused. */
+  private act(
+    action: Observable<AppointmentDetails>,
+    sent: SentAction,
+  ): Observable<AppointmentDetails> {
+    return this.interaction
+      .act(this.details().appointmentId, action, sent)
+      .pipe(tap({ error: () => this.now.set(Date.now()) }));
   }
 }
