@@ -15,13 +15,17 @@ import type { SalonMaster } from '../../core/api/salon-masters.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { concurrentEdit } from '../../shared/concurrent-edit';
+import { SAVED_TOAST } from '../../shared/done-toast';
 import { FieldError } from '../../shared/field-error';
 import { COMMISSION_PERCENT, REASON_MAX_LENGTH } from '../../shared/field-limits';
 import { numberWithin } from '../../shared/field-rules';
 import { isMarked } from '../../shared/marked-field';
 import { NumberField } from '../../shared/number-field';
+import { formatPercent } from '../../shared/percent';
 import { loadedCard } from '../../shared/profile-card/loaded-card';
 import { specializationOptions } from '../../shared/specialization';
+import { proposedCommission, waitingProposal } from './commission-proposal';
+import { CommissionProposalLine } from './commission-proposal.line';
 import { buildSalonMasterPatch, toSalonMasterFormValue } from './salon-master-patch';
 import { hasLeftSalon, SALON_MASTER_CARD } from './salon-master-card';
 
@@ -31,6 +35,10 @@ import { hasLeftSalon, SALON_MASTER_CARD } from './salon-master-card';
  * changed, under the `updatedAt` the card shows (`null` for a link nobody edited yet); if the
  * Власник салону got there first, offers to reload instead of overwriting.
  *
+ * A new Комісія is only proposed to the Майстер, on the Салон's behalf, and applies once he agrees:
+ * the form and its toast say so, and it shows the proposal that waits already, whoever made it, for
+ * a new one takes its place. That of the Власник-майстер applies at once, with nobody to ask.
+ *
  * Once a Майстер has left, nobody changes his Комісія: his past Записи are counted by it. The form
  * then says so in place of the field.
  */
@@ -39,6 +47,7 @@ import { hasLeftSalon, SALON_MASTER_CARD } from './salon-master-card';
   imports: [
     ReactiveFormsModule,
     ButtonDirective,
+    CommissionProposalLine,
     FieldError,
     InputText,
     Message,
@@ -97,7 +106,7 @@ import { hasLeftSalon, SALON_MASTER_CARD } from './salon-master-card';
           data-testid="edit-commissionPercent"
           appNumberField="decimal"
           formControlName="commissionPercent"
-          aria-describedby="edit-commissionPercent-error"
+          aria-describedby="edit-commissionPercent-error edit-commissionPercent-hint"
           [readonly]="edit.busy()"
           [invalid]="invalid('commissionPercent')"
           [attr.aria-invalid]="invalid('commissionPercent')"
@@ -109,6 +118,26 @@ import { hasLeftSalon, SALON_MASTER_CARD } from './salon-master-card';
             key="field.error.percent"
             [refusal]="edit.refusal('commissionPercent')"
           />
+        }
+        @if (!profile().isOwner) {
+          <div
+            class="field-hint flex flex-col gap-1 text-xs text-muted"
+            id="edit-commissionPercent-hint"
+            data-testid="commission-hint"
+          >
+            @if (proposal(); as waiting) {
+              <app-commission-proposal class="text-ink" [proposal]="waiting" />
+              @if (waiting.proposedBy === 'master') {
+                <p>{{ 'salonMaster.edit.replacesRequest' | t }}</p>
+              } @else {
+                <p>
+                  {{ 'salonMaster.edit.replacesProposal' | t }}
+                  {{ 'salonMaster.edit.salonMayWithdraw' | t }}
+                </p>
+              }
+            }
+            <p>{{ 'salonMaster.edit.commissionHint' | t }}</p>
+          </div>
         }
       }
 
@@ -198,6 +227,9 @@ export class SalonMasterForm {
   /** By the card as it stands: a read behind the open form may bring the end of the collaboration. */
   protected readonly commissionFixed = computed(() => hasLeftSalon(this.profile()));
 
+  /** A new Комісія that is only proposed so far: another one takes its place. */
+  protected readonly proposal = computed(() => waitingProposal(this.profile()));
+
   /** The platform's list, and a stored value outside it as stored (`specializationOptions`). */
   protected readonly specializationOptions = computed(() =>
     specializationOptions(this.i18n, this.profile().specialization),
@@ -212,6 +244,20 @@ export class SalonMasterForm {
     reload: () => this.card.reload(),
     fill: (master) => this.resetTo(master),
     saved: () => this.closed.emit(),
+    toast: (saved, _typed, changes) => {
+      const proposed = proposedCommission(saved, changes);
+      if (!proposed) {
+        return SAVED_TOAST;
+      }
+      const locale = this.i18n.locale();
+      return {
+        key: 'salonMaster.commission.proposed',
+        params: {
+          percent: formatPercent(locale, proposed.percent),
+          current: formatPercent(locale, proposed.current),
+        },
+      };
+    },
   });
 
   constructor() {

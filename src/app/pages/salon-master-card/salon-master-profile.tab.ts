@@ -14,6 +14,8 @@ import { reasonAction } from '../../shared/reason-dialog/reason-action';
 import { ReasonDialog } from '../../shared/reason-dialog/reason-dialog';
 import { ShownNamePipe } from '../../shared/shown-name';
 import { specializationLabel } from '../../shared/specialization';
+import { waitingProposal } from './commission-proposal';
+import { CommissionProposalLine } from './commission-proposal.line';
 import { canRemoveFromRoster, SALON_MASTER_CARD } from './salon-master-card';
 import { SalonMasterForm } from './salon-master.form';
 
@@ -29,6 +31,7 @@ import { SalonMasterForm } from './salon-master.form';
   imports: [
     ButtonDirective,
     ClientVisibilityFields,
+    CommissionProposalLine,
     PersonAvatar,
     ReasonDialog,
     SalonMasterForm,
@@ -101,6 +104,11 @@ import { SalonMasterForm } from './salon-master.form';
 
         <dt class="text-muted">{{ 'master.field.commissionPercent' | t }}</dt>
         <dd data-testid="field-commission">{{ commission() }}</dd>
+        @if (proposal(); as waiting) {
+          <dd class="field-hint" data-testid="commission-proposal">
+            <app-commission-proposal [proposal]="waiting" />
+          </dd>
+        }
 
         <dt class="text-muted">{{ 'master.field.bookingHorizon' | t }}</dt>
         <dd data-testid="field-bookingHorizon">
@@ -177,6 +185,8 @@ export class SalonMasterProfileTab {
   protected readonly commission = computed(() =>
     formatPercent(this.i18n.locale(), this.profile().commissionPercent),
   );
+  /** A new Комісія that is only proposed so far, beside the one in force. */
+  protected readonly proposal = computed(() => waitingProposal(this.profile()));
   protected readonly rating = computed(() => {
     const master = this.profile();
     return formatRating(this.i18n.locale(), master.rating, master.reviewCount);

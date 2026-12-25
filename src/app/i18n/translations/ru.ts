@@ -512,6 +512,18 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
     'Салон удалён — данные Мастера салона доступны только для просмотра.',
   'salonMaster.horizonDecidedBySalon':
     'Определяет Салон: у Мастера салона нет собственного горизонта.',
+  'salonMaster.commission.proposed':
+    'Комиссия {{percent}} предложена Мастеру. Пока он не согласится, действует {{current}}.',
+  'salonMaster.commission.waiting.admin':
+    'Администрация предложила {{percent}} ({{date}}), ждёт согласия Мастера',
+  'salonMaster.commission.waiting.salon':
+    'Салон предложил {{percent}} ({{date}}), ждёт согласия Мастера',
+  'salonMaster.commission.waiting.master': 'Мастер просит {{percent}} ({{date}}), отвечает Салон',
+  'salonMaster.edit.commissionHint':
+    'Новую Комиссию должен одобрить Мастер; до этого действует текущая.',
+  'salonMaster.edit.replacesProposal': 'Новое предложение заменит это.',
+  'salonMaster.edit.salonMayWithdraw': 'Отозвать его может Салон в бизнес-приложении.',
+  'salonMaster.edit.replacesRequest': 'Новое предложение заменит его просьбу.',
   'salonMaster.edit.statusHint':
     'Статус линка здесь не меняется: сотрудничество начинается с Инвайта и заканчивается исключением из Списка мастеров.',
   'salonMaster.remove.open': 'Исключить из Списка мастеров',

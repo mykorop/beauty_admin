@@ -510,6 +510,18 @@ export const UK_TRANSLATIONS = {
   'salonMaster.salonDeletedBannerNoRemoval':
     'Салон видалено — дані Майстра салону доступні лише для перегляду.',
   'salonMaster.horizonDecidedBySalon': 'Визначає Салон: у Майстра салону власного горизонту немає.',
+  'salonMaster.commission.proposed':
+    'Комісію {{percent}} запропоновано Майстру. Доки він не погодиться, діє {{current}}.',
+  'salonMaster.commission.waiting.admin':
+    'Адміністрація запропонувала {{percent}} ({{date}}), чекає на згоду Майстра',
+  'salonMaster.commission.waiting.salon':
+    'Салон запропонував {{percent}} ({{date}}), чекає на згоду Майстра',
+  'salonMaster.commission.waiting.master':
+    'Майстер просить {{percent}} ({{date}}), відповідає Салон',
+  'salonMaster.edit.commissionHint': 'Нову Комісію має погодити Майстер; доти діє поточна.',
+  'salonMaster.edit.replacesProposal': 'Нова пропозиція замінить цю.',
+  'salonMaster.edit.salonMayWithdraw': 'Відкликати її може Салон у бізнес-застосунку.',
+  'salonMaster.edit.replacesRequest': 'Нова пропозиція замінить його прохання.',
   'salonMaster.edit.statusHint':
     'Статус лінку тут не змінюється: співпраця починається з Інвайту й закінчується вилученням зі Списку майстрів.',
   'salonMaster.remove.open': 'Вилучити зі Списку майстрів',

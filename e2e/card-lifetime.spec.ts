@@ -83,6 +83,15 @@ const salonMaster = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+/** A new Комісія the panel has proposed to a Майстер салону: the one in force stands. */
+const PROPOSAL = {
+  proposalId: 'p1',
+  percent: 0,
+  proposedBy: 'salon',
+  viaAdmin: true,
+  proposedAt: '2026-09-23T10:00:00.000Z',
+};
+
 const OLGA = {
   masterId: 'm2',
   masterName: 'Olga Rusu',
@@ -422,7 +431,12 @@ test.describe('картка Майстра салону', () => {
     mockBackend,
   }) => {
     const lateSave = holdResponse(
-      apiOk(salonMaster({ commissionPercent: 50, updatedAt: '2026-09-23T10:00:00.000Z' })),
+      apiOk(
+        salonMaster({
+          commissionProposal: { ...PROPOSAL, percent: 50 },
+          updatedAt: '2026-09-23T10:00:00.000Z',
+        }),
+      ),
     );
     const mock = await mockBackend(ADMIN, {
       'GET /admin/me': ME,
@@ -431,7 +445,11 @@ test.describe('картка Майстра салону', () => {
       'GET /admin/salons/s1/masters/m2': apiOk(salonMaster(OLGA)),
       'PATCH /admin/salons/s1/masters/m1': lateSave.respond,
       'PATCH /admin/salons/s1/masters/m2': apiOk(
-        salonMaster({ ...OLGA, commissionPercent: 35, updatedAt: '2026-09-23T10:05:00.000Z' }),
+        salonMaster({
+          ...OLGA,
+          commissionProposal: { ...PROPOSAL, percent: 35 },
+          updatedAt: '2026-09-23T10:05:00.000Z',
+        }),
       ),
     });
     await signIn(page, ADMIN, '/salons/s1/masters/m1/profile');
@@ -455,7 +473,8 @@ test.describe('картка Майстра салону', () => {
 
     await expect(page.getByTestId('master-form')).toHaveCount(0);
     await expect(page.getByTestId('card-title')).toHaveText('Olga Rusu');
-    await expect(page.getByTestId('field-commission')).toHaveText('35%');
+    await expect(page.getByTestId('commission-proposal')).toContainText('35%');
+    await expect(page.getByTestId('field-commission')).toHaveText('30%');
     expect(mock.bodies['PATCH /admin/salons/s1/masters/m2']).toEqual([
       { updatedAt: null, commissionPercent: 35 },
     ]);

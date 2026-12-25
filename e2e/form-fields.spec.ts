@@ -127,8 +127,9 @@ type FormCase = {
   /**
    * The field `change` types into, and its name in the body. Only of the forms that mark what the
    * backend has refused: the week, the Ротація and the Відсутність say it in the form as a whole.
+   * `hint` describes it all the same, after the text of a refusal.
    */
-  refused?: { field: string; sentAs: string };
+  refused?: { field: string; sentAs: string; hint?: string };
 };
 
 const FORMS: FormCase[] = [
@@ -180,7 +181,11 @@ const FORMS: FormCase[] = [
     form: 'master-form',
     reason: 'edit-reason',
     saveButton: 'edit-save',
-    refused: { field: 'edit-commissionPercent', sentAs: 'commissionPercent' },
+    refused: {
+      field: 'edit-commissionPercent',
+      sentAs: 'commissionPercent',
+      hint: 'Нову Комісію має погодити Майстер; доти діє поточна.',
+    },
   },
   {
     name: 'позиція Каталогу послуг',
@@ -386,6 +391,7 @@ test.describe('поля форм', () => {
       mockBackend,
     }) => {
       const refusals = ['_root', refused.sentAs];
+      const { hint = '' } = refused;
       const mock = await mockBackend(ADMIN, {
         ...form.routes,
         // Of a field too: a rule the panel has no words for.
@@ -403,17 +409,17 @@ test.describe('поля форм', () => {
       await save.click();
       await expect(page.locator('.p-toast-message')).toContainText('Дані не пройшли перевірку.');
       await expect(save).toBeEnabled();
-      await expectUnmarked(field);
+      await expectUnmarked(field, hint);
       await expect(page.getByTestId(form.form).locator('app-field-error')).toHaveCount(0);
 
       await save.click();
-      await expectMarked(field, 'Перевірте значення');
+      await expectMarked(field, `Перевірте значення ${hint}`.trim());
       await expect(field).toBeFocused();
       await expect(field).toHaveValue(typed);
       await expect(save).toBeDisabled();
 
       await field.fill('20');
-      await expectUnmarked(field);
+      await expectUnmarked(field, hint);
       await expect(save).toBeEnabled();
       expect(mock.bodies[form.save]).toHaveLength(2);
     });

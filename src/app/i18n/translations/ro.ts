@@ -517,6 +517,18 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
     'Salonul este șters — datele Maestrului salonului sunt doar pentru vizualizare.',
   'salonMaster.horizonDecidedBySalon':
     'Îl stabilește Salonul: Maestrul salonului nu are un orizont propriu.',
+  'salonMaster.commission.proposed':
+    'Comisionul de {{percent}} a fost propus Maestrului. Până la acordul lui se aplică {{current}}.',
+  'salonMaster.commission.waiting.admin':
+    'Administrația a propus {{percent}} ({{date}}), se așteaptă acordul Maestrului',
+  'salonMaster.commission.waiting.salon':
+    'Salonul a propus {{percent}} ({{date}}), se așteaptă acordul Maestrului',
+  'salonMaster.commission.waiting.master': 'Maestrul cere {{percent}} ({{date}}), răspunde Salonul',
+  'salonMaster.edit.commissionHint':
+    'Noul Comision trebuie acceptat de Maestru; până atunci se aplică cel actual.',
+  'salonMaster.edit.replacesProposal': 'O propunere nouă o va înlocui pe aceasta.',
+  'salonMaster.edit.salonMayWithdraw': 'Salonul o poate retrage în aplicația business.',
+  'salonMaster.edit.replacesRequest': 'O propunere nouă îi va înlocui cererea.',
   'salonMaster.edit.statusHint':
     'Starea legăturii nu se schimbă aici: colaborarea începe cu o Invitație și se încheie cu excluderea din Lista maeștrilor.',
   'salonMaster.remove.open': 'Exclude din Lista maeștrilor',

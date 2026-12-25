@@ -143,6 +143,64 @@ const FORM_OF_A_FORMER_MASTER = {
   },
 } as const;
 
+/**
+ * A Комісія of 35.5 that waits for an answer while 20 applies, by who asks for it, and what the form
+ * of the Майстер says beside it. In ru and ro the space before «%» is U+00A0. 22:30 UTC of the 20th
+ * is already the 21st in Chișinău.
+ */
+const COMMISSION_WAITS = {
+  uk: {
+    current: '20%',
+    line: {
+      admin: 'Адміністрація запропонувала 35,5% (21 вер. 2026 р.), чекає на згоду Майстра',
+      salon: 'Салон запропонував 35,5% (21 вер. 2026 р.), чекає на згоду Майстра',
+      master: 'Майстер просить 35,5% (21 вер. 2026 р.), відповідає Салон',
+    },
+    replaces: 'Нова пропозиція замінить цю. Відкликати її може Салон у бізнес-застосунку.',
+    replacesRequest: 'Нова пропозиція замінить його прохання.',
+    hint: 'Нову Комісію має погодити Майстер; доти діє поточна.',
+    toast: 'Комісію 35,5% запропоновано Майстру. Доки він не погодиться, діє 20%.',
+  },
+  ru: {
+    current: '20\u00a0%',
+    line: {
+      admin: 'Администрация предложила 35,5\u00a0% (21 сент. 2026 г.), ждёт согласия Мастера',
+      salon: 'Салон предложил 35,5\u00a0% (21 сент. 2026 г.), ждёт согласия Мастера',
+      master: 'Мастер просит 35,5\u00a0% (21 сент. 2026 г.), отвечает Салон',
+    },
+    replaces: 'Новое предложение заменит это. Отозвать его может Салон в бизнес-приложении.',
+    replacesRequest: 'Новое предложение заменит его просьбу.',
+    hint: 'Новую Комиссию должен одобрить Мастер; до этого действует текущая.',
+    toast: 'Комиссия 35,5\u00a0% предложена Мастеру. Пока он не согласится, действует 20\u00a0%.',
+  },
+  ro: {
+    current: '20\u00a0%',
+    line: {
+      admin: 'Administrația a propus 35,5\u00a0% (21 sept. 2026), se așteaptă acordul Maestrului',
+      salon: 'Salonul a propus 35,5\u00a0% (21 sept. 2026), se așteaptă acordul Maestrului',
+      master: 'Maestrul cere 35,5\u00a0% (21 sept. 2026), răspunde Salonul',
+    },
+    replaces:
+      'O propunere nouă o va înlocui pe aceasta. Salonul o poate retrage în aplicația business.',
+    replacesRequest: 'O propunere nouă îi va înlocui cererea.',
+    hint: 'Noul Comision trebuie acceptat de Maestru; până atunci se aplică cel actual.',
+    toast:
+      'Comisionul de 35,5\u00a0% a fost propus Maestrului. Până la acordul lui se aplică 20\u00a0%.',
+  },
+} as const;
+
+/** The whole text, told apart by its U+00A0: an ordinary space stands for any, as in a date. */
+const worded = (...texts: string[]): RegExp =>
+  new RegExp(`^\\s*${texts.join(' ').replace(/[.()]/g, '\\$&').replace(/ /g, '\\s+')}\\s*$`);
+
+const proposal = (by: 'admin' | 'salon' | 'master', percent = 35.5) => ({
+  proposalId: 'p1',
+  percent,
+  proposedBy: by === 'master' ? 'master' : 'salon',
+  ...(by === 'admin' ? { viaAdmin: true } : {}),
+  proposedAt: '2026-09-20T22:30:00.000Z',
+});
+
 /** Everything the tabs of a Майстер's card in this Салон read, for one state of his link. */
 const cardOf = (link: ReturnType<typeof master>) => ({
   'GET /admin/me': ME,
@@ -385,6 +443,8 @@ test.describe('salon roster', () => {
     ]);
     await expect(page.getByTestId('field-specialization')).toHaveText('Барбер');
     await expect(page.getByTestId('field-commission')).toHaveText('40%');
+    // The answer names no proposal: as one of an older admin-api.
+    await expect(page.getByTestId('commission-proposal')).toHaveCount(0);
     await expect(page.getByTestId('field-bookingHorizon')).toHaveText('14 дн.');
 
     await page.getByTestId('card-tab').filter({ hasText: 'Відгуки' }).click();
@@ -471,6 +531,7 @@ test.describe('salon roster', () => {
 });
 
 test.describe('salon master editing', () => {
+  const toastOf = (page: Page) => page.locator('.p-toast-message');
   const LEFT_AT = '2026-09-22T09:00:00.000Z';
   const LEFT = master({ status: 'INACTIVE', updatedAt: LEFT_AT });
   /** Takes a new Спеціалізація from a form that knows that he has left, and refuses an older one. */
@@ -483,7 +544,10 @@ test.describe('salon master editing', () => {
     page,
     mockBackend,
   }) => {
-    const saved = master({ commissionPercent: 50, updatedAt: '2026-09-21T10:00:00.000Z' });
+    const saved = master({
+      commissionProposal: proposal('admin', 50),
+      updatedAt: '2026-09-21T10:00:00.000Z',
+    });
     const mock = await mockBackend(ADMIN, {
       'GET /admin/me': ME,
       'GET /admin/salons/s1': apiOk(salon()),
@@ -502,10 +566,210 @@ test.describe('salon master editing', () => {
     await page.getByTestId('edit-reason').fill('Owner asked by phone');
     await page.getByTestId('edit-save').click();
 
-    await expect(page.getByTestId('field-commission')).toHaveText('50%');
+    // Only proposed: the Комісія in force stands until he agrees.
+    await expect(page.getByTestId('commission-proposal')).toContainText('50%');
+    await expect(page.getByTestId('field-commission')).toHaveText('40%');
     expect(mock.bodies[`PATCH ${MASTER_PATH}`]).toEqual([
       { updatedAt: null, commissionPercent: 50, reason: 'Owner asked by phone' },
     ]);
+  });
+
+  for (const { code, name } of LANGUAGES) {
+    test(`a new Комісія is told as proposed, waits on the card and in the form, and is not sent twice, in ${name}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const { current, line, replaces, hint, toast } = COMMISSION_WAITS[code];
+      let link = master({ commissionPercent: 20 });
+      const mock = await mockBackend(ADMIN, {
+        ...cardOf(link),
+        [`GET ${MASTER_PATH}`]: () => apiOk(link),
+        [`PATCH ${MASTER_PATH}`]: (_url, body) => {
+          const { commissionPercent } = body as { commissionPercent: number };
+          link = master({
+            commissionPercent: 20,
+            commissionProposal: proposal('admin', commissionPercent),
+            updatedAt: '2026-09-21T10:00:00.000Z',
+          });
+          return apiOk(link);
+        },
+      });
+      await page.addInitScript(
+        (language) => localStorage.setItem('bookme.admin.language', language),
+        code,
+      );
+      await signIn(page, ADMIN, '/salons/s1/masters/m2/profile');
+      const commission = page.getByTestId('edit-commissionPercent');
+      const waits = page.getByTestId('commission-proposal');
+
+      await page.getByTestId('master-edit').click();
+      await expect(page.getByTestId('commission-hint')).toHaveText(worded(hint));
+      await commission.fill('35,5');
+      await page.getByTestId('edit-save').click();
+
+      await expect(toastOf(page)).toHaveText(worded(toast));
+      await expect(waits).toHaveText(worded(line.admin));
+      await expect(page.getByTestId('field-commission')).toHaveText(worded(current));
+
+      await page.reload();
+      await expect(waits).toHaveText(worded(line.admin));
+
+      await page.getByTestId('master-edit').click();
+      await expect(commission).toHaveAccessibleDescription(worded(line.admin, replaces, hint));
+      await commission.fill('45');
+      await expect(page.getByTestId('edit-save')).toBeEnabled();
+      await commission.fill('35,5');
+      await expect(page.getByTestId('edit-save')).toBeDisabled();
+      await commission.press('Enter');
+      await page.getByTestId('edit-cancel').click();
+      await expect(waits).toBeVisible();
+      await expect
+        .poll(() => mock.bodies[`PATCH ${MASTER_PATH}`])
+        .toEqual([{ updatedAt: null, commissionPercent: 35.5 }]);
+    });
+
+    test(`a Комісія the Салон has proposed and one the Майстер asks for are each called theirs, in ${name}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const { line, replaces, replacesRequest, hint } = COMMISSION_WAITS[code];
+      let link = master({ commissionPercent: 20, commissionProposal: proposal('salon') });
+      await mockBackend(ADMIN, {
+        ...cardOf(link),
+        [`GET ${MASTER_PATH}`]: () => apiOk(link),
+      });
+      await page.addInitScript(
+        (language) => localStorage.setItem('bookme.admin.language', language),
+        code,
+      );
+      await signIn(page, ADMIN, '/salons/s1/masters/m2/profile');
+      const waits = page.getByTestId('commission-proposal');
+      const commission = page.getByTestId('edit-commissionPercent');
+
+      await expect(waits).toHaveText(worded(line.salon));
+      await page.getByTestId('master-edit').click();
+      await expect(commission).toHaveAccessibleDescription(worded(line.salon, replaces, hint));
+
+      link = master({ commissionPercent: 20, commissionProposal: proposal('master') });
+      await page.reload();
+
+      await expect(waits).toHaveText(worded(line.master));
+      await page.getByTestId('master-edit').click();
+      await expect(commission).toHaveAccessibleDescription(
+        worded(line.master, replacesRequest, hint),
+      );
+    });
+  }
+
+  test('the Комісія the Майстер asks for may be proposed to him, which replaces his request', async ({
+    page,
+    mockBackend,
+  }) => {
+    const asked = master({ commissionPercent: 20, commissionProposal: proposal('master') });
+    const mock = await mockBackend(ADMIN, {
+      ...cardOf(asked),
+      [`PATCH ${MASTER_PATH}`]: apiOk({ ...asked, commissionProposal: proposal('admin') }),
+    });
+    await signIn(page, ADMIN, '/salons/s1/masters/m2/profile');
+
+    await page.getByTestId('master-edit').click();
+    await page.getByTestId('edit-commissionPercent').fill('35,5');
+    await page.getByTestId('edit-save').click();
+
+    await expect(toastOf(page)).toHaveText(worded(COMMISSION_WAITS.uk.toast));
+    await expect(page.getByTestId('commission-proposal')).toHaveText(
+      worded(COMMISSION_WAITS.uk.line.admin),
+    );
+    await expect
+      .poll(() => mock.bodies[`PATCH ${MASTER_PATH}`])
+      .toEqual([{ updatedAt: null, commissionPercent: 35.5 }]);
+  });
+
+  test('a new specialization beside the Комісія that waits already is all that is sent and told', async ({
+    page,
+    mockBackend,
+  }) => {
+    const waiting = master({ commissionPercent: 20, commissionProposal: proposal('admin') });
+    const mock = await mockBackend(ADMIN, {
+      ...cardOf(waiting),
+      [`PATCH ${MASTER_PATH}`]: apiOk({ ...waiting, specialization: 'cosmetologist' }),
+    });
+    await signIn(page, ADMIN, '/salons/s1/masters/m2/profile');
+
+    await page.getByTestId('master-edit').click();
+    await choose(page.getByTestId('edit-specialization'), 'Косметолог');
+    await page.getByTestId('edit-commissionPercent').fill('35,5');
+    await page.getByTestId('edit-save').click();
+
+    await expect(toastOf(page)).toHaveText('Зміни збережено.');
+    await expect(page.getByTestId('field-specialization')).toHaveText('Косметолог');
+    await expect(page.getByTestId('commission-proposal')).toHaveText(
+      worded(COMMISSION_WAITS.uk.line.admin),
+    );
+    await expect
+      .poll(() => mock.bodies[`PATCH ${MASTER_PATH}`])
+      .toEqual([{ updatedAt: null, specialization: 'cosmetologist' }]);
+  });
+
+  test('a request the Майстер made while the form was open is shown before it can be replaced', async ({
+    page,
+    mockBackend,
+  }) => {
+    const asked = master({
+      commissionProposal: proposal('master', 25),
+      updatedAt: '2026-09-21T09:00:00.000Z',
+    });
+    let reads = 0;
+    await mockBackend(ADMIN, {
+      ...cardOf(master()),
+      [`GET ${MASTER_PATH}`]: () => apiOk(reads++ === 0 ? master() : asked),
+      [`PATCH ${MASTER_PATH}`]: apiError(409, 'EDIT_CONFLICT'),
+    });
+    await signIn(page, ADMIN, '/salons/s1/masters/m2/profile');
+
+    await page.getByTestId('master-edit').click();
+    await page.getByTestId('edit-commissionPercent').fill('30');
+    await page.getByTestId('edit-save').click();
+    await expect(page.getByTestId('edit-conflict')).toBeVisible();
+    await page.getByTestId('edit-reload').click();
+
+    await expect(page.getByTestId('edit-conflict')).toHaveCount(0);
+    await expect(page.getByTestId('edit-commissionPercent')).toHaveValue('40');
+    await expect(page.getByTestId('commission-hint')).toContainText('Майстер просить 25%');
+    await expect(page.getByTestId('commission-hint')).toContainText(
+      COMMISSION_WAITS.uk.replacesRequest,
+    );
+  });
+
+  test('an ended link shows no proposal, though an old one is still stored on it', async ({
+    page,
+    mockBackend,
+  }) => {
+    let link = master({ commissionProposal: proposal('admin') });
+    await mockBackend(ADMIN, {
+      ...cardOf(link),
+      [`GET ${MASTER_PATH}`]: () => apiOk(link),
+      [`DELETE ${MASTER_PATH}`]: () => {
+        link = master({
+          commissionProposal: proposal('admin'),
+          status: 'INACTIVE',
+          updatedAt: LEFT_AT,
+        });
+        return apiOk({ removed: true, masterId: 'm2', status: 'INACTIVE' });
+      },
+    });
+    await signIn(page, ADMIN, '/salons/s1/masters/m2/profile');
+    await expect(page.getByTestId('commission-proposal')).toBeVisible();
+
+    await page.getByTestId('master-remove').click();
+    await page.getByTestId('reason-input').fill('Salon closed');
+    await page.getByTestId('reason-confirm').click();
+
+    await expect(page.getByTestId('card-status')).toHaveText('Співпрацю завершено');
+    await expect(page.getByTestId('commission-proposal')).toHaveCount(0);
+    await page.getByTestId('master-edit').click();
+    await expect(page.getByTestId('commission-fixed')).toBeVisible();
+    await expect(page.getByTestId('commission-hint')).toHaveCount(0);
   });
 
   test('leaves the horizon to the Салон: no field for it, and a Салон’s 0 holds nothing back', async ({
@@ -520,7 +784,7 @@ test.describe('salon master editing', () => {
         master({
           bookingForwardDays: 0,
           specialization: 'cosmetologist',
-          commissionPercent: 50,
+          commissionProposal: proposal('admin', 50),
           updatedAt: '2026-09-21T10:00:00.000Z',
         }),
       ),
@@ -538,7 +802,13 @@ test.describe('salon master editing', () => {
     await page.getByTestId('edit-commissionPercent').fill('50');
     await page.getByTestId('edit-save').click();
 
-    await expect(page.getByTestId('field-commission')).toHaveText('50%');
+    // Both went in one save: the specialization is there, the Комісія is only proposed.
+    await expect(toastOf(page)).toHaveText(
+      worded('Комісію 50% запропоновано Майстру. Доки він не погодиться, діє 40%.'),
+    );
+    await expect(page.getByTestId('field-specialization')).toHaveText('Косметолог');
+    await expect(page.getByTestId('commission-proposal')).toContainText('50%');
+    await expect(page.getByTestId('field-commission')).toHaveText('40%');
     await expect(page.getByTestId('field-bookingHorizon')).toHaveText('0 дн.');
     expect(mock.bodies[`PATCH ${MASTER_PATH}`]).toEqual([
       { updatedAt: null, specialization: 'cosmetologist', commissionPercent: 50 },
@@ -717,8 +987,11 @@ test.describe('salon master editing', () => {
       await page.getByTestId('master-edit').click();
       await page.getByTestId('edit-commissionPercent').fill('10');
       await expect(page.getByTestId('commission-fixed')).toHaveCount(0);
+      // Nobody has to agree to it: it applies at once.
+      await expect(page.getByTestId('commission-hint')).toHaveCount(0);
       await page.getByTestId('edit-save').click();
 
+      await expect(toastOf(page)).toHaveText('Зміни збережено.');
       await expect(page.getByTestId('field-commission')).toHaveText('10%');
       await expect
         .poll(() => mock.bodies['PATCH /admin/salons/s1/masters/s1'])

@@ -229,7 +229,8 @@ test.describe('a number that is not one', () => {
         field: COMMISSION,
         save: 'edit-save',
         shown: typed,
-        says: 'Число від 0 до 100.',
+        // The second sentence stands under the field in any case.
+        says: 'Число від 0 до 100. Нову Комісію має погодити Майстер; доти діє поточна.',
       });
     }
   });

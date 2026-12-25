@@ -19,6 +19,20 @@ export type MasterSpecialization = (typeof MASTER_SPECIALIZATIONS)[number];
 /** State of the salon↔master link, not of the account: `INACTIVE` is an ended collaboration. */
 export type SalonMasterStatus = 'ACTIVE' | 'INACTIVE' | 'PENDING';
 
+/**
+ * A new Комісія that one side of the link has asked for and the other has not answered yet. Until it
+ * agrees the `commissionPercent` of the link applies. There is one at a time: a new one replaces it.
+ */
+export type CommissionProposal = {
+  proposalId: string;
+  percent: number;
+  /** The side that asks; the other one answers. */
+  proposedBy: 'salon' | 'master';
+  /** Made from the panel, on the Салон's behalf. */
+  viaAdmin?: boolean;
+  proposedAt: string;
+};
+
 /** One Майстер салону as the Ростер and his card read him. */
 export type SalonMaster = {
   masterId: string;
@@ -30,6 +44,11 @@ export type SalonMaster = {
   specialization: string;
   status: SalonMasterStatus;
   commissionPercent: number;
+  /**
+   * May be stored on an ended link too, where nobody can answer it any more: a card draws the one of
+   * `waitingProposal`. Absent in the answer of an older `admin-api`.
+   */
+  commissionProposal?: CommissionProposal | null;
   /** The Салон's: a Майстер on a Ростер has no horizon of his own, so there is none to edit. */
   bookingForwardDays: number;
   rating: number;
@@ -45,6 +64,7 @@ export type RosterMaster = SalonMaster & { services: { serviceId: string; name: 
 /** What the administrator may change on a roster link. Its status is not here — on purpose. */
 export type SalonMasterFields = {
   specialization: string;
+  /** Proposed to the Майстер, and in force once he agrees; at once where there is nobody to ask. */
   commissionPercent: number;
 };
 
