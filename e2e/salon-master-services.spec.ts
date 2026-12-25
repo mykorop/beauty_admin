@@ -226,6 +226,38 @@ test.describe('salon master service copies', () => {
     ]);
   });
 
+  test('refuses a price or a duration with a comma or a point, and says what it takes', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, base([copy()]));
+    await signIn(page, ADMIN, TAB);
+    await page.getByTestId('copy-edit').click();
+
+    for (const [field, stored, wrong, says] of [
+      ['copy-price', '700', ['1.000', '150,50', ''], 'Ціле число без крапки й коми, не менше 0.'],
+      [
+        'copy-duration',
+        '45',
+        ['37,5', '0', '721', ''],
+        'Ціле число без крапки й коми, від 1 до 720.',
+      ],
+    ] as const) {
+      const input = page.getByTestId(field);
+      for (const typed of wrong) {
+        await input.fill(typed);
+        await expect(input, `${field} «${typed}»`).toHaveAccessibleDescription(says);
+        await expect(input).toHaveAttribute('aria-invalid', 'true');
+        await expect(page.getByTestId('copy-save')).toBeDisabled();
+      }
+
+      // Put back, it is neither a mistake nor a change.
+      await input.fill(stored);
+      await expect(input).toHaveAccessibleDescription('');
+      await expect(page.getByTestId('copy-save')).toBeDisabled();
+    }
+  });
+
   test('adds a Копія from the Каталог, starting from its price and duration', async ({
     page,
     mockBackend,

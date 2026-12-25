@@ -190,6 +190,31 @@ test.describe('salon master Ротація', () => {
     await expect(cell(page, 10)).toHaveAttribute('data-status', 'OPEN');
   });
 
+  test('takes a cycle of 2 to 14 days, typed whole, and says so', async ({ page, mockBackend }) => {
+    const { routes } = backend();
+    await mockBackend(ADMIN, routes());
+    await signIn(page, ADMIN, TAB);
+    await page.getByTestId('rotation-edit').click();
+    const length = page.getByTestId('rotation-length');
+
+    for (const typed of ['1', '15', '', '3,5', '3.000']) {
+      await length.fill(typed);
+      await expect(length, `typed «${typed}»`).toHaveAccessibleDescription(
+        'Ціле число без крапки й коми, від 2 до 14.',
+      );
+      await expect(length).toHaveAttribute('aria-invalid', 'true');
+      await expect(page.getByTestId('rotation-save')).toBeDisabled();
+    }
+
+    // The days marked before are still marked.
+    await length.fill('14');
+    await expect(page.getByTestId('rotation-day')).toHaveCount(14);
+    await expect(rotationDay(page, 1)).toBeChecked();
+    await expect(length).toHaveAccessibleName('Довжина циклу, днів');
+    await expect(length).toHaveAccessibleDescription('');
+    await expect(page.getByTestId('rotation-save')).toBeEnabled();
+  });
+
   test('changes a stored Ротація and removes it with `pattern: null`', async ({ page, mockBackend }) => {
     const { routes } = backend({
       pattern: (day) => ({ anchorDate: day(7), cycleLength: 4, workingOffsets: [0, 1] }),

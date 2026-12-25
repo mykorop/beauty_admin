@@ -42,9 +42,10 @@ describe('translation dictionaries', () => {
     // A new param that carries a number is added to this pattern; `length` is left out, because the
     // cycle of a Ротація ends at 14 days.
     const wordAfterNumber =
-      /\{\{\s*(?:count|scanned|estimated|cancelled|remaining|number|total)\s*\}\}\s+(\p{L}+)/gu;
-    // «12 din 40» (12 of 40) and «10 min»: a preposition and an abbreviation take no «de».
-    const needNoDe = ['din', 'min'];
+      /\{\{\s*(?:count|scanned|estimated|cancelled|remaining|number|total|min|max)\s*\}\}\s+(\p{L}+)/gu;
+    // «12 din 40» (12 of 40), «de la 1 la 720» and «10 min»: a preposition and an abbreviation take
+    // no «de».
+    const needNoDe = ['din', 'la', 'min'];
     const ungrammatical = Object.entries(dictionaries['ro'])
       .filter(([, value]) =>
         [...value.matchAll(wordAfterNumber)].some(([, word]) => !needNoDe.includes(word)),

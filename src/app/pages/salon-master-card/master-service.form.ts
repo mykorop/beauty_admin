@@ -32,6 +32,8 @@ import { TranslatePipe } from '../../i18n/translate.pipe';
 import { chosenLabel } from '../../shared/chosen-label';
 import { concurrentEdit } from '../../shared/concurrent-edit';
 import { SAVED_TOAST } from '../../shared/done-toast';
+import { FieldError } from '../../shared/field-error';
+import { NumberField } from '../../shared/number-field';
 import { serviceOptions } from './master-service-options';
 import {
   buildMasterServicePatch,
@@ -41,11 +43,13 @@ import {
   toNewMasterService,
 } from './master-service-patch';
 
+/** Minutes a service may take. */
+const DURATION = { min: 1, max: 720 };
+
 const numberValidators = (min: number, max: number): ValidatorFn[] => [
   Validators.required,
   Validators.min(min),
   Validators.max(max),
-  Validators.pattern(/^\d+$/),
 ];
 
 /**
@@ -60,8 +64,10 @@ const numberValidators = (min: number, max: number): ValidatorFn[] => [
     ReactiveFormsModule,
     ButtonDirective,
     Checkbox,
+    FieldError,
     InputText,
     Message,
+    NumberField,
     Select,
     TranslatePipe,
   ],
@@ -119,14 +125,20 @@ const numberValidators = (min: number, max: number): ValidatorFn[] => [
           class="w-full"
           id="copy-duration"
           data-testid="copy-duration"
-          type="number"
-          min="1"
-          max="720"
-          step="1"
+          appNumberField="whole"
           formControlName="durationMinutes"
+          aria-describedby="copy-duration-error"
           [invalid]="invalid('durationMinutes')"
           [attr.aria-invalid]="invalid('durationMinutes')"
         />
+        @if (invalid('durationMinutes')) {
+          <app-field-error
+            class="mt-1"
+            id="copy-duration-error"
+            key="field.error.wholeNumber"
+            [params]="durationLimits"
+          />
+        }
         @if (catalogValues(); as catalog) {
           <p class="mt-1 text-xs text-muted" data-testid="copy-catalog-duration">
             {{ 'copies.form.inCatalog' | t }}:
@@ -143,15 +155,17 @@ const numberValidators = (min: number, max: number): ValidatorFn[] => [
             class="flex-1"
             id="copy-price"
             data-testid="copy-price"
-            type="number"
-            min="0"
-            step="1"
+            appNumberField="whole"
             formControlName="price"
+            aria-describedby="copy-price-error"
             [invalid]="invalid('price')"
             [attr.aria-invalid]="invalid('price')"
           />
           <span class="text-muted" data-testid="copy-currency">{{ currency() }}</span>
         </div>
+        @if (invalid('price')) {
+          <app-field-error class="mt-1" id="copy-price-error" key="field.error.price" />
+        }
         @if (catalogValues(); as catalog) {
           <p class="mt-1 text-xs text-muted" data-testid="copy-catalog-price">
             {{ 'copies.form.inCatalog' | t }}: {{ catalog.price }} {{ currency() }}
@@ -250,12 +264,17 @@ export class MasterServiceForm implements OnInit {
   /** The Копія was removed meanwhile — found by a save or a conflict reload: the id of what is gone. */
   readonly gone = output<string>();
 
+  protected readonly durationLimits = DURATION;
+
   /** What the form is open on: the input, until a conflict reload brings a fresher one. */
   protected readonly current = signal<MasterService | null>(null);
 
   protected readonly form = new FormGroup({
     serviceId: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    durationMinutes: new FormControl<number | null>(null, numberValidators(1, 720)),
+    durationMinutes: new FormControl<number | null>(
+      null,
+      numberValidators(DURATION.min, DURATION.max),
+    ),
     price: new FormControl<number | null>(null, numberValidators(0, Number.MAX_SAFE_INTEGER)),
     isActive: new FormControl(true, { nonNullable: true }),
   });

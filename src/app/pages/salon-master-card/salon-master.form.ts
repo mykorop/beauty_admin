@@ -8,6 +8,8 @@ import type { SalonMaster } from '../../core/api/salon-masters.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { concurrentEdit } from '../../shared/concurrent-edit';
+import { FieldError } from '../../shared/field-error';
+import { NumberField } from '../../shared/number-field';
 import { loadedCard } from '../../shared/profile-card/loaded-card';
 import { specializationOptions } from '../../shared/specialization';
 import { buildSalonMasterPatch, toSalonMasterFormValue } from './salon-master-patch';
@@ -21,7 +23,16 @@ import { SALON_MASTER_CARD } from './salon-master-card';
  */
 @Component({
   selector: 'app-salon-master-form',
-  imports: [ReactiveFormsModule, ButtonDirective, InputText, Message, Select, TranslatePipe],
+  imports: [
+    ReactiveFormsModule,
+    ButtonDirective,
+    FieldError,
+    InputText,
+    Message,
+    NumberField,
+    Select,
+    TranslatePipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <form
@@ -49,14 +60,19 @@ import { SALON_MASTER_CARD } from './salon-master-card';
         pInputText
         id="edit-commissionPercent"
         data-testid="edit-commissionPercent"
-        type="number"
-        min="0"
-        max="100"
-        step="any"
+        appNumberField="decimal"
         formControlName="commissionPercent"
+        aria-describedby="edit-commissionPercent-error"
         [invalid]="invalid('commissionPercent')"
         [attr.aria-invalid]="invalid('commissionPercent')"
       />
+      @if (invalid('commissionPercent')) {
+        <app-field-error
+          class="field-hint"
+          id="edit-commissionPercent-error"
+          key="field.error.percent"
+        />
+      }
 
       <label class="pt-2 text-muted" for="edit-reason">{{ 'salon.edit.reason' | t }}</label>
       <input
@@ -130,7 +146,6 @@ export class SalonMasterForm {
       Validators.required,
       Validators.min(0),
       Validators.max(100),
-      Validators.pattern(/^\d+([.,]\d+)?$/),
     ]),
   });
 

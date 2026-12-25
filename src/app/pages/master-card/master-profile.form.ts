@@ -9,6 +9,8 @@ import type { Master } from '../../core/api/masters.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { concurrentEdit } from '../../shared/concurrent-edit';
+import { FieldError } from '../../shared/field-error';
+import { NumberField } from '../../shared/number-field';
 import { loadedCard } from '../../shared/profile-card/loaded-card';
 import { specializationOptions } from '../../shared/specialization';
 import { MASTER_CARD } from './master-card';
@@ -18,11 +20,14 @@ import { buildMasterProfilePatch, toMasterProfileFormValue } from './master-prof
 const phoneValidator: ValidatorFn = (control) =>
   /^\+?[1-9]\d{1,14}$/.test(String(control.value ?? '').replace(/[\s\-().]/g, '')) ? null : { phone: true };
 
-const wholeNumber = (max: number): ValidatorFn[] => [
+/** Minutes between two Записи, and days a Клієнт may book ahead. */
+const BUFFER = { min: 0, max: 120 };
+const HORIZON = { min: 0, max: 365 };
+
+const wholeNumber = ({ min, max }: { min: number; max: number }): ValidatorFn[] => [
   Validators.required,
-  Validators.min(0),
+  Validators.min(min),
   Validators.max(max),
-  Validators.pattern(/^\d+$/),
 ];
 
 const text = (validators: ValidatorFn[]) => new FormControl('', { nonNullable: true, validators });
@@ -36,7 +41,17 @@ const text = (validators: ValidatorFn[]) => new FormControl('', { nonNullable: t
  */
 @Component({
   selector: 'app-master-profile-form',
-  imports: [ReactiveFormsModule, ButtonDirective, InputText, Message, Select, Textarea, TranslatePipe],
+  imports: [
+    ReactiveFormsModule,
+    ButtonDirective,
+    FieldError,
+    InputText,
+    Message,
+    NumberField,
+    Select,
+    Textarea,
+    TranslatePipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './master-profile.form.html',
 })
@@ -48,6 +63,8 @@ export class MasterProfileForm {
   readonly closed = output<void>();
 
   protected readonly profile = this.card.profile;
+  protected readonly bufferLimits = BUFFER;
+  protected readonly horizonLimits = HORIZON;
 
   protected readonly form = new FormGroup({
     name: text([Validators.required, Validators.maxLength(200)]),
@@ -58,8 +75,8 @@ export class MasterProfileForm {
     addressZipCode: text([Validators.required, Validators.pattern(/^MD-\d{4}$/)]),
     phone: text([phoneValidator]),
     specialization: text([Validators.required]),
-    bufferMinutes: new FormControl<number | null>(null, wholeNumber(120)),
-    bookingForwardDays: new FormControl<number | null>(null, wholeNumber(365)),
+    bufferMinutes: new FormControl<number | null>(null, wholeNumber(BUFFER)),
+    bookingForwardDays: new FormControl<number | null>(null, wholeNumber(HORIZON)),
     brandColor: text([Validators.pattern(/^\s*(#[0-9a-fA-F]{6})?\s*$/)]),
   });
 

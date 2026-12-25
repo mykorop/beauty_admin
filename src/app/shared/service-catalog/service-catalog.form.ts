@@ -26,6 +26,8 @@ import { ServiceCatalogClient } from '../../core/api/service-catalog.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { concurrentEdit } from '../concurrent-edit';
+import { FieldError } from '../field-error';
+import { NumberField } from '../number-field';
 import { cardScope } from '../profile-card/loaded-card';
 import { serviceCategoryLabel } from '../service-category';
 import {
@@ -37,11 +39,13 @@ import {
 } from './service-catalog-patch';
 import type { CatalogService } from './service-catalog.model';
 
+/** Minutes a service may take. */
+const DURATION = { min: 1, max: 720 };
+
 const numberValidators = (min: number, max: number): ValidatorFn[] => [
   Validators.required,
   Validators.min(min),
   Validators.max(max),
-  Validators.pattern(/^\d+$/),
 ];
 
 /** A stored value outside the platform's list stays selectable, so the form opens valid. */
@@ -63,8 +67,10 @@ const withStored = (values: readonly string[], stored: string | undefined): read
     ReactiveFormsModule,
     ButtonDirective,
     Checkbox,
+    FieldError,
     InputText,
     Message,
+    NumberField,
     Select,
     Textarea,
     TranslatePipe,
@@ -126,14 +132,20 @@ const withStored = (values: readonly string[], stored: string | undefined): read
         pInputText
         id="service-duration"
         data-testid="service-duration"
-        type="number"
-        min="1"
-        max="720"
-        step="1"
+        appNumberField="whole"
         formControlName="durationMinutes"
+        aria-describedby="service-duration-error"
         [invalid]="invalid('durationMinutes')"
         [attr.aria-invalid]="invalid('durationMinutes')"
       />
+      @if (invalid('durationMinutes')) {
+        <app-field-error
+          class="field-hint"
+          id="service-duration-error"
+          key="field.error.wholeNumber"
+          [params]="durationLimits"
+        />
+      }
 
       <label class="pt-2 text-muted" for="service-price">{{ 'services.field.price' | t }}</label>
       <div class="flex gap-2">
@@ -142,10 +154,9 @@ const withStored = (values: readonly string[], stored: string | undefined): read
           class="flex-1"
           id="service-price"
           data-testid="service-price"
-          type="number"
-          min="0"
-          step="1"
+          appNumberField="whole"
           formControlName="price"
+          aria-describedby="service-price-error"
           [invalid]="invalid('price')"
           [attr.aria-invalid]="invalid('price')"
         />
@@ -157,6 +168,9 @@ const withStored = (values: readonly string[], stored: string | undefined): read
           [ariaLabel]="'services.field.currency' | t"
         />
       </div>
+      @if (invalid('price')) {
+        <app-field-error class="field-hint" id="service-price-error" key="field.error.price" />
+      }
       @if (current()?.priceUnit === 'PER_HOUR') {
         <p class="field-hint text-xs text-muted">{{ 'services.form.perHourHint' | t }}</p>
       }
@@ -257,6 +271,8 @@ export class ServiceCatalogForm implements OnInit {
   /** What a conflict reload brought: the table's too, even if the form is cancelled after it. */
   readonly reloaded = output<CatalogService>();
 
+  protected readonly durationLimits = DURATION;
+
   /** What the form is open on: the input, until a conflict reload brings a fresher one. */
   protected readonly current = signal<CatalogService | null>(null);
 
@@ -270,7 +286,10 @@ export class ServiceCatalogForm implements OnInit {
       validators: [Validators.maxLength(2000)],
     }),
     category: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    durationMinutes: new FormControl<number | null>(null, numberValidators(1, 720)),
+    durationMinutes: new FormControl<number | null>(
+      null,
+      numberValidators(DURATION.min, DURATION.max),
+    ),
     price: new FormControl<number | null>(null, numberValidators(0, Number.MAX_SAFE_INTEGER)),
     currency: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     isActive: new FormControl(true, { nonNullable: true }),

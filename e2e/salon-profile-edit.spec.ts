@@ -126,6 +126,36 @@ test.describe('salon profile editing', () => {
     await expect(page.getByTestId('field-name')).toHaveText('Beauty Lab');
   });
 
+  test('says under the buffer and the horizon what they take, and saves nothing else', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, { 'GET /admin/me': ME, 'GET /admin/salons/s1': apiOk(salon()) });
+    await signIn(page, ADMIN, '/salons/s1/profile');
+    await page.getByTestId('profile-edit').click();
+
+    for (const [field, stored, max] of [
+      ['bufferMinutes', '10', 120],
+      ['bookingForwardDays', '30', 365],
+    ] as const) {
+      await expect(input(page, field)).toHaveValue(stored);
+      for (const typed of ['7,5', '1.000', String(max + 1), '']) {
+        await input(page, field).fill(typed);
+        await expect(input(page, field), `${field} «${typed}»`).toHaveAccessibleDescription(
+          `Ціле число без крапки й коми, від 0 до ${max}.`,
+        );
+        await expect(input(page, field)).toHaveAttribute('aria-invalid', 'true');
+        await expect(page.getByTestId('edit-save')).toBeDisabled();
+      }
+
+      await input(page, field).fill(String(max));
+      await expect(input(page, field)).toHaveAccessibleDescription('');
+      await expect(page.getByTestId('edit-save')).toBeEnabled();
+      await input(page, field).fill(stored);
+      await expect(page.getByTestId('edit-save')).toBeDisabled();
+    }
+  });
+
   test('says whose sign-in address the email is, and that the phone is the salon’s contact number', async ({
     page,
     mockBackend,

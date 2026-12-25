@@ -16,6 +16,8 @@ import { finalize, type Observable } from 'rxjs';
 import type { SchedulePattern } from '../../core/api/master-schedule.model';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { FieldError } from '../field-error';
+import { NumberField } from '../number-field';
 import { appointmentsConflict } from './appointments-conflict';
 import { AppointmentsConflictView } from './appointments-conflict.view';
 import { buildRotation, MAX_CYCLE_LENGTH, MIN_CYCLE_LENGTH, toRotationForm } from './rotation';
@@ -44,7 +46,9 @@ export type RotationSaveRequest = {
     ReactiveFormsModule,
     AppointmentsConflictView,
     ButtonDirective,
+    FieldError,
     InputText,
+    NumberField,
     TranslatePipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -67,18 +71,29 @@ export type RotationSaveRequest = {
                 formControlName="anchorDate"
               />
             </label>
-            <label class="flex flex-col gap-1 text-muted">
-              {{ 'rotation.cycleLength' | t }}
-              <input
-                pInputText
-                type="number"
-                class="w-24"
-                data-testid="rotation-length"
-                formControlName="cycleLength"
-                [min]="minLength"
-                [max]="maxLength"
-              />
-            </label>
+            <div>
+              <label class="flex flex-col gap-1 text-muted">
+                {{ 'rotation.cycleLength' | t }}
+                <input
+                  pInputText
+                  appNumberField="whole"
+                  class="w-24"
+                  data-testid="rotation-length"
+                  formControlName="cycleLength"
+                  aria-describedby="rotation-length-error"
+                  [invalid]="lengthInvalid()"
+                  [attr.aria-invalid]="lengthInvalid()"
+                />
+              </label>
+              @if (lengthInvalid()) {
+                <app-field-error
+                  class="mt-1"
+                  id="rotation-length-error"
+                  key="field.error.wholeNumber"
+                  [params]="lengthLimits"
+                />
+              }
+            </div>
           </div>
           <div>
             <p class="text-muted">{{ 'rotation.workingDays' | t }}</p>
@@ -197,12 +212,15 @@ export class RotationSection {
 
   readonly saved = output<SchedulePattern | null>();
 
-  protected readonly minLength = MIN_CYCLE_LENGTH;
-  protected readonly maxLength = MAX_CYCLE_LENGTH;
+  protected readonly lengthLimits = { min: MIN_CYCLE_LENGTH, max: MAX_CYCLE_LENGTH };
 
   protected readonly form = new FormGroup({
     anchorDate: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    cycleLength: new FormControl(MIN_CYCLE_LENGTH, { nonNullable: true }),
+    cycleLength: new FormControl<number | null>(MIN_CYCLE_LENGTH, [
+      Validators.required,
+      Validators.min(MIN_CYCLE_LENGTH),
+      Validators.max(MAX_CYCLE_LENGTH),
+    ]),
     reason: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(500)] }),
   });
   /** Longer than any cycle, so a day marked stays marked while the length is being retyped. */
@@ -215,10 +233,7 @@ export class RotationSection {
 
   protected readonly cycleDays = computed(() => {
     this.value();
-    const length = Math.min(
-      Math.max(Math.trunc(this.form.controls.cycleLength.value) || 0, 0),
-      MAX_CYCLE_LENGTH,
-    );
+    const length = Math.min(this.form.controls.cycleLength.value ?? 0, MAX_CYCLE_LENGTH);
     const working = this.working();
     return Array.from({ length }, (_, offset) => ({ offset, worked: working[offset] ?? false }));
   });
@@ -247,6 +262,11 @@ export class RotationSection {
   constructor() {
     // What was refused was another cycle: once the form changes, the refusal no longer fits it.
     this.form.valueChanges.subscribe(() => this.refused.set(null));
+  }
+
+  protected lengthInvalid(): boolean {
+    const { cycleLength } = this.form.controls;
+    return cycleLength.invalid && cycleLength.dirty;
   }
 
   protected open(): void {

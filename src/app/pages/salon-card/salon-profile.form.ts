@@ -7,6 +7,8 @@ import { Textarea } from 'primeng/textarea';
 import type { Salon } from '../../core/api/salons.client';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { concurrentEdit } from '../../shared/concurrent-edit';
+import { FieldError } from '../../shared/field-error';
+import { NumberField } from '../../shared/number-field';
 import { loadedCard } from '../../shared/profile-card/loaded-card';
 import { SALON_CARD } from './salon-card';
 import { buildSalonProfilePatch, toSalonProfileFormValue } from './salon-profile-patch';
@@ -15,11 +17,14 @@ import { buildSalonProfilePatch, toSalonProfileFormValue } from './salon-profile
 const phoneValidator: ValidatorFn = (control) =>
   /^\+?[1-9]\d{1,14}$/.test(String(control.value ?? '').replace(/[\s\-().]/g, '')) ? null : { phone: true };
 
-const wholeNumber = (max: number): ValidatorFn[] => [
+/** Minutes between two Записи, and days a Клієнт may book ahead. */
+const BUFFER = { min: 0, max: 120 };
+const HORIZON = { min: 0, max: 365 };
+
+const wholeNumber = ({ min, max }: { min: number; max: number }): ValidatorFn[] => [
   Validators.required,
-  Validators.min(0),
+  Validators.min(min),
   Validators.max(max),
-  Validators.pattern(/^\d+$/),
 ];
 
 const text = (validators: ValidatorFn[]) => new FormControl('', { nonNullable: true, validators });
@@ -31,7 +36,16 @@ const text = (validators: ValidatorFn[]) => new FormControl('', { nonNullable: t
  */
 @Component({
   selector: 'app-salon-profile-form',
-  imports: [ReactiveFormsModule, ButtonDirective, InputText, Message, Textarea, TranslatePipe],
+  imports: [
+    ReactiveFormsModule,
+    ButtonDirective,
+    FieldError,
+    InputText,
+    Message,
+    NumberField,
+    Textarea,
+    TranslatePipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './salon-profile.form.html',
 })
@@ -42,6 +56,8 @@ export class SalonProfileForm {
   readonly closed = output<void>();
 
   protected readonly profile = this.card.profile;
+  protected readonly bufferLimits = BUFFER;
+  protected readonly horizonLimits = HORIZON;
 
   protected readonly form = new FormGroup({
     name: text([Validators.required, Validators.maxLength(200)]),
@@ -51,8 +67,8 @@ export class SalonProfileForm {
     addressCityCode: text([Validators.required, Validators.pattern(/^\d{7}$/)]),
     addressZipCode: text([Validators.required, Validators.pattern(/^MD-\d{4}$/)]),
     phone: text([phoneValidator]),
-    bufferMinutes: new FormControl<number | null>(null, wholeNumber(120)),
-    bookingForwardDays: new FormControl<number | null>(null, wholeNumber(365)),
+    bufferMinutes: new FormControl<number | null>(null, wholeNumber(BUFFER)),
+    bookingForwardDays: new FormControl<number | null>(null, wholeNumber(HORIZON)),
     brandColor: text([Validators.pattern(/^\s*(#[0-9a-fA-F]{6})?\s*$/)]),
   });
 

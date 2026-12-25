@@ -115,14 +115,20 @@
     pInputText
     id="edit-bufferMinutes"
     data-testid="edit-bufferMinutes"
-    type="number"
-    min="0"
-    max="120"
-    step="1"
+    appNumberField="whole"
     formControlName="bufferMinutes"
+    aria-describedby="edit-bufferMinutes-error"
     [invalid]="invalid('bufferMinutes')"
     [attr.aria-invalid]="invalid('bufferMinutes')"
   />
+  @if (invalid('bufferMinutes')) {
+    <app-field-error
+      class="field-hint"
+      id="edit-bufferMinutes-error"
+      key="field.error.wholeNumber"
+      [params]="bufferLimits"
+    />
+  }
 
   <label class="pt-2 text-muted" for="edit-bookingForwardDays">{{
     'salon.field.bookingHorizon' | t
@@ -131,14 +137,20 @@
     pInputText
     id="edit-bookingForwardDays"
     data-testid="edit-bookingForwardDays"
-    type="number"
-    min="0"
-    max="365"
-    step="1"
+    appNumberField="whole"
     formControlName="bookingForwardDays"
+    aria-describedby="edit-bookingForwardDays-error"
     [invalid]="invalid('bookingForwardDays')"
     [attr.aria-invalid]="invalid('bookingForwardDays')"
   />
+  @if (invalid('bookingForwardDays')) {
+    <app-field-error
+      class="field-hint"
+      id="edit-bookingForwardDays-error"
+      key="field.error.wholeNumber"
+      [params]="horizonLimits"
+    />
+  }
 
   <label class="pt-2 text-muted" for="edit-brandColor">{{ 'salon.field.brandColor' | t }}</label>
   <div>

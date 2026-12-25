@@ -147,6 +147,10 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
 - `KeptScroll` (`src/app/shared/kept-scroll.ts`) keeps the scroll of every page of the shell for Back,
   Forward and the «До списку …» of a card. Any other navigation leaves the scroll alone; one whose page
   is read from its first row, as another page of a list, passes `info: SCROLL_TO.top`.
+- A number is typed into `appNumberField` (`src/app/shared/number-field.ts`), `whole` or `decimal`,
+  never into the browser's own number input: that one reads a comma and a point by the language of
+  the browser and turns «7,5» into 75. The limits are the form's validators, and `<app-field-error>`
+  says them under a marked field.
 - No component unit tests (see the spec): logic gets a Karma spec, screens get a Playwright spec.
 - The admin account and its TOTP are set up by hand — this panel can only answer a TOTP challenge,
   not enrol a device. From `bookme-backend`: `bash tools/create-admin.sh` (what it does and why:

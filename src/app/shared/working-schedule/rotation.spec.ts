@@ -46,6 +46,7 @@ describe('Ротація form', () => {
     ['a cycle of one day', { ...valid, cycleLength: 1 }],
     ['a cycle over a fortnight', { ...valid, cycleLength: 15 }],
     ['a fractional cycle', { ...valid, cycleLength: 2.5 }],
+    ['a length that is no number yet', { ...valid, cycleLength: null }],
     ['no working day', { ...valid, working: [false, false, false, false] }],
     ['every day worked', { ...valid, working: [true, true, true, true] }],
   ].forEach(([label, value]) => {
