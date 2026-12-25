@@ -8,6 +8,7 @@ import { Textarea } from 'primeng/textarea';
 import type { Master } from '../../core/api/masters.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { injectCityCodeHint } from '../../shared/city-code-hint';
 import { concurrentEdit } from '../../shared/concurrent-edit';
 import { FieldError } from '../../shared/field-error';
 import {
@@ -93,6 +94,11 @@ export class MasterProfileForm {
     bookingForwardDays: new FormControl<number | null>(null, numberWithin(BOOKING_FORWARD_DAYS)),
     brandColor: text(brandColor),
   });
+
+  protected readonly cityHint = injectCityCodeHint(
+    this.form.controls.addressCityCode,
+    () => this.profile().addressCity,
+  );
 
   /** The platform's list, and a stored value outside it as stored (`specializationOptions`). */
   protected readonly specializationOptions = computed(() =>

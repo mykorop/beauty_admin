@@ -9,6 +9,7 @@ import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
 import { activityLogLink } from '../../shared/activity/activity-subject';
+import { addressLines } from '../../shared/address';
 import { ownClientVisibility } from '../../shared/client-visibility/client-visibility';
 import { ClientVisibilityFields } from '../../shared/client-visibility/client-visibility.fields';
 import { isLocalityCentre } from '../../shared/map-point';
@@ -145,17 +146,7 @@ export class SalonProfileTab {
     })),
   );
 
-  protected readonly addressLines = computed(() => {
-    const salon = this.profile();
-    return [
-      [salon.addressStreet, salon.addressHouseNumber],
-      [salon.addressZipCode, salon.addressCity],
-      // The region repeats the city for Chișinău and Bălți; say it once.
-      [salon.addressState === salon.addressCity ? '' : salon.addressState, salon.addressCountry],
-    ]
-      .map((parts) => parts.filter(Boolean).join(' '))
-      .filter(Boolean);
-  });
+  protected readonly addressLines = computed(() => addressLines(this.profile()));
 
   protected readonly coordinates = computed(() => {
     const salon = this.profile();

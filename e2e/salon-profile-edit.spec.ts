@@ -1,5 +1,6 @@
 import { apiError, apiOk, holdResponse } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, switchLanguage, test } from './fixtures/app.fixture';
+import { CITIES, CITIES_ROUTE, NICOLAEVCA_HINTS } from './fixtures/cities';
 import { expectMarked, expectUnmarked, paste } from './fixtures/field';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
@@ -178,7 +179,7 @@ test.describe('salon profile editing', () => {
       brandColor: 'red',
     };
     for (const [field, typed] of Object.entries(wrong)) {
-      await expectUnmarked(input(page, field));
+      await expectUnmarked(input(page, field), field === 'addressCityCode' ? /^0100000: / : '');
       await input(page, field).fill(typed);
     }
 
@@ -190,7 +191,8 @@ test.describe('salon profile editing', () => {
           description: 'Не більше 2000 символів.',
           addressStreet: 'Обов’язкове поле, до 200 символів.',
           addressHouseNumber: 'Обов’язкове поле, до 30 символів.',
-          addressCityCode: 'Сім цифр коду CUATM, наприклад 0100000.',
+          addressCityCode:
+            'Сім цифр коду CUATM, наприклад 0100000. Зараз: Chișinău. Сім цифр; індекс має належати населеному пункту з цим кодом.',
           addressZipCode: 'Індекс у вигляді MD-2012.',
           phone: 'Вкажіть повний номер, наприклад +373 60 123 456.',
           bufferMinutes: 'Ціле число без крапки й коми, від 0 до 120.',
@@ -205,7 +207,8 @@ test.describe('salon profile editing', () => {
           description: 'Не более 2000 символов.',
           addressStreet: 'Обязательное поле, до 200 символов.',
           addressHouseNumber: 'Обязательное поле, до 30 символов.',
-          addressCityCode: 'Семь цифр кода CUATM, например 0100000.',
+          addressCityCode:
+            'Семь цифр кода CUATM, например 0100000. Сейчас: Chișinău. Семь цифр; индекс должен принадлежать населённому пункту с этим кодом.',
           addressZipCode: 'Индекс в виде MD-2012.',
           phone: 'Укажите полный номер, например +373 60 123 456.',
           bufferMinutes: 'Целое число без точки и запятой, от 0 до 120.',
@@ -220,7 +223,8 @@ test.describe('salon profile editing', () => {
           description: 'Cel mult 2000 de caractere.',
           addressStreet: 'Câmp obligatoriu, cel mult 200 de caractere.',
           addressHouseNumber: 'Câmp obligatoriu, cel mult 30 de caractere.',
-          addressCityCode: 'Șapte cifre din codul CUATM, de exemplu 0100000.',
+          addressCityCode:
+            'Șapte cifre din codul CUATM, de exemplu 0100000. Acum: Chișinău. Șapte cifre; codul poștal trebuie să aparțină localității cu acest cod.',
           addressZipCode: 'Codul poștal în forma MD-2012.',
           phone: 'Indicați numărul complet, de exemplu +373 60 123 456.',
           bufferMinutes: 'Un număr întreg, fără punct sau virgulă, de la 0 la 120.',
@@ -362,7 +366,7 @@ test.describe('salon profile editing', () => {
     // Pasted with a space, which is not a mistake.
     await input(page, 'addressCityCode').fill('0300000 ');
 
-    await expectUnmarked(input(page, 'addressCityCode'));
+    await expectUnmarked(input(page, 'addressCityCode'), /^0300000: Bălți\. /);
     await expectMarked(input(page, 'addressStreet'), 'Обов’язкове поле, до 200 символів.');
     await expect(page.getByTestId('edit-save')).toBeDisabled();
 
@@ -373,6 +377,119 @@ test.describe('salon profile editing', () => {
       { updatedAt: SEEN_UPDATED_AT, addressStreet: 'Strada Pușkin', addressCityCode: '0300000' },
     ]);
   });
+
+  test('names the city of the code in the field before the save, and its region on the card after it', async ({
+    page,
+    mockBackend,
+  }) => {
+    const cities = holdResponse(apiOk(CITIES));
+    const nicolaevca = {
+      addressCityCode: '4519001',
+      addressCity: 'Nicolaevca',
+      addressState: 'Florești',
+      addressZipCode: 'MD-5031',
+    };
+    const mock = await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(
+        salon({
+          addressCityCode: '0300000',
+          addressCity: 'Bălți',
+          addressState: 'Bălți',
+          addressZipCode: 'MD-3100',
+        }),
+      ),
+      [CITIES_ROUTE]: cities.respond,
+      [PATCH]: apiOk(salon(nicolaevca)),
+    });
+    await signIn(page, ADMIN, '/salons/s1/profile');
+    const address = page.getByTestId('field-address').locator('div');
+    await expect(address).toHaveText(['Strada Pușkin 22', 'MD-3100 Bălți', 'Moldova']);
+    expect(mock.bodies[CITIES_ROUTE], 'a card that is only read needs no list').toBeUndefined();
+    await page.getByTestId('profile-edit').click();
+    const code = input(page, 'addressCityCode');
+    const stored = 'Зараз: Bălți. Сім цифр; індекс має належати населеному пункту з цим кодом.';
+
+    // Until the list has come, nothing is said of the code.
+    await cities.requested;
+    await code.fill('4519001');
+    await expectUnmarked(code, stored);
+    await cities.release();
+
+    for (const [language, hint] of NICOLAEVCA_HINTS) {
+      await switchLanguage(page, language);
+      await expectUnmarked(code, hint);
+    }
+
+    // It follows the field: another city of the same name, no whole code, one of no city at all.
+    await code.fill('4532000');
+    await expectUnmarked(code, /^4532000: Nicolaevca, Florești\. /);
+    await code.fill('451900');
+    await expectMarked(code, `Сім цифр коду CUATM, наприклад 0100000. ${stored}`);
+    await code.fill('9999999');
+    await expectUnmarked(code, 'Такого коду немає в переліку населених пунктів.');
+    await expect(page.getByTestId('edit-save')).toBeEnabled();
+    await code.fill('0300000');
+    await expectUnmarked(code, '0300000: Bălți. Індекс має належати цьому населеному пункту.');
+
+    await code.fill('4519001');
+    await input(page, 'addressZipCode').fill('MD-5031');
+    await page.getByTestId('edit-save').click();
+    await expect(address).toHaveText([
+      'Strada Pușkin 22',
+      'MD-5031 Nicolaevca',
+      'Florești, Moldova',
+    ]);
+    expect(mock.bodies[PATCH]).toEqual([
+      { updatedAt: SEEN_UPDATED_AT, addressCityCode: '4519001', addressZipCode: 'MD-5031' },
+    ]);
+
+    // Read once: the next form names the city of the saved code at once.
+    await page.getByTestId('profile-edit').click();
+    await expectUnmarked(code, /^4519001: Nicolaevca, Florești\. /);
+    expect(mock.bodies[CITIES_ROUTE]).toHaveLength(1);
+  });
+
+  for (const { refusal, answer } of [
+    // As API Gateway answers for an admin-api without the route.
+    { refusal: 404, answer: { status: 404, body: { message: 'Not Found' } } },
+    { refusal: 500, answer: apiError(500, 'INTERNAL_SERVER_ERROR') },
+  ]) {
+    test(`a list of cities refused with ${refusal} leaves the code to be typed and saved, and is read again by the next form`, async ({
+      page,
+      mockBackend,
+    }) => {
+      let reads = 0;
+      const mock = await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/salons/s1': apiOk(salon()),
+        [CITIES_ROUTE]: () => (reads++ === 0 ? answer : apiOk(CITIES)),
+        [PATCH]: apiOk(salon({ addressCityCode: '0300000', addressCity: 'Bălți' })),
+      });
+      await signIn(page, ADMIN, '/salons/s1/profile');
+      const refused = page.waitForResponse((response) => response.status() === refusal);
+      await page.getByTestId('profile-edit').click();
+      await refused;
+      const code = input(page, 'addressCityCode');
+
+      for (const typed of ['9999999', '0300000']) {
+        await code.fill(typed);
+        await expectUnmarked(
+          code,
+          'Зараз: Chișinău. Сім цифр; індекс має належати населеному пункту з цим кодом.',
+        );
+      }
+      await page.getByTestId('edit-save').click();
+
+      await expect(page.getByTestId('profile-form')).toHaveCount(0);
+      expect(mock.bodies[PATCH]).toEqual([
+        { updatedAt: SEEN_UPDATED_AT, addressCityCode: '0300000' },
+      ]);
+
+      await page.getByTestId('profile-edit').click();
+      await expectUnmarked(code, /^0300000: Bălți\. /);
+    });
+  }
 
   test('says at every field the backend refused why, in the language of the panel', async ({
     page,
@@ -420,7 +537,8 @@ test.describe('salon profile editing', () => {
           description: 'Посилання дозволені лише на Instagram, Facebook або TikTok',
           addressStreet: 'Не можна використовувати «BookMe» в адресі',
           addressHouseNumber: 'Номер телефону в адресі не дозволений',
-          addressCityCode: 'Такого коду немає в переліку населених пунктів.',
+          addressCityCode:
+            'Такого коду немає в переліку населених пунктів. Зараз: Chișinău. Сім цифр; індекс має належати населеному пункту з цим кодом.',
           addressZipCode: 'Індекс не належить цьому населеному пункту.',
           phone: 'Вкажіть повний номер, наприклад +373 60 123 456.',
         },
@@ -432,7 +550,8 @@ test.describe('salon profile editing', () => {
           description: 'Разрешены только ссылки на Instagram, Facebook или TikTok',
           addressStreet: 'Нельзя использовать «BookMe» в адресе',
           addressHouseNumber: 'Номер телефона в адресе не допускается',
-          addressCityCode: 'Такого кода нет в списке населённых пунктов.',
+          addressCityCode:
+            'Такого кода нет в списке населённых пунктов. Сейчас: Chișinău. Семь цифр; индекс должен принадлежать населённому пункту с этим кодом.',
           addressZipCode: 'Индекс не принадлежит этому населённому пункту.',
           phone: 'Укажите полный номер, например +373 60 123 456.',
         },
@@ -444,7 +563,8 @@ test.describe('salon profile editing', () => {
           description: 'Sunt permise doar linkuri către Instagram, Facebook sau TikTok',
           addressStreet: 'BookMe nu poate fi folosit în adresă',
           addressHouseNumber: 'Numerele de telefon nu sunt permise în adresă',
-          addressCityCode: 'Acest cod nu există în lista localităților.',
+          addressCityCode:
+            'Acest cod nu există în lista localităților. Acum: Chișinău. Șapte cifre; codul poștal trebuie să aparțină localității cu acest cod.',
           addressZipCode: 'Codul poștal nu aparține acestei localități.',
           phone: 'Indicați numărul complet, de exemplu +373 60 123 456.',
         },
@@ -485,7 +605,7 @@ test.describe('salon profile editing', () => {
     const expectRefused = async () => {
       await expectMarked(postalCode, 'Індекс не належить цьому населеному пункту.');
       await expect(postalCode).toBeFocused();
-      await expectUnmarked(city);
+      await expectUnmarked(city, /^0[13]00000: /);
       await expect(save).toBeDisabled();
     };
 

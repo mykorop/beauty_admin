@@ -1,5 +1,6 @@
 import type { BrowserContext, Route } from '@playwright/test';
 import { environment } from '../../src/environments/environment.e2e';
+import { CITIES, CITIES_ROUTE } from './cities';
 
 export type MockResponse = {
   /** Defaults to 200. */
@@ -109,6 +110,9 @@ export function holdAfterFirst(answer: (url: URL, call: number) => MockResponse)
  * Intercepts every call to `admin-api` and answers it from `routes`. An unknown path is recorded
  * and answered with 599 rather than passed through: a spec that greens on data nobody mocked is
  * worse than a red one.
+ *
+ * The list of cities alone is answered to every spec that does not name it: each opening of a
+ * «Профіль» for editing may read it, and hardly any spec is about it.
  */
 export async function installApiMock(context: BrowserContext, routes: MockRoutes): Promise<ApiMock> {
   const mock: ApiMock = { unmatched: [], authorizations: [], clientHeaders: [], bodies: {} };
@@ -117,7 +121,7 @@ export async function installApiMock(context: BrowserContext, routes: MockRoutes
     const request = route.request();
     const url = new URL(request.url());
     const key = `${request.method()} ${url.pathname}`;
-    const matched = routes[key];
+    const matched = routes[key] ?? (key === CITIES_ROUTE ? apiOk(CITIES) : undefined);
 
     if (matched === undefined) {
       mock.unmatched.push(key);

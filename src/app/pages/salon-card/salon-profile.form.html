@@ -105,7 +105,7 @@
       data-testid="edit-addressCityCode"
       inputmode="numeric"
       formControlName="addressCityCode"
-      aria-describedby="edit-addressCityCode-error"
+      aria-describedby="edit-addressCityCode-error edit-addressCityCode-hint"
       [readonly]="edit.busy()"
       [invalid]="invalid('addressCityCode')"
       [attr.aria-invalid]="invalid('addressCityCode')"
@@ -118,8 +118,9 @@
         [refusal]="edit.refusal('addressCityCode')"
       />
     }
-    <p class="mt-1 text-xs text-muted">
-      {{ 'salon.edit.cityCodeHint' | t: { city: salon.addressCity || '—' } }}
+    @let hint = cityHint();
+    <p class="mt-1 text-xs text-muted" id="edit-addressCityCode-hint">
+      {{ hint.key | t: hint.params }}
     </p>
   </div>
 

@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { apiError, apiOk } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, switchLanguage, test } from './fixtures/app.fixture';
+import { NICOLAEVCA_HINTS } from './fixtures/cities';
 import { expectMarked, expectUnmarked, paste } from './fixtures/field';
 import { loseFiles } from './fixtures/lost-files';
 
@@ -580,8 +581,55 @@ test.describe('independent master profile editing', () => {
     ]) {
       await expectMarked(field(name), text);
     }
-    await expectUnmarked(field('addressCityCode'));
+    await expectUnmarked(field('addressCityCode'), /^0100000: /);
     await expect(page.getByTestId('edit-save')).toBeDisabled();
+  });
+
+  test('names the city of the code in the field before the save, and its region on the card after it', async ({
+    page,
+    mockBackend,
+  }) => {
+    const mock = await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      // A row older than the list of cities: its city was typed by hand.
+      'GET /admin/masters/m1': apiOk(master({ addressCityCode: '', addressCity: 'Балти' })),
+      [PATCH]: apiOk(
+        master({
+          addressCityCode: '4519001',
+          addressCity: 'Nicolaevca',
+          addressState: 'Florești',
+          addressZipCode: 'MD-5031',
+        }),
+      ),
+    });
+    await signIn(page, ADMIN, '/independent-masters/m1/profile');
+    const address = page.getByTestId('field-address').locator('div');
+    await expect(address).toHaveText(['Strada Pușkin 22', 'MD-2012 Балти', 'Moldova']);
+    await page.getByTestId('profile-edit').click();
+    const code = input(page, 'addressCityCode');
+    await expectUnmarked(
+      code,
+      'Зараз: Балти. Сім цифр; індекс має належати населеному пункту з цим кодом.',
+    );
+
+    await code.fill('0300000');
+    await expectUnmarked(code, '0300000: Bălți. Індекс має належати цьому населеному пункту.');
+    await code.fill('4519001');
+    for (const [language, hint] of NICOLAEVCA_HINTS) {
+      await switchLanguage(page, language);
+      await expectUnmarked(code, hint);
+    }
+
+    await input(page, 'addressZipCode').fill('MD-5031');
+    await page.getByTestId('edit-save').click();
+    await expect(address).toHaveText([
+      'Strada Pușkin 22',
+      'MD-5031 Nicolaevca',
+      'Florești, Moldova',
+    ]);
+    expect(mock.bodies[PATCH]).toEqual([
+      { updatedAt: SEEN_UPDATED_AT, addressCityCode: '4519001', addressZipCode: 'MD-5031' },
+    ]);
   });
 
   test('says at the field why the backend refused a value, and keeps what was typed', async ({
@@ -619,7 +667,8 @@ test.describe('independent master profile editing', () => {
         field: 'addressCityCode',
         typed: '9999999',
         answer: rule('addressCityCode', 'must identify a supported Moldova city'),
-        said: 'Такого коду немає в переліку населених пунктів.',
+        said:
+          'Такого коду немає в переліку населених пунктів. Зараз: Chișinău. Сім цифр; індекс має належати населеному пункту з цим кодом.',
       },
       {
         field: 'addressZipCode',
@@ -642,8 +691,10 @@ test.describe('independent master profile editing', () => {
 
     for (const { field, typed, said } of cases) {
       const stored = await input(page, field).inputValue();
+      // Some hint always stands under a city code, marked or not.
+      const hint = field === 'addressCityCode' ? /./ : '';
       await input(page, field).fill(typed);
-      await expectUnmarked(input(page, field));
+      await expectUnmarked(input(page, field), hint);
       await save.click();
 
       await expectMarked(input(page, field), said);
@@ -651,7 +702,7 @@ test.describe('independent master profile editing', () => {
       await expect(input(page, field)).toHaveValue(typed);
       await expect(save).toBeDisabled();
       await input(page, field).fill(stored);
-      await expectUnmarked(input(page, field));
+      await expectUnmarked(input(page, field), hint);
     }
     expect(mock.bodies[PATCH]).toEqual(
       cases.map(({ field, typed }) => ({ updatedAt: SEEN_UPDATED_AT, [field]: typed })),

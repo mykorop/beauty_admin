@@ -5,6 +5,7 @@ import type { MasterStatus } from '../../core/api/masters.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
+import { addressLines } from '../../shared/address';
 import { masterClientVisibility } from '../../shared/client-visibility/client-visibility';
 import { ClientVisibilityFields } from '../../shared/client-visibility/client-visibility.fields';
 import { isLocalityCentre } from '../../shared/map-point';
@@ -43,17 +44,7 @@ export class MasterProfileTab {
   /** Видимість: his own choice — never the Салон's he has left — shown and never changed here. */
   protected readonly clientVisibility = computed(() => masterClientVisibility(this.profile()));
 
-  protected readonly addressLines = computed(() => {
-    const master = this.profile();
-    return [
-      [master.addressStreet, master.addressHouseNumber],
-      [master.addressZipCode, master.addressCity],
-      // The region repeats the city for Chișinău and Bălți; say it once.
-      [master.addressState === master.addressCity ? '' : master.addressState, master.addressCountry],
-    ]
-      .map((parts) => parts.filter(Boolean).join(' '))
-      .filter(Boolean);
-  });
+  protected readonly addressLines = computed(() => addressLines(this.profile()));
 
   protected readonly coordinates = computed(() => {
     const master = this.profile();

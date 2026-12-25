@@ -6,6 +6,7 @@ import { Message } from 'primeng/message';
 import { Textarea } from 'primeng/textarea';
 import type { Salon } from '../../core/api/salons.client';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { injectCityCodeHint } from '../../shared/city-code-hint';
 import { concurrentEdit } from '../../shared/concurrent-edit';
 import { FieldError } from '../../shared/field-error';
 import {
@@ -85,6 +86,11 @@ export class SalonProfileForm {
     bookingForwardDays: new FormControl<number | null>(null, numberWithin(BOOKING_FORWARD_DAYS)),
     brandColor: text(brandColor),
   });
+
+  protected readonly cityHint = injectCityCodeHint(
+    this.form.controls.addressCityCode,
+    () => this.profile().addressCity,
+  );
 
   /** The saved Салон is the card's — header and every tab included — before the form closes. */
   protected readonly edit = concurrentEdit({

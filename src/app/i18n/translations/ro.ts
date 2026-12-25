@@ -278,7 +278,10 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'salon.edit.phoneHint': 'Numărul de contact al profilului; un număr nou devine neconfirmat.',
   'salon.edit.accountReadonly':
     'Cu acest email Proprietarul intră în cont. Nu poate fi schimbat nici aici, nici în aplicație.',
-  'salon.edit.cityCodeHint': 'Acum: {{city}}. Șapte cifre; codul poștal trebuie să aparțină acestei localități.',
+  'salon.edit.cityCodeHint':
+    'Acum: {{city}}. Șapte cifre; codul poștal trebuie să aparțină localității cu acest cod.',
+  'salon.edit.cityCodeNamed':
+    '{{code}}: {{city}}. Codul poștal trebuie să aparțină acestei localități.',
   'salon.edit.brandColorHint': 'HEX, de exemplu #aa3366. Gol — fără culoare.',
   'salon.edit.conflict':
     'Datele s-au schimbat în timp ce editați. Reîncărcați formularul — modificările nesalvate se vor pierde.',
