@@ -947,7 +947,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'services.form.mdlOnly': 'Un serviciu nou poate fi evaluat doar în MDL — aceeași regulă ca pentru business.',
   'services.form.perHourHint': 'Prețul acestui serviciu este pe oră.',
   'services.form.copiesWarning':
-    'Copiile maeștrilor nu se modifică: noul preț sau noua durată rămâne doar în Catalog. Maeștri cu Copia acestui serviciu: {{count}} — prețurile și duratele lor se editează separat, la fiecare Maestru al salonului.',
+    'Copiile maeștrilor nu se modifică: noul preț sau noua durată rămâne doar în Catalog. Maeștri cu Copia acestui serviciu: {{count}}. Prețul și durata unei Copii se editează separat, în fișa fiecărui astfel de Maestru.',
 
   // Копії майстра
   'audit.action.salon.master.service.create': 'Adăugarea unei Copii de serviciu Maestrului',

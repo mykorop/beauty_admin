@@ -46,7 +46,6 @@ type ToggleOutcome = {
         <app-service-catalog-form
           [service]="editing.service"
           [dictionaries]="dictionaries"
-          [copies]="copies()"
           (closed)="close($event)"
           (reloaded)="put($event)"
         />

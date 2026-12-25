@@ -31,9 +31,9 @@ import { serviceCategoryLabel } from '../service-category';
 import {
   buildCatalogServicePatch,
   EMPTY_CATALOG_SERVICE_FORM_VALUE,
+  leavesCopiesBehind,
   toCatalogServiceFields,
   toCatalogServiceFormValue,
-  touchesMasterOwnedFields,
 } from './service-catalog-patch';
 import type { CatalogService } from './service-catalog.model';
 
@@ -52,10 +52,10 @@ const withStored = (values: readonly string[], stored: string | undefined): read
  * One послуга of a Каталог: a new one (MDL only) or an existing one, of which only the changed
  * fields are sent, under the `updatedAt` the form was opened with.
  *
- * Whose Каталог it writes is the card's scope. The one thing that differs between a Салон's and a
- * Незалежний майстер's is `copies`: in a Салон, ціна and тривалість are the
- * starting point for Копії майстрів that never follow, and the form says so the moment either is
- * touched; a Незалежний майстер has no Копії, so the warning would name nothing.
+ * Whose Каталог it writes is the card's scope. In a Салон, ціна and тривалість are the starting
+ * point for Копії майстрів that never follow, and the form says so the moment either is touched on
+ * a service that has any; a service without one, like every one of a Незалежний майстер, gets no
+ * warning, because it would name nothing.
  */
 @Component({
   selector: 'app-service-catalog-form',
@@ -251,8 +251,6 @@ export class ServiceCatalogForm implements OnInit {
   /** The service to edit; `null` opens the form on a new one. */
   readonly service = input.required<CatalogService | null>();
   readonly dictionaries = input.required<Dictionaries>();
-  /** Копії майстрів can exist in this Каталог, so a new ціна or тривалість is worth warning about. */
-  readonly copies = input(false);
 
   /** The saved service, or `null` when cancelled — either way the tab goes back to the table. */
   readonly closed = output<CatalogService | null>();
@@ -313,8 +311,9 @@ export class ServiceCatalogForm implements OnInit {
   });
 
   protected readonly warnsAboutCopies = computed(() => {
+    const service = this.current();
     const patch = this.edit.changes();
-    return this.copies() && !!patch && touchesMasterOwnedFields(patch);
+    return !!service && !!patch && leavesCopiesBehind(service, patch);
   });
 
   ngOnInit(): void {

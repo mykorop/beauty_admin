@@ -1,9 +1,9 @@
 import {
   buildCatalogServicePatch,
   EMPTY_CATALOG_SERVICE_FORM_VALUE,
+  leavesCopiesBehind,
   toCatalogServiceFields,
   toCatalogServiceFormValue,
-  touchesMasterOwnedFields,
 } from './service-catalog-patch';
 import type { CatalogService } from './service-catalog.model';
 
@@ -46,15 +46,28 @@ describe('buildCatalogServicePatch', () => {
   });
 });
 
-describe('touchesMasterOwnedFields', () => {
+describe('leavesCopiesBehind', () => {
   it('is true for a changed price or duration — the Копії майстрів will not follow', () => {
-    expect(touchesMasterOwnedFields({ price: 600 })).toBeTrue();
-    expect(touchesMasterOwnedFields({ durationMinutes: 40 })).toBeTrue();
+    expect(leavesCopiesBehind(SERVICE, { price: 600 })).toBeTrue();
+    expect(leavesCopiesBehind(SERVICE, { durationMinutes: 40 })).toBeTrue();
+    expect(leavesCopiesBehind({ ...SERVICE, masterCopyCount: 1 }, { price: 600 })).toBeTrue();
   });
 
   it('is false for anything else', () => {
-    expect(touchesMasterOwnedFields({ name: 'New', category: 'styling', isActive: false })).toBeFalse();
-    expect(touchesMasterOwnedFields({})).toBeFalse();
+    expect(
+      leavesCopiesBehind(SERVICE, { name: 'New', category: 'styling', isActive: false }),
+    ).toBeFalse();
+    expect(leavesCopiesBehind(SERVICE, {})).toBeFalse();
+  });
+
+  it('is false while no Майстер has a Копія of the service', () => {
+    expect(leavesCopiesBehind({ ...SERVICE, masterCopyCount: 0 }, { price: 600 })).toBeFalse();
+  });
+
+  it('is false in the Каталог of a Незалежний майстер, whose services carry no count', () => {
+    const { masterCopyCount: _masterCopyCount, ...own } = SERVICE;
+
+    expect(leavesCopiesBehind(own, { price: 600, durationMinutes: 40 })).toBeFalse();
   });
 });
 

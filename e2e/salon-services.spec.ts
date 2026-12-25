@@ -1,5 +1,6 @@
 import { apiError, apiOk } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { choose } from './fixtures/select';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 const SERVICES_PATH = '/admin/salons/s1/services';
@@ -261,6 +262,67 @@ test.describe('salon service catalog', () => {
     expect(mock.bodies[`PATCH ${SERVICES_PATH}/svc1`]).toEqual([
       { updatedAt: '2026-06-01T00:00:00.000Z', price: 600, reason: 'Owner asked by phone' },
     ]);
+  });
+
+  test('says nothing of Копії while no Майстер has one of the service', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, base([service({ masterCopyCount: 0, masterCopies: [] })]));
+    await signIn(page, ADMIN, '/salons/s1/services');
+
+    await page.getByTestId('service-edit').click();
+    await page.getByTestId('service-price').fill('600');
+    // The form has taken the new price, so a warning would stand by now.
+    await expect(page.getByTestId('service-save')).toBeEnabled();
+    await expect(page.getByTestId('service-copies-warning')).toHaveCount(0);
+
+    await page.getByTestId('service-price').fill('500');
+    await expect(page.getByTestId('service-save')).toBeDisabled();
+    await page.getByTestId('service-duration').fill('40');
+    await expect(page.getByTestId('service-save')).toBeEnabled();
+    await expect(page.getByTestId('service-copies-warning')).toHaveCount(0);
+  });
+
+  test('words the warning alike for one Майстер with a Копія and for several, in every language', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(
+      ADMIN,
+      base([
+        service({
+          masterCopyCount: 1,
+          masterCopies: [{ masterId: 'm2', masterName: 'Ion Popa' }],
+        }),
+        service({ serviceId: 'svc2', masterCopyCount: 2 }),
+      ]),
+    );
+    await signIn(page, ADMIN, '/salons/s1/services');
+
+    const warning = page.getByTestId('service-copies-warning');
+    for (const [row, count] of [1, 2].entries()) {
+      await page.getByTestId('service-edit').nth(row).click();
+      await page.getByTestId('service-price').fill('600');
+      for (const [language, text] of [
+        [
+          'Українська',
+          `Майстрів із Копією цієї послуги: ${count}. Ціна й тривалість Копії редагуються окремо, на картці кожного такого Майстра.`,
+        ],
+        [
+          'Русский',
+          `Мастеров с Копией этой услуги: ${count}. Цена и длительность Копии редактируются отдельно, на карточке каждого такого Мастера.`,
+        ],
+        [
+          'Română',
+          `Maeștri cu Copia acestui serviciu: ${count}. Prețul și durata unei Copii se editează separat, în fișa fiecărui astfel de Maestru.`,
+        ],
+      ]) {
+        await choose(page.getByTestId('language-switcher'), language);
+        await expect(warning).toContainText(text);
+      }
+      await page.getByTestId('service-cancel').click();
+    }
   });
 
   test('offers to reload when the Власник салону edited the service meanwhile', async ({

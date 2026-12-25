@@ -72,9 +72,10 @@ export function buildCatalogServicePatch(service: CatalogService, value: Catalog
 /**
  * Ціна й тривалість belong to each Копія майстра: changing them in the Каталог Салону changes what
  * a new Копія starts from and nothing else. The form says so the moment either is touched — but only
- * where Копії can exist at all, which is why the warning is a property of the Каталог, not of the
- * patch: a Незалежний майстер has no Ростер under him, so his own price is the one Клієнти book at.
+ * when a Майстер has a Копія of the service: without one the change misses nobody. A Незалежний
+ * майстер has no Ростер under him and his services carry no count, so his form never says it.
  */
-export function touchesMasterOwnedFields(patch: CatalogServicePatch): boolean {
-  return patch.price !== undefined || patch.durationMinutes !== undefined;
+export function leavesCopiesBehind(service: CatalogService, patch: CatalogServicePatch): boolean {
+  const touched = patch.price !== undefined || patch.durationMinutes !== undefined;
+  return touched && (service.masterCopyCount ?? 0) > 0;
 }
