@@ -1,7 +1,9 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import * as Sentry from '@sentry/angular';
 import { environment } from '../../../environments/environment';
 import { AuthService, configureAmplify } from './auth.service';
+import { SessionNotRenewed } from './session-not-renewed';
 
 /** Where Amplify keeps the tokens of the panel's Cognito client. */
 const KEYS = `CognitoIdentityServiceProvider.${environment.aws.userPoolClientId}`;
@@ -22,12 +24,16 @@ function clearStoredTokens(): void {
 }
 
 /** The tokens of an administrator's session. `originJti` is what Cognito names the session by. */
-function tokensOf(originJti: string | undefined, secondsLeft: number): Record<string, string> {
+function tokensOf(
+  originJti: string | undefined,
+  secondsLeft: number,
+  role = 'admin',
+): Record<string, string> {
   const iat = Math.floor(Date.now() / 1000);
   const claims = { sub: 'admin-sub', iat, exp: iat + secondsLeft };
   return {
     AccessToken: jwt({ ...claims, ...(originJti === undefined ? {} : { origin_jti: originJti }) }),
-    IdToken: jwt({ ...claims, 'custom:role': 'admin' }),
+    IdToken: jwt({ ...claims, 'custom:role': role }),
   };
 }
 
@@ -36,8 +42,9 @@ function keepSession(
   originJti: string | undefined,
   refreshToken: string,
   secondsLeft = HOUR,
+  role?: string,
 ): void {
-  const { AccessToken, IdToken } = tokensOf(originJti, secondsLeft);
+  const { AccessToken, IdToken } = tokensOf(originJti, secondsLeft, role);
   localStorage.setItem(`${KEYS}.LastAuthUser`, 'admin-sub');
   localStorage.setItem(`${KEYS}.admin-sub.accessToken`, AccessToken);
   localStorage.setItem(`${KEYS}.admin-sub.idToken`, IdToken);
@@ -66,6 +73,15 @@ function revokedTokens(request: jasmine.Spy<typeof fetch>): string[] {
     .allArgs()
     .filter(([, init]) => new Headers(init?.headers).get('x-amz-target')?.endsWith('.RevokeToken'))
     .map(([, init]) => (JSON.parse(String(init?.body)) as { Token: string }).Token);
+}
+
+/** How many times Cognito was asked to renew a session. */
+function renewals(request: jasmine.Spy<typeof fetch>): number {
+  return request.calls
+    .allArgs()
+    .filter(([, init]) =>
+      new Headers(init?.headers).get('x-amz-target')?.endsWith('.GetTokensFromRefreshToken'),
+    ).length;
 }
 
 /** Lets every promise that can settle do so; no timer is needed for it. */
@@ -109,6 +125,153 @@ describe('AuthService', () => {
 
   it('has no claims to read in a browser nobody is signed in to', async () => {
     expect(await auth.storedIdTokenClaims()).toBeNull();
+  });
+
+  describe('when the ID token has expired', () => {
+    /** Amplify's own number, for an answer worth another try. */
+    const AMPLIFY_TRIES = 3;
+    const refused = (name: string) => () => answer(400, { __type: name, message: name });
+
+    it('renews it and goes on', async () => {
+      keepSession('session-1', 'refresh-1', -HOUR);
+      answerCognito({
+        GetTokensFromRefreshToken: () =>
+          answer(200, { AuthenticationResult: tokensOf('session-1', HOUR) }),
+      });
+
+      expect(await auth.sessionState()).toBe('admin');
+      expect(await auth.getIdToken()).toBe(localStorage.getItem(`${KEYS}.admin-sub.idToken`));
+    });
+
+    // Those Amplify clears the tokens on.
+    for (const name of [
+      'NotAuthorizedException',
+      'TokenRevokedException',
+      'UserNotFoundException',
+      'PasswordResetRequiredException',
+      'UserNotConfirmedException',
+      'RefreshTokenReuseException',
+    ]) {
+      it(`takes ${name} for the end of the session`, async () => {
+        const request = answerCognito({ GetTokensFromRefreshToken: refused(name) });
+
+        keepSession('session-1', 'refresh-1', -HOUR);
+        expect(await auth.sessionState()).toBe('over');
+        await settle();
+        keepSession('session-1', 'refresh-1', -HOUR);
+        expect(await auth.getIdToken()).toBeNull();
+        await settle();
+
+        expect(storedKeys()).toEqual([]);
+        expect(renewals(request)).toBe(2);
+      });
+    }
+
+    it('takes a session without a refresh token for one that is over', async () => {
+      const request = answerCognito({});
+      keepSession('session-1', 'refresh-1', -HOUR);
+      localStorage.removeItem(`${KEYS}.admin-sub.refreshToken`);
+
+      expect(await auth.sessionState()).toBe('over');
+      expect(await auth.getIdToken()).toBeNull();
+      expect(request).not.toHaveBeenCalled();
+    });
+
+    for (const { title, respond, offline, tries } of [
+      {
+        title: 'a lost connection',
+        respond: () => Promise.reject(new TypeError('Failed to fetch')),
+        offline: true,
+        tries: AMPLIFY_TRIES,
+      },
+      {
+        title: 'a failure of Cognito',
+        respond: () => answer(500, { __type: 'InternalErrorException' }),
+        offline: false,
+        tries: AMPLIFY_TRIES,
+      },
+      {
+        title: 'too many requests',
+        respond: refused('TooManyRequestsException'),
+        offline: false,
+        tries: AMPLIFY_TRIES,
+      },
+      {
+        title: 'a limit of Cognito',
+        respond: refused('LimitExceededException'),
+        offline: false,
+        tries: AMPLIFY_TRIES,
+      },
+      {
+        title: 'a request somebody on the way forbids',
+        respond: () => answer(403, { __type: 'ForbiddenException' }),
+        offline: false,
+        tries: 1,
+      },
+      {
+        title: 'a page in place of the answer',
+        respond: () => new Response('<html></html>', { status: 200 }),
+        offline: false,
+        tries: 1,
+      },
+    ]) {
+      it(`keeps the session through ${title}`, async () => {
+        const request = answerCognito({ GetTokensFromRefreshToken: respond });
+        keepSession('session-1', 'refresh-1', -HOUR);
+        const kept = { ...localStorage };
+
+        const [state, failure] = await Promise.all([
+          auth.sessionState(),
+          auth.getIdToken().catch((error: unknown) => error),
+        ]);
+        await settle();
+
+        expect(state).toBe('unreachable');
+        expect(failure).toBeInstanceOf(SessionNotRenewed);
+        expect((failure as SessionNotRenewed).offline).toBe(offline);
+        expect({ ...localStorage }).toEqual(kept);
+        expect(revokedTokens(request)).toEqual([]);
+        expect(renewals(request)).toBe(tries);
+      });
+    }
+
+    it('reports to Sentry as the admin until Cognito refuses the session', async () => {
+      let refuses = false;
+      answerCognito({
+        GetTokensFromRefreshToken: () =>
+          refuses ? refused('NotAuthorizedException')() : answer(403, { __type: 'Forbidden' }),
+      });
+      keepSession('session-1', 'refresh-1', -HOUR);
+      const reportedAs = () => Sentry.getIsolationScope().getUser()?.id;
+
+      expect(await auth.sessionState()).toBe('unreachable');
+      expect(reportedAs()).toBe('admin-sub');
+
+      refuses = true;
+      expect(await auth.sessionState()).toBe('over');
+      expect(reportedAs()).toBeUndefined();
+    });
+
+    for (const { title, respond } of [
+      { title: 'refuses', respond: refused('NotAuthorizedException') },
+      { title: 'has revoked it', respond: refused('TokenRevokedException') },
+      { title: 'cannot be asked', respond: () => answer(403, { __type: 'ForbiddenException' }) },
+    ]) {
+      it(`never takes a Клієнт’s token for a session of the panel (Cognito ${title})`, async () => {
+        answerCognito({ GetTokensFromRefreshToken: respond });
+        keepSession('session-1', 'refresh-1', -HOUR, 'client');
+
+        expect(await auth.sessionState()).toBe('none');
+      });
+    }
+  });
+
+  it('finds no session in a browser nobody is signed in to, without asking Cognito', async () => {
+    const request = answerCognito({});
+
+    expect(await auth.sessionState()).toBe('none');
+    expect(await auth.getIdToken()).toBeNull();
+    expect(request).not.toHaveBeenCalled();
   });
 
   for (const { title, rotated, revoked } of [

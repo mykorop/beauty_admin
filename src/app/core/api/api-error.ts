@@ -1,4 +1,7 @@
-/** A refusal from `admin-api`, or a transport failure dressed as one (`NETWORK_ERROR`). */
+/**
+ * A refusal from `admin-api`, or a request that got no answer dressed as one: status 0, with the
+ * code `NETWORK_ERROR`, or `INTERNAL_SERVER_ERROR` when Cognito failed to renew the token.
+ */
 export class ApiError extends Error {
   constructor(
     /** The backend's stable `error.code`; what the UI translates and what callers branch on. */

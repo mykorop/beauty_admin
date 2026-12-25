@@ -6,11 +6,28 @@ import { Hub } from 'aws-amplify/utils';
 import { environment } from '../../../environments/environment';
 import { forgetAdmin, identifyAdmin } from '../monitoring/sentry';
 import { AuthFailure, toAuthFailure } from './auth-failure';
+import { endsSession, SessionNotRenewed } from './session-not-renewed';
 import { TokenRevocation } from './token-revocation';
 
 export const ADMIN_ROLE = 'admin';
 const ROLE_CLAIM = 'custom:role';
 const TOTP_STEP = 'CONFIRM_SIGN_IN_WITH_TOTP_CODE';
+
+/** Claims of an ID token, as they come: the type of each value is for the reader to check. */
+type Claims = Record<string, unknown>;
+
+/**
+ * What is known of the session kept in this browser:
+ * - `admin`: an administrator's, and its token is good or has just been renewed;
+ * - `none`: nothing is kept, or the session is somebody else's;
+ * - `over`: an administrator's, which Cognito has refused to renew;
+ * - `unreachable`: an administrator's, which Cognito could not be asked about.
+ */
+export type SessionState = 'admin' | 'none' | 'over' | 'unreachable';
+
+function hasAdminRole(claims: Claims | null | undefined): boolean {
+  return claims?.[ROLE_CLAIM] === ADMIN_ROLE;
+}
 
 /** What Cognito calls the session of these tokens: a refresh changes the tokens, never that. */
 function sessionOf(tokens: AuthTokens | null): string | null {
@@ -132,35 +149,64 @@ export class AuthService {
   }
 
   /**
-   * The ID token `admin-api` expects, or `null` when there is no session. Amplify refreshes an
-   * expired token on this call by itself, which is the whole of "the session renews silently";
-   * `null` therefore means the refresh token is gone too.
+   * The ID token `admin-api` expects, or `null` when there is no session, or none any more: nothing
+   * is kept, or Cognito refuses to renew it. Amplify renews an expired token on this call itself,
+   * which is the whole of "the session renews silently". When Cognito could not be asked, the
+   * session is still there, and this throws `SessionNotRenewed`.
    */
   async getIdToken(options: { forceRefresh?: boolean } = {}): Promise<string | null> {
     try {
       const session = await fetchAuthSession({ forceRefresh: options.forceRefresh ?? false });
       return session.tokens?.idToken?.toString() ?? null;
-    } catch {
-      return null;
+    } catch (error) {
+      if (endsSession(error)) {
+        return null;
+      }
+      throw new SessionNotRenewed(error);
     }
   }
 
   /**
-   * Whether the ID token is an admin's. If it is, the Sentry events that follow are marked as his by
-   * its `sub` — taken from the token, so that even a failing `GET /admin/me` is reported as his.
+   * Whether an administrator is signed in here. A session Cognito could not be asked about does not
+   * count.
    */
   async hasAdminSession(): Promise<boolean> {
+    return (await this.sessionState()) === 'admin';
+  }
+
+  /**
+   * Looks at the session kept here, which renews an expired token. If it is an administrator's,
+   * also one that could not be renewed just now, the Sentry events that follow are marked as his by
+   * its `sub` — taken from the token, so that even a failing `GET /admin/me` is reported as his.
+   */
+  async sessionState(): Promise<SessionState> {
+    // Read before Cognito is asked: a refusal clears the tokens, and Amplify answers it as it does
+    // in a browser nobody is signed in to.
+    const kept = await this.storedIdTokenClaims();
+    let tokens: AuthTokens | undefined;
     try {
-      const session = await fetchAuthSession();
-      const claims = session.tokens?.idToken?.payload;
-      const isAdmin = claims?.[ROLE_CLAIM] === ADMIN_ROLE;
-      if (isAdmin && typeof claims?.sub === 'string') {
-        identifyAdmin(claims.sub);
+      ({ tokens } = await fetchAuthSession());
+    } catch (error) {
+      if (!endsSession(error)) {
+        return this.identifyIfAdmin(kept) ? 'unreachable' : 'none';
       }
-      return isAdmin;
-    } catch {
+    }
+    if (!tokens) {
+      forgetAdmin();
+      return hasAdminRole(kept) ? 'over' : 'none';
+    }
+    return this.identifyIfAdmin(tokens.idToken?.payload) ? 'admin' : 'none';
+  }
+
+  /** Whether the claims are an administrator's. If so, the Sentry events that follow are his. */
+  private identifyIfAdmin(claims: Claims | null | undefined): boolean {
+    if (!hasAdminRole(claims)) {
       return false;
     }
+    if (typeof claims?.['sub'] === 'string') {
+      identifyAdmin(claims['sub']);
+    }
+    return true;
   }
 
   /**
@@ -168,7 +214,7 @@ export class AuthService {
    * kept. It is read as it is stored, an expired one too: `fetchAuthSession` would ask Cognito to
    * renew that, and fail when Cognito cannot be reached.
    */
-  async storedIdTokenClaims(): Promise<Record<string, unknown> | null> {
+  async storedIdTokenClaims(): Promise<Claims | null> {
     const tokens = await cognitoUserPoolsTokenProvider.authTokenStore.loadTokens();
     return tokens?.idToken?.payload ?? null;
   }

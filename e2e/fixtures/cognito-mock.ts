@@ -39,10 +39,15 @@ function jwt(claims: Record<string, unknown>): string {
   return `${base64Url({ alg: 'RS256', kid: 'e2e' })}.${base64Url({ iat: now, exp: now + 3600, ...claims })}.signature`;
 }
 
-/** What a sign-in ends with: a session of its own each time, named by `origin_jti` as Cognito does. */
-function authenticationResult(account: CognitoAccount): object {
+const REFRESH_TOKEN = 'e2e-refresh-token-';
+
+/**
+ * What a sign-in ends with: a session of its own each time, named by `origin_jti` as Cognito does.
+ * A renewal goes on with `sessionToRenew`, and the refresh token stays as it was.
+ */
+function authenticationResult(account: CognitoAccount, sessionToRenew?: string): object {
   const sub = 'e2e-user-sub';
-  const session = randomUUID();
+  const session = sessionToRenew ?? randomUUID();
   return {
     AuthenticationResult: {
       AccessToken: jwt({
@@ -59,7 +64,7 @@ function authenticationResult(account: CognitoAccount): object {
         email: account.email,
         'custom:role': account.role,
       }),
-      RefreshToken: `e2e-refresh-token-${session}`,
+      ...(sessionToRenew === undefined && { RefreshToken: `${REFRESH_TOKEN}${session}` }),
       ExpiresIn: 3600,
       TokenType: 'Bearer',
     },
@@ -177,28 +182,50 @@ export async function installCognitoMock(context: BrowserContext, account: Cogni
       return;
     }
 
+    if (target === 'GetTokensFromRefreshToken') {
+      const { RefreshToken } = body as { RefreshToken: string };
+      await fulfillJson(
+        route,
+        200,
+        authenticationResult(account, RefreshToken.slice(REFRESH_TOKEN.length)),
+      );
+      return;
+    }
+
     // RevokeToken on sign-out: nothing to answer with.
     await fulfillJson(route, 200, {});
   });
 }
 
 /**
- * Answers RevokeToken as the spec says instead, on top of `installCognitoMock`: `'offline'` is a
- * request that never reaches Cognito. Returns the refresh tokens the panel asked to revoke, in order.
+ * `'offline'` is a request that never reaches Cognito, `'usual'` one that `installCognitoMock`
+ * answers.
  */
-export async function answerRevokeToken(
+export type CognitoAnswer = MockResponse | 'offline' | 'usual';
+
+/**
+ * Answers one operation as the spec says instead, on top of `installCognitoMock`. Returns the
+ * `field` of every such request the panel sent, in order.
+ */
+async function answerOperation(
   context: BrowserContext,
-  respond: () => MockResponse | 'offline' | Promise<MockResponse | 'offline'>,
+  operation: string,
+  field: string,
+  respond: () => CognitoAnswer | Promise<CognitoAnswer>,
 ): Promise<string[]> {
-  const tokens: string[] = [];
+  const sent: string[] = [];
   await context.route(`${COGNITO_ORIGIN}/**`, async (route: Route): Promise<void> => {
-    if (operationOf(route) !== 'RevokeToken') {
+    if (operationOf(route) !== operation) {
       await route.fallback();
       return;
     }
 
-    tokens.push((route.request().postDataJSON() as { Token: string }).Token);
+    sent.push((route.request().postDataJSON() as Record<string, string>)[field]);
     const answer = await respond();
+    if (answer === 'usual') {
+      await route.fallback();
+      return;
+    }
     if (answer === 'offline') {
       await route.abort('internetdisconnected');
       return;
@@ -209,5 +236,27 @@ export async function answerRevokeToken(
       answer.delivered?.();
     }
   });
-  return tokens;
+  return sent;
 }
+
+/** Answers RevokeToken. Returns the refresh tokens the panel asked to revoke, in order. */
+export function answerRevokeToken(
+  context: BrowserContext,
+  respond: () => CognitoAnswer | Promise<CognitoAnswer>,
+): Promise<string[]> {
+  return answerOperation(context, 'RevokeToken', 'Token', respond);
+}
+
+/** Answers the renewal of a token. Returns the refresh tokens it was asked with, in order. */
+export function answerRenewal(
+  context: BrowserContext,
+  respond: () => CognitoAnswer | Promise<CognitoAnswer>,
+): Promise<string[]> {
+  return answerOperation(context, 'GetTokensFromRefreshToken', 'RefreshToken', respond);
+}
+
+/** Cognito’s refusal to renew a session it has ended: revoked, expired, the account disabled. */
+export const RENEWAL_REFUSED: MockResponse = {
+  status: 400,
+  body: { __type: 'NotAuthorizedException', message: 'Refresh Token has been revoked' },
+};

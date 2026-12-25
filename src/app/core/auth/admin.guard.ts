@@ -7,18 +7,23 @@ import { LOGIN_PATH } from './session-expiry';
 
 /**
  * Lets only a confirmed administrator into the shell. Two checks, because they fail differently:
- * the token's role claim (no session, or somebody else's → login), then `GET /admin/me`, where the
- * backend has the last word — its 403 signs the user out with the same refusal.
+ * the token's role claim (no session, or somebody else's → login; one Cognito refuses to renew →
+ * login, which says so), then `GET /admin/me`, where the backend has the last word — its 403 signs
+ * the user out with the same refusal.
  */
 export const adminGuard: CanActivateFn = async (_route, state) => {
   const auth = inject(AuthService);
   const session = inject(AdminSession);
   const router = inject(Router);
 
-  if (!(await auth.hasAdminSession())) {
-    return router.createUrlTree([LOGIN_PATH], { queryParams: { returnUrl: state.url } });
+  const found = await auth.sessionState();
+  if (found === 'none' || found === 'over') {
+    const reason = found === 'over' ? 'sessionExpired' : null;
+    return router.createUrlTree([LOGIN_PATH], { queryParams: { returnUrl: state.url, reason } });
   }
 
+  // An `unreachable` session goes on too: the request asks Cognito once more, and its failure is
+  // told like the backend's below.
   try {
     await session.load();
     return true;

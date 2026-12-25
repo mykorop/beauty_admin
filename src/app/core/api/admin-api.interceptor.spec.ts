@@ -6,6 +6,7 @@ import { MessageService } from 'primeng/api';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../auth/auth.service';
 import { SessionExpiry } from '../auth/session-expiry';
+import { SessionNotRenewed } from '../auth/session-not-renewed';
 import { adminApiInterceptor, SILENT_ERROR_CODES } from './admin-api.interceptor';
 import { ApiError } from './api-error';
 
@@ -249,6 +250,96 @@ describe('adminApiInterceptor', () => {
     backend.expectNone(ME_URL);
     expect(sessionExpiry.expire).toHaveBeenCalledTimes(1);
     expect((error as ApiError).code).toBe('UNAUTHORIZED');
+    expect(messages.add).not.toHaveBeenCalled();
+  });
+
+  /** What Amplify throws when it could not renew the token. */
+  const notRenewed = (name: string): SessionNotRenewed =>
+    new SessionNotRenewed(Object.assign(new Error(name), { name }));
+
+  for (const { cause, code, detail } of [
+    {
+      cause: 'NetworkError',
+      code: 'NETWORK_ERROR',
+      detail: 'Немає зв’язку із сервером. Перевірте з’єднання.',
+    },
+    {
+      cause: 'TooManyRequestsException',
+      code: 'INTERNAL_SERVER_ERROR',
+      detail: 'Помилка на сервері. Спробуйте пізніше.',
+    },
+  ]) {
+    it(`tells that the token could not be renewed (${cause}), and leaves the session alone`, async () => {
+      auth.getIdToken.and.rejectWith(notRenewed(cause));
+      let error: unknown;
+      http.post(ME_URL, {}).subscribe({ error: (value: unknown) => (error = value) });
+      await flushPromises();
+
+      backend.expectNone(ME_URL);
+      expect(auth.getIdToken).toHaveBeenCalledTimes(1);
+      expect(sessionExpiry.expire).not.toHaveBeenCalled();
+      expect(error).toBeInstanceOf(ApiError);
+      expect((error as ApiError).code).toBe(code);
+      // For Sentry a request that got no answer, whatever Cognito said.
+      expect((error as ApiError).status).toBe(0);
+      expect(messages.add).toHaveBeenCalledOnceWith(jasmine.objectContaining({ detail }));
+    });
+  }
+
+  it('tells it also after a 401, and does not send the request again', async () => {
+    auth.getIdToken.and.callFake((options) =>
+      options?.forceRefresh
+        ? Promise.reject(notRenewed('NetworkError'))
+        : Promise.resolve('token-1'),
+    );
+    let error: unknown;
+    http.post(ME_URL, {}).subscribe({ error: (value: unknown) => (error = value) });
+    await flushPromises();
+
+    backend
+      .expectOne(ME_URL)
+      .flush(
+        { success: false, error: { code: 'UNAUTHORIZED', message: 'expired' } },
+        { status: 401, statusText: '' },
+      );
+    await flushPromises();
+
+    backend.expectNone(ME_URL);
+    expect(auth.getIdToken).toHaveBeenCalledTimes(2);
+    expect(sessionExpiry.expire).not.toHaveBeenCalled();
+    expect((error as ApiError).code).toBe('NETWORK_ERROR');
+    expect(messages.add).toHaveBeenCalledTimes(1);
+  });
+
+  it('expires the session when Cognito refuses to renew it after a 401', async () => {
+    auth.getIdToken.and.callFake((options) =>
+      Promise.resolve(options?.forceRefresh ? null : 'token-1'),
+    );
+    http.get(ME_URL).subscribe({ error: () => undefined });
+    await flushPromises();
+
+    backend
+      .expectOne(ME_URL)
+      .flush(
+        { success: false, error: { code: 'UNAUTHORIZED', message: 'expired' } },
+        { status: 401, statusText: '' },
+      );
+    await flushPromises();
+
+    backend.expectNone(ME_URL);
+    expect(sessionExpiry.expire).toHaveBeenCalledTimes(1);
+    expect(messages.add).not.toHaveBeenCalled();
+  });
+
+  it('passes on any other failure to get a token as the bug it is', async () => {
+    const bug = new TypeError('undefined is not a function');
+    auth.getIdToken.and.rejectWith(bug);
+    let error: unknown;
+    http.get(ME_URL).subscribe({ error: (value: unknown) => (error = value) });
+    await flushPromises();
+
+    expect(error).toBe(bug);
+    expect(sessionExpiry.expire).not.toHaveBeenCalled();
     expect(messages.add).not.toHaveBeenCalled();
   });
 

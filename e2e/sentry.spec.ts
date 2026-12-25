@@ -11,6 +11,7 @@ import {
   submitTotp,
   test,
 } from './fixtures/app.fixture';
+import { answerRenewal } from './fixtures/cognito-mock';
 import { loseFiles } from './fixtures/lost-files';
 import {
   exceptionOf,
@@ -19,6 +20,7 @@ import {
   SENTRY_E2E_URL,
   type SentryIngest,
 } from './fixtures/sentry-ingest';
+import { expireToken, forgetTokens } from './fixtures/stored-session';
 
 /** The `sub` of the mocked pool's ID token, which `GET /admin/me` answers as `adminId` too. */
 const ADMIN_SUB = 'e2e-user-sub';
@@ -160,6 +162,44 @@ test.describe('with a DSN', () => {
     expect(ingest.events[0]?.user?.id).toBe(ADMIN_SUB);
   });
 
+  test('a panel opened while Cognito cannot be asked reports as the admin’s, also afterwards', async ({
+    page,
+    context,
+    mockBackend,
+  }) => {
+    const ingest = await installSentryIngest(context);
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/audit': apiOk({ items: [], nextCursor: null }),
+    });
+    let online = true;
+    await answerRenewal(context, () => (online ? 'usual' : 'offline'));
+    await signIn(page, ADMIN, '/audit-log');
+    await expect(page.getByTestId('audit-empty')).toBeVisible();
+
+    await expireToken(page);
+    online = false;
+    await page.reload();
+    // Of the two requests the list's is the last to give up: none is under way after it.
+    await expect(page.getByTestId('audit-failed')).toBeVisible();
+    await expect
+      .poll(() => ingest.events.map(exceptionOf))
+      .toContain('ApiError: Session not renewed: NetworkError');
+    expect(ingest.events[0].tags).toEqual(
+      expect.objectContaining({ 'http.status_code': '0', 'error.code': 'NETWORK_ERROR' }),
+    );
+
+    // The guard runs once per entry, so nothing marks the tab anew when the line is back.
+    online = true;
+    await page.getByTestId('audit-refresh').click();
+    await expect(page.getByTestId('audit-empty')).toBeVisible();
+    await throwInPage(page, 'thrown after the outage');
+    await expect
+      .poll(() => ingest.events.map(exceptionOf))
+      .toContain('Error: thrown after the outage');
+    expect(new Set(ingest.events.map(({ user }) => user?.id))).toEqual(new Set([ADMIN_SUB]));
+  });
+
   test('an error a screen throws is the admin’s event; after signing out, nobody’s', async ({
     page,
     context,
@@ -273,15 +313,6 @@ function mentionsOfPerson(ingest: SentryIngest): string[] {
   const parts = `${name} ${email.split('@')[0]} ${phone}`.match(/[a-z0-9]+/gi) ?? [];
   const mention = new RegExp(`.{0,80}(?:${parts.join('|')}).{0,40}`, 'gi');
   return ingest.bodies.flatMap((body) => body.match(mention) ?? []);
-}
-
-/** What an expired refresh token leaves behind: no usable tokens in the browser. */
-async function forgetTokens(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    Object.keys(localStorage)
-      .filter((key) => key.startsWith('CognitoIdentityServiceProvider.'))
-      .forEach((key) => localStorage.removeItem(key));
-  });
 }
 
 test.describe('what the admin looks for', () => {

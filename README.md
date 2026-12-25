@@ -77,10 +77,12 @@ apps report to, so a trace runs from the panel into `admin-api`. The set-up is
   empty; `e2e-sentry` points it at a made-up ingest that `e2e/sentry.spec.ts` answers itself.
 - **Environment** — the build's stage (`dev`, `staging`, `prod`), as on the backend and in the apps.
 - **What is reported** — whatever Angular's error handler sees, and every request that got no answer
-  (offline, connection refused or timed out: status 0) or a 5xx, API Gateway's own 503/504 time-out
-  included. A 4xx is the backend refusing on purpose and is not reported.
+  (offline, connection refused or timed out, or not sent because the token could not be renewed:
+  status 0) or a 5xx, API Gateway's own 503/504 time-out included. A 4xx is the backend refusing on
+  purpose and is not reported.
 - **Who** — `user.id` is the admin's Cognito `sub`, read from the ID token once an admin session is
-  found; signing out, by hand or by an expired session, clears it. No email or name of his is sent.
+  found, also one whose token Cognito could not be asked to renew; signing out, by hand or by an
+  expired session, clears it. No email or name of his is sent.
 - **What is left out** — addresses are sent without their query and fragment, where a search keeps
   a phone, a name or an email. Elements clicked are sent without the text of their labels
   (`aria-label`, `title`, `alt`), and what is written to the console only as text.
@@ -133,6 +135,9 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
   may read it (CORS; otherwise `NETWORK_ERROR`) and it is not a 401: every 5xx of those reads as
   `INTERNAL_SERVER_ERROR`, and a 429 has its own entry.
 - Clients return the payload, not the envelope: the interceptor has already unwrapped it.
+- Only a refusal ends a session: Cognito's to renew the token, or `admin-api`'s of a renewed one. When
+  Cognito could not be asked (`SessionNotRenewed`), the page stays with what was typed on it, and the
+  request fails with a toast like any other.
 - A new page route gets a `title`, a dictionary key (a card takes its section's), for the title of the
   browser tab. No name of a Салон, a Майстер or a Клієнт goes there: titles stay in its history.
 - Until the first page or the sign-in form opens, the window shows the loading sign of

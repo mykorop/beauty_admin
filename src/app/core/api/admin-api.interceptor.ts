@@ -15,6 +15,7 @@ import { environment } from '../../../environments/environment';
 import { I18nService } from '../../i18n/i18n.service';
 import { AuthService } from '../auth/auth.service';
 import { SessionExpiry } from '../auth/session-expiry';
+import { SessionNotRenewed } from '../auth/session-not-renewed';
 import { ApiError, NETWORK_ERROR_CODE } from './api-error';
 import { REFUSAL_LIFE_MS, ToldRefusals } from './told-refusals';
 
@@ -44,7 +45,12 @@ function isErrorEnvelope(body: unknown): body is ErrorEnvelope {
   return typeof error === 'object' && error !== null && typeof error.code === 'string';
 }
 
-function toApiError(error: HttpErrorResponse): ApiError {
+function toApiError(error: HttpErrorResponse | SessionNotRenewed): ApiError {
+  if (error instanceof SessionNotRenewed) {
+    // The request was not sent, so whatever Cognito answered, it got no answer itself: status 0.
+    const code = error.offline ? NETWORK_ERROR_CODE : 'INTERNAL_SERVER_ERROR';
+    return new ApiError(code, error.message, 0);
+  }
   if (error.status === 0) {
     return new ApiError(NETWORK_ERROR_CODE, 'Network error', 0);
   }
@@ -74,8 +80,10 @@ export function refusalMessage(i18n: I18nService, code: string): ToastMessageOpt
 /**
  * Everything a call to `/admin/*` has in common: the ID token and the panel's name go out, the
  * `{ success, data }` envelope comes off, and a refusal becomes an `ApiError` shown as a toast worded by its
- * `error.code`. A 401 gets one forced token refresh and one retry; if that fails too the session
- * is over, and the login screen — not a toast — is the feedback.
+ * `error.code`. A 401 gets one forced token refresh and one retry; if Cognito refuses the refresh
+ * or the backend the retry, the session is over, and the login screen — not a toast — is the
+ * feedback. When Cognito could not be asked for a token, the request is not sent and fails like any
+ * other.
  *
  * A failed read whose code was told moments ago adds no second toast (`ToldRefusals`). The answer
  * to an action is told every time: nothing else says that the action was refused.
@@ -107,8 +115,12 @@ export const adminApiInterceptor: HttpInterceptorFn = (req, next) => {
     ),
     catchError((error: unknown) => (isUnauthorizedResponse(error) ? expireSession() : throwError(() => error))),
     catchError((error: unknown) => {
-      // Anything that is not an HTTP failure is a bug in the pipeline, not a refusal to word.
-      if (!(error instanceof HttpErrorResponse) && !(error instanceof ApiError)) {
+      // Anything else is a bug in the pipeline, not a refusal to word.
+      if (
+        !(error instanceof HttpErrorResponse) &&
+        !(error instanceof SessionNotRenewed) &&
+        !(error instanceof ApiError)
+      ) {
         return throwError(() => error);
       }
       const apiError = error instanceof ApiError ? error : toApiError(error);

@@ -11,7 +11,13 @@ import {
   submitTotp,
   test,
 } from './fixtures/app.fixture';
-import { answerRevokeToken, type CognitoAccount } from './fixtures/cognito-mock';
+import {
+  answerRenewal,
+  answerRevokeToken,
+  type CognitoAccount,
+  RENEWAL_REFUSED,
+} from './fixtures/cognito-mock';
+import { expireToken, storedSession } from './fixtures/stored-session';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 /** What the landing screen asks for. */
@@ -667,17 +673,6 @@ test.describe('sign-in', () => {
   });
 });
 
-/** What the browser keeps of a session, by the names Amplify gives it. */
-async function storedSession(page: Page): Promise<Record<string, string>> {
-  const entries = await page.evaluate(() => [
-    ...Object.entries(localStorage),
-    ...Object.entries(sessionStorage),
-  ]);
-  return Object.fromEntries(
-    entries.filter(([key]) => key.startsWith('CognitoIdentityServiceProvider.')),
-  );
-}
-
 async function storedRefreshToken(page: Page): Promise<string> {
   const session = await storedSession(page);
   const key = Object.keys(session).find((name) => name.endsWith('.refreshToken'));
@@ -924,6 +919,34 @@ test.describe('the sign-in page over a live session', () => {
       await expect(page.getByTestId('admin-email')).toHaveText(ADMIN.email);
       await expect(page.getByTestId('login-error')).toHaveCount(0);
       expect(await storedSession(page)).toEqual(session);
+      expect(revoked).toEqual([]);
+    });
+  }
+
+  for (const { title, answer, asked } of [
+    { title: 'Cognito cannot be asked about', answer: 'offline', asked: 3 },
+    { title: 'Cognito refuses to renew', answer: RENEWAL_REFUSED, asked: 1 },
+  ] as const) {
+    test(`/login over a session ${title} stays on the form, and asks no more`, async ({
+      page,
+      context,
+      mockBackend,
+    }) => {
+      await mockBackend(ADMIN, PANEL);
+      const revoked = await answerRevokeToken(context, () => REVOKED);
+      const renewals = await answerRenewal(context, () => answer);
+      await signIn(page, ADMIN);
+      await expect(page.getByTestId('tile-salons-total')).toBeVisible();
+      await expireToken(page);
+      const session = await storedSession(page);
+
+      await page.goto('/login');
+
+      await expect(page.getByTestId('login-email')).toBeVisible();
+      await expect(page).toHaveURL(/\/login$/);
+      await expect(page.locator('p-message')).toHaveCount(0);
+      expect(renewals).toHaveLength(asked);
+      expect(await storedSession(page)).toEqual(answer === 'offline' ? session : {});
       expect(revoked).toEqual([]);
     });
   }
