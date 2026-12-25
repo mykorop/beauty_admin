@@ -11,6 +11,7 @@ import { outputFromObservable } from '@angular/core/rxjs-interop';
 import { Tag } from 'primeng/tag';
 import {
   APPOINTMENT_STATUS_SEVERITY,
+  type AppointmentStatus,
   type VenueAppointment,
 } from '../../core/api/appointments.client';
 import { I18nService } from '../../i18n/i18n.service';
@@ -36,11 +37,13 @@ import { formatVenueDateTime } from '../../shared/venue-date';
  *
  * Which Запис is open, its read and where an action's answer lands belong to
  * `AppointmentInteraction`, exactly as on a card's Записи tab: a Запис just cancelled under a
- * «заброньовано» filter stays under the card still showing it instead of vanishing. Every list
- * handed in is a new one — another window, another day, a new gathering, another status — and
- * starts from what it says; the same list handed in again, as a poll of the same gathering hands
- * it, is not handed in anew. Whoever cuts the lists from rows of its own keeps in them what
- * `takenIn` tells.
+ * «заброньовано» filter stays under the card still showing it instead of vanishing. A list handed
+ * in is a new one — another window, another day, another status — and starts from what it says.
+ * Only the day gathered again under the same status (`cutBy`) is the list shown, read anew: the
+ * Запис open in it stays open with its dialog, if the day still has it. Another day never comes that
+ * way: its section takes this table away while it reads. The same list handed in again, as a poll of
+ * the same gathering hands it, is not handed in anew. Whoever cuts the lists from rows of its own
+ * keeps in them what `takenIn` tells.
  */
 @Component({
   selector: 'app-platform-appointments-table',
@@ -170,6 +173,12 @@ export class PlatformAppointmentsTable {
   readonly appointments = input.required<VenueAppointment[]>();
   /** What an empty list says — none «за цей період», «цього дня» or «за цими фільтрами». */
   readonly emptyKey = input.required<TranslationKey>();
+  /**
+   * The status the rows are cut by, `null` for all of them, on a screen that reads its rows again: a
+   * list handed in under the same one is then the list shown, read anew. Left out, every list handed
+   * in is a new one.
+   */
+  readonly cutBy = input<AppointmentStatus | null>();
 
   protected readonly interaction: AppointmentInteraction<VenueAppointment> =
     inject(AppointmentInteraction);
@@ -197,11 +206,17 @@ export class PlatformAppointmentsTable {
   });
 
   constructor() {
-    // Every list handed in is a new one: the Запис open in the last closes, and nothing asked
-    // there reaches this one. A poll of the same gathering hands the same list, so it is not seen.
+    // In a new list the Запис open in the last closes, and nothing asked there reaches this one. A
+    // poll of the same gathering hands the same list, so it is not seen.
+    let shownCutBy: AppointmentStatus | null | undefined;
     effect(() => {
       const appointments = this.appointments();
-      untracked(() => this.interaction.show(appointments));
+      const cutBy = this.cutBy();
+      const readAgain = cutBy !== undefined && cutBy === shownCutBy;
+      shownCutBy = cutBy;
+      untracked(() =>
+        readAgain ? this.interaction.refresh(appointments) : this.interaction.show(appointments),
+      );
     });
   }
 }

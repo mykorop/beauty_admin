@@ -64,14 +64,15 @@ export const provideAppointmentInteraction = (order: AppointmentOrder): Provider
  *   neither its answer nor its failure reaches the next opening, and a closed Запис stays closed.
  * - An action's answer belongs to the list it was taken in and to its own Запис. Its row takes it
  *   even if the row has been closed since, and the details take it while that Запис is the one
- *   open — never another's, and a closed one is not reopened for it. A list shown since — another
- *   target, other filters, a new answer — is left as it was read.
- * - A page appended to the list shown is the same list read further, not a new one: the open Запис
- *   stays open, and an answer to an action taken before the page came still lands.
+ *   open — never another's, and a closed one is not reopened for it. A new list shown since —
+ *   another target, other filters — is left as it was read.
+ * - A page appended to the list shown is the same list read further, not a new one, and so is the
+ *   list read again (`refresh`): the open Запис stays open with its dialog, as long as the list has
+ *   it, and an answer to an action taken before still lands.
  * - A refusal may say that the Запис is no longer as shown (`APPOINTMENT_STALE_CODES`). That one
  *   Запис is then read anew, once, and lands as an answer would.
  *
- * The row is redrawn from the Запис itself, on its opening too, and the list is never re-read:
+ * The row is redrawn from the Запис itself, on its opening too, and the list is not re-read for it:
  * under a «заброньовано» filter that would drop a Запис just cancelled from under its card. One that
  * has another start goes to its place among the rows shown (`inItsPlace`), also when it is out of the
  * period now, and the focus and the page follow it. Any other change leaves the row where it is. What
@@ -80,9 +81,9 @@ export const provideAppointmentInteraction = (order: AppointmentOrder): Provider
  *
  * Whose Записи these are, how they are fetched and how their rows are printed is the list's own — a
  * venue's window, a Клієнт's history by cursor, a platform day or window; the list only says in
- * which order it is read (`provideAppointmentInteraction`) and when it shows a new one. Provided by the
- * list, so the actions under its open Запис reach it too; a Запис's own reads and actions are
- * addressed by its id alone, whichever list it was opened from.
+ * which order it is read (`provideAppointmentInteraction`), when it shows a new one and when it has
+ * read the same one again. Provided by the list, so the actions under its open Запис reach it too; a
+ * Запис's own reads and actions are addressed by its id alone, whichever list it was opened from.
  *
  * The binding is the request scope's (`RequestScope`): the list shown is a level inside the opening
  * of the card it sits on, and the open Запис a level inside the list.
@@ -124,6 +125,36 @@ export class AppointmentInteraction<R extends Appointment = Appointment> {
   show(rows: R[] | null): void {
     this.listScope.renew();
     this.shown.set(rows);
+  }
+
+  /**
+   * The list shown, read again as a whole. Not a new list (see above). The open Запис closes only if
+   * it is not among the rows any more. If its details are shown, they are read once more, so that
+   * they and the row say the same; a failure of that read changes nothing and is not told.
+   */
+  refresh(rows: R[]): void {
+    const opened = this.opened();
+    const shown = opened?.details;
+    const isOpened = ({ appointmentId }: R): boolean => appointmentId === opened?.appointmentId;
+    const before = this.shown()?.find(isOpened);
+    const now = rows.find(isOpened);
+    // Whichever rows change places, the browser takes the focus from those it moves in the page. The
+    // page itself follows the open one only to another start.
+    this.followMove({ pageFollows: !!now && now.startTime !== before?.startTime });
+    this.shown.set(rows);
+    if (!now) {
+      this.close();
+    } else if (shown) {
+      this.openedScope.renew();
+      this.openedScope.run(this.client.readAnew(shown.appointmentId), {
+        next: (details) => {
+          // The backend may still read the Запис as it was before an action it has just answered.
+          if (!isOlder(details, shown)) {
+            this.absorb(details);
+          }
+        },
+      });
+    }
   }
 
   /**
@@ -220,8 +251,8 @@ export class AppointmentInteraction<R extends Appointment = Appointment> {
 
   /**
    * Reads one Запис anew and takes it in, while the list it is asked for lasts. Answers whether it
-   * is now shown as it is; if the read has failed, everything stays as it was, but for a Запис that
-   * is gone.
+   * is now shown as it is: not if the list has been read again since and has it no more. If the read
+   * has failed, everything stays as it was, but for a Запис that is gone.
    */
   private showAsItIs(appointmentId: string, listLasts: () => boolean): Observable<boolean> {
     if (!listLasts()) {
@@ -229,11 +260,11 @@ export class AppointmentInteraction<R extends Appointment = Appointment> {
     }
     return this.client.readAnew(appointmentId).pipe(
       map((details) => {
-        const lasts = listLasts();
-        if (lasts) {
-          this.absorb(details);
+        if (!listLasts()) {
+          return false;
         }
-        return lasts;
+        this.absorb(details);
+        return !!this.shown()?.some((row) => row.appointmentId === appointmentId);
       }),
       catchError((error: unknown) => {
         if (listLasts() && this.isOpen(appointmentId) && cardFailure(error) === 'notFound') {
@@ -265,7 +296,7 @@ export class AppointmentInteraction<R extends Appointment = Appointment> {
       if (updated.startTime !== shown[place].startTime) {
         this.moved.update((moved) => new Set([...moved, appointmentId]));
         if (rows[place].appointmentId !== appointmentId) {
-          this.followMove({ isOpen: this.isOpen(appointmentId) });
+          this.followMove({ pageFollows: this.isOpen(appointmentId) });
         }
       }
     }
@@ -297,6 +328,11 @@ export function takenInto<R extends Appointment>(
 }
 
 const isBooked = ({ status }: Appointment): boolean => status === 'BOOKED';
+
+/** Whether `one` is the Запис as it was before `other`. One without a date has never been changed. */
+const isOlder = (one: AppointmentDetails, other: AppointmentDetails): boolean =>
+  other.updatedAt !== null &&
+  (one.updatedAt === null || Date.parse(one.updatedAt) < Date.parse(other.updatedAt));
 
 /**
  * The rows with this one of them where its new start belongs: after the last that does not come

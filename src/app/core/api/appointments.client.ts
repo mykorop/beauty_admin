@@ -290,8 +290,8 @@ export class AppointmentsClient {
   }
 
   /**
-   * The same read after a refused action. Its own failure is not told: the refusal that made the
-   * caller ask is.
+   * The same read after a refused action, or of the open Запис once its list was read again. Its own
+   * failure is not told: the refusal already is, and for the other nobody waits.
    */
   readAnew(appointmentId: string): Observable<AppointmentDetails> {
     return this.http.get<AppointmentDetails>(

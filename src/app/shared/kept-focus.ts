@@ -18,6 +18,8 @@ export class KeptFocus {
   private readonly document = inject(DOCUMENT);
   /** Is to get the focus once it is enabled: it was disabled while it had it, or see `waitFor`. */
   private waiting: HTMLElement | null = null;
+  /** Has the focus while `waiting` waits, if `waitFor` was given such a place. */
+  private place: HTMLElement | null = null;
 
   constructor() {
     const forget = () => (this.waiting = null);
@@ -38,11 +40,15 @@ export class KeptFocus {
 
   /**
    * Has `button` get the focus once it is enabled, as if it had lost it: for a control that leaves
-   * the page while the request it has sent keeps the button disabled.
+   * the page while the request it has sent keeps the button disabled, or for a button that was moved
+   * in the page and disabled at once. Until then `place` has the focus, if given: a dialog left
+   * without it would lose the keyboard.
    */
-  waitFor(button: HTMLButtonElement): void {
+  waitFor(button: HTMLButtonElement, place: HTMLElement | null = null): void {
     if (button.isConnected && button.disabled && focusIsFree(this.document)) {
+      place?.focus({ preventScroll: true });
       this.waiting = button;
+      this.place = place;
     }
   }
 
@@ -53,7 +59,7 @@ export class KeptFocus {
     } else if (this.waiting && !this.waiting.matches(':disabled')) {
       const enabled = this.waiting;
       this.waiting = null;
-      if (focusIsFree(this.document)) {
+      if (focusIsFree(this.document) || activeElement === this.place) {
         enabled.focus({ preventScroll: true });
       }
     }

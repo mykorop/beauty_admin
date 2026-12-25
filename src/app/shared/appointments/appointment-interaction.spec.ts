@@ -72,7 +72,7 @@ const give = <T>(answer: Subject<T>, value: T): void => {
 
 describe('AppointmentInteraction', () => {
   let interaction: AppointmentInteraction;
-  /** The reads of a Запис on its opening, and those after a refusal, each answered by the test. */
+  /** The reads of a Запис on its opening, and those of it anew, each answered by the test. */
   let openings: { appointmentId: string; answer: Subject<AppointmentDetails> }[];
   let readsAnew: { appointmentId: string; answer: Subject<AppointmentDetails> }[];
   let sent: jasmine.SpyObj<SentAction>;
@@ -384,6 +384,125 @@ describe('AppointmentInteraction', () => {
     expect(readsAnew).toEqual([]);
     expect(worded()).toEqual(['EDIT_CONFLICT']);
     expect(heard).toEqual(['EDIT_CONFLICT']);
+  });
+
+  describe('read again', () => {
+    const OTHERS = [details('a0', { startTime: '2026-09-25T05:00:00Z' }), details('a2')];
+    const shown = () => interaction.rows()?.map(({ appointmentId }) => appointmentId);
+
+    it('keeps the Запис open as it is shown, among the rows as they are now, and reads it once more', () => {
+      interaction.refresh([OTHERS[0], details('a1', { status: 'NO_SHOW' }), OTHERS[1]]);
+
+      expect(shown()).toEqual(['a0', 'a1', 'a2']);
+      expect(row('a1')?.status).toBe('NO_SHOW');
+      expect(interaction.opened()?.details).toEqual(details('a1'));
+      expect(openings).toHaveSize(1);
+      expect(readsAnew.map(({ appointmentId }) => appointmentId)).toEqual(['a1']);
+
+      give(readsAnew[0].answer, details('a1', CHANGED));
+
+      expect(row('a1')).toEqual(jasmine.objectContaining(CHANGED_ROW));
+      expect(interaction.opened()?.details).toEqual(details('a1', CHANGED));
+    });
+
+    it('leaves the open Запис as it is shown when that read has failed, and says nothing', () => {
+      interaction.refresh([details('a1'), details('a2')]);
+      readsAnew[0].answer.error(new ApiError('NOT_FOUND', 'Not found', 404));
+
+      expect(interaction.opened()).toEqual({
+        appointmentId: 'a1',
+        details: details('a1'),
+        failure: null,
+      });
+      expect(worded()).toEqual([]);
+    });
+
+    it('closes a Запис that is in it no more, and reads nothing', () => {
+      interaction.refresh(OTHERS);
+
+      expect(interaction.opened()).toBeNull();
+      expect(readsAnew).toEqual([]);
+    });
+
+    it('waits for the first read of the details, and sends no other beside it', () => {
+      interaction.toggle('a2');
+      interaction.refresh([details('a2')]);
+      expect(interaction.opened()).toEqual({ appointmentId: 'a2', details: null, failure: null });
+      expect(readsAnew).toEqual([]);
+
+      give(openings[1].answer, details('a2', CHANGED));
+
+      expect(interaction.opened()?.details).toEqual(details('a2', CHANGED));
+      expect(row('a2')).toEqual(jasmine.objectContaining(CHANGED_ROW));
+    });
+
+    it('leaves a Запис that could not be read as it stands, with its way to read it again', () => {
+      interaction.toggle('a2');
+      openings[1].answer.error(new ApiError(NETWORK_ERROR_CODE, 'Network error', 0));
+      interaction.refresh([details('a2')]);
+
+      expect(interaction.opened()).toEqual({
+        appointmentId: 'a2',
+        details: null,
+        failure: 'failed',
+      });
+      expect(readsAnew).toEqual([]);
+    });
+
+    it('reads nothing while no Запис is open', () => {
+      interaction.toggle('a1');
+      interaction.refresh([details('a1')]);
+
+      expect(readsAnew).toEqual([]);
+    });
+
+    it('takes in the answer of an action sent before, which drops the read sent meanwhile', () => {
+      act();
+      interaction.refresh([details('a1'), details('a2')]);
+      give(action, details('a1', { status: 'CANCELLED' }));
+      give(readsAnew[0].answer, details('a1'));
+
+      expect(heard).toEqual(['CANCELLED']);
+      expect(row('a1')?.status).toBe('CANCELLED');
+      expect(interaction.opened()?.details?.status).toBe('CANCELLED');
+    });
+
+    for (const updatedAt of [details('a1').updatedAt, null]) {
+      it(`leaves out a read that answers with the Запис as it was before the last action, updated ${updatedAt}`, () => {
+        const cancelled = details('a1', { ...CHANGED, status: 'CANCELLED' });
+        act();
+        give(action, cancelled);
+        interaction.refresh([cancelled, details('a2')]);
+        give(readsAnew[0].answer, details('a1', { updatedAt }));
+
+        expect(row('a1')?.status).toBe('CANCELLED');
+        expect(interaction.opened()?.details).toEqual(cancelled);
+      });
+    }
+
+    it('drops the read of the open Запис once another is opened, or it is read again itself', () => {
+      interaction.refresh([details('a1'), details('a2')]);
+      interaction.refresh([details('a1'), details('a2')]);
+      give(readsAnew[0].answer, details('a1', { notes: 'the first read' }));
+      expect(interaction.opened()?.details).toEqual(details('a1'));
+
+      interaction.toggle('a2');
+      give(readsAnew[1].answer, details('a1', CHANGED));
+
+      expect(row('a1')).toEqual(details('a1'));
+      expect(interaction.opened()).toEqual({ appointmentId: 'a2', details: null, failure: null });
+    });
+
+    it('does not say that a changed Запис is shown when it is in the list no more', () => {
+      act();
+      interaction.refresh(OTHERS);
+      refuse('EDIT_CONFLICT');
+      give(readsAnew[0].answer, details('a1', CHANGED));
+
+      expect(worded()).toEqual(['EDIT_CONFLICT']);
+      expect(shown()).toEqual(['a0', 'a2']);
+      expect(interaction.opened()).toBeNull();
+    });
   });
 
   /** A Запис by its day of September, so that the order of a list reads as the days in it. */

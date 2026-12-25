@@ -321,9 +321,11 @@ export class AppointmentRescheduleDialog {
         });
       }
     });
-    // Whatever has changed the Запис may have changed the hours too.
+    // Whatever has changed the time or the послуги of the Запис, and `updatedAt` with them, may have
+    // changed the hours too. A Запис read again as it was leaves them alone while one is picked.
+    const changedAt = computed(() => this.details().updatedAt);
     effect(() => {
-      this.details();
+      changedAt();
       untracked(() => {
         if (this.visible()) this.readDayAgain();
       });

@@ -121,6 +121,7 @@ import { PlatformAppointmentsTable } from './platform-appointments.table';
         <div class="transition-opacity" [class.opacity-60]="runs.running()">
           <app-platform-appointments-table
             [appointments]="rows"
+            [cutBy]="status()"
             [emptyKey]="status() ? 'appointments.emptyFiltered' : 'platformAppointments.day.empty'"
             (takenIn)="keep($event)"
           />
@@ -146,7 +147,7 @@ export class AppointmentsDaySection {
   /**
    * The list as the last gathering left it — the same list for as long as it is the same
    * gathering. Every poll of a new one answers with the previous list again, and a list that
-   * changed identity each time would close the Запис the administrator has open under it.
+   * changed identity each time would have the Запис open in it read again every two seconds.
    */
   protected readonly result = computed<AppointmentsDay | null>(
     () => this.runs.state()?.result ?? null,
@@ -160,8 +161,8 @@ export class AppointmentsDaySection {
   private readonly changes = signal<readonly AppointmentDetails[]>([]);
 
   /**
-   * Untracked: the table has drawn a change by itself. A list handed in for it would close the open
-   * Запис, or drop a Запис just cancelled from under its card.
+   * Untracked: the table has drawn a change by itself. A list handed in for it would have the open
+   * Запис read again, or drop a Запис just cancelled from under its card.
    */
   protected readonly rows = computed(() => {
     const result = this.result();
