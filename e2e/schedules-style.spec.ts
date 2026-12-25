@@ -1,6 +1,6 @@
 import type { Page, TestInfo } from '@playwright/test';
 import { apiError, apiOk, type MockRoutes } from './fixtures/api-mock';
-import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { ADMIN, expect, LANGUAGES, signIn, test } from './fixtures/app.fixture';
 
 const NOW = '2026-09-23T09:00:00Z';
 const NAME = 'Олександра Константинопольська — îngrijire și înfrumusețare';
@@ -348,11 +348,12 @@ for (const sample of samples) {
   });
 }
 
-for (const [list, path] of [
+const LISTS = [
   ['platform', '/appointments?date=2026-09-24'],
   ['salon', '/salons/s1/appointments'],
   ['client', '/clients/c1/appointments'],
-]) {
+];
+for (const [list, path] of LISTS) {
   test(`«Скасовано» stays a tag at rest, under the pointer and in the open details, ${list} list`, async ({
     page,
     mockBackend,
@@ -383,6 +384,75 @@ for (const [list, path] of [
     await expect(row).toHaveCSS('background-color', raised);
     await expect(rowTag).toHaveCSS('background-color', tagColour);
     await capture(page, info, `cancelled-${list}`);
+  });
+}
+
+for (const { code } of LANGUAGES) {
+  test(`«Ручний запис» stands under the service, flush with its name, ${code}`, async ({
+    page,
+    mockBackend,
+  }, info) => {
+    await page.addInitScript(
+      (language) => localStorage.setItem('bookme.admin.language', language),
+      code,
+    );
+    // Short enough to leave the mark room beside it at 1440px.
+    const short = [{ ...appointment, serviceNames: ['Стрижка'] }];
+    const answer = apiOk({ items: short, timezone: salon.timezone, nextCursor: null });
+    await mockBackend(ADMIN, {
+      ...appointmentRoutes,
+      'GET /admin/appointments/day': apiOk({
+        run: null,
+        result: {
+          runId: 'r1',
+          date: '2026-09-24',
+          builtAt: NOW,
+          timeZone: salon.timezone,
+          scannedItems: 1,
+          items: short,
+        },
+      }),
+      'GET /admin/salons/s1/appointments': answer,
+      'GET /admin/clients/c1/appointments': answer,
+    });
+    await signIn(page, ADMIN, LISTS[0][1]);
+    await expect(page.locator('html')).toHaveAttribute('lang', code);
+    for (const [list, path] of LISTS) {
+      if (path !== LISTS[0][1]) await page.goto(path);
+      const mark = page.getByTestId('appointment-row-manual');
+      await expect(mark).toHaveCount(1);
+      await page.evaluate(() => document.fonts.ready);
+      for (const width of [1024, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        const { indent, below, spill, lines } = await mark.evaluate((node) => {
+          const linesOf = (text: Node) => {
+            const range = document.createRange();
+            range.selectNodeContents(text);
+            return [...range.getClientRects()];
+          };
+          const cell = node.closest('td')!;
+          const name = linesOf(cell.firstChild!);
+          const words = linesOf(node.querySelector('.p-tag-label')!.firstChild!);
+          const box = node.getBoundingClientRect();
+          return {
+            indent: box.left - name[0].left,
+            below: box.top >= name.at(-1)!.bottom,
+            spill: cell.scrollWidth - cell.clientWidth,
+            lines: new Set(words.map((line) => line.top)).size,
+          };
+        });
+        const where = `${list} list at ${width}px`;
+        expect(indent, `indent of the mark, ${where}`).toBeCloseTo(0, 1);
+        expect(below, `the mark is under the name, ${where}`).toBe(true);
+        expect(spill, `the mark stays in its column, ${where}`).toBe(0);
+        // At 1024px the columns are at their narrowest and the mark may take two lines. At 1440px only
+        // «Programare manuală» is still wider than its column, in the platform's list.
+        if (width === 1440 && !(code === 'ro' && list === 'platform')) {
+          expect(lines, `lines of the mark, ${where}`).toBe(1);
+        }
+      }
+      if (code === 'uk') await capture(page, info, `manual-${list}`);
+    }
   });
 }
 

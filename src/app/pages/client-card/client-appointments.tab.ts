@@ -119,12 +119,13 @@ const statusOf = (params: ParamMap): AppointmentStatus | null =>
               <td class="px-4 py-3" data-testid="appointment-row-services">
                 {{ row.services }}
                 @if (row.appointment.isManual) {
-                  <p-tag
-                    class="ml-2"
-                    severity="warn"
-                    data-testid="appointment-row-manual"
-                    [value]="'appointments.manual' | t"
-                  />
+                  <div class="mt-1">
+                    <p-tag
+                      severity="warn"
+                      data-testid="appointment-row-manual"
+                      [value]="'appointments.manual' | t"
+                    />
+                  </div>
                 }
               </td>
               <td class="px-4 py-3 whitespace-nowrap" data-testid="appointment-row-price">
