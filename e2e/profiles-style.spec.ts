@@ -1,6 +1,7 @@
 import type { Page, TestInfo } from '@playwright/test';
-import { apiError, apiOk } from './fixtures/api-mock';
+import { apiError, apiOk, holdResponse } from './fixtures/api-mock';
 import { ADMIN, expect, LANGUAGES, signIn, test } from './fixtures/app.fixture';
+import { expectKeyboardKept } from './fixtures/dialog-keyboard';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 const DATE = '2026-09-23T09:00:00.000Z';
@@ -479,6 +480,94 @@ test('chained reason dialogs return focus to the original profile action', async
   await expect(page.getByTestId('reason-input')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('block-open')).toBeFocused();
+});
+
+test('a click on the text of a reason dialog leaves the keyboard in it', async ({
+  page,
+  mockBackend,
+}) => {
+  await mockBackend(ADMIN, {
+    'GET /admin/me': ME,
+    'GET /admin/salons/s1': apiOk(salon),
+    'GET /admin/salons/s1/appointments/upcoming-count': apiOk({ count: 2 }),
+  });
+  await signIn(page, ADMIN, '/salons/s1/profile');
+  const opener = page.getByTestId('block-open');
+  const dialog = page.getByRole('dialog');
+  const message = page.getByTestId('reason-message');
+  const reason = page.getByTestId('reason-input');
+  const close = dialog.getByRole('button', { name: 'Закрити' });
+
+  for (const part of [
+    dialog.locator('.p-dialog-title'),
+    message,
+    dialog.locator('.p-dialog-footer'),
+  ]) {
+    await opener.press('Enter');
+    await expect(reason).toBeFocused();
+    // Without a reason «Заблокувати» is disabled, so «Скасувати» is the last control.
+    await expectKeyboardKept(dialog, part, {
+      first: close,
+      last: page.getByTestId('reason-cancel'),
+    });
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(opener).toBeFocused();
+  }
+
+  await opener.press('Enter');
+  await expect(reason).toBeFocused();
+  await reason.fill('Agreed with the owner');
+  await expectKeyboardKept(dialog, message, {
+    first: close,
+    last: page.getByTestId('reason-confirm'),
+  });
+
+  // The text can still be selected, and the dialog gets no focus frame from a click.
+  await message.dblclick({ position: { x: 20, y: 8 } });
+  expect(await page.evaluate(() => getSelection()!.toString().trim())).not.toBe('');
+  await expect(dialog).toBeFocused();
+  await expect(dialog).toHaveCSS('outline-style', 'none');
+});
+
+test('a click on the text of a busy reason dialog leaves the keyboard in it', async ({
+  page,
+  mockBackend,
+}) => {
+  const held = holdResponse(apiError(500, 'INTERNAL_SERVER_ERROR'));
+  await mockBackend(ADMIN, {
+    'GET /admin/me': ME,
+    'GET /admin/salons/s1': apiOk(salon),
+    'GET /admin/salons/s1/appointments/upcoming-count': apiOk({ count: 2 }),
+    'POST /admin/salons/s1/block': held.respond,
+  });
+  await signIn(page, ADMIN, '/salons/s1/profile');
+  const opener = page.getByTestId('block-open');
+  const dialog = page.getByRole('dialog');
+  const reason = page.getByTestId('reason-input');
+  const confirm = page.getByTestId('reason-confirm');
+  await opener.press('Enter');
+  await reason.fill('Agreed with the owner');
+  await confirm.click();
+  await held.requested;
+  await expect(confirm).toBeDisabled();
+
+  for (const part of [
+    dialog.locator('.p-dialog-title'),
+    page.getByTestId('reason-message'),
+    dialog.locator('.p-dialog-footer'),
+  ]) {
+    await expectKeyboardKept(dialog, part, { first: reason, last: reason });
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeFocused();
+  }
+
+  await held.release();
+  await expect(confirm).toBeEnabled();
+  await expect(reason).toHaveValue('Agreed with the owner');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
 });
 
 test('review reason dialogs return focus inside the themed tab', async ({

@@ -22,6 +22,7 @@ import type { TranslationKey } from '../../i18n/translations';
 import { FieldError } from '../field-error';
 import { REASON_MAX_LENGTH } from '../field-limits';
 import { reasonControl } from '../field-rules';
+import { KEPT_KEYBOARD } from '../kept-keyboard';
 import { markedIn } from '../marked-field';
 
 // A dialog opened from another dialog returns to the original page action.
@@ -60,6 +61,7 @@ let reasonInputSequence = 0;
       [closeAriaLabel]="'common.close' | t"
       [header]="titleKey() | t"
       styleClass="reason-dialog"
+      [pt]="keptKeyboard"
       [focusOnShow]="false"
       (onShow)="focusReason()"
       (onHide)="restoreFocus()"
@@ -137,6 +139,7 @@ export class ReasonDialog {
   /** The trimmed reason; empty only when this dialog does not require one. */
   readonly confirmed = output<string>();
 
+  protected readonly keptKeyboard = KEPT_KEYBOARD;
   protected readonly reasonLimits = { max: REASON_MAX_LENGTH };
   protected readonly reasonInputId = `reason-input-${++reasonInputSequence}`;
   protected readonly reason = reasonControl();

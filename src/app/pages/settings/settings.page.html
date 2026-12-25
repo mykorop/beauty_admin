@@ -15,6 +15,7 @@
         [binary]="true"
         [ngModel]="ukrainianPhonesShown()"
         (ngModelChange)="askUkrainianPhonesChange($event)"
+        (click)="ignoreWhileAsking($event)"
       />
       <div class="min-w-0">
         <label class="font-medium text-ink" for="ukrainian-phones">

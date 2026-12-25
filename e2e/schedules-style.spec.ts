@@ -1,6 +1,7 @@
 import type { Page, TestInfo } from '@playwright/test';
-import { apiError, apiOk, type MockRoutes } from './fixtures/api-mock';
+import { apiError, apiOk, holdResponse, type MockRoutes } from './fixtures/api-mock';
 import { ADMIN, expect, LANGUAGES, signIn, test } from './fixtures/app.fixture';
+import { expectKeyboardKept } from './fixtures/dialog-keyboard';
 
 const NOW = '2026-09-23T09:00:00Z';
 const NAME = 'Олександра Константинопольська — îngrijire și înfrumusețare';
@@ -506,6 +507,60 @@ test.describe('narrow dialogs', () => {
     await capture(page, info, 'reschedule-refusal', true);
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('appointment-action-reschedule')).toBeFocused();
+  });
+
+  test('a click on the text or a greyed hour of rescheduling leaves the keyboard in it', async ({
+    page,
+    mockBackend,
+  }) => {
+    const held = holdResponse(apiError(409, 'SLOT_UNAVAILABLE'));
+    await mockBackend(ADMIN, {
+      ...appointmentRoutes,
+      'PATCH /admin/appointments/a1/reschedule': held.respond,
+    });
+    await signIn(page, ADMIN, '/salons/s1/appointments');
+    await page.getByTestId('appointment-row-toggle').first().click();
+    const trigger = page.getByTestId('appointment-action-reschedule');
+    const dialog = page.getByRole('dialog');
+    const hour = (time: string) => page.getByTestId('reschedule-slot').filter({ hasText: time });
+    const parts = [
+      dialog.locator('.p-dialog-title'),
+      page.getByTestId('reschedule-current'),
+      hour('10:00'),
+      dialog.locator('.p-dialog-footer'),
+    ];
+
+    for (const part of parts) {
+      await trigger.press('Enter');
+      await expect(page.getByTestId('reschedule-day')).toBeFocused();
+      await expect(hour('10:00')).toBeDisabled();
+      // Without a chosen hour «Перенести» is disabled, so «Скасувати» is the last control.
+      await expectKeyboardKept(dialog, part, {
+        first: dialog.getByRole('button', { name: 'Закрити' }),
+        last: page.getByTestId('reschedule-cancel'),
+      });
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+    }
+
+    await trigger.press('Enter');
+    await expect(page.getByTestId('reschedule-day')).toBeFocused();
+    await hour('14:00').click();
+    await page.getByTestId('reschedule-confirm').click();
+    await held.requested;
+    await expect(page.getByTestId('reschedule-confirm')).toBeDisabled();
+    const reason = page.getByTestId('reschedule-reason');
+    for (const part of parts) {
+      await expectKeyboardKept(dialog, part, { first: reason, last: reason });
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeFocused();
+    }
+    await held.release();
+    await expect(page.getByTestId('reschedule-confirm')).toBeEnabled();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(trigger).toBeFocused();
   });
 
   test('bulk cancellation keeps profile context, required reason and partial result readable', async ({

@@ -95,6 +95,82 @@ test.describe('Налаштування платформи: українські
     expect(mock.bodies[PUT]).toEqual([{ enabled: false, reason: 'Too expensive this month' }]);
   });
 
+  test('the first press asks: by mouse, by Space and on the label', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      [GET]: apiOk(settings({ ukrainianPhonesEnabled: true })),
+    });
+    await signIn(page, ADMIN, '/settings');
+
+    const dialog = page.getByRole('dialog', { name: 'Вимкнення українських номерів' });
+    for (const press of [
+      () => checkbox(page).click(),
+      () => checkbox(page).press('Space'),
+      () => page.getByText('Українські номери (+380)').click(),
+    ]) {
+      await press();
+      await expect(dialog).toBeVisible();
+      await expect(checkbox(page)).not.toBeChecked();
+      await page.getByTestId('reason-cancel').click();
+      await expect(dialog).toHaveCount(0);
+      await expect(checkbox(page)).toBeChecked();
+    }
+  });
+
+  test('a press of the checkbox while its dialog is open is ignored', async ({
+    page,
+    mockBackend,
+  }) => {
+    const held = holdResponse(apiOk(settings({ ukrainianPhonesEnabled: false })));
+    const mock = await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      [GET]: apiOk(settings({ ukrainianPhonesEnabled: true })),
+      [PUT]: held.respond,
+    });
+    await signIn(page, ADMIN, '/settings');
+    await expect(checkbox(page)).toBeChecked();
+
+    // Clicked by script: a test cannot time a key press before the dialog takes the focus. Tells of
+    // each press whether the page took it.
+    const press = (times = 1) =>
+      checkbox(page).evaluate(
+        (input, count) =>
+          Array.from({ length: count }, () =>
+            input.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })),
+          ),
+        times,
+      );
+    const asksToTurnOff = async () => {
+      await expect(page.getByRole('dialog')).toHaveCount(1);
+      await expect(page.getByRole('dialog')).toHaveAccessibleName('Вимкнення українських номерів');
+      await expect(page.getByTestId('reason-confirm')).toHaveText('Вимкнути');
+      await expect(checkbox(page)).not.toBeChecked();
+    };
+
+    expect(await press(2)).toEqual([true, false]);
+    await asksToTurnOff();
+    expect(await press()).toEqual([false]);
+    await asksToTurnOff();
+
+    await page.getByTestId('reason-confirm').click();
+    await held.requested;
+    expect(await press()).toEqual([false]);
+    await asksToTurnOff();
+    await held.release();
+
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByText('Українські номери вимкнено.')).toBeVisible();
+    await expect(checkbox(page)).not.toBeChecked();
+    await expect.poll(() => mock.bodies[PUT]).toEqual([{ enabled: false }]);
+
+    // The checkbox and the setting are in step: the next press asks for the other direction.
+    expect(await press()).toEqual([true]);
+    await expect(page.getByRole('dialog')).toHaveAccessibleName('Увімкнення українських номерів');
+  });
+
   test('cancelling sends nothing and puts the checkbox back', async ({ page, mockBackend }) => {
     const mock = await mockBackend(ADMIN, {
       'GET /admin/me': ME,

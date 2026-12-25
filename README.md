@@ -188,6 +188,10 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
   (`src/app/shared/announcer.ts`), or `Announcer.say` for a text of its own, as the total of a list.
   Both speak through one hidden `role="status"` in `App`, which is always there: a region that comes
   with its text is often not read. A failure shown as a `role="alert"` is announced by itself.
+- Every `p-dialog` takes `[pt]="keptKeyboard"` (`KEPT_KEYBOARD`, `src/app/shared/kept-keyboard.ts`):
+  without it a click on the dialog's text hands the keyboard to the page behind. The `pt` of
+  `providePrimeNG` is no place for it: PrimeNG finds a dialog there by its class name, which a
+  minified build shortens. In e2e `expectKeyboardKept` (`e2e/fixtures/dialog-keyboard.ts`) checks it.
 - `KeptScroll` (`src/app/shared/kept-scroll.ts`) keeps the scroll of every page of the shell for Back,
   Forward and the «До списку …» of a card. Any other navigation leaves the scroll alone; one whose page
   is read from its first row, as another page of a list, passes `info: SCROLL_TO.top`.

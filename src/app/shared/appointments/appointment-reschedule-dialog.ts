@@ -30,6 +30,7 @@ import { I18nService } from '../../i18n/i18n.service';
 import { FieldError } from '../field-error';
 import { REASON_MAX_LENGTH } from '../field-limits';
 import { reasonControl } from '../field-rules';
+import { KEPT_KEYBOARD } from '../kept-keyboard';
 import { markedIn } from '../marked-field';
 import { formatVenueDateTime, venueDate, venueToday } from '../venue-date';
 
@@ -68,6 +69,7 @@ import { formatVenueDateTime, venueDate, venueToday } from '../venue-date';
       [closeAriaLabel]="'common.close' | t"
       [header]="'appointments.reschedule.title' | t"
       styleClass="reason-dialog reschedule-dialog"
+      [pt]="keptKeyboard"
       [focusOnShow]="false"
       (onShow)="focusDay()"
       (onHide)="restoreFocus()"
@@ -194,6 +196,7 @@ export class AppointmentRescheduleDialog {
   private readonly destroyRef = inject(DestroyRef);
   private readonly i18n = inject(I18nService);
 
+  protected readonly keptKeyboard = KEPT_KEYBOARD;
   protected readonly reasonLimits = { max: REASON_MAX_LENGTH };
   protected readonly reason = reasonControl();
   protected readonly reasonMarked = markedIn(this.reason);
