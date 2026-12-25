@@ -18,7 +18,10 @@ import { venueDate } from '../venue-date';
 
 const clientCardLink = (id: string): string[] => ['/clients', id];
 
-/** By role. An Адміністратор has no card of his own, nor does the Адміністратор платформи. */
+/**
+ * By role or by profile, named alike. An Адміністратор has no card of his own, nor does the
+ * Адміністратор платформи.
+ */
 const ACTOR_CARD: Partial<Record<string, (id: string) => string[]>> = {
   client: clientCardLink,
   // A Власник is shown by his Основний салон, whose id is his.
@@ -27,15 +30,35 @@ const ACTOR_CARD: Partial<Record<string, (id: string) => string[]>> = {
   master: (id) => profileCardLink('independentMaster', id),
 };
 
-export const actorCardLink = (actor: ActivityActor): string[] | null =>
-  ACTOR_CARD[actor.role]?.(actor.id) ?? null;
+/**
+ * The card of the profile an account has now. A `null` `profile` — it has none, so no card; one that
+ * `admin-api` left out is not known, and the `role` the entry keeps stands in for it.
+ */
+function accountCardLink({
+  id,
+  role,
+  profile,
+}: ActivityRecipient & Pick<ActivityActor, 'profile'>): string[] | null {
+  const kind = profile === undefined ? role : profile;
+  return (kind && ACTOR_CARD[kind]?.(id)) || null;
+}
+
+export const actorCardLink = (actor: ActivityActor): string[] | null => accountCardLink(actor);
 
 /**
  * The card of the account a push, an SMS or an email went to, by the role it was addressed to —
- * `null` where its sender did not know the role, or the role has no card.
+ * `null` where its sender did not know the role, or the role has no card. The entry's own `actor`
+ * goes by his profile instead, where it is known: told a code while he registers, he is addressed
+ * as a `client`.
  */
-export const recipientCardLink = (recipient: ActivityRecipient): string[] | null =>
-  (recipient.role && ACTOR_CARD[recipient.role]?.(recipient.id)) || null;
+export const recipientCardLink = (
+  recipient: ActivityRecipient,
+  actor: ActivityActor | null,
+): string[] | null =>
+  accountCardLink({
+    ...recipient,
+    profile: actor?.id === recipient.id ? actor.profile : undefined,
+  });
 
 /**
  * Where a Журнал дій row is read: the «Історія» of its card (`history`), or the Журнал дій itself,

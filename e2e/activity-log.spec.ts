@@ -236,6 +236,65 @@ test.describe('activity log screen', () => {
     await expect(place(5)).toHaveText('—');
   });
 
+  test('links whoever acted before his registration ended, as the actor and as the recipient of the code, to the card of the profile he has now, under the role recorded then', async ({
+    page,
+    mockBackend,
+  }) => {
+    // Until a registration ends the token says «client», and the SMS with the code is addressed so.
+    const codeSent = (activityId: string, id: string, actor: Record<string, unknown>) =>
+      entry({
+        activityId,
+        route: 'POST /auth/phone/send-code',
+        pathParams: {},
+        actor: { id, role: 'client', ...actor },
+        effects: [{ kind: 'sms', recipient: { id, role: 'client' }, result: 'sent' }],
+      });
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      [ACTIVITY]: pageOf([
+        codeSent('act-1', 'nina', { name: 'Nina Lupu', profile: 'master' }),
+        codeSent('act-2', 'owner-1', { name: 'Ion Popa', profile: 'salon' }),
+        codeSent('act-3', 'olena', { name: 'Olena Rotaru', profile: 'salon_admin' }),
+        // A registration never finished: no profile, so no card.
+        codeSent('act-4', 'unfinished', { name: null, profile: null }),
+        // A Видалений Клієнт keeps his card, though his profile names nobody.
+        codeSent('act-5', 'deleted', { name: null, profile: 'client' }),
+        // An admin-api that does not say the profile, or could not read it.
+        codeSent('act-6', 'unread', { name: null }),
+      ]),
+    });
+    await signIn(page, ADMIN, '/activity-log');
+    const actor = (row: number) =>
+      page.getByTestId('activity-row').nth(row).getByTestId('activity-actor');
+    const toggle = (row: number) => page.getByTestId('activity-row-toggle').nth(row);
+    const recipient = page.getByTestId('activity-effect-recipient');
+
+    for (const [row, { id, name, card }] of [
+      { id: 'nina', name: 'Nina Lupu', card: '/independent-masters/nina' },
+      { id: 'owner-1', name: 'Ion Popa', card: '/salons/owner-1' },
+      { id: 'olena', name: 'Olena Rotaru', card: null },
+      { id: 'unfinished', name: 'unfinished', card: null },
+      { id: 'deleted', name: 'deleted', card: '/clients/deleted' },
+      { id: 'unread', name: 'unread', card: '/clients/unread' },
+    ].entries()) {
+      await toggle(row).click();
+
+      // The role stays the one recorded, by which the filter «Роль» finds the entry.
+      await expect(actor(row)).toHaveText(new RegExp(`^\\s*${name}\\s*Клієнт\\s*$`));
+      await expect(recipient).toHaveText(new RegExp(`^\\s*Клієнт\\s*${id}\\s*$`));
+      for (const shown of [actor(row), recipient]) {
+        if (card) {
+          await expect(shown.getByRole('link')).toHaveAttribute('href', card);
+        } else {
+          await expect(shown.getByRole('link')).toHaveCount(0);
+        }
+      }
+
+      await toggle(row).click();
+      await expect(recipient).toHaveCount(0);
+    }
+  });
+
   test('words the action in the language of the interface', async ({ page, mockBackend }) => {
     await mockBackend(ADMIN, {
       'GET /admin/me': ME,

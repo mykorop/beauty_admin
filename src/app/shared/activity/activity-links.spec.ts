@@ -12,17 +12,65 @@ describe('actorCardLink', () => {
     expect(actorCardLink({ id: 'admin-sub', role: 'admin', name: null })).toBeNull();
     expect(actorCardLink({ id: 'x-1', role: 'someone-new', name: null })).toBeNull();
   });
+
+  it('leads to the card of the profile the account has now, whatever its token said — until a registration ends, «client»', () => {
+    const linkOf = (profile: string) =>
+      actorCardLink({ id: 'u-1', role: 'client', name: null, profile });
+
+    expect(linkOf('master')).toEqual(['/independent-masters', 'u-1']);
+    expect(linkOf('salon')).toEqual(['/salons', 'u-1']);
+    // A Видалений Клієнт keeps his profile, though it names nobody.
+    expect(linkOf('client')).toEqual(['/clients', 'u-1']);
+    expect(linkOf('salon_admin')).toBeNull();
+    expect(linkOf('someone-new')).toBeNull();
+  });
+
+  it('leads nowhere for an account without a profile — a registration never finished', () => {
+    expect(actorCardLink({ id: 'u-1', role: 'client', name: null, profile: null })).toBeNull();
+  });
 });
 
 describe('recipientCardLink', () => {
   it('leads to the card of the account told, by the role it was addressed to', () => {
-    expect(recipientCardLink({ id: 'o-1', role: 'salon' })).toEqual(['/salons', 'o-1']);
-    expect(recipientCardLink({ id: 'c-1', role: 'client' })).toEqual(['/clients', 'c-1']);
+    expect(recipientCardLink({ id: 'o-1', role: 'salon' }, null)).toEqual(['/salons', 'o-1']);
+    expect(recipientCardLink({ id: 'c-1', role: 'client' }, null)).toEqual(['/clients', 'c-1']);
   });
 
   it('leads nowhere for a role its sender did not know, or one with no card', () => {
-    expect(recipientCardLink({ id: 'u-1', role: null })).toBeNull();
-    expect(recipientCardLink({ id: 'a-1', role: 'salon_admin' })).toBeNull();
+    expect(recipientCardLink({ id: 'u-1', role: null }, null)).toBeNull();
+    expect(recipientCardLink({ id: 'a-1', role: 'salon_admin' }, null)).toBeNull();
+  });
+
+  it('leads to the card of whoever acted, when it was he who was told, or nowhere where he has none', () => {
+    const linkOf = (profile: string | null) =>
+      recipientCardLink(
+        { id: 'u-1', role: 'client' },
+        { id: 'u-1', role: 'client', name: null, profile },
+      );
+
+    expect(linkOf('master')).toEqual(['/independent-masters', 'u-1']);
+    expect(linkOf('salon')).toEqual(['/salons', 'u-1']);
+    expect(linkOf('salon_admin')).toBeNull();
+    expect(linkOf(null)).toBeNull();
+    // His profile says it even where the sender did not know his role.
+    expect(
+      recipientCardLink(
+        { id: 'u-1', role: null },
+        { id: 'u-1', role: 'client', name: null, profile: 'master' },
+      ),
+    ).toEqual(['/independent-masters', 'u-1']);
+  });
+
+  it('goes by the role it was addressed to for another account, or while the actor’s profile is not known', () => {
+    const recipient = { id: 'o-1', role: 'salon' };
+
+    expect(
+      recipientCardLink(recipient, { id: 'c-1', role: 'client', name: null, profile: null }),
+    ).toEqual(['/salons', 'o-1']);
+    expect(recipientCardLink(recipient, { id: 'o-1', role: 'client', name: null })).toEqual([
+      '/salons',
+      'o-1',
+    ]);
   });
 });
 

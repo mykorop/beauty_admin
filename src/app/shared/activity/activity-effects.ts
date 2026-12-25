@@ -45,18 +45,25 @@ export type EffectLine =
       linkLabel: string;
     };
 
+/** What an effect's links are built from beside the effect: when its request came, and from whom. */
+type EffectOrigin = Pick<ActivityEntry, 'createdAt' | 'actor'>;
+
 /** What `entry` caused, one line an effect; none for an entry from before effects were kept. */
 export function effectLinesOf(
   i18n: I18nService,
-  entry: Pick<ActivityEntry, 'effects' | 'createdAt'>,
+  entry: Pick<ActivityEntry, 'effects'> & EffectOrigin,
 ): EffectLine[] {
-  return (entry.effects ?? []).map((effect) => lineOf(i18n, effect, entry.createdAt));
+  return (entry.effects ?? []).map((effect) => lineOf(i18n, effect, entry));
 }
 
 /** A channel, a result, an action or a target the panel does not word yet is shown as it came. */
 const worded = (i18n: I18nService, key: string, raw: string): string => i18n.optional(key) ?? raw;
 
-function lineOf(i18n: I18nService, effect: ActivityEffect, createdAt: string): EffectLine {
+function lineOf(
+  i18n: I18nService,
+  effect: ActivityEffect,
+  { createdAt, actor }: EffectOrigin,
+): EffectLine {
   const channel = worded(i18n, `activityLog.effect.kind.${effect.kind}`, effect.kind);
   if (effect.kind === 'audit') {
     const link = auditRowLink(effect, createdAt);
@@ -77,7 +84,7 @@ function lineOf(i18n: I18nService, effect: ActivityEffect, createdAt: string): E
     recipient: recipient && {
       id: recipient.id,
       role: recipient.role && activityRoleLabel(i18n, recipient.role),
-      link: recipientCardLink(recipient),
+      link: recipientCardLink(recipient, actor),
     },
     result: worded(i18n, `activityLog.effect.result.${effect.result}`, effect.result),
     severity: RESULT_SEVERITY[effect.result] ?? 'secondary',

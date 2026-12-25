@@ -12,8 +12,17 @@ export type ActivityError = { code: string; message: string; details?: unknown }
 /**
  * Who acted, named as his profile reads now — a Видалений one too. `name` is `null` for an account
  * with no profile (the Адміністратор платформи) or a profile that names nobody.
+ *
+ * `role` is what his token said then: `client` until a registration ended. `profile` is the profile
+ * the account has now (`client`, `salon`, `master`, `salon_admin`) — `null` for none, absent when it
+ * could not be read, and from an `admin-api` that does not serve it yet.
  */
-export type ActivityActor = { id: string; role: string; name: string | null };
+export type ActivityActor = {
+  id: string;
+  role: string;
+  name: string | null;
+  profile?: string | null;
+};
 
 /** A Місце — a Салон, or a Незалежний майстер — named as its profile reads now, `null` when it names nothing. */
 export type ActivityPlace = { type: 'salon' | 'master'; id: string; name: string | null };

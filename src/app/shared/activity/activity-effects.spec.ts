@@ -7,7 +7,8 @@ import { effectLinesOf } from './activity-effects';
 describe('effectLinesOf', () => {
   let i18n: I18nService;
   const AT = '2026-09-21T10:00:00.000Z';
-  const linesOf = (...effects: ActivityEffect[]) => effectLinesOf(i18n, { effects, createdAt: AT });
+  const linesOf = (...effects: ActivityEffect[]) =>
+    effectLinesOf(i18n, { effects, createdAt: AT, actor: null });
 
   beforeEach(() => {
     localStorage.removeItem(LANGUAGE_STORAGE_KEY);
@@ -27,6 +28,20 @@ describe('effectLinesOf', () => {
         code: null,
       },
     ]);
+  });
+
+  it('leads a code sent to whoever acted, while he registered, to the card of his profile, under the role it was addressed to', () => {
+    const [line] = effectLinesOf(i18n, {
+      effects: [{ kind: 'sms', recipient: { id: 'm-1', role: 'client' }, result: 'sent' }],
+      createdAt: AT,
+      actor: { id: 'm-1', role: 'client', name: 'Nina Lupu', profile: 'master' },
+    });
+
+    expect(line).toEqual(
+      jasmine.objectContaining({
+        recipient: { id: 'm-1', role: 'Клієнт', link: ['/independent-masters', 'm-1'] },
+      }),
+    );
   });
 
   it('tells a token FCM no longer knows from a delivery that failed, each with its code', () => {
@@ -137,6 +152,6 @@ describe('effectLinesOf', () => {
   });
 
   it('words nothing for an entry from before effects were kept', () => {
-    expect(effectLinesOf(i18n, { createdAt: AT })).toEqual([]);
+    expect(effectLinesOf(i18n, { createdAt: AT, actor: null })).toEqual([]);
   });
 });
