@@ -1038,18 +1038,21 @@ test.describe('salon master Відсутності', () => {
     mockBackend,
   }) => {
     const { day, routes } = backend();
+    const { held, respond: refuse } = holdAfterFirst(() =>
+      apiError(409, 'TIME_OFF_HAS_APPOINTMENTS', 'Booked appointments in range', {
+        dates: [day(9)],
+        appointmentCount: 2,
+        appointments: [],
+      }),
+    );
     const mock = await mockBackend(
       ADMIN,
       routes({
-        [TIME_OFF]: (_url, body) => {
+        [TIME_OFF]: (url, body) => {
           const { timeOff } = body as { timeOff: Record<string, unknown> };
           return timeOff['allowExistingAppointments']
             ? { status: 201, body: apiOk({ groupId: 'g9', slots: [], createdAt: '', ...timeOff }).body }
-            : apiError(409, 'TIME_OFF_HAS_APPOINTMENTS', 'Booked appointments in range', {
-                dates: [day(9)],
-                appointmentCount: 2,
-                appointments: [],
-              });
+            : refuse(url);
         },
       }),
     );
@@ -1068,7 +1071,10 @@ test.describe('salon master Відсутності', () => {
     const auditReason = page.getByTestId('time-off-audit-reason');
     await auditReason.fill('Owner asked');
     await auditReason.press('Enter');
-    await expect.poll(() => mock.bodies[TIME_OFF]?.length).toBe(2);
+    await expect.poll(() => held.length).toBe(1);
+    // The first question goes with the press, so the one that is there next is the second.
+    await expect(page.getByTestId('time-off-conflict')).toHaveCount(0);
+    await held[0].release();
     await expect(page.getByTestId('time-off-conflict')).toBeVisible();
 
     // Neither reason changes the days the Записи were named for: the question stays while they are

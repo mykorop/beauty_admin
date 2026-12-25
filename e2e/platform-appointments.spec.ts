@@ -959,8 +959,7 @@ test.describe('Кого пропонують Салон, Майстер і Кл�
       'Видалений клієнт · Видалений',
       'Zoe Client · c1@bookme.md',
     ]);
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('listbox')).toBeHidden();
+    await closeList(picker);
 
     // The panel's own words, not those of admin-api.
     for (const [language, label] of [
