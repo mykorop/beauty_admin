@@ -1,12 +1,12 @@
 import { apiError, apiOk, holdResponse } from './fixtures/api-mock';
-import { ADMIN, expect, signIn, switchLanguage, test } from './fixtures/app.fixture';
+import { ADMIN, expect, LANGUAGES, signIn, switchLanguage, test } from './fixtures/app.fixture';
 
 /**
- * What Салони, Незалежні майстри and Клієнти say while their list has not arrived, and once a
- * refused «Оновити» has left them the list they had; that a total of thousands is written by the
- * language; and that each finds a person however his phone and name are written. The three are one
- * table (`ProfileTablePage`), each with a template of its own, so every case runs on all three;
- * «Місто» on two, because a Клієнт has none.
+ * What the tables of Салони, Незалежні майстри and Клієнти are called; what the three say while their
+ * list has not arrived, and once a refused «Оновити» has left them the list they had; that a total of
+ * thousands is written by the language; and that each finds a person however his phone and name are
+ * written. The three are one table (`ProfileTablePage`), each with a template of its own, so every
+ * case runs on all three; «Місто» on two, because a Клієнт has none.
  */
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
@@ -36,11 +36,39 @@ const LISTING = apiOk({
 });
 
 for (const list of [
-  { path: '/salons', call: 'GET /admin/salons', testId: 'salons' },
-  { path: '/independent-masters', call: 'GET /admin/masters', testId: 'masters' },
-  { path: '/clients', call: 'GET /admin/clients', testId: 'clients' },
+  {
+    path: '/salons',
+    call: 'GET /admin/salons',
+    testId: 'salons',
+    title: { uk: 'Салони', ru: 'Салоны', ro: 'Saloane' },
+  },
+  {
+    path: '/independent-masters',
+    call: 'GET /admin/masters',
+    testId: 'masters',
+    title: { uk: 'Незалежні майстри', ru: 'Независимые мастера', ro: 'Maeștri independenți' },
+  },
+  {
+    path: '/clients',
+    call: 'GET /admin/clients',
+    testId: 'clients',
+    title: { uk: 'Клієнти', ru: 'Клиенты', ro: 'Clienți' },
+  },
 ]) {
   test.describe(`the list of ${list.path}`, () => {
+    test('is a table named as the section, in every language', async ({ page, mockBackend }) => {
+      await mockBackend(ADMIN, { 'GET /admin/me': ME, [list.call]: LISTING });
+      await signIn(page, ADMIN, list.path);
+      await expect(page.getByTestId(`${list.testId}-total`)).toBeVisible();
+
+      for (const { code, name } of LANGUAGES) {
+        await switchLanguage(page, name);
+        await expect(
+          page.getByRole('table', { name: list.title[code], exact: true }),
+        ).toContainText('Beauty Lab');
+      }
+    });
+
     test('names no total until it has arrived', async ({ page, mockBackend }) => {
       const held = holdResponse(LISTING);
       await mockBackend(ADMIN, { 'GET /admin/me': ME, [list.call]: held.respond });

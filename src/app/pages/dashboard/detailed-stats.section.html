@@ -52,10 +52,11 @@
       <!-- One row of controls above everything it scopes: every chart below is cut to it. The tops,
            the quality block and «Потребують уваги» further down read windows of their own. -->
       <div class="mb-4 flex flex-wrap items-end gap-4">
-        <label class="flex flex-col gap-1 text-xs text-muted">
-          {{ 'stats.period.label' | t }}
+        <div class="flex flex-col gap-1 text-xs text-muted">
+          <span id="stats-period-label">{{ 'stats.period.label' | t }}</span>
           <p-selectbutton
             data-testid="detailed-stats-period"
+            ariaLabelledBy="stats-period-label"
             size="small"
             optionLabel="label"
             optionValue="value"
@@ -64,11 +65,12 @@
             [ngModel]="period()"
             (ngModelChange)="choose({ period: $event })"
           />
-        </label>
-        <label class="flex flex-col gap-1 text-xs text-muted">
-          {{ 'stats.step.label' | t }}
+        </div>
+        <div class="flex flex-col gap-1 text-xs text-muted">
+          <span id="stats-step-label">{{ 'stats.step.label' | t }}</span>
           <p-selectbutton
             data-testid="detailed-stats-step"
+            ariaLabelledBy="stats-step-label"
             size="small"
             optionLabel="label"
             optionValue="value"
@@ -77,7 +79,7 @@
             [ngModel]="growthStep()"
             (ngModelChange)="choose({ step: $event })"
           />
-        </label>
+        </div>
         @if (ratesNote(); as ratesNote) {
           <span class="text-xs text-muted" data-testid="detailed-stats-rates">{{ ratesNote }}</span>
         }
@@ -203,7 +205,9 @@
       @if (standing(); as standing) {
         <div class="mt-8" data-testid="detailed-stats-tops">
           <div class="mb-1 flex flex-wrap items-baseline gap-x-3">
-            <h3 class="text-base font-semibold text-ink">{{ 'stats.tops.title' | t }}</h3>
+            <h3 id="stats-tops-title" class="text-base font-semibold text-ink">
+              {{ 'stats.tops.title' | t }}
+            </h3>
             <span class="text-sm text-muted" data-testid="tops-window">{{
               standing.topsWindow
             }}</span>
@@ -215,11 +219,17 @@
                 class="rounded-lg border border-divider bg-panel p-4 shadow-sm"
                 [attr.data-testid]="'top-' + top.key"
               >
-                <h4 class="mb-2 text-sm font-medium text-ink">{{ top.titleKey | t }}</h4>
+                <h4 class="mb-2 text-sm font-medium text-ink" [id]="'stats-top-' + top.key">
+                  {{ top.titleKey | t }}
+                </h4>
                 @if (top.rows.length === 0) {
                   <p class="text-sm text-muted">{{ 'stats.tops.empty' | t }}</p>
                 } @else {
-                  <table class="w-full text-left text-sm">
+                  <!-- Named by both headings: the table of a growth chart is called «Салони» too. -->
+                  <table
+                    class="w-full text-left text-sm"
+                    [attr.aria-labelledby]="'stats-tops-title stats-top-' + top.key"
+                  >
                     <thead class="sr-only">
                       <tr>
                         <th>#</th>
@@ -321,7 +331,7 @@
 
         <div class="mt-6" data-testid="detailed-stats-attention">
           <div class="mb-1 flex flex-wrap items-baseline gap-x-3">
-            <h3 class="text-base font-semibold text-ink">
+            <h3 id="stats-attention-title" class="text-base font-semibold text-ink">
               {{ 'stats.attention.title' | t }}
             </h3>
           </div>
@@ -329,6 +339,7 @@
           <p-selectbutton
             class="mb-3 flex"
             data-testid="attention-filters"
+            ariaLabelledBy="stats-attention-title"
             size="small"
             optionLabel="label"
             optionValue="value"
@@ -350,6 +361,7 @@
             <div class="scroll-cue attention-scroll">
               <table
                 class="w-full rounded-lg border border-divider bg-panel text-left text-sm shadow-sm"
+                aria-labelledby="stats-attention-title"
               >
                 <thead class="bg-panel text-xs text-muted">
                   <tr class="border-b border-divider">

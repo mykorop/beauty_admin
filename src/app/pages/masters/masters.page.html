@@ -70,6 +70,7 @@
 <p-table
   styleClass="profile-table"
   data-testid="masters-table"
+  [pt]="{ table: { 'aria-label': 'nav.independentMasters' | t } }"
   [value]="view().rows"
   dataKey="masterId"
   [lazy]="true"

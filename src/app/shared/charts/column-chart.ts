@@ -233,19 +233,21 @@ const STACKED_TOOLTIP_WIDTH = 300;
     }
 
     @if (!empty()) {
+      @let toggleText = (showTable() ? 'chart.table.hide' : 'chart.table.show') | t;
       <button
         type="button"
         class="chart-table-toggle mt-1 text-xs"
         [attr.data-testid]="testId() + '-table-toggle'"
+        [attr.aria-label]="toggleText + ': ' + name()"
         (click)="showTable.set(!showTable())"
       >
-        {{ (showTable() ? 'chart.table.hide' : 'chart.table.show') | t }}
+        {{ toggleText }}
       </button>
     }
   `,
 })
 export class ColumnChart {
-  /** What the chart shows — its accessible name and its table's caption. */
+  /** What the chart shows: its accessible name, its table's caption, a part of the button's name. */
   readonly name = input.required<string>();
   readonly points = input.required<readonly ChartPoint[]>();
   readonly series = input.required<readonly ChartSeries[]>();

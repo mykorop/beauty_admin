@@ -68,6 +68,7 @@
 <p-table
   styleClass="profile-table"
   data-testid="salons-table"
+  [pt]="{ table: { 'aria-label': 'nav.salons' | t } }"
   [value]="view().rows"
   dataKey="salonId"
   [lazy]="true"

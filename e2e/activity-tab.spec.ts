@@ -145,24 +145,30 @@ const pageOf = (items: unknown[], nextCursor: string | null = null): MockRespons
 /** The questions the log was asked, as plain objects, in order. */
 const asked = (seen: URLSearchParams[]) => seen.map((params) => Object.fromEntries(params));
 
-/** The line over the entries, by whose they are: a person's own actions, or all of a Місце. */
+/**
+ * The line over the entries, by whose they are: a person's own actions, or all of a Місце. And the
+ * switch between the two: its name, and the button of the second.
+ */
 const KEPT = {
   uk: {
     own: 'Показано всі власні дії, які журнал зберігає (90 днів). Щоб звузити, відкрийте їх у Журналі активності.',
     place:
       'Показано все, що журнал зберігає (90 днів). Щоб звузити, відкрийте його в Журналі активності.',
+    whose: 'Чиї дії',
     showPlace: 'Усе в його Місці',
   },
   ru: {
     own: 'Показаны все собственные действия, которые журнал хранит (90 дней). Чтобы сузить, откройте их в Журнале активности.',
     place:
       'Показано всё, что журнал хранит (90 дней). Чтобы сузить, откройте его в Журнале активности.',
+    whose: 'Чьи действия',
     showPlace: 'Всё в его Месте',
   },
   ro: {
     own: 'Se afișează toate acțiunile proprii pe care le păstrează jurnalul (90 de zile). Pentru a restrânge, deschideți-le în Jurnalul de activitate.',
     place:
       'Se afișează tot ce păstrează jurnalul (90 de zile). Pentru a restrânge, deschideți-l în Jurnalul de activitate.',
+    whose: 'Ale cui acțiuni',
     showPlace: 'Tot la Locul său',
   },
 } as const;
@@ -416,7 +422,7 @@ test.describe('«Активність» on a card', () => {
       page,
       mockBackend,
     }) => {
-      const { own, place, showPlace } = KEPT[code];
+      const { own, place, whose, showPlace } = KEPT[code];
       await mockBackend(ADMIN, {
         'GET /admin/me': ME,
         'GET /admin/masters/m1': apiOk(master()),
@@ -430,7 +436,7 @@ test.describe('«Активність» on a card', () => {
 
       const kept = page.getByTestId('activity-tab-kept');
       await expect(kept).toHaveText(own);
-      await page.getByTestId('activity-tab-subject').getByText(showPlace).click();
+      await page.getByRole('group', { name: whose, exact: true }).getByText(showPlace).click();
       await expect(kept).toHaveText(place);
     });
   }

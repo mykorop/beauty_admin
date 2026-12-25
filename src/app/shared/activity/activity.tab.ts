@@ -41,6 +41,7 @@ import { ActivityTable } from './activity.table';
       @if (subjectOptions(); as options) {
         <p-selectbutton
           data-testid="activity-tab-subject"
+          [attr.aria-label]="'activityTab.subject.label' | t"
           size="small"
           optionLabel="label"
           optionValue="value"

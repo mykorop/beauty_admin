@@ -141,6 +141,46 @@ const readColumn = (page: Page, chart: string) =>
     };
   }, `${chart}-tooltip`);
 
+/** What a screen reader calls the switch groups, the tables and the table buttons of the section. */
+const NAMES = {
+  uk: {
+    groups: ['Період', 'Реєстрації', 'Потребують уваги'],
+    tables: [
+      'Топ за 30 днів Салони',
+      'Топ за 30 днів Незалежні майстри',
+      'Топ за 30 днів Міста',
+      'Потребують уваги',
+    ],
+    charts: ['Салони', 'Майстри', 'Клієнти', 'Записи за днями', 'Вартість Записів'],
+    show: 'Показати таблицею',
+    hide: 'Показати графіком',
+  },
+  ru: {
+    groups: ['Период', 'Регистрации', 'Требуют внимания'],
+    tables: [
+      'Топ за 30 дней Салоны',
+      'Топ за 30 дней Независимые мастера',
+      'Топ за 30 дней Города',
+      'Требуют внимания',
+    ],
+    charts: ['Салоны', 'Мастера', 'Клиенты', 'Записи по дням', 'Стоимость Записей'],
+    show: 'Показать таблицей',
+    hide: 'Показать графиком',
+  },
+  ro: {
+    groups: ['Perioadă', 'Înregistrări', 'Necesită atenție'],
+    tables: [
+      'Top pe 30 de zile Saloane',
+      'Top pe 30 de zile Maeștri independenți',
+      'Top pe 30 de zile Orașe',
+      'Necesită atenție',
+    ],
+    charts: ['Saloane', 'Maeștri', 'Clienți', 'Programări pe zile', 'Valoarea programărilor'],
+    show: 'Arată ca tabel',
+    hide: 'Arată ca grafic',
+  },
+} as const;
+
 /** How many lines of text each element is tall. */
 const linesOf = (elements: Element[]) =>
   elements.map((element) =>
@@ -407,6 +447,46 @@ test.describe('Детальна статистика', () => {
     await expect(page.getByTestId('detailed-stats-result')).toBeVisible();
     await expect(page.getByTestId('detailed-stats').getByRole('status')).toHaveText('');
   });
+
+  for (const { code, name } of LANGUAGES) {
+    test(`a screen reader tells the switch groups, the tables and the table buttons apart, ${name}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const { groups, tables, charts, show, hide } = NAMES[code];
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/stats/basic': EMPTY_STATS,
+        'GET /admin/stats/detailed': detailed({
+          run: run({ status: 'succeeded' }),
+          result: result(),
+        }),
+      });
+      await page.addInitScript(
+        (language) => localStorage.setItem('bookme.admin.language', language),
+        code,
+      );
+      await signIn(page, ADMIN);
+      const section = page.getByTestId('detailed-stats');
+
+      for (const group of groups) {
+        await expect(section.getByRole('group', { name: group, exact: true })).toBeVisible();
+      }
+      await expect(section.getByRole('group')).toHaveCount(groups.length);
+      for (const table of tables) {
+        await expect(section.getByRole('table', { name: table, exact: true })).toBeVisible();
+      }
+      await expect(section.getByRole('table')).toHaveCount(tables.length);
+
+      for (const chart of charts) {
+        await section.getByRole('button', { name: `${show}: ${chart}`, exact: true }).click();
+        const back = section.getByRole('button', { name: `${hide}: ${chart}`, exact: true });
+        await expect(back).toHaveText(hide);
+        // Alone of that name: the top of the Салони is a table too.
+        await expect(section.getByRole('table', { name: chart, exact: true })).toBeVisible();
+      }
+    });
+  }
 
   test('a run that ran out of time says so, and the previous result stays', async ({
     page,

@@ -204,6 +204,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'profile.unknown.master': 'Maestru necunoscut',
   'profile.unknown.client': 'Client necunoscut',
 
+  'card.tabs': 'Secțiunile fișei',
   'card.failed': 'Datele nu au putut fi încărcate. Reîncărcați pagina.',
   'salon.backToList': 'Înapoi la lista Saloanelor',
   'salon.notFound': 'Salonul nu a fost găsit.',
@@ -649,6 +650,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'activityLog.service.master-api': 'Aplicația business: Maestru',
   'activityLog.service.admin-api': 'Panoul de administrare',
   'activityLog.service.cognito': 'Înregistrare și coduri',
+  'activityTab.subject.label': 'Ale cui acțiuni',
   'activityTab.subject.account': 'Acțiuni proprii',
   'activityTab.subject.place': 'Tot la Locul său',
   'activityTab.openInLog': 'Deschide în Jurnalul de activitate',

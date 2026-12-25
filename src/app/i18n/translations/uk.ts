@@ -202,6 +202,7 @@ export const UK_TRANSLATIONS = {
   'profile.unknown.master': 'Невідомий Майстер',
   'profile.unknown.client': 'Невідомий Клієнт',
 
+  'card.tabs': 'Розділи картки',
   'card.failed': 'Не вдалося завантажити дані. Оновіть сторінку.',
   'salon.backToList': 'До списку Салонів',
   'salon.notFound': 'Салон не знайдено.',
@@ -641,6 +642,7 @@ export const UK_TRANSLATIONS = {
   'activityLog.service.master-api': 'Бізнес-застосунок: Майстер',
   'activityLog.service.admin-api': 'Адмінка',
   'activityLog.service.cognito': 'Реєстрація й коди',
+  'activityTab.subject.label': 'Чиї дії',
   'activityTab.subject.account': 'Власні дії',
   'activityTab.subject.place': 'Усе в його Місці',
   'activityTab.openInLog': 'Відкрити в Журналі активності',

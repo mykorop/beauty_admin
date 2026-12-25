@@ -204,6 +204,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'profile.unknown.master': 'Неизвестный Мастер',
   'profile.unknown.client': 'Неизвестный Клиент',
 
+  'card.tabs': 'Разделы карточки',
   'card.failed': 'Не удалось загрузить данные. Обновите страницу.',
   'salon.backToList': 'К списку Салонов',
   'salon.notFound': 'Салон не найден.',
@@ -643,6 +644,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'activityLog.service.master-api': 'Бизнес-приложение: Мастер',
   'activityLog.service.admin-api': 'Админка',
   'activityLog.service.cognito': 'Регистрация и коды',
+  'activityTab.subject.label': 'Чьи действия',
   'activityTab.subject.account': 'Собственные действия',
   'activityTab.subject.place': 'Всё в его Месте',
   'activityTab.openInLog': 'Открыть в Журнале активности',

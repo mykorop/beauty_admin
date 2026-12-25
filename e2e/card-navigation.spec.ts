@@ -1,11 +1,11 @@
 import type { Page } from '@playwright/test';
 import { apiOk, type MockRoutes } from './fixtures/api-mock';
-import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { ADMIN, expect, LANGUAGES, signIn, switchLanguage, test } from './fixtures/app.fixture';
 
 /**
  * The ways out of a card and between its tabs: «До списку …» leads to the list as it was left, and a
  * tab opens as it was left. The state of both lives in the address, so the address is what is read.
- * And what the browser tab is called meanwhile.
+ * And what the tabs of a card are called for a screen reader, and the browser tab meanwhile.
  */
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
@@ -216,6 +216,31 @@ test.describe('the tabs of a card', () => {
     }).toPass();
     await expect(page.getByRole('listbox')).toBeHidden();
   };
+
+  test('are a navigation of their own name beside the menu, in every language', async ({
+    page,
+    mockBackend,
+  }) => {
+    const names = {
+      uk: { menu: 'Навігація', tabs: 'Розділи картки', profile: 'Профіль' },
+      ru: { menu: 'Навигация', tabs: 'Разделы карточки', profile: 'Профиль' },
+      ro: { menu: 'Navigare', tabs: 'Secțiunile fișei', profile: 'Profil' },
+    };
+    await mockBackend(ADMIN, ROUTES);
+    await signIn(page, ADMIN, '/salons/p1/profile');
+
+    for (const { code, name } of LANGUAGES) {
+      await switchLanguage(page, name);
+      const { menu, tabs, profile } = names[code];
+      await expect(
+        page
+          .getByRole('navigation', { name: tabs, exact: true })
+          .getByRole('link', { name: profile, exact: true }),
+      ).toHaveAttribute('aria-current', 'page');
+      await expect(page.getByRole('navigation', { name: menu, exact: true })).toBeVisible();
+      await expect(page.getByRole('navigation')).toHaveCount(2);
+    }
+  });
 
   test('«Записи» and «Відгуки» come back as they were left', async ({ page, mockBackend }) => {
     await mockBackend(ADMIN, ROUTES);

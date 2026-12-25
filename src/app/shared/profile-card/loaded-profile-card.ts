@@ -151,7 +151,7 @@ const TAB_MATCH: IsActiveMatchOptions = {
         [(count)]="upcomingCount"
       />
     }
-    <nav class="profile-tabs">
+    <nav class="profile-tabs" [attr.aria-label]="'card.tabs' | t">
       @for (tab of kind().tabs; track tab.path) {
         <a
           class="profile-tab"

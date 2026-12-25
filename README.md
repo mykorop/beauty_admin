@@ -153,6 +153,10 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
   a step of a longer action would need its own words.
 - A new page route gets a `title`, a dictionary key (a card takes its section's), for the title of the
   browser tab. No name of a Салон, a Майстер or a Клієнт goes there: titles stay in its history.
+- A switch group (`p-selectbutton`), a table outside a named region and a second `<nav>` each need an
+  accessible name: a heading above them or a `<label>` around the group gives none. It is the text on
+  screen, by its `id` (`ariaLabelledBy` of the group, `aria-labelledby`) or by its key in `aria-label`,
+  which a `p-table` takes for its `table` through `[pt]`; where there is no such text, a key of its own.
 - Until the first page or the sign-in form opens, the window shows the loading sign of
   `src/index.html`: markup and CSS only, so it does not wait for a script. `App` takes it away then,
   or when the first page fails to load.
