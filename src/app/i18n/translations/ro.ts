@@ -1030,6 +1030,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
     'Serviciul a fost modificat între timp. Rândul a fost actualizat — apăsați „Activează” din nou.',
   'services.alreadyActive': 'Serviciul a fost deja activat între timp. Rândul a fost actualizat.',
   'services.auditField': 'Serviciu',
+  'services.auditFieldNamed': 'Serviciul „{{name}}”',
   'services.field.name': 'Denumire',
   'services.field.description': 'Descriere',
   'services.field.category': 'Categoria serviciului',

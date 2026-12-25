@@ -26,7 +26,7 @@ export type AuditChangeLine = { field: string; label: string; before: string; af
 /** What a line is worded from, besides the change itself. */
 type Reading = {
   i18n: I18nService;
-  entry: Pick<AuditEntry, 'action' | 'targetType' | 'changes'>;
+  entry: Pick<AuditEntry, 'action' | 'targetType' | 'changes' | 'serviceNames'>;
   /** The clock its moments are dated on: the venue's on a card, the platform's in the Журнал дій. */
   timeZone: string;
 };
@@ -85,8 +85,8 @@ function fieldLabel({ i18n, entry }: Reading, field: string): string {
     ].join(' · ');
   }
   // `appointments.<appointmentId>.<field>` — a Запис one of the panel's actions moved. The id
-  // stays in the label, unlike the Каталог's: a масове скасування writes one row per Запис, and
-  // without it they would be a column of identical lines.
+  // stays in the label: a масове скасування writes one row per Запис, and without it they would be
+  // a column of identical lines.
   const appointment = APPOINTMENT_FIELD.exec(field);
   if (appointment) {
     const [, appointmentId, part] = appointment;
@@ -115,9 +115,9 @@ function fieldLabel({ i18n, entry }: Reading, field: string): string {
   }
   const service = SERVICE_FIELD.exec(field);
   if (service) {
-    const part = service[1];
+    const [, serviceId, part] = service;
     return [
-      i18n.t('services.auditField'),
+      serviceLabel(i18n, entry, serviceId),
       ...(part ? [i18n.optional(`services.field.${part}`) ?? part] : []),
     ].join(' · ');
   }
@@ -127,6 +127,23 @@ function fieldLabel({ i18n, entry }: Reading, field: string): string {
   }
   const key = `${entry.targetType}.field.${FIELD_LABEL_ALIASES[field] ?? field}`;
   return i18n.optional(key) ?? field;
+}
+
+/**
+ * The послуга a change is of: by its name, and by its id where nothing names it, as a Запис and a
+ * відгук are. An entry without `serviceNames`, an older backend's, keeps «Послуга» alone.
+ */
+function serviceLabel(
+  i18n: I18nService,
+  { serviceNames }: Reading['entry'],
+  serviceId: string,
+): string {
+  const kind = i18n.t('services.auditField');
+  if (!serviceNames) {
+    return kind;
+  }
+  const name = shownName(serviceNames[serviceId], '');
+  return name ? i18n.t('services.auditFieldNamed', { name }) : `${kind} ${serviceId}`;
 }
 
 function valueText(
@@ -171,7 +188,7 @@ function valueText(
   if (field.startsWith('appointments.') && field.endsWith('.status') && typeof value === 'string') {
     return worded(i18n, 'appointments.status', value);
   }
-  const servicePart = SERVICE_FIELD.exec(field)?.[1];
+  const servicePart = SERVICE_FIELD.exec(field)?.[2];
   if (servicePart === 'category' && typeof value === 'string') {
     return serviceCategoryLabel(i18n, value);
   }
@@ -291,7 +308,7 @@ const HOURS_FIELD = /^hours\.([0-6])(?:\.(\w+))?$/;
  * `services.<serviceId>` (one added or removed) or `services.<serviceId>.<field>` — the Каталог
  * послуг of a salon, or the Копії of a master.
  */
-const SERVICE_FIELD = /^services\.[^.]+(?:\.(\w+))?$/;
+const SERVICE_FIELD = /^services\.([^.]+)(?:\.(\w+))?$/;
 
 /** `appointments.<appointmentId>.<field>` — one Запис moved by an action of the panel. */
 const APPOINTMENT_FIELD = /^appointments\.([^.]+)\.(\w+)$/;

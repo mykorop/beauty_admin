@@ -992,6 +992,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
     'Услугу тем временем изменили. Строка обновлена — нажмите «Активировать» ещё раз.',
   'services.alreadyActive': 'Услугу тем временем уже активировали. Строка обновлена.',
   'services.auditField': 'Услуга',
+  'services.auditFieldNamed': 'Услуга «{{name}}»',
   'services.field.name': 'Название',
   'services.field.description': 'Описание',
   'services.field.category': 'Категория услуги',

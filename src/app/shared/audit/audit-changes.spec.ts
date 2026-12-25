@@ -8,7 +8,7 @@ import { auditChangeLinesOf } from './audit-changes';
 describe('auditChangeLinesOf', () => {
   let i18n: I18nService;
 
-  type Entry = Pick<AuditEntry, 'action' | 'targetType'>;
+  type Entry = Pick<AuditEntry, 'action' | 'targetType' | 'serviceNames'>;
   const CLIENT_BLOCK: Entry = { action: 'client.block', targetType: 'client' };
   const SALON_UPDATE: Entry = { action: 'salon.profile.update', targetType: 'salon' };
   const ROSTER_UPDATE: Entry = { action: 'salon.master.update', targetType: 'master' };
@@ -277,6 +277,67 @@ describe('auditChangeLinesOf', () => {
         ).toEqual([...lines]);
       });
     }
+  });
+
+  describe('which послуга was changed', () => {
+    const PRICE: AuditFieldChange = { field: 'services.svc1.price', before: 200, after: 220 };
+    const SWITCH: AuditFieldChange = {
+      field: 'services.svc2.isActive',
+      before: true,
+      after: false,
+    };
+    const UPDATE: Entry = { action: 'salon.service.update', targetType: 'salon' };
+
+    for (const [language, line] of [
+      ['uk', 'Послуга «Beard trim» · Ціна'],
+      ['ru', 'Услуга «Beard trim» · Цена'],
+      ['ro', 'Serviciul „Beard trim” · Preț'],
+    ]) {
+      it(`is said by its name in ${language}`, () => {
+        i18n.setLanguage(language);
+
+        expect(read({ ...UPDATE, serviceNames: { svc1: 'Beard trim' } }, [PRICE])).toEqual([
+          `${line} | 200\u00a0MDL | 220\u00a0MDL`,
+        ]);
+      });
+    }
+
+    it('is said on each line of an entry that changed several', () => {
+      const serviceNames = { svc1: ' Beard trim ', svc2: 'Haircut' };
+
+      expect(read({ ...UPDATE, serviceNames }, [PRICE, SWITCH])).toEqual([
+        'Послуга «Beard trim» · Ціна | 200\u00a0MDL | 220\u00a0MDL',
+        'Послуга «Haircut» · Активність | так | ні',
+      ]);
+    });
+
+    it('is said of a whole one too, a removed Копія майстра', () => {
+      const before = { name: 'Beard', durationMinutes: 20, price: 250, currency: 'MDL' };
+
+      expect(
+        read(
+          {
+            action: 'salon.master.service.remove',
+            targetType: 'master',
+            serviceNames: { svc1: 'Beard trim' },
+          },
+          [{ field: 'services.svc1', before, after: null }],
+        ),
+      ).toEqual(['Послуга «Beard trim» | Beard · 20\u00a0хв · 250\u00a0MDL | —']);
+    });
+
+    it('is told by its id where nothing names it', () => {
+      const answers: Record<string, string>[] = [{}, { svc2: 'Haircut' }, { svc1: '  ' }];
+      for (const serviceNames of answers) {
+        expect(read({ ...UPDATE, serviceNames }, [PRICE]))
+          .withContext(JSON.stringify(serviceNames))
+          .toEqual(['Послуга svc1 · Ціна | 200\u00a0MDL | 220\u00a0MDL']);
+      }
+    });
+
+    it('is not told where the answer has no names at all, as an older backend’s', () => {
+      expect(read(UPDATE, [PRICE])).toEqual(['Послуга · Ціна | 200\u00a0MDL | 220\u00a0MDL']);
+    });
   });
 
   describe('a whole послуга', () => {

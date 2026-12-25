@@ -506,6 +506,89 @@ test.describe('audit log screen', () => {
     ]);
   });
 
+  test('names the послуга of a change, and shows its id where nothing names it', async ({
+    page,
+    mockBackend,
+  }) => {
+    const price = [{ field: 'services.svc1.price', before: 200, after: 220 }];
+    const ofMaster = { targetType: 'master', targetId: 'm2', reason: null };
+    const update = { action: 'salon.service.update', changes: price, reason: null };
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      [AUDIT]: apiOk({
+        items: [
+          auditEntry({ ...update, serviceNames: { svc1: 'QA Борода' } }),
+          auditEntry({
+            auditId: 'a2',
+            action: 'salon.service.deactivate',
+            changes: [{ field: 'services.svc1.isActive', before: true, after: false }],
+            serviceNames: { svc1: 'QA Борода' },
+            reason: null,
+          }),
+          // A Незалежний майстер's own.
+          auditEntry({
+            auditId: 'a3',
+            ...ofMaster,
+            salonId: null,
+            action: 'master.service.update',
+            changes: price,
+            serviceNames: { svc1: 'Haircut' },
+          }),
+          // The Копії of a Майстер салону: one changed, one taken away.
+          auditEntry({
+            auditId: 'a4',
+            ...ofMaster,
+            action: 'salon.master.service.update',
+            changes: price,
+            serviceNames: { svc1: 'QA Борода' },
+          }),
+          auditEntry({
+            auditId: 'a5',
+            ...ofMaster,
+            action: 'salon.master.service.remove',
+            changes: [
+              {
+                field: 'services.svc1',
+                before: {
+                  name: 'QA Борода',
+                  durationMinutes: 45,
+                  price: 700,
+                  currency: 'MDL',
+                  priceUnit: '',
+                  isActive: true,
+                },
+                after: null,
+              },
+            ],
+            serviceNames: { svc1: 'QA Борода' },
+          }),
+          // A послуга that is gone from the Каталог.
+          auditEntry({ auditId: 'a6', ...update, serviceNames: {} }),
+          // A backend older than the field.
+          auditEntry({ auditId: 'a7', ...update }),
+        ],
+        nextCursor: null,
+      }),
+    });
+    await signIn(page, ADMIN, '/audit-log');
+
+    const rows = page.getByTestId('audit-row');
+    await expect(rows).toHaveCount(7);
+    for (const row of await rows.all()) {
+      await row.getByTestId('audit-row-toggle').click();
+    }
+
+    await expect(page.getByTestId('history-change')).toHaveText([
+      /^\s*Послуга «QA Борода» · Ціна\s*200\sMDL\s*220\sMDL/,
+      /^\s*Послуга «QA Борода» · Активність\s*так\s*ні/,
+      /^\s*Послуга «Haircut» · Ціна\s*200\sMDL\s*220\sMDL/,
+      /^\s*Послуга «QA Борода» · Ціна\s*200\sMDL\s*220\sMDL/,
+      /^\s*Послуга «QA Борода»\s*QA Борода · 45\sхв · 700\sMDL\s*—/,
+      /^\s*Послуга svc1 · Ціна\s*200\sMDL\s*220\sMDL/,
+      /^\s*Послуга · Ціна\s*200\sMDL\s*220\sMDL/,
+    ]);
+  });
+
   test('names a deleted certificate by its title and file, and keeps the lines of the reason', async ({
     page,
     mockBackend,

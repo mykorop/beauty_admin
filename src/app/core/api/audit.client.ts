@@ -93,6 +93,12 @@ export type AuditEntry = {
   createdAt: string;
   /** Full values, PII included. */
   changes: AuditFieldChange[];
+  /**
+   * The послуги of the `services.<serviceId>…` changes, by id, as the Каталог of the Салон or of the
+   * Незалежний майстер reads now; a Копія майстра goes by the Салон's. One that nothing names has no
+   * key; absent from an entry that changed none, and from a backend older than this field.
+   */
+  serviceNames?: Record<string, string>;
   reason: string | null;
   /** What a bulk action touched; empty for every other action, absent from a backend older than this field. */
   affected?: { type: string; id: string }[];

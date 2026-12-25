@@ -991,6 +991,7 @@ export const UK_TRANSLATIONS = {
     'Послугу тим часом змінили. Рядок оновлено — натисніть «Активувати» ще раз.',
   'services.alreadyActive': 'Послугу тим часом уже активували. Рядок оновлено.',
   'services.auditField': 'Послуга',
+  'services.auditFieldNamed': 'Послуга «{{name}}»',
   'services.field.name': 'Назва',
   'services.field.description': 'Опис',
   'services.field.category': 'Категорія послуги',

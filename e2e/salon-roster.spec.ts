@@ -1412,6 +1412,29 @@ test.describe('«Історія» of a Майстер салону', () => {
     await expect(page.getByTestId('card-title')).toHaveText('Nail Studio');
   });
 
+  test('names the послуга whose Копія was changed or taken away', async ({ page, mockBackend }) => {
+    const held = { name: 'Haircut', durationMinutes: 45, price: 700, currency: 'MDL' };
+    await mockBackend(ADMIN, {
+      ...cardOf(master()),
+      'GET /admin/audit': auditOf('m2', [
+        row('a2', 'salon.master.service.remove', {
+          changes: [{ field: 'services.svc1', before: held, after: null }],
+          serviceNames: { svc1: 'Haircut' },
+        }),
+        row('a1', 'salon.master.service.update', {
+          changes: [{ field: 'services.svc1.price', before: 650, after: 700 }],
+          serviceNames: { svc1: 'Haircut' },
+        }),
+      ]),
+    });
+    await signIn(page, ADMIN, '/salons/s1/masters/m2/history');
+
+    await expect(page.getByTestId('history-change')).toHaveText([
+      /^\s*Послуга «Haircut»\s*Haircut · 45\sхв · 700\sMDL\s*—/,
+      /^\s*Послуга «Haircut» · Ціна\s*650\sMDL\s*700\sMDL/,
+    ]);
+  });
+
   for (const { who, link, action } of [
     { who: 'the Власник-майстер', link: OWNER, action: 'salon.master.update' },
     {

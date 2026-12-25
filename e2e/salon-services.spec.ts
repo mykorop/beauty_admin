@@ -576,6 +576,69 @@ test.describe('salon service catalog', () => {
     ]);
   });
 
+  test('names a changed service in the «Історія», and shows the id of one that is gone', async ({
+    page,
+    mockBackend,
+  }) => {
+    const entry = (
+      auditId: string,
+      action: string,
+      changes: unknown[],
+      serviceNames: Record<string, string>,
+    ) => ({
+      auditId,
+      adminId: 'e2e-user-sub',
+      adminEmail: ADMIN.email,
+      targetType: 'salon',
+      targetId: 's1',
+      salonId: 's1',
+      action,
+      createdAt: '2026-09-21T10:00:00.000Z',
+      changes,
+      serviceNames,
+      reason: null,
+      affected: [],
+    });
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salon()),
+      'GET /admin/audit': apiOk({
+        items: [
+          entry(
+            'a3',
+            'salon.service.deactivate',
+            [{ field: 'services.svc1.isActive', before: true, after: false }],
+            { svc1: 'Haircut' },
+          ),
+          entry(
+            'a2',
+            'salon.service.update',
+            [
+              { field: 'services.svc2.price', before: 200, after: 220 },
+              { field: 'services.svc2.durationMinutes', before: 20, after: 30 },
+            ],
+            { svc2: 'Beard trim' },
+          ),
+          entry(
+            'a1',
+            'salon.service.update',
+            [{ field: 'services.svc9.price', before: 100, after: 150 }],
+            {},
+          ),
+        ],
+        nextCursor: null,
+      }),
+    });
+    await signIn(page, ADMIN, '/salons/s1/history');
+
+    await expect(page.getByTestId('history-change')).toHaveText([
+      /^\s*Послуга «Haircut» · Активність\s*так\s*ні/,
+      /^\s*Послуга «Beard trim» · Ціна\s*200\sMDL\s*220\sMDL/,
+      /^\s*Послуга «Beard trim» · Тривалість, хв\s*20\s*30/,
+      /^\s*Послуга svc9 · Ціна\s*100\sMDL\s*150\sMDL/,
+    ]);
+  });
+
   test('words a created service in the «Історія» as a line, not as raw data', async ({
     page,
     mockBackend,
