@@ -411,7 +411,7 @@ test.describe('salon service catalog', () => {
     await page.getByTestId('service-price').fill('500');
     await save.click();
 
-    await expectMarked(name, 'Посилання в назві чи імені не дозволені');
+    await expectMarked(name, 'Посилання в назві чи імені не дозволені.');
     await expect(name).toBeFocused();
     await expect(page.getByTestId('service-price')).toHaveValue('500');
     await save.click();

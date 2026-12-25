@@ -194,7 +194,7 @@ test.describe('salon profile editing', () => {
           addressCityCode:
             'Сім цифр коду CUATM, наприклад 0100000. Зараз: Chișinău. Сім цифр; індекс має належати населеному пункту з цим кодом.',
           addressZipCode: 'Індекс у вигляді MD-2012.',
-          phone: 'Вкажіть повний номер, наприклад +373 60 123 456.',
+          phone: 'Вкажіть повний молдовський або український номер, наприклад +373 60 123 456.',
           bufferMinutes: 'Ціле число без крапки й коми, від 0 до 120.',
           bookingForwardDays: 'Ціле число без крапки й коми, від 0 до 365.',
           brandColor: 'Колір у вигляді #aa3366 або порожньо.',
@@ -210,7 +210,7 @@ test.describe('salon profile editing', () => {
           addressCityCode:
             'Семь цифр кода CUATM, например 0100000. Сейчас: Chișinău. Семь цифр; индекс должен принадлежать населённому пункту с этим кодом.',
           addressZipCode: 'Индекс в виде MD-2012.',
-          phone: 'Укажите полный номер, например +373 60 123 456.',
+          phone: 'Укажите полный молдавский или украинский номер, например +373 60 123 456.',
           bufferMinutes: 'Целое число без точки и запятой, от 0 до 120.',
           bookingForwardDays: 'Целое число без точки и запятой, от 0 до 365.',
           brandColor: 'Цвет в виде #aa3366 или пусто.',
@@ -226,7 +226,7 @@ test.describe('salon profile editing', () => {
           addressCityCode:
             'Șapte cifre din codul CUATM, de exemplu 0100000. Acum: Chișinău. Șapte cifre; codul poștal trebuie să aparțină localității cu acest cod.',
           addressZipCode: 'Codul poștal în forma MD-2012.',
-          phone: 'Indicați numărul complet, de exemplu +373 60 123 456.',
+          phone: 'Indicați un număr complet din Moldova sau Ucraina, de exemplu +373 60 123 456.',
           bufferMinutes: 'Un număr întreg, fără punct sau virgulă, de la 0 la 120.',
           bookingForwardDays: 'Un număr întreg, fără punct sau virgulă, de la 0 la 365.',
           brandColor: 'Culoarea în forma #aa3366 sau gol.',
@@ -331,7 +331,7 @@ test.describe('salon profile editing', () => {
       ['+40 712 345 678', '+380 50 123 45 67'],
     ]) {
       await phone.fill(wrong);
-      await expectMarked(phone, 'Вкажіть повний номер, наприклад +373 60 123 456.');
+      await expectMarked(phone, 'Вкажіть повний молдовський або український номер, наприклад +373 60 123 456.');
       await expect(page.getByTestId('edit-save')).toBeDisabled();
       await phone.fill(right);
       await expectUnmarked(phone);
@@ -533,40 +533,40 @@ test.describe('salon profile editing', () => {
       [
         'Українська',
         {
-          name: 'Посилання в назві чи імені не дозволені',
-          description: 'Посилання дозволені лише на Instagram, Facebook або TikTok',
-          addressStreet: 'Не можна використовувати «BookMe» в адресі',
-          addressHouseNumber: 'Номер телефону в адресі не дозволений',
+          name: 'Посилання в назві чи імені не дозволені.',
+          description: 'Посилання дозволені лише на Instagram, Facebook або TikTok.',
+          addressStreet: 'Не можна використовувати «BookMe» в адресі.',
+          addressHouseNumber: 'Номер телефону в адресі не дозволений.',
           addressCityCode:
             'Такого коду немає в переліку населених пунктів. Зараз: Chișinău. Сім цифр; індекс має належати населеному пункту з цим кодом.',
           addressZipCode: 'Індекс не належить цьому населеному пункту.',
-          phone: 'Вкажіть повний номер, наприклад +373 60 123 456.',
+          phone: 'Вкажіть повний молдовський або український номер, наприклад +373 60 123 456.',
         },
       ],
       [
         'Русский',
         {
-          name: 'Ссылки в названии или имени не допускаются',
-          description: 'Разрешены только ссылки на Instagram, Facebook или TikTok',
-          addressStreet: 'Нельзя использовать «BookMe» в адресе',
-          addressHouseNumber: 'Номер телефона в адресе не допускается',
+          name: 'Ссылки в названии или имени не допускаются.',
+          description: 'Разрешены только ссылки на Instagram, Facebook или TikTok.',
+          addressStreet: 'Нельзя использовать «BookMe» в адресе.',
+          addressHouseNumber: 'Номер телефона в адресе не допускается.',
           addressCityCode:
             'Такого кода нет в списке населённых пунктов. Сейчас: Chișinău. Семь цифр; индекс должен принадлежать населённому пункту с этим кодом.',
           addressZipCode: 'Индекс не принадлежит этому населённому пункту.',
-          phone: 'Укажите полный номер, например +373 60 123 456.',
+          phone: 'Укажите полный молдавский или украинский номер, например +373 60 123 456.',
         },
       ],
       [
         'Română',
         {
-          name: 'Linkurile nu sunt permise în nume',
-          description: 'Sunt permise doar linkuri către Instagram, Facebook sau TikTok',
-          addressStreet: 'BookMe nu poate fi folosit în adresă',
-          addressHouseNumber: 'Numerele de telefon nu sunt permise în adresă',
+          name: 'Linkurile nu sunt permise în nume.',
+          description: 'Sunt permise doar linkuri către Instagram, Facebook sau TikTok.',
+          addressStreet: 'BookMe nu poate fi folosit în adresă.',
+          addressHouseNumber: 'Numerele de telefon nu sunt permise în adresă.',
           addressCityCode:
             'Acest cod nu există în lista localităților. Acum: Chișinău. Șapte cifre; codul poștal trebuie să aparțină localității cu acest cod.',
           addressZipCode: 'Codul poștal nu aparține acestei localități.',
-          phone: 'Indicați numărul complet, de exemplu +373 60 123 456.',
+          phone: 'Indicați un număr complet din Moldova sau Ucraina, de exemplu +373 60 123 456.',
         },
       ],
     ] as const) {

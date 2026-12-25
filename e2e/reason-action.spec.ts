@@ -368,7 +368,7 @@ const CASES: ReasonActionCase[] = [
     answer: apiOk(details({ status: 'COMPLETED' })),
     open: (page) => openAppointment(page, 'COMPLETED'),
     reason: 'Клієнт прийшов із запізненням',
-    toast: 'Візит закрито як завершений.',
+    toast: 'Візит позначено як завершений.',
     named: 'Maria Client',
     landed: (page) => expect(page.getByTestId('appointment-row-status')).toHaveText('Завершено'),
     refusal: {

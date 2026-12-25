@@ -539,7 +539,7 @@ test.describe('independent master profile editing', () => {
       ['+40 712 345 678', '+380 50 123 45 67'],
     ]) {
       await phone.fill(wrong);
-      await expectMarked(phone, 'Вкажіть повний номер, наприклад +373 60 123 456.');
+      await expectMarked(phone, 'Вкажіть повний молдовський або український номер, наприклад +373 60 123 456.');
       await expect(page.getByTestId('edit-save')).toBeDisabled();
       await phone.fill(right);
       await expectUnmarked(phone);
@@ -576,7 +576,7 @@ test.describe('independent master profile editing', () => {
     for (const [name, text] of [
       ['addressStreet', 'Обов’язкове поле, до 200 символів.'],
       ['addressZipCode', 'Індекс у вигляді MD-2012.'],
-      ['phone', 'Вкажіть повний номер, наприклад +373 60 123 456.'],
+      ['phone', 'Вкажіть повний молдовський або український номер, наприклад +373 60 123 456.'],
       ['brandColor', 'Колір у вигляді #aa3366 або порожньо.'],
       ['description', 'Не більше 2000 символів.'],
     ]) {
@@ -644,25 +644,25 @@ test.describe('independent master profile editing', () => {
         field: 'name',
         typed: 'ion.md',
         answer: rule('name', 'Links are not allowed in a name'),
-        said: 'Посилання в назві чи імені не дозволені',
+        said: 'Посилання в назві чи імені не дозволені.',
       },
       {
         field: 'name',
         typed: 'Ion 069123456',
         answer: rule('name', 'Phone numbers are not allowed in a name'),
-        said: 'Номер телефону в назві чи імені не дозволений',
+        said: 'Номер телефону в назві чи імені не дозволений.',
       },
       {
         field: 'name',
         typed: 'BookMe',
         answer: rule('name', 'A name may not use the BookMe brand'),
-        said: 'Не можна використовувати «BookMe» у назві чи імені',
+        said: 'Не можна використовувати «BookMe» у назві чи імені.',
       },
       {
         field: 'description',
         typed: 'See ion.md',
         answer: rule('description', 'Only Instagram, Facebook or TikTok links are allowed'),
-        said: 'Посилання дозволені лише на Instagram, Facebook або TikTok',
+        said: 'Посилання дозволені лише на Instagram, Facebook або TikTok.',
       },
       {
         field: 'addressCityCode',

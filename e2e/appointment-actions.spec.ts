@@ -1246,20 +1246,20 @@ const slotInTbilisi = apiOk({
 const TOLD = {
   uk: {
     CANCELLED: 'Запис скасовано.',
-    COMPLETED: 'Візит закрито як завершений.',
-    NO_SHOW: 'Візит закрито як «не з’явився».',
+    COMPLETED: 'Візит позначено як завершений.',
+    NO_SHOW: 'Візит позначено як «не з’явився».',
     moved: 'Запис перенесено на 25 вер. 2026 р., 15:00.',
   },
   ru: {
     CANCELLED: 'Запись отменена.',
-    COMPLETED: 'Визит закрыт как завершённый.',
-    NO_SHOW: 'Визит закрыт как «не явился».',
+    COMPLETED: 'Визит отмечен как завершённый.',
+    NO_SHOW: 'Визит отмечен как «не явился».',
     moved: 'Запись перенесена на 25 сент. 2026 г., 15:00.',
   },
   ro: {
     CANCELLED: 'Programarea a fost anulată.',
-    COMPLETED: 'Vizita a fost închisă ca finalizată.',
-    NO_SHOW: 'Vizita a fost închisă ca neprezentare.',
+    COMPLETED: 'Vizita a fost marcată ca finalizată.',
+    NO_SHOW: 'Vizita a fost marcată ca neprezentare.',
     moved: 'Programarea a fost mutată pe 25 sept. 2026, 15:00.',
   },
 };

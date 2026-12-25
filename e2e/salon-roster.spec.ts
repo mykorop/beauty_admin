@@ -99,15 +99,15 @@ const DELETED_SALON_BANNERS = {
 const NO_RECENT_INVITES = {
   uk: {
     empty: 'Інвайтів за останні дні немає.',
-    note: 'Лише перегляд: Інвайти надсилає й відкликає Власник салону. Рядки живуть 7 днів від надсилання, далі зникають.',
+    note: 'Лише перегляд: Інвайти надсилає й відкликає Власник салону. Рядок зникає через 7 днів після надсилання, іноді на день-два пізніше.',
   },
   ru: {
     empty: 'Приглашений за последние дни нет.',
-    note: 'Только просмотр: Приглашения отправляет и отзывает Владелец салона. Строки живут 7 дней с момента отправки, затем исчезают.',
+    note: 'Только просмотр: Приглашения отправляет и отзывает Владелец салона. Строка исчезает через 7 дней после отправки, иногда на день-два позже.',
   },
   ro: {
     empty: 'Nicio Invitație în ultimele zile.',
-    note: 'Doar vizualizare: Invitațiile le trimite și le retrage Proprietarul salonului. Rândurile rămân 7 zile de la trimitere, apoi dispar.',
+    note: 'Doar vizualizare: Invitațiile le trimite și le retrage Proprietarul salonului. Un rând dispare la 7 zile de la trimitere, uneori cu o zi-două mai târziu.',
   },
 } as const;
 

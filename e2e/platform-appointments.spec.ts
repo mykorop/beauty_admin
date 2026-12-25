@@ -359,7 +359,7 @@ test.describe('Записи всієї платформи за день', () => 
 
     // Followed: the share of the table read so far, while the backend reads it.
     await expect(page.getByTestId('appointments-day-progress')).toContainText(
-      /Опрацьовано 1\s?250 з ≈ 5\s?000…/,
+      /Опрацьовано даних: 1\s?250 з ≈ 5\s?000…/,
       FOLLOW,
     );
     await expect(page.getByTestId('appointment-row')).toHaveCount(2, FOLLOW);
@@ -513,7 +513,10 @@ test.describe('Записи всієї платформи за день', () => 
     await expect(status).toHaveText('Збирання Записів за день триває.');
     const bar = section.getByRole('progressbar', { name: 'Збирання Записів за день' });
     await expect(bar).toHaveAttribute('aria-valuenow', '25');
-    await expect(bar).toHaveAttribute('aria-valuetext', /^Опрацьовано 1\s?250 з ≈ 5\s?000…$/);
+    await expect(bar).toHaveAttribute(
+      'aria-valuetext',
+      /^Опрацьовано даних: 1\s?250 з ≈ 5\s?000…$/,
+    );
 
     // A failed status check speaks for itself: whether the gathering still runs is not known.
     answer = refused.respond;

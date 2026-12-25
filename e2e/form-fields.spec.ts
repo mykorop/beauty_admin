@@ -433,7 +433,7 @@ test.describe('поля форм', () => {
       await expect(page.getByTestId(form.form).locator('app-field-error')).toHaveCount(0);
 
       await save.click();
-      await expectMarked(field, `Перевірте значення ${hint}`.trim());
+      await expectMarked(field, `Перевірте значення. ${hint}`.trim());
       await expect(field).toBeFocused();
       await expect(field).toHaveValue(typed);
       await expect(save).toBeDisabled();
