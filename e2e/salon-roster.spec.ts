@@ -280,11 +280,17 @@ test.describe('salon roster', () => {
     await mockBackend(ADMIN, {
       'GET /admin/me': ME,
       'GET /admin/salons/s1': apiOk(salon()),
+      'GET /admin/salons/s1/masters': apiOk({ items: [OWNER, master()] }),
       [`GET ${MASTER_PATH}`]: apiError(404, 'NOT_FOUND'),
     });
     await signIn(page, ADMIN, '/salons/s1/masters/m2');
 
     await expect(page.getByTestId('card-not-found')).toBeVisible();
+    // And leads on to the Ростер of the Салон in the address.
+    const back = page.getByTestId('card-back');
+    await expect(back).toHaveAttribute('href', '/salons/s1/roster');
+    await back.click();
+    await expect(page.getByTestId('roster-name')).toHaveCount(2);
   });
 });
 

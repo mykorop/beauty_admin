@@ -13,6 +13,7 @@ import { expectOnlyCancellation } from './fixtures/appointment-offers';
  * What every profile card does whatever its kind: it opens on the profile its address names, opens
  * anew on the next one the router hands it, and never lets the read of an earlier opening land on
  * the one shown now. Until a profile, or what a tab reads, is there, its place says it is loading.
+ * The way back to its list stands above it all, with a profile or without one.
  * And one rule every tab keeps: a Видалений profile — or a Майстер салону
  * whose Салон is Видалений — is only read, on every tab that could otherwise change something, but
  * for the exceptions the backend makes there, such as cancelling a Запис or taking a Майстер off the
@@ -26,6 +27,7 @@ const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 const DELETED = { status: 'deleted', deletedAt: '2026-08-01T12:00:00.000Z' };
 const NO_HISTORY = apiOk({ items: [], nextCursor: null });
 const NO_REVIEWS = apiOk({ items: [], nextCursor: null });
+const NO_PROFILES = apiOk({ builtAt: '2026-09-20T10:00:00.000Z', items: [] });
 
 const salon = (overrides: Record<string, unknown> = {}) => ({
   salonId: 's1',
@@ -261,6 +263,8 @@ type Kind = {
   settled: string;
   /** A field of the profile tab that names the next profile. */
   field: { testId: string; text: string };
+  /** The list its way back leads to, and what that list reads. */
+  back: { label: string; path: string; list: MockRoutes };
 };
 
 const KINDS: Kind[] = [
@@ -279,6 +283,11 @@ const KINDS: Kind[] = [
     settleTab: 'history',
     settled: 'history-empty',
     field: { testId: 'field-name', text: 'Nail Studio' },
+    back: {
+      label: 'До списку Салонів',
+      path: '/salons',
+      list: { 'GET /admin/salons': NO_PROFILES },
+    },
   },
   {
     name: 'Незалежний майстер',
@@ -295,6 +304,11 @@ const KINDS: Kind[] = [
     settleTab: 'history',
     settled: 'history-empty',
     field: { testId: 'field-name', text: 'Olga Rusu' },
+    back: {
+      label: 'До списку Незалежних майстрів',
+      path: '/independent-masters',
+      list: { 'GET /admin/masters': NO_PROFILES },
+    },
   },
   {
     name: 'Майстер салону',
@@ -314,6 +328,11 @@ const KINDS: Kind[] = [
     settleTab: 'reviews',
     settled: 'reviews-empty',
     field: { testId: 'field-commission', text: '30%' },
+    back: {
+      label: 'До Списку майстрів',
+      path: '/salons/s1/roster',
+      list: { 'GET /admin/salons/s1/masters': apiOk({ items: [] }) },
+    },
   },
   {
     name: 'Клієнт',
@@ -332,6 +351,11 @@ const KINDS: Kind[] = [
     settleTab: 'history',
     settled: 'history-empty',
     field: { testId: 'field-email', text: 'ion@bookme.md' },
+    back: {
+      label: 'До списку Клієнтів',
+      path: '/clients',
+      list: { 'GET /admin/clients': NO_PROFILES },
+    },
   },
 ];
 
@@ -365,6 +389,57 @@ test.describe('кожна картка профілю', () => {
       await expect(page).toHaveURL(new RegExp(`${kind.next}$`));
       await expect(page.getByTestId('card-title')).toHaveText(kind.nextTitle);
       await expect(page.getByTestId(kind.field.testId)).toHaveText(kind.field.text);
+    });
+
+    test(`${kind.name}: offers the way to its list, whatever the card has to say`, async ({
+      page,
+      mockBackend,
+    }) => {
+      let read = holdResponse(apiOk(FIRST_PROFILE[kind.heldRead]));
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        ...kind.routes(() => read.respond()),
+        ...kind.back.list,
+      });
+      const back = page.getByTestId('card-back');
+      const position = async () => {
+        const box = await back.boundingBox();
+        return box && { x: box.x, y: box.y };
+      };
+      /** Leaves the first card for the next one and comes back to a read that is refused. */
+      const reopenRefused = async (refusal: MockResponse) => {
+        await goBackTo(page, kind.next);
+        await expect(page.getByTestId('card-title')).toHaveText(kind.nextTitle);
+        read = holdResponse(refusal);
+        await goBackTo(page, kind.first);
+        await read.requested;
+        await read.release();
+      };
+
+      await signIn(page, ADMIN, kind.first);
+      await read.requested;
+      await expect(page.getByTestId('card-loading')).toBeVisible();
+      await expect(back).toHaveText(kind.back.label);
+      await expect(back).toHaveAttribute('href', kind.back.path);
+
+      // The profile that arrives neither moves the link nor takes the focus from it.
+      await back.focus();
+      const before = await position();
+      await read.release();
+      await expect(page.getByTestId('card-title')).toHaveText(kind.firstTitle);
+      await expect(back).toBeFocused();
+      expect(await position()).toEqual(before);
+
+      await reopenRefused(apiError(500, 'INTERNAL_SERVER_ERROR'));
+      await expect(page.getByTestId('card-failed')).toBeVisible();
+      await expect(back).toHaveAttribute('href', kind.back.path);
+
+      await reopenRefused(apiError(404, 'NOT_FOUND'));
+      await expect(page.getByTestId('card-not-found')).toBeVisible();
+      await expect(back).toHaveText(kind.back.label);
+      await back.click();
+      await expect(page).toHaveURL(new RegExp(`${kind.back.path}$`));
+      await expect(page.getByTestId('card-not-found')).toHaveCount(0);
     });
 
     test(`${kind.name}: says it is loading until the profile is there, over another card as well`, async ({

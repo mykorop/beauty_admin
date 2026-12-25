@@ -150,7 +150,7 @@ export const SALON_MASTER_CARD: ProfileCardKind<SalonMasterIds, SalonMaster, Sal
     },
   ],
   back: {
-    link: ({ context }) => `/salons/${encodeURIComponent(context.salonId)}/roster`,
+    link: ({ salonId }) => `/salons/${salonId}/roster`,
     labelKey: 'salonMaster.backToRoster',
   },
   copy: {

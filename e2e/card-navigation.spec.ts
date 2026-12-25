@@ -148,6 +148,8 @@ test.describe('«До списку …»', () => {
 
     await page.getByTestId('card-back').click();
     await expect(page).toHaveURL(/\/salons\/p26\/roster$/);
+    // The address changes first: until the Салон is there, the link may still be the Майстер's.
+    await expect(page.getByTestId('card-title')).toHaveText(OPENED.name);
     await page.getByTestId('card-back').click();
 
     await expect(page.getByTestId('salon-name')).toHaveCount(5);

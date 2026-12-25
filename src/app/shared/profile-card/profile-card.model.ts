@@ -78,8 +78,11 @@ export type ProfileCardKind<I, P extends Versioned, C> = {
   /** In the order of the strip; the first is where the card opens. */
   tabs: readonly CardTab[];
   back: {
-    /** Where the way back leads — the list, or the Ростер the profile was opened from. */
-    link(loaded: Loaded<P, C>): string;
+    /**
+     * Where the way back leads — the list, or the Ростер of the Салон in the address. Told by the
+     * ids alone: it is offered before the profile is read, and when there is none.
+     */
+    link(ids: I): string;
     labelKey: TranslationKey;
   };
   copy: {
