@@ -123,6 +123,67 @@ describe('buildMonthCalendar', () => {
     expect(dayOf(weeks, '2026-10-13').status).toBe('OPEN');
   });
 
+  // The newer one wins the date. The older one keeps the bounds it was filed with, and admin-api
+  // names the date it lost in its `skippedDates`, also after the newer one is gone.
+  describe('with two Відсутності on one date', () => {
+    const hours = [{ start: '12:00', end: '14:00' }];
+    const createdAt = '2026-10-01T08:00:00.000Z';
+    const cases = [
+      {
+        name: 'особливі години inside an older Відпустка',
+        older: absence('DAY_OFF', '2026-10-12', '2026-10-16', {
+          reason: 'older',
+          skippedDates: ['2026-10-14'],
+        }),
+        newer: absence('CUSTOM_HOURS', '2026-10-14', '2026-10-14', {
+          reason: 'newer',
+          slots: hours,
+          createdAt,
+        }),
+        sharedDate: '2026-10-14',
+        drawn: { status: 'CUSTOM_HOURS', slots: hours, reason: 'newer' },
+        keptDate: '2026-10-15',
+        keptAs: { status: 'DAY_OFF', slots: [], reason: 'older' },
+      },
+      {
+        name: 'a Відпустка that ends on the first day of older особливі години',
+        older: absence('CUSTOM_HOURS', '2026-10-13', '2026-10-15', {
+          reason: 'older',
+          slots: hours,
+          skippedDates: ['2026-10-13'],
+        }),
+        newer: absence('DAY_OFF', '2026-10-12', '2026-10-13', { reason: 'newer', createdAt }),
+        sharedDate: '2026-10-13',
+        drawn: { status: 'DAY_OFF', slots: [], reason: 'newer' },
+        keptDate: '2026-10-14',
+        keptAs: { status: 'CUSTOM_HOURS', slots: hours, reason: 'older' },
+      },
+    ];
+
+    for (const { name, older, newer, sharedDate, drawn, keptDate, keptAs } of cases) {
+      for (const [order, timeOff] of [
+        ['the newer listed first', [newer, older]],
+        ['the older listed first', [older, newer]],
+      ] as const) {
+        it(`draws the date as the newer one says: ${name}, ${order}`, () => {
+          const weeks = buildMonthCalendar('2026-10', schedule({ timeOff: [...timeOff] }));
+
+          expect(dayOf(weeks, sharedDate)).toEqual(jasmine.objectContaining(drawn));
+          expect(dayOf(weeks, keptDate)).toEqual(jasmine.objectContaining(keptAs));
+        });
+      }
+
+      it(`draws the date as an ordinary day once the newer one is gone: ${name}`, () => {
+        const weeks = buildMonthCalendar('2026-10', schedule({ timeOff: [older] }));
+
+        expect(dayOf(weeks, sharedDate)).toEqual(
+          jasmine.objectContaining({ status: 'OPEN', slots: WINDOW, reason: null }),
+        );
+        expect(dayOf(weeks, keptDate)).toEqual(jasmine.objectContaining(keptAs));
+      });
+    }
+  });
+
   it('works the особливі години instead of the weekly window — even on a day the week is closed', () => {
     const slots = [{ start: '10:00', end: '14:00' }];
     const weeks = buildMonthCalendar(
