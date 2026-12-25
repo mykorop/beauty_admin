@@ -26,6 +26,7 @@ import {
   postalCode,
   requiredText,
 } from '../../shared/field-rules';
+import { savedProfileToast } from '../../shared/map-point';
 import { isMarked, typedTogether } from '../../shared/marked-field';
 import { NumberField } from '../../shared/number-field';
 import { loadedCard } from '../../shared/profile-card/loaded-card';
@@ -94,6 +95,7 @@ export class SalonProfileForm {
     reload: () => this.card.reload(),
     fill: (salon) => this.resetTo(salon),
     saved: () => this.closed.emit(),
+    toast: (saved, _typed, changes) => savedProfileToast(saved, changes),
   });
 
   constructor() {

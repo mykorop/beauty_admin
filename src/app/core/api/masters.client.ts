@@ -4,7 +4,7 @@ import type { Observable } from 'rxjs';
 import { adminApiUrl, masterPath } from './admin-api-url';
 import type { ProfileClientVisibility, SalonClientVisibility } from './client-visibility.model';
 import { profileReadContext, type ProfileReadOptions } from './profile.client';
-import type { ShortLink } from './salons.client';
+import type { LocationAccuracy, ShortLink } from './salons.client';
 
 /** A Незалежний майстер wears the same three states as a Салон. */
 export type MasterStatus = 'active' | 'blocked' | 'deleted';
@@ -60,6 +60,8 @@ export type Master = {
   addressCountry: string;
   locationLatitude: string | null;
   locationLongitude: string | null;
+  /** `null` without coordinates; absent from an older `admin-api`, which says nothing of it. */
+  locationAccuracy?: LocationAccuracy | null;
   phone: string;
   email: string;
   specialization: string;

@@ -7,6 +7,7 @@ import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
 import { masterClientVisibility } from '../../shared/client-visibility/client-visibility';
 import { ClientVisibilityFields } from '../../shared/client-visibility/client-visibility.fields';
+import { isLocalityCentre } from '../../shared/map-point';
 import { cardDates, loadedCard } from '../../shared/profile-card/loaded-card';
 import { formatRating } from '../../shared/rating';
 import { ShownNamePipe } from '../../shared/shown-name';
@@ -60,6 +61,9 @@ export class MasterProfileTab {
       ? `${master.locationLatitude}, ${master.locationLongitude}`
       : '—';
   });
+
+  /** The point is only the centre of the locality: the card says so beside the coordinates. */
+  protected readonly approximate = computed(() => isLocalityCentre(this.profile()));
 
   protected readonly specialization = computed(() =>
     specializationLabel(this.i18n, this.profile().specialization),

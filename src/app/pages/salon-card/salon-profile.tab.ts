@@ -11,6 +11,7 @@ import type { TranslationKey } from '../../i18n/translations';
 import { activityLogLink } from '../../shared/activity/activity-subject';
 import { ownClientVisibility } from '../../shared/client-visibility/client-visibility';
 import { ClientVisibilityFields } from '../../shared/client-visibility/client-visibility.fields';
+import { isLocalityCentre } from '../../shared/map-point';
 import { cardDates, loadedCard } from '../../shared/profile-card/loaded-card';
 import { profileCardLink } from '../../shared/profile-card-link';
 import { PROFILE_STATUS_SEVERITY } from '../../shared/profile-status';
@@ -162,6 +163,9 @@ export class SalonProfileTab {
       ? `${salon.locationLatitude}, ${salon.locationLongitude}`
       : '—';
   });
+
+  /** The point is only the centre of the locality: the card says so beside the coordinates. */
+  protected readonly approximate = computed(() => isLocalityCentre(this.profile()));
 
   protected readonly rating = computed(() => {
     const salon = this.profile();

@@ -259,6 +259,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'salon.value.minutes': '{{count}}\u00a0мин',
   'salon.value.days': '{{count}}\u00a0дн.',
   'salon.value.reviews': 'отзывов: {{count}}',
+  'salon.value.localityCentre': 'приблизительно: центр населённого пункта',
   'salon.value.primary': 'Основной салон',
   'administrators.rights.summary.edit': 'Редактирует: {{modules}}',
   'administrators.rights.summary.view': 'Видит: {{modules}}',
@@ -283,6 +284,8 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
     'Данные изменились, пока вы редактировали. Перезагрузите форму — несохранённые изменения будут потеряны.',
   'salon.edit.reload': 'Перезагрузить',
   'salon.edit.saved': 'Изменения сохранены.',
+  'salon.edit.savedAddressNotFound':
+    'Изменения сохранены, но адрес на карте не найден: координаты — центр населённого пункта.',
   'field.error.requiredText': 'Обязательное поле, до {{max}} символов.',
   'field.error.optionalText': 'Не более {{max}} символов.',
   'field.error.cityCode': 'Семь цифр кода CUATM, например 0100000.',

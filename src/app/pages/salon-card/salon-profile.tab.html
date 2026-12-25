@@ -91,7 +91,14 @@
     </dd>
 
     <dt class="text-muted">{{ 'salon.field.coordinates' | t }}</dt>
-    <dd data-testid="field-coordinates">{{ coordinates() }}</dd>
+    <dd data-testid="field-coordinates">
+      {{ coordinates() }}
+      @if (approximate()) {
+        <span class="ml-2 text-xs text-warning" data-testid="coordinates-note">{{
+          'salon.value.localityCentre' | t
+        }}</span>
+      }
+    </dd>
 
     <dt class="text-muted">{{ 'salon.field.phone' | t }}</dt>
     <dd data-testid="field-phone">{{ salon.phone || '—' }}</dd>

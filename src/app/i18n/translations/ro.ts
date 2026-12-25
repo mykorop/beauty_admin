@@ -259,6 +259,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'salon.value.minutes': '{{count}}\u00a0min',
   'salon.value.days': 'Zile:\u00a0{{count}}',
   'salon.value.reviews': 'recenzii: {{count}}',
+  'salon.value.localityCentre': 'aproximativ: centrul localității',
   'salon.value.primary': 'Salon principal',
   'administrators.rights.summary.edit': 'Editează: {{modules}}',
   'administrators.rights.summary.view': 'Vede: {{modules}}',
@@ -283,6 +284,8 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
     'Datele s-au schimbat în timp ce editați. Reîncărcați formularul — modificările nesalvate se vor pierde.',
   'salon.edit.reload': 'Reîncarcă',
   'salon.edit.saved': 'Modificările au fost salvate.',
+  'salon.edit.savedAddressNotFound':
+    'Modificările au fost salvate, dar adresa nu a fost găsită pe hartă: coordonatele sunt centrul localității.',
   'field.error.requiredText': 'Câmp obligatoriu, cel mult {{max}} de caractere.',
   'field.error.optionalText': 'Cel mult {{max}} de caractere.',
   'field.error.cityCode': 'Șapte cifre din codul CUATM, de exemplu 0100000.',

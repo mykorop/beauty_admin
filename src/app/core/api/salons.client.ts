@@ -33,6 +33,12 @@ export type SalonList = {
   builtAt: string;
 };
 
+/**
+ * How exact a point on the map is: that of the address itself, or only the centre of the locality,
+ * where the address was not found or the map did not answer.
+ */
+export type LocationAccuracy = 'address' | 'locality';
+
 export type ShortLink = { kind: 'random' | 'handle'; code: string; path: string };
 
 /** A Салон's Власник, as `admin-api` names him from his Основний салон — `''` where it has no value. */
@@ -93,6 +99,8 @@ export type Salon = {
   addressCountry: string;
   locationLatitude: string | null;
   locationLongitude: string | null;
+  /** `null` without coordinates; absent from an older `admin-api`, which says nothing of it. */
+  locationAccuracy?: LocationAccuracy | null;
   phone: string;
   email: string;
   /** Always a usable IANA zone — every date of the card is shown in it, not in the browser's. */

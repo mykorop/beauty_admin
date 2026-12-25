@@ -53,8 +53,11 @@ export type ConcurrentEditSource<V, F, P extends object> = {
   fill: (value: V) => void;
   /** Saved: the form is done with. */
   saved: (value: V) => void;
-  /** How a save is told, from what was saved and what was typed; «Зміни збережено.» otherwise. */
-  toast?: (saved: V, typed: F) => DoneToast;
+  /**
+   * How a save is told, from what was saved, what was typed and the changes that were sent;
+   * «Зміни збережено.» otherwise.
+   */
+  toast?: (saved: V, typed: F, changes: P | null) => DoneToast;
   /**
    * `current` was removed meanwhile — a save refused with `NOT_FOUND`, or a reload that no longer
    * finds it: there is nothing left to edit. Without it `NOT_FOUND` is a refusal like any other.
@@ -216,14 +219,15 @@ export function concurrentEdit<V, F, P extends object>(
         return;
       }
       const sent = source.form.getRawValue();
-      const request = source.save(changes(), reason.value.trim() || undefined);
+      const patch = changes();
+      const request = source.save(patch, reason.value.trim() || undefined);
       if (!request) {
         return;
       }
       busy.set(true);
       level.run(request, {
         next: (saved) => {
-          tell(source.toast?.(saved, sent) ?? SAVED_TOAST);
+          tell(source.toast?.(saved, sent, patch) ?? SAVED_TOAST);
           source.saved(saved);
         },
         error: (error) => {

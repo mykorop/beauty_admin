@@ -257,6 +257,7 @@ export const UK_TRANSLATIONS = {
   'salon.value.minutes': '{{count}}\u00a0хв',
   'salon.value.days': '{{count}}\u00a0дн.',
   'salon.value.reviews': 'відгуків: {{count}}',
+  'salon.value.localityCentre': 'приблизно: центр населеного пункту',
   'salon.value.primary': 'Основний салон',
   'administrators.rights.summary.edit': 'Редагує: {{modules}}',
   'administrators.rights.summary.view': 'Бачить: {{modules}}',
@@ -280,6 +281,8 @@ export const UK_TRANSLATIONS = {
   'salon.edit.conflict': 'Дані змінились, поки ви редагували. Перезавантажте форму — незбережені зміни буде втрачено.',
   'salon.edit.reload': 'Перезавантажити',
   'salon.edit.saved': 'Зміни збережено.',
+  'salon.edit.savedAddressNotFound':
+    'Зміни збережено, але адресу на карті не знайдено: координати — центр населеного пункту.',
   'field.error.requiredText': 'Обов’язкове поле, до {{max}} символів.',
   'field.error.optionalText': 'Не більше {{max}} символів.',
   'field.error.cityCode': 'Сім цифр коду CUATM, наприклад 0100000.',
