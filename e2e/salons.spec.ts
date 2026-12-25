@@ -134,7 +134,7 @@ test.describe('salons list', () => {
     await expect(page.getByTestId('field-owner')).toHaveText('—');
     await expect(page.getByTestId('other-salon').getByRole('link')).toHaveText('—');
     await page.getByTestId('block-open').click();
-    await expect(page.getByTestId('reason-dialog')).toContainText('Профіль «—» зникне');
+    await expect(page.getByTestId('reason-dialog')).toContainText('Клієнти не знайдуть Салон «—»');
   });
 
   test('searches by name, email and phone, keeping the query in the address', async ({ page, mockBackend }) => {
