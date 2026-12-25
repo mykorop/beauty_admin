@@ -9,6 +9,7 @@ import { formatBuiltAt } from '../built-at';
 import { countFormat } from '../count';
 import { SCROLL_TO } from '../kept-scroll';
 import { ListAddress } from './list-address';
+import { keepPaginatorFocus } from './paginator-focus';
 import {
   applyProfileTableState,
   cityKeyIn,
@@ -136,6 +137,7 @@ export abstract class ProfileTablePage<Row extends ProfileRow, Sort extends keyo
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly config: ProfileTableConfig<Sort>) {
+    keepPaginatorFocus();
     // Follows the address from here on, for the way back of the cards opened from this list.
     inject(ListAddress);
     const parse = (params: { get(name: string): string | null }): ProfileTableState<Sort> => {

@@ -294,6 +294,61 @@ test.describe('salons list', () => {
     await expect(page).toHaveURL(/page=2/);
   });
 
+  test.describe('the paginator from the keyboard', () => {
+    const nameOf = (index: number) => `Salon ${String(index).padStart(2, '0')}`;
+    const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+    /** Presses Enter on the button once for each of the pages, and sees that it has opened. */
+    const pressThrough = async (page: Page, name: string, ...pages: number[]) => {
+      await button(page, name).focus();
+      for (const shown of pages) {
+        await page.keyboard.press('Enter');
+        await expect(button(page, String(shown))).toHaveAttribute('aria-current', 'page');
+        await expect(rowNames(page).first()).toHaveText(nameOf((shown - 1) * 25));
+      }
+    };
+
+    test.beforeEach(async ({ page, mockBackend }) => {
+      const items = Array.from({ length: 100 }, (_, i) => salon(`m${i}`, { name: nameOf(i) }));
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/salons': apiOk({ builtAt: '2026-09-20T10:00:00.000Z', items }),
+      });
+      await signIn(page, ADMIN, '/salons?sort=name&dir=asc');
+      await expect(rowNames(page)).toHaveCount(25);
+    });
+
+    test('Tab passes both buttons that lead nowhere on page 1', async ({ page }) => {
+      await rowNames(page).last().focus();
+      await page.keyboard.press('Tab');
+      await expect(button(page, '1')).toBeFocused();
+
+      await pressThrough(page, 'Наступна сторінка', 2);
+      await rowNames(page).last().focus();
+      await page.keyboard.press('Tab');
+      await expect(button(page, 'Перша сторінка')).toBeFocused();
+    });
+
+    test('on the last page and on the first the focus is on the number of the page', async ({
+      page,
+    }) => {
+      await pressThrough(page, 'Остання сторінка', 4);
+      await expect(button(page, '4')).toBeFocused();
+
+      await pressThrough(page, 'Попередня сторінка', 3, 2);
+      await expect(button(page, 'Попередня сторінка')).toBeFocused();
+      await pressThrough(page, 'Попередня сторінка', 1);
+      await expect(button(page, '1')).toBeFocused();
+
+      await pressThrough(page, 'Наступна сторінка', 2, 3);
+      await expect(button(page, 'Наступна сторінка')).toBeFocused();
+      await pressThrough(page, 'Наступна сторінка', 4);
+      await expect(button(page, '4')).toBeFocused();
+
+      await pressThrough(page, 'Перша сторінка', 1);
+      await expect(button(page, '1')).toBeFocused();
+    });
+  });
+
   // Beside the menu the workspace scrolls, under it the window does.
   for (const width of [1440, 700]) {
     test.describe(`scrolled at ${width}px`, () => {
