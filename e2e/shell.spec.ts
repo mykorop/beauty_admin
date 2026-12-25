@@ -148,6 +148,124 @@ test.describe('the open narrow menu', () => {
   });
 });
 
+/** `index.html` draws it, so it is there before any script runs and any answer comes. */
+test.describe('the loading sign', () => {
+  const signOf = (page: Page) => page.getByTestId('panel-loading');
+
+  /**
+   * Holds scripts until the spec decides what becomes of them: all of them, or with `afterStart`
+   * those asked for once the panel itself runs, the files of its pages among them.
+   */
+  async function holdScripts(page: Page, { afterStart = false } = {}) {
+    let decide!: (fate: 'load' | 'fail') => void;
+    let arrive!: () => void;
+    const fate = new Promise<'load' | 'fail'>((resolve) => (decide = resolve));
+    const requested = new Promise<void>((resolve) => (arrive = resolve));
+    await page.route('**/*', async (route) => {
+      const held =
+        route.request().resourceType() === 'script' &&
+        (!afterStart || (await page.locator('app-root > *').count()) > 0);
+      if (held) {
+        arrive();
+        if ((await fate) === 'fail') {
+          await route.abort('internetdisconnected');
+          return;
+        }
+      }
+      await route.fallback();
+    });
+    return { requested, decide };
+  }
+
+  test('stands until the backend has said who is signed in, and the page replaces it', async ({
+    page,
+    mockBackend,
+  }) => {
+    const check = holdResponse(ME);
+    let checkIsSlow = false;
+    await mockBackend(ADMIN, {
+      'GET /admin/me': () => (checkIsSlow ? check.respond() : ME),
+      'GET /admin/audit': apiOk({ items: [], nextCursor: null }),
+    });
+    await signIn(page, ADMIN, '/audit-log');
+    await expect(page.getByTestId('section-title')).toHaveText('Журнал дій');
+
+    checkIsSlow = true;
+    await page.reload();
+    await check.requested;
+    await expect(signOf(page)).toBeVisible();
+    await expect(signOf(page)).toHaveText(/BookMe\.\s*BookMe Admin/);
+    await expect(signOf(page).locator('.panel-loading-spinner')).toBeVisible();
+
+    await check.release();
+    await expect(page.getByTestId('section-title')).toHaveText('Журнал дій');
+    await expect(signOf(page)).toHaveCount(0);
+  });
+
+  test('is there while the scripts load, and not in the first 0.3 s, so a quick start shows none', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {});
+    const scripts = await holdScripts(page);
+    await page.goto('/', { waitUntil: 'commit' });
+    await expect(signOf(page)).toBeVisible();
+
+    // The clock of the sign itself, set by hand: a busy machine does not change the answer.
+    const visibilityAt = (time: number) =>
+      signOf(page).evaluate((sign, at) => {
+        const [appearing] = sign.getAnimations();
+        appearing.pause();
+        appearing.currentTime = at;
+        return getComputedStyle(sign).visibility;
+      }, time);
+    expect(await visibilityAt(290)).toBe('hidden');
+    expect(await visibilityAt(310)).toBe('visible');
+
+    scripts.decide('load');
+    await page.waitForLoadState('load');
+    await expect(page.getByTestId('login-email')).toBeVisible();
+    await expect(signOf(page)).toHaveCount(0);
+  });
+
+  test('stays through the redirect to the sign-in form until the form is there', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {});
+    const scripts = await holdScripts(page, { afterStart: true });
+    await page.goto('/audit-log');
+    await scripts.requested;
+    await expect(signOf(page)).toBeVisible();
+
+    scripts.decide('load');
+    await expect(page.getByTestId('login-email')).toBeVisible();
+    await expect(page).toHaveURL(/\/login\?returnUrl=%2Faudit-log$/);
+    await expect(signOf(page)).toHaveCount(0);
+  });
+
+  test('goes when the file of the first page does not come', async ({ page, mockBackend }) => {
+    await mockBackend(ADMIN, {});
+    const scripts = await holdScripts(page, { afterStart: true });
+    await page.goto('/');
+    await scripts.requested;
+    await expect(signOf(page)).toBeVisible();
+
+    scripts.decide('fail');
+    await expect(signOf(page)).toHaveCount(0);
+    await expect(page.getByTestId('login-email')).toHaveCount(0);
+  });
+
+  test.describe('without JavaScript', () => {
+    test.use({ javaScriptEnabled: false });
+
+    test('does not promise a panel that cannot come', async ({ page }) => {
+      await page.goto('/');
+      await expect(signOf(page)).toHaveCSS('display', 'none');
+    });
+  });
+});
+
 test.describe('language', () => {
   test('switches the interface and survives a reload', async ({ page, mockBackend }) => {
     await mockBackend(ADMIN, {

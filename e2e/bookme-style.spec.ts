@@ -152,8 +152,10 @@ test('password, TOTP and refusal retain the brand and visible input states', asy
   await page.setViewportSize({ width: 390, height: 844 });
   await mockBackend(ADMIN, {});
   await page.goto('/login');
-  await expect(page.getByText('BookMe Admin', { exact: true })).toBeVisible();
-  await expect(page.locator('.bookme-brand')).toHaveCSS(
+  // In the form: the loading sign shows the same name before it.
+  const form = page.getByRole('main');
+  await expect(form.getByText('BookMe Admin', { exact: true })).toBeVisible();
+  await expect(form.locator('.bookme-brand')).toHaveCSS(
     'font-family',
     '"Instrument Serif", Georgia, serif',
   );

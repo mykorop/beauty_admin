@@ -134,6 +134,9 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
 - Clients return the payload, not the envelope: the interceptor has already unwrapped it.
 - A new page route gets a `title`, a dictionary key (a card takes its section's), for the title of the
   browser tab. No name of a Салон, a Майстер or a Клієнт goes there: titles stay in its history.
+- Until the first page or the sign-in form opens, the window shows the loading sign of
+  `src/index.html`: markup and CSS only, so it does not wait for a script. `App` takes it away then,
+  or when the first page fails to load.
 - A button may be disabled while its request runs: `KeptFocus` (`src/app/shared/kept-focus.ts`) gives
   it the focus back afterwards. A screen moves the focus itself only when the button goes away or
   another control is to have it, at the latest in the render that enables the button again.

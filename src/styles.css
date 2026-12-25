@@ -79,6 +79,35 @@ body {
     font-size: 0.75rem;
     margin-top: 0.5rem;
   }
+  /* The loading sign of `index.html`. It waits 0.3 s, so a quick start does not flash it. */
+  .panel-loading {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 1.5rem;
+    text-align: center;
+    animation: panel-loading-appear 0s 0.3s both;
+  }
+  .panel-loading-spinner {
+    width: 2rem;
+    height: 2rem;
+    border: 3px solid var(--bm-border);
+    border-top-color: var(--bm-accent);
+    border-radius: 50%;
+    animation: panel-loading-spin 1s linear infinite;
+  }
+  @keyframes panel-loading-appear {
+    from {
+      visibility: hidden;
+    }
+  }
+  @keyframes panel-loading-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
   .login-page {
     display: grid;
     min-height: 100%;
