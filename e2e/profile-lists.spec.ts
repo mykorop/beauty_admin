@@ -4,9 +4,10 @@ import { ADMIN, expect, LANGUAGES, signIn, switchLanguage, test } from './fixtur
 /**
  * What the tables of Салони, Незалежні майстри and Клієнти are called; what the three say while their
  * list has not arrived, and once a refused «Оновити» has left them the list they had; that a total of
- * thousands is written by the language; and that each finds a person however his phone and name are
- * written. The three are one table (`ProfileTablePage`), each with a template of its own, so every
- * case runs on all three; «Місто» on two, because a Клієнт has none.
+ * thousands is written by the language; that a typed search is one step for Back; and that each finds
+ * a person however his phone and name are written. The three are one table (`ProfileTablePage`), each
+ * with a template of its own, so every case runs on all three; «Місто» on two, because a Клієнт has
+ * none.
  */
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
@@ -148,6 +149,43 @@ for (const list of [
       await page.getByTestId(`${list.testId}-search`).fill('zzzz');
       await expect(page.getByTestId(`${list.testId}-empty`)).toHaveText('Нічого не знайдено.');
       await expect(total).toHaveText('Знайдено: 0');
+    });
+
+    test('Back from a typed search returns to the list as it was, also to its second page', async ({
+      page,
+      mockBackend,
+    }) => {
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        [list.call]: apiOk({
+          builtAt: '2026-09-20T10:00:00.000Z',
+          items: [
+            profile('p0', 'Beauty Lab'),
+            ...Array.from({ length: 29 }, (_, index) => profile(`p${index + 1}`, `Name ${index}`)),
+          ],
+        }),
+      });
+      await signIn(page, ADMIN, list.path);
+      const search = page.getByTestId(`${list.testId}-search`);
+      const rows = page.getByTestId(`${list.testId}-table`).locator('tbody tr');
+      await expect(rows).toHaveCount(25);
+
+      const searchAndGoBack = async (addressBefore: RegExp) => {
+        await search.fill('beauty');
+        await expect(page).toHaveURL(new RegExp(`${list.path}\\?q=beauty$`));
+        await expect(rows).toHaveCount(1);
+        await expect(rows).toContainText('Beauty Lab');
+        await page.goBack();
+        await expect(page).toHaveURL(addressBefore);
+        await expect(search).toHaveValue('');
+      };
+      await searchAndGoBack(new RegExp(`${list.path}$`));
+      await expect(rows).toHaveCount(25);
+
+      await page.getByRole('button', { name: 'Наступна сторінка' }).click();
+      await expect(rows).toHaveCount(5);
+      await searchAndGoBack(new RegExp(`${list.path}\\?page=2$`));
+      await expect(rows).toHaveCount(5);
     });
 
     test('finds a person by the phone and the name as they are usually written', async ({

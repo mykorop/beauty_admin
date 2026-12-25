@@ -4,6 +4,7 @@ import { apiOk } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, submitPassword, submitTotp, test } from './fixtures/app.fixture';
 import { VALID_TOTP } from './fixtures/cognito-mock';
 import { pressInPlace, scrollOf, scrollPageTo } from './fixtures/scroll';
+import { choose } from './fixtures/select';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 
@@ -52,6 +53,11 @@ async function pick(page: Page, selectTestId: string, option: string): Promise<v
   await page.getByTestId(selectTestId).click();
   await page.getByRole('option', { name: option }).click();
   await expect(page.getByRole('listbox')).toBeHidden();
+}
+
+/** Stops the clock of the page, installed before: a pause of the search then lasts until it runs on. */
+async function stopClock(page: Page): Promise<void> {
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 60_000));
 }
 
 test.describe('salons list', () => {
@@ -265,16 +271,122 @@ test.describe('salons list', () => {
   });
 
   test('Back restores the previous search instead of re-pushing the typed one', async ({ page, mockBackend }) => {
+    await page.clock.install();
     await mockBackend(ADMIN, { 'GET /admin/me': ME, 'GET /admin/salons': SALONS });
     await signIn(page, ADMIN, '/salons');
     await pick(page, 'salons-status-filter', 'Заблокований');
     await expect(rowNames(page)).toHaveText(['Atelier']);
 
+    // Back comes within the pause of the search: after it the search is a step already.
+    await stopClock(page);
     await page.getByTestId('salons-search').fill('zzz');
     await page.goBack();
+    await page.clock.resume();
 
     await expect(page).toHaveURL(/\/salons$/);
     await expect(page.getByTestId('salons-search')).toHaveValue('');
+    await expect(rowNames(page)).toHaveCount(3);
+  });
+
+  test('Back takes away a typed search alone, however slowly it was typed', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, { 'GET /admin/me': ME, 'GET /admin/salons': SALONS });
+    await signIn(page, ADMIN, '/salons');
+    const search = page.getByTestId('salons-search');
+    await choose(page.getByTestId('salons-status-filter'), 'Активний');
+    await expect(page).toHaveURL(/\/salons\?status=active$/);
+
+    for (const typed of ['n', 'nai', 'nails']) {
+      await search.fill(typed);
+      await expect(page).toHaveURL(new RegExp(`/salons\\?q=${typed}&status=active$`));
+    }
+    await expect(rowNames(page)).toHaveText(['Nails Bar']);
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/salons\?status=active$/);
+    await expect(search).toHaveValue('');
+    await expect(rowNames(page)).toHaveText(['Beauty Lab', 'Nails Bar']);
+  });
+
+  test('a filter chosen over a search and the letters typed after it are two more steps', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, { 'GET /admin/me': ME, 'GET /admin/salons': SALONS });
+    await signIn(page, ADMIN, '/salons');
+    const search = page.getByTestId('salons-search');
+
+    await search.fill('at');
+    await expect(page).toHaveURL(/\/salons\?q=at$/);
+    await choose(page.getByTestId('salons-status-filter'), 'Заблокований');
+    await expect(page).toHaveURL(/\/salons\?q=at&status=blocked$/);
+    for (const typed of ['atel', 'atelier']) {
+      await search.fill(typed);
+      await expect(page).toHaveURL(new RegExp(`/salons\\?q=${typed}&status=blocked$`));
+    }
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/salons\?q=at&status=blocked$/);
+    await expect(search).toHaveValue('at');
+    await page.goBack();
+    await expect(page).toHaveURL(/\/salons\?q=at$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/salons$/);
+    await expect(search).toHaveValue('');
+  });
+
+  test('an emptied search is a step as well, and so is one typed after it or after Back', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, { 'GET /admin/me': ME, 'GET /admin/salons': SALONS });
+    await signIn(page, ADMIN, '/salons');
+    const search = page.getByTestId('salons-search');
+    const type = async (text: string, address: RegExp) => {
+      await search.fill(text);
+      await expect(page).toHaveURL(address);
+    };
+    const back = async (address: RegExp, text: string) => {
+      await page.goBack();
+      await expect(page).toHaveURL(address);
+      await expect(search).toHaveValue(text);
+    };
+    await type('nails', /\?q=nails$/);
+    await type('', /\/salons$/);
+    await type('atelier', /\?q=atelier$/);
+
+    await back(/\/salons$/, '');
+    await back(/\?q=nails$/, 'nails');
+    await expect(rowNames(page)).toHaveText(['Nails Bar']);
+
+    await type('nails b', /\?q=nails%20b$/);
+    await back(/\?q=nails$/, 'nails');
+    await back(/\/salons$/, '');
+  });
+
+  test('letters typed and taken back within one pause are no step', async ({
+    page,
+    mockBackend,
+  }) => {
+    await page.clock.install();
+    await mockBackend(ADMIN, { 'GET /admin/me': ME, 'GET /admin/salons': SALONS });
+    // A page past the end shows the last one; its address must not be put right by a step.
+    await signIn(page, ADMIN, '/salons?page=9');
+    await expect(rowNames(page)).toHaveCount(3);
+    const search = page.getByTestId('salons-search');
+
+    await stopClock(page);
+    await search.fill('n');
+    await search.fill('');
+    await page.clock.runFor(1_000);
+    await page.clock.resume();
+    await search.fill('nails');
+    await expect(page).toHaveURL(/\/salons\?q=nails$/);
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/salons\?page=9$/);
     await expect(rowNames(page)).toHaveCount(3);
   });
 

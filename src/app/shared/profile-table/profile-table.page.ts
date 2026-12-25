@@ -1,6 +1,6 @@
 import { computed, DestroyRef, Directive, effect, inject, type OnInit, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, type NavigationBehaviorOptions, Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import type { TableLazyLoadEvent } from 'primeng/table';
 import { map, type Observable, type Subscription } from 'rxjs';
 import { I18nService } from '../../i18n/i18n.service';
@@ -132,6 +132,8 @@ export abstract class ProfileTablePage<Row extends ProfileRow, Sort extends keyo
   protected readonly searchText = signal('');
   /** The `q` of the navigation this page started last, until the address echoes it back. */
   private ownSearch: string | null = null;
+  /** The step the address is at was made by the search being typed, so its next pause rewrites it. */
+  private atSearchStep = false;
   private readonly addressState: () => ProfileTableState<Sort>;
   private loadSubscription: Subscription | undefined;
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -161,6 +163,7 @@ export abstract class ProfileTablePage<Row extends ProfileRow, Sort extends keyo
       }
       clearTimeout(this.searchTimer);
       this.searchTimer = undefined;
+      this.atSearchStep = false;
       untracked(() => this.searchText.set(q));
     });
     this.destroyRef.onDestroy(() => clearTimeout(this.searchTimer));
@@ -200,7 +203,10 @@ export abstract class ProfileTablePage<Row extends ProfileRow, Sort extends keyo
     clearTimeout(this.searchTimer);
     this.searchTimer = setTimeout(() => {
       this.searchTimer = undefined;
-      this.patch({}, { replaceUrl: true });
+      // Letters typed and taken back within one pause searched for nothing.
+      if (this.searchText() !== this.state().q) {
+        this.patch({}, { bySearch: true });
+      }
     }, SEARCH_DEBOUNCE_MS);
   }
 
@@ -242,7 +248,7 @@ export abstract class ProfileTablePage<Row extends ProfileRow, Sort extends keyo
 
   private patch(
     change: Partial<ProfileTableState<Sort>>,
-    options: Pick<NavigationBehaviorOptions, 'replaceUrl' | 'info'> = {},
+    { bySearch = false, info }: { bySearch?: boolean; info?: unknown } = {},
   ): void {
     const current = this.state();
     // The shown page, not the requested one: "?page=9" of two pages must not survive a click on "next".
@@ -255,10 +261,16 @@ export abstract class ProfileTablePage<Row extends ProfileRow, Sort extends keyo
     clearTimeout(this.searchTimer);
     this.searchTimer = undefined;
     this.ownSearch = next.q;
+    // Back undoes one step a person made, never one letter: the pauses of one search share its step.
+    // An emptied box is a step of its own, for Back to bring the search back.
+    const searched = bySearch && q !== '';
+    const replaceUrl = searched && this.atSearchStep;
+    this.atSearchStep = searched;
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: toProfileQueryParams(next, this.config.defaults),
-      ...options,
+      replaceUrl,
+      info,
     });
   }
 
