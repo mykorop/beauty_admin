@@ -19,7 +19,8 @@ import { ButtonDirective } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
 import { InputText } from 'primeng/inputtext';
 import { Textarea } from 'primeng/textarea';
-import { catchError, map, of, Subject, switchMap } from 'rxjs';
+import { catchError, map, type Observable, of, Subject, switchMap } from 'rxjs';
+import { BOOKING_DATE_TOO_FAR_CODE } from '../../core/api/api-error';
 import {
   AppointmentsClient,
   type AppointmentDetails,
@@ -27,21 +28,43 @@ import {
 } from '../../core/api/appointments.client';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { I18nService } from '../../i18n/i18n.service';
+import type { TranslationKey } from '../../i18n/translations';
+import { moveFocus } from '../edit-focus';
 import { FieldError } from '../field-error';
 import { REASON_MAX_LENGTH } from '../field-limits';
 import { reasonControl } from '../field-rules';
+import { finishedDay } from '../filter-day';
 import { KEPT_KEYBOARD } from '../kept-keyboard';
 import { markedIn } from '../marked-field';
 import { returnedFocus } from '../returned-focus';
 import { formatVenueDateTime, venueDate, venueToday } from '../venue-date';
+import { formatCalendarDate } from '../working-schedule/time-off';
+import {
+  type HourState,
+  hourState,
+  type NoHours,
+  noHoursAfter,
+  visitMinutes,
+} from './reschedule-hours';
+
+/** What an hour that cannot be picked is called, reason included: a disabled button has no hint. */
+const HOUR_NAME_KEYS: Partial<Record<HourState, TranslationKey>> = {
+  booked: 'appointments.reschedule.hour.booked',
+  too_short: 'appointments.reschedule.hour.tooShort',
+  now: 'appointments.reschedule.hour.now',
+};
 
 /**
  * «Перенести Запис»: a day, the free hours of that day, and an optional reason.
  *
- * The grid is the backend's own availability answer with this Запис excluded, so the hour it holds
- * now is offered back — a shift of fifteen minutes is the commonest перенесення there is. Only
- * `available` is selectable: `booked` and `too_short` are drawn, greyed, because "why can I not
- * pick 14:00" is the question the dialog exists to answer, and an empty row answers nothing.
+ * The grid is the backend's own availability answer with this Запис excluded, so that it can be
+ * shifted by fifteen minutes, the commonest перенесення there is. Only `available` is selectable:
+ * `booked` and `too_short` are drawn, greyed and explained, because "why can I not pick 14:00" is
+ * the question the dialog exists to answer, and an empty row answers nothing. The hour the Запис
+ * holds now is marked, not offered.
+ *
+ * The hours are always of the day the field shows, once the field is left. A day without any says
+ * why in their place. A passed one is not asked for; the far limit is the backend's to judge.
  *
  * The dialog does not perform the move. The caller does, keeps `busy` true meanwhile and closes it
  * (`visible`) on success, or once the Запис can no longer be moved; any other refusal leaves the
@@ -91,41 +114,75 @@ import { formatVenueDateTime, venueDate, venueToday } from '../venue-date';
             pInputText
             #dayInput
             type="date"
-            aria-describedby="reschedule-current"
+            aria-describedby="reschedule-current reschedule-no-hours"
             [disabled]="busy()"
             data-testid="reschedule-day"
             [min]="today()"
             [value]="day()"
-            (change)="pickDay($any($event.target).value)"
+            (change)="onDayChange(dayInput)"
+            (blur)="showDay(dayInput)"
           />
         </label>
 
-        @if (slots(); as slots) {
-          @if (slots.length) {
+        @if (hours(); as hours) {
+          @if (hours.length) {
             <div class="flex flex-wrap gap-2" data-testid="reschedule-slots">
-              @for (slot of slots; track slot.startAtUtc) {
+              @for (hour of hours; track hour.startAtUtc) {
                 <button
                   type="button"
                   class="reschedule-slot"
                   data-testid="reschedule-slot"
-                  [attr.data-status]="slot.status"
-                  [attr.aria-pressed]="picked() === slot.startAtUtc"
-                  [disabled]="slot.status !== 'available' || rereading() || busy()"
-                  (click)="picked.set(slot.startAtUtc)"
+                  [attr.data-status]="hour.state"
+                  [attr.aria-label]="hour.nameKey && (hour.nameKey | t: { time: hour.localTime })"
+                  [attr.aria-pressed]="picked() === hour.startAtUtc"
+                  [disabled]="hour.state !== 'available' || rereading() || busy()"
+                  (click)="picked.set(hour.startAtUtc)"
                 >
-                  {{ slot.localTime }}
+                  {{ hour.localTime }}
+                  @if (hour.state === 'now') {
+                    <span class="reschedule-slot-now">{{ 'appointments.reschedule.now' | t }}</span>
+                  }
                 </button>
               }
             </div>
+            @if (kinds().has('booked') || kinds().has('too_short')) {
+              <div class="flex flex-col gap-1 text-xs text-muted" data-testid="reschedule-legend">
+                @if (kinds().has('booked')) {
+                  <p>{{ 'appointments.reschedule.legend.booked' | t }}</p>
+                }
+                @if (kinds().has('too_short')) {
+                  <p>
+                    {{ 'appointments.reschedule.legend.tooShort' | t: { minutes: minutes() } }}
+                  </p>
+                }
+              </div>
+            }
           } @else {
             <p class="text-muted" data-testid="reschedule-no-slots">
               {{ 'appointments.reschedule.noSlots' | t }}
             </p>
           }
-        } @else if (failed()) {
-          <p class="text-muted" data-testid="reschedule-slots-failed">
-            {{ 'appointments.reschedule.slotsFailed' | t }}
-          </p>
+        } @else if (noHours(); as noHours) {
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <p
+              class="text-muted"
+              id="reschedule-no-hours"
+              [attr.data-testid]="'reschedule-slots-' + noHours.reason"
+            >
+              {{ noHoursText() }}
+            </p>
+            @if (noHours.reason === 'failed') {
+              <button
+                pButton
+                type="button"
+                severity="secondary"
+                size="small"
+                data-testid="reschedule-slots-retry"
+                [label]="'common.retry' | t"
+                (click)="askAgain()"
+              ></button>
+            }
+          </div>
         } @else {
           <p class="text-muted" data-testid="reschedule-slots-loading">
             {{ 'appointments.details.loading' | t }}
@@ -204,11 +261,12 @@ export class AppointmentRescheduleDialog {
   protected readonly reason = reasonControl();
   protected readonly reasonMarked = markedIn(this.reason);
 
-  protected readonly today = computed(() => venueToday(this.details().timezone));
+  /** On the venue's clock, read anew with every day asked for: a tab may stay open past midnight. */
+  protected readonly today = signal('');
   protected readonly day = signal('');
   protected readonly picked = signal<string | null>(null);
-  protected readonly slots = signal<AvailableSlot[] | null>(null);
-  protected readonly failed = signal(false);
+  private readonly slots = signal<AvailableSlot[] | null>(null);
+  protected readonly noHours = signal<NoHours | null>(null);
   /** The hours in sight are being read again: they stay until the answer, but cannot be used. */
   protected readonly rereading = signal(false);
 
@@ -217,6 +275,38 @@ export class AppointmentRescheduleDialog {
     formatVenueDateTime(this.details().startTime, this.i18n.locale(), this.details().timezone),
   );
 
+  /** The slots as the grid draws them. A Запис moved under the open dialog moves the mark too. */
+  protected readonly hours = computed(() =>
+    this.slots()?.map((slot) => {
+      const state = hourState(slot, this.details().startTime);
+      return { ...slot, state, nameKey: HOUR_NAME_KEYS[state] };
+    }),
+  );
+  /** The kinds of hours in the grid: the legend explains only those that are there. */
+  protected readonly kinds = computed(() => new Set(this.hours()?.map(({ state }) => state)));
+
+  protected readonly minutes = computed(() => visitMinutes(this.details()));
+
+  protected readonly noHoursText = computed(() => {
+    const noHours = this.noHours();
+    switch (noHours?.reason) {
+      case 'passed':
+        return this.i18n.t('appointments.reschedule.dayPassed');
+      case 'tooFar':
+        return noHours.lastDay
+          ? this.i18n.t('appointments.reschedule.dayTooFar', {
+              date: formatCalendarDate(noHours.lastDay, this.i18n.locale()),
+            })
+          : this.i18n.errorMessage(BOOKING_DATE_TOO_FAR_CODE);
+      case 'gone':
+        return this.i18n.errorMessage('NOT_FOUND');
+      case 'failed':
+        return this.i18n.t('appointments.reschedule.slotsFailed');
+      case undefined:
+        return '';
+    }
+  });
+
   private readonly asked = new Subject<string>();
 
   constructor() {
@@ -224,9 +314,10 @@ export class AppointmentRescheduleDialog {
     effect(() => {
       if (this.visible() && this.busy()) this.reasonInput()?.nativeElement.focus();
     });
-    // Every opening starts from the day the Запис is on now — the commonest move is within it —
-    // and forgets whatever the last opening had picked or typed. Only the opening does: a Запис
-    // that changes under the open dialog keeps the day and the reason.
+    // Every opening starts from the day the Запис is on now — the commonest move is within it — or
+    // from today once that day has passed, and forgets whatever the last opening had picked or
+    // typed. Only the opening does: a Запис that changes under the open dialog keeps the day and
+    // the reason.
     effect(() => {
       if (this.visible()) {
         untracked(() => {
@@ -248,21 +339,17 @@ export class AppointmentRescheduleDialog {
     // cannot land under a grid that has since moved on.
     this.asked
       .pipe(
-        switchMap((date) =>
-          this.client.availableSlots(this.details().appointmentId, date).pipe(
-            map(({ slotOptions }) => slotOptions),
-            // Worded by the dialog, not by a toast: the reader is looking straight at the grid.
-            catchError(() => of(null)),
-          ),
-        ),
+        switchMap((day) => this.read(day)),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((slots) => {
+      .subscribe(({ slots, noHours }) => {
         this.slots.set(slots);
-        this.failed.set(slots === null);
+        this.noHours.set(noHours);
         this.rereading.set(false);
         this.picked.update((picked) =>
-          slots?.some(({ startAtUtc, status }) => startAtUtc === picked && status === 'available')
+          this.hours()?.some(
+            ({ startAtUtc, state }) => startAtUtc === picked && state === 'available',
+          )
             ? picked
             : null,
         );
@@ -287,27 +374,78 @@ export class AppointmentRescheduleDialog {
     this.returned.giveBack();
   }
 
-  /** The Запис's own day on the venue's clock — where the dialog opens. */
+  /** The Запис's own day on the venue's clock, or today when it has passed — where the dialog opens. */
   private startDay(): string {
-    const details = this.details();
-    return venueDate(details.startTime, details.timezone) ?? this.today();
+    const { startTime, timezone } = this.details();
+    const today = venueToday(timezone);
+    const day = venueDate(startTime, timezone);
+    return day && day > today ? day : today;
   }
 
-  protected pickDay(date: string): void {
-    // A cleared date input reports '': the day the Запис is on is the honest fallback.
-    const day = date || this.startDay();
+  /**
+   * A date typed by hand is reported part by part. While a part is missing, or the year is not one
+   * yet (0002), nothing is asked for, and nothing is written into the field: that would break the
+   * typing. A field that was emptied shows its day again at once.
+   */
+  protected onDayChange(field: HTMLInputElement): void {
+    const day = finishedDay(field);
+    if (day) {
+      this.pickDay(day);
+    } else if (day === '') {
+      this.showDay(field);
+    }
+  }
+
+  /**
+   * The field shows the day the hours are of. Left half-typed too, by a click on one of those hours
+   * as well: it is written back before the hour is picked. The binding would not do it, since the
+   * day itself has not changed.
+   */
+  protected showDay(field: HTMLInputElement): void {
+    if (field.value !== this.day()) {
+      field.value = this.day();
+    }
+  }
+
+  private pickDay(day: string): void {
     this.day.set(day);
     this.picked.set(null);
     this.slots.set(null);
-    this.failed.set(false);
+    this.noHours.set(null);
     this.rereading.set(false);
-    this.asked.next(day);
+    this.ask(day);
+  }
+
+  /** The button is about to go, so the focus moves to the day it asks for. */
+  protected askAgain(): void {
+    const day = this.dayInput()?.nativeElement;
+    if (day) moveFocus(day);
+    this.pickDay(this.day());
   }
 
   /** Reads the hours of the day in sight once more, for what they show may no longer be so. */
   readDayAgain(): void {
     this.rereading.set(true);
-    this.asked.next(this.day());
+    this.ask(this.day());
+  }
+
+  private ask(day: string): void {
+    this.today.set(venueToday(this.details().timezone));
+    this.asked.next(day);
+  }
+
+  private read(
+    day: string,
+  ): Observable<{ slots: AvailableSlot[] | null; noHours: NoHours | null }> {
+    if (day < this.today()) {
+      return of({ slots: null, noHours: { reason: 'passed' } });
+    }
+    return this.client.availableSlots(this.details().appointmentId, day).pipe(
+      map(({ slotOptions }) => ({ slots: slotOptions, noHours: null })),
+      // Worded in the place of the grid, where the reader is looking; only a failure of the
+      // network or the server has its toast beside it.
+      catchError((refusal: unknown) => of({ slots: null, noHours: noHoursAfter(refusal) })),
+    );
   }
 
   protected confirm(): void {

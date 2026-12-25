@@ -629,6 +629,327 @@ test.describe('an hour that has gone since the grid was read', () => {
   });
 });
 
+/** Today in Chișinău on the clock of these specs. */
+const TODAY = '2026-09-23';
+/** The last day `TODAY` can be booked up to, which only the backend knows. */
+const LAST_DAY = '2027-09-23';
+
+const dayField = (page: Page) => page.getByTestId('reschedule-day');
+/** What stands in the place of the hours, by its reason. */
+const noHours = (page: Page, reason: string) => page.getByTestId(`reschedule-slots-${reason}`);
+
+/** Answers the hours of any day with `answer`; each day asked for lands in `asked`. */
+const slotsAsked = (asked: string[], answer: (day: string) => MockResponse = () => slotsPage) => ({
+  [SLOTS]: (url: URL) => {
+    const day = url.searchParams.get('date') ?? '';
+    asked.push(day);
+    return answer(day);
+  },
+});
+
+const daySlots = (...slotOptions: ReturnType<typeof hourOf>[]) =>
+  apiOk({ timezone: 'Europe/Chisinau', slotOptions });
+
+test.describe('the day of a move', () => {
+  for (const { language, passed, tooFar } of [
+    {
+      language: 'Українська',
+      passed: 'Цей день уже минув.',
+      tooFar: 'Записи приймають до 23 вер. 2027 р. включно.',
+    },
+    {
+      language: 'Русский',
+      passed: 'Этот день уже прошёл.',
+      tooFar: 'Записи принимают до 23 сент. 2027 г. включительно.',
+    },
+    {
+      language: 'Română',
+      passed: 'Această zi a trecut deja.',
+      tooFar: 'Programările se acceptă până la 23 sept. 2027 inclusiv.',
+    },
+  ]) {
+    test(`says itself that it has passed or is too far ahead: ${language}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const asked: string[] = [];
+      const refusal = apiError(400, 'BOOKING_DATE_TOO_FAR', 'Too far', { maxDate: LAST_DAY });
+      await mockBackend(
+        ADMIN,
+        routes(slotsAsked(asked, (day) => (day > LAST_DAY ? refusal : slotsPage))),
+      );
+      await openTheAppointment(page);
+      await switchLanguage(page, language);
+      await page.getByTestId('appointment-action-reschedule').click();
+      await expect(slot(page, '14:00')).toBeEnabled();
+
+      await dayField(page).fill('2026-09-22');
+      await expect(noHours(page, 'passed')).toHaveText(passed);
+      await expect(dayField(page)).toHaveAccessibleDescription(new RegExp(passed));
+      await expect(page.getByTestId('reschedule-slot')).toHaveCount(0);
+
+      await dayField(page).fill('2027-09-24');
+      await expect(noHours(page, 'tooFar')).toHaveText(tooFar);
+      await expect(page.getByTestId('reschedule-slot')).toHaveCount(0);
+
+      // Neither is a failure: there is no toast, and asking again would answer the same.
+      await expect(toasts(page)).toHaveCount(0);
+      await expect(page.getByTestId('reschedule-slots-retry')).toHaveCount(0);
+      expect(asked, 'the passed day is not asked for').toEqual([DAY, '2027-09-24']);
+    });
+  }
+
+  test('is today for a Запис whose own day has passed', async ({ page, mockBackend }) => {
+    const asked: string[] = [];
+    const past = { startTime: '2026-09-20T06:00:00Z', endTime: '2026-09-20T06:45:00Z' };
+    await mockBackend(
+      ADMIN,
+      routes({
+        [SALON_LIST]: listOf([appointment(past)]),
+        [DETAILS]: apiOk(details(past)),
+        ...slotsAsked(asked),
+      }),
+    );
+    await openTheAppointment(page);
+    await page.getByTestId('appointment-action-reschedule').click();
+
+    await expect(slot(page, '14:00')).toBeEnabled();
+    await expect(dayField(page)).toHaveValue(TODAY);
+    await expect(page.getByTestId('reschedule-current')).toContainText('20 вер. 2026');
+    expect(asked).toEqual([TODAY]);
+  });
+
+  test('is the new today in a tab left open past midnight', async ({ page, mockBackend }) => {
+    const asked: string[] = [];
+    await mockBackend(ADMIN, routes(slotsAsked(asked)));
+    await openTheAppointment(page);
+    const reschedule = page.getByTestId('appointment-action-reschedule');
+    await reschedule.click();
+    await expect(slot(page, '14:00')).toBeEnabled();
+    await expect(dayField(page)).toHaveValue(DAY);
+    await page.getByTestId('reschedule-cancel').click();
+    await expect(page.getByTestId('reschedule-dialog')).toHaveCount(0);
+
+    // 00:30 of the 26th in Chișinău: the day of the Запис is over.
+    await page.clock.setFixedTime(new Date(`${DAY}T21:30:00Z`));
+    await reschedule.click();
+
+    await expect(slot(page, '14:00')).toBeEnabled();
+    await expect(dayField(page)).toHaveValue('2026-09-26');
+    await expect(dayField(page)).toHaveAttribute('min', '2026-09-26');
+    expect(asked).toEqual([DAY, '2026-09-26']);
+  });
+
+  test('can be asked for again after its hours were not read', async ({ page, mockBackend }) => {
+    const asked: string[] = [];
+    const answers = inTurn(apiError(500, 'INTERNAL_SERVER_ERROR'), slotsPage);
+    await mockBackend(ADMIN, routes(slotsAsked(asked, answers)));
+    await openTheAppointment(page);
+    await page.getByTestId('appointment-action-reschedule').click();
+
+    await expect(noHours(page, 'failed')).toHaveText(
+      'Не вдалося прочитати вільні слоти цього дня.',
+    );
+    const retry = page.getByTestId('reschedule-slots-retry');
+    await expect(retry).toHaveAccessibleName('Спробувати ще раз');
+    await pressEnter(retry);
+
+    await expect(slot(page, '14:00')).toBeEnabled();
+    await expect(noHours(page, 'failed')).toHaveCount(0);
+    await expect(dayField(page)).toBeFocused();
+    expect(asked).toEqual([DAY, DAY]);
+  });
+
+  test('has nothing to ask again when the Запис itself is gone', async ({ page, mockBackend }) => {
+    await mockBackend(ADMIN, routes({ [SLOTS]: apiError(404, 'NOT_FOUND') }));
+    await openTheAppointment(page);
+    await page.getByTestId('appointment-action-reschedule').click();
+
+    await expect(noHours(page, 'gone')).toHaveText('Не знайдено.');
+    await expect(page.getByTestId('reschedule-slots-retry')).toHaveCount(0);
+    await expect(toasts(page)).toHaveCount(0);
+  });
+
+  test('comes back into a field that was emptied, and its hours stay', async ({
+    page,
+    mockBackend,
+  }) => {
+    const other = '2026-09-26';
+    const asked: string[] = [];
+    await mockBackend(ADMIN, routes(slotsAsked(asked)));
+    await openTheAppointment(page);
+    await page.getByTestId('appointment-action-reschedule').click();
+    await expect(slot(page, '14:00')).toBeEnabled();
+    await expect(dayField(page)).toBeFocused();
+    await dayField(page).fill(other);
+    await expect.poll(() => asked).toEqual([DAY, other]);
+    await slot(page, '14:00').click();
+
+    // In one step, as «Clear» of the browser's calendar does it.
+    await dayField(page).fill('');
+    await expect(dayField(page)).toHaveValue(other);
+    await expect(slot(page, '14:00')).toHaveAttribute('aria-pressed', 'true');
+
+    // By a key only a part of the date goes. It may be typed anew, so the field is left alone…
+    await dayField(page).focus();
+    await page.keyboard.press('Backspace');
+    await expect(dayField(page)).toHaveValue('');
+    // …until something else is pressed: the hours are of the day in sight again.
+    await slot(page, '14:00').click();
+    await expect(dayField(page)).toHaveValue(other);
+    await expect(page.getByTestId('reschedule-confirm')).toBeEnabled();
+    expect(asked, 'the day itself has not changed').toEqual([DAY, other]);
+  });
+
+  test('can be typed key by key after a Backspace', async ({ page, mockBackend }) => {
+    const asked: string[] = [];
+    await mockBackend(ADMIN, routes(slotsAsked(asked)));
+    await openTheAppointment(page);
+    await page.getByTestId('appointment-action-reschedule').click();
+    await expect(slot(page, '14:00')).toBeEnabled();
+    // Once the dialog has opened, it puts the focus there itself. Before that a key would be lost.
+    await expect(dayField(page)).toBeFocused();
+
+    // The browser is `en-US`: month, day, year. At the pace of a person: a burst of keys would be
+    // over before the screen has redrawn once.
+    await page.keyboard.press('Backspace');
+    await page.keyboard.type('10312026', { delay: 40 });
+
+    await expect(dayField(page)).toHaveValue('2026-10-31');
+    await expect.poll(() => asked.at(-1)).toBe('2026-10-31');
+    await expect(slot(page, '14:00')).toBeEnabled();
+    // On the way the year reads 0002, 0020 and 0202: not worth a question or a toast.
+    expect(asked.filter((day) => day < TODAY)).toEqual([]);
+    await expect(toasts(page)).toHaveCount(0);
+
+    // Left with the year only begun, the field shows the day the hours are of again.
+    await page.keyboard.press('Backspace');
+    await page.keyboard.type('20', { delay: 40 });
+    await expect(dayField(page)).toHaveValue('0020-10-31');
+    await expect(slot(page, '14:00')).toBeEnabled();
+    await slot(page, '14:00').click();
+    await expect(dayField(page)).toHaveValue('2026-10-31');
+    await expect(slot(page, '14:00')).toHaveAttribute('aria-pressed', 'true');
+    expect(asked.at(-1)).toBe('2026-10-31');
+  });
+});
+
+test.describe('the hours of a day to move to', () => {
+  test('mark the one the Запис stands on, and offer those beside it', async ({
+    page,
+    mockBackend,
+  }) => {
+    const mock = await mockBackend(
+      ADMIN,
+      routes({
+        // Written without the milliseconds the Запис has: the same instant all the same.
+        [DETAILS]: apiOk(details({ startTime: `${DAY}T06:00:00.000Z` })),
+        [SLOTS]: daySlots(
+          hourOf('08:45', `${DAY}T05:45:00Z`, 'available'),
+          hourOf('09:00', START, 'available'),
+          hourOf('09:15', `${DAY}T06:15:00Z`, 'available'),
+        ),
+        [RESCHEDULE]: apiOk(details({ startTime: `${DAY}T06:15:00Z` })),
+      }),
+    );
+    await openTheAppointment(page);
+    await page.getByTestId('appointment-action-reschedule').click();
+
+    await expect(page.getByRole('button', { name: '09:00, зараз', exact: true })).toBeDisabled();
+    await expect(slot(page, '09:00').getByText('зараз')).toBeVisible();
+    await expect(page.getByRole('button', { name: '08:45', exact: true })).toBeEnabled();
+    await expect(page.getByTestId('reschedule-legend')).toHaveCount(0);
+
+    await page.getByRole('button', { name: '09:15', exact: true }).click();
+    await page.getByTestId('reschedule-confirm').click();
+
+    await expect(page.getByTestId('reschedule-dialog')).toHaveCount(0);
+    expect(mock.bodies[RESCHEDULE]).toEqual([
+      { startDateTime: `${DAY}T06:15:00Z`, updatedAt: SEEN },
+    ]);
+  });
+
+  test('say why each grey one cannot be picked, in sight and by name', async ({
+    page,
+    mockBackend,
+  }) => {
+    const free = '2026-09-26';
+    const grey = daySlots(
+      hourOf('10:00', `${DAY}T07:00:00Z`, 'available'),
+      hourOf('10:15', `${DAY}T07:15:00Z`, 'too_short'),
+      hourOf('11:00', `${DAY}T08:00:00Z`, 'booked'),
+    );
+    const allFree = daySlots(hourOf('10:00', `${free}T07:00:00Z`, 'available'));
+    await mockBackend(ADMIN, routes(slotsAsked([], (day) => (day === free ? allFree : grey))));
+    await openTheAppointment(page);
+
+    for (const { language, names, legend } of [
+      {
+        language: 'Українська',
+        names: ['10:15, замало часу', '11:00, зайнято'],
+        legend: [
+          'Закреслені години зайняті.',
+          'Сірі незакреслені: до наступного Запису замало часу для цього візиту (45 хв).',
+        ],
+      },
+      {
+        language: 'Русский',
+        names: ['10:15, мало времени', '11:00, занято'],
+        legend: [
+          'Зачёркнутые часы заняты.',
+          'Серые незачёркнутые: до следующей Записи мало времени для этого визита (45 мин).',
+        ],
+      },
+      {
+        language: 'Română',
+        names: ['10:15, prea puțin timp', '11:00, ocupat'],
+        legend: [
+          'Orele tăiate sunt ocupate.',
+          'Cele gri netăiate: până la următoarea Programare e prea puțin timp pentru această vizită (45 min).',
+        ],
+      },
+    ]) {
+      await switchLanguage(page, language);
+      await page.getByTestId('appointment-action-reschedule').click();
+
+      await expect(page.getByRole('button', { name: '10:00', exact: true })).toBeEnabled();
+      for (const name of names) {
+        await expect(page.getByRole('button', { name, exact: true })).toBeDisabled();
+      }
+      await expect(page.getByTestId('reschedule-legend').locator('p')).toHaveText(legend);
+
+      await dayField(page).fill(free);
+      await expect(page.getByTestId('reschedule-slot')).toHaveCount(1);
+      await expect(page.getByTestId('reschedule-legend')).toHaveCount(0);
+      await page.getByTestId('reschedule-cancel').click();
+      await expect(page.getByTestId('reschedule-dialog')).toHaveCount(0);
+    }
+  });
+
+  test('stand still when one of them is picked', async ({ page, mockBackend }) => {
+    await mockBackend(ADMIN, routes({ [SLOTS]: slotsPage }));
+    await openTheAppointment(page);
+    await page.getByTestId('appointment-action-reschedule').click();
+    const slots = page.getByTestId('reschedule-slot');
+    await expect(slots).toHaveCount(3);
+    // Of the grid, not of the window: the dialog may still be opening.
+    const places = () =>
+      slots.evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const { offsetLeft, offsetTop, offsetWidth, offsetHeight } = node as HTMLElement;
+          return [offsetLeft, offsetTop, offsetWidth, offsetHeight];
+        }),
+      );
+    await page.evaluate(() => document.fonts.ready);
+    const before = await places();
+
+    await slot(page, '14:00').click();
+    await expect(slot(page, '14:00')).toHaveAttribute('aria-pressed', 'true');
+
+    expect(await places()).toEqual(before);
+  });
+});
+
 /** The hour every move below goes to: 14:00 in Chișinău, 04:00 in the browser. */
 const MOVED = `${DAY}T11:00:00Z`;
 /** A venue on a clock that is neither the browser's nor the platform's: the same hour is 15:00 there. */
@@ -871,18 +1192,19 @@ test.describe('the focus once the action has taken its button away', () => {
     );
     await openTheAppointment(page);
     const reschedule = page.getByTestId('appointment-action-reschedule');
-    const move = async () => {
+    const move = async (hour: string) => {
       await pressEnter(reschedule);
       await expect(page.getByTestId('reschedule-day')).toBeFocused();
-      await pressEnter(page.getByTestId('reschedule-slot').filter({ hasText: '14:00' }));
+      await pressEnter(page.getByTestId('reschedule-slot').filter({ hasText: hour }));
       await pressEnter(page.getByTestId('reschedule-confirm'));
     };
 
-    await move();
+    await move('14:00');
     await expect(reschedule).toBeFocused();
 
     status = 'COMPLETED';
-    await move();
+    // The Запис stands on 14:00 by now.
+    await move('09:00');
     await expect(focusedInDetails(page)).toHaveText(CLOSED);
   });
 });

@@ -222,7 +222,8 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
   (`src/app/shared/load-failed.ts`) when the read fails: it says so and has a button that reads again.
   No such text tells anybody to reload the page. A read sent once goes through `retriedOn` of the same
   file, a feed through its `reload()`. The lists of profiles, the journals and «Відгуки» have «Оновити»
-  instead. A profile or a Запис that is gone (`NOT_FOUND`) is said without the button.
+  instead. A profile or a Запис that is gone (`NOT_FOUND`) is said without the button. «Перенести
+  Запис» has the same button beside its own words for the hours of a day; the focus stays in the dialog.
 - A session that leaves the browser, by «Вийти» or a refusal in any tab, takes the other tabs along:
   while the shell is open, `SessionWatch` (`src/app/core/auth/session-watch.ts`) hides a page whose
   administrator is no longer the one signed in and loads its address anew. It signs nobody out:

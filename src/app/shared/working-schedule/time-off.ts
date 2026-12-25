@@ -124,8 +124,8 @@ export function timeOffIssue(
 }
 
 /**
- * The last day a Відсутність may end on, as a `BOOKING_DATE_TOO_FAR` names it, or `null` when it
- * names none. The limit is the backend's alone: the form does not check it before the save.
+ * The last day a Відсутність may end on, or a Запис be moved to, as a `BOOKING_DATE_TOO_FAR` names
+ * it, or `null` when it names none. The limit is the backend's alone: nothing checks it beforehand.
  */
 export function lastDateAllowed(refusal: ApiError): string | null {
   const maxDate = (refusal.details as { maxDate?: unknown } | null | undefined)?.maxDate;

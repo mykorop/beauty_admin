@@ -5,7 +5,12 @@ import type { CardScope } from '../../shared/profile-card/card-scope';
 import type { ProfileStatus } from '../../shared/profile-status';
 import { adminApiUrl, salonPath } from './admin-api-url';
 import { CHANGES_NOTHING, SILENT_ERROR_CODES } from './admin-api.interceptor';
-import { EDIT_CONFLICT_CODE, PROFILE_NOT_BLOCKED_CODE } from './api-error';
+import {
+  BOOKING_DATE_TOO_FAR_CODE,
+  EDIT_CONFLICT_CODE,
+  PROFILE_NOT_BLOCKED_CODE,
+  VALIDATION_ERROR_CODE,
+} from './api-error';
 import type { TableRun } from './table-run.model';
 
 /** The four states of a Запис, as the business apps write them. */
@@ -345,14 +350,20 @@ export class AppointmentsClient {
 
   /**
    * One day of the Майстер's calendar for the reschedule dialog, this Запис left out of it. A day
-   * the backend refuses (one already past) is the dialog's own message, not a toast.
+   * the backend refuses (already past, too far ahead, not a date) and a Запис that is gone are the
+   * dialog's own messages, not toasts.
    */
   availableSlots(appointmentId: string, date: string): Observable<AvailableSlotsPage> {
     return this.http.get<AvailableSlotsPage>(
       adminApiUrl(`/admin/appointments/${encodeURIComponent(appointmentId)}/available-slots`),
       {
         params: { date },
-        context: new HttpContext().set(SILENT_ERROR_CODES, ['BAD_REQUEST', 'NOT_FOUND']),
+        context: new HttpContext().set(SILENT_ERROR_CODES, [
+          'BAD_REQUEST',
+          'NOT_FOUND',
+          BOOKING_DATE_TOO_FAR_CODE,
+          VALIDATION_ERROR_CODE,
+        ]),
       },
     );
   }

@@ -73,15 +73,32 @@
     border-color: var(--bm-accent);
     background: var(--bm-accent);
     color: var(--bm-bg);
-    font-weight: 600;
   }
   .reschedule-slot:disabled {
     cursor: not-allowed;
+  }
+  /* The hours held back while they are read again or a move is sent: not a kind the legend explains. */
+  .reschedule-slot[data-status='available']:disabled {
+    opacity: 0.6;
+  }
+  .reschedule-slot[data-status='booked'],
+  .reschedule-slot[data-status='too_short'] {
     border-style: dashed;
     color: var(--bm-muted);
     background: var(--bm-raised);
   }
   .reschedule-slot[data-status='booked'] {
     text-decoration: line-through;
+  }
+  .reschedule-slot[data-status='now'] {
+    padding-block: 0.25rem;
+    border-color: var(--bm-text);
+    background: var(--bm-raised);
+    line-height: 1;
+  }
+  .reschedule-slot-now {
+    display: block;
+    margin-top: 0.125rem;
+    font-size: 0.6875rem;
   }
 }
