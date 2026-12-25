@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import type { AuditEntry } from '../../core/api/audit.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { ScrollRegion } from '../scroll-region';
 import { auditChangeLinesOf } from './audit-changes';
 
 /**
@@ -11,12 +12,12 @@ import { auditChangeLinesOf } from './audit-changes';
  */
 @Component({
   selector: 'app-audit-entry-details',
-  imports: [TranslatePipe],
+  imports: [ScrollRegion, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'audit-entry-details' },
   template: `
     @if (changes().length > 0) {
-      <div class="audit-changes-scroll" role="region" tabindex="0" [attr.aria-label]="'auditLog.details' | t">
+      <div class="audit-changes-scroll" [appScrollRegion]="'auditLog.details' | t">
         <table class="audit-changes w-full table-fixed text-left">
           <thead class="text-xs text-muted">
             <tr>

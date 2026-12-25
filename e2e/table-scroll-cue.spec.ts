@@ -6,7 +6,8 @@ import { detailedStatsResult } from './fixtures/detailed-stats';
 /**
  * A table wider than its frame shades the frame's right edge while there is more to scroll to:
  * overlay scroll bars say nothing until one scrolls. The shade is read off the painted page, since
- * one that lies under the cells is there in the styles and still shows nothing.
+ * one that lies under the cells is there in the styles and still shows nothing. The keyboard
+ * scrolls such a table too, and one that stands on the page many times is its stop only while cut.
  */
 
 const DATE = '2026-09-23T09:00:00.000Z';
@@ -176,6 +177,43 @@ test('the «Відгуки» of a Клієнт scroll by keyboard to an end with
     expect(await shaded(region)).toBe(false);
   }).toPass({ intervals: [50] });
   await expect(region.getByRole('button', { name: 'Повернути' })).toBeInViewport({ ratio: 1 });
+});
+
+test('the changes in «Історія» are stops of the keyboard only while they are cut', async ({
+  page,
+  mockBackend,
+}) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  const entries = ['a1', 'a2', 'a3'].map((auditId) => ({ ...change, auditId }));
+  await mockBackend(ADMIN, {
+    ...routes,
+    'GET /admin/audit': apiOk({ items: entries, nextCursor: 'next' }),
+  });
+  await signIn(page, ADMIN, '/clients/p1/history');
+  const regions = page.getByRole('region', { name: 'Деталі дії' });
+  const lastTab = page.getByTestId('card-tab').last();
+  const more = page.getByTestId('history-more');
+
+  await expect(regions).toHaveCount(3);
+  await lastTab.focus();
+  for (const region of await regions.all()) {
+    await page.keyboard.press('Tab');
+    await expect(region).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => region.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
+  }
+  await page.keyboard.press('Tab');
+  await expect(more).toBeFocused();
+
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await expect(regions).toHaveCount(0);
+  await expect(page.getByTestId('history-change')).toHaveCount(3);
+  await lastTab.focus();
+  await page.keyboard.press('Tab');
+  await expect(more).toBeFocused();
+
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expect(regions).toHaveCount(3);
 });
 
 for (const cut of [
