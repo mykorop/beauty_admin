@@ -8,7 +8,7 @@
     icon="pi pi-refresh"
     [label]="'list.refresh' | t"
     [loading]="log.loading()"
-    (onClick)="log.reload()"
+    (onClick)="refresh()"
   />
 </div>
 
@@ -153,4 +153,10 @@
   {{ 'clock.platformNote' | t }}
 </p>
 
-<app-activity-table [feed]="log" />
+@if (periodTooLong()) {
+  <p class="content-state text-muted" role="status" data-testid="activity-period-too-long">
+    {{ 'error.ACTIVITY_PERIOD_TOO_LONG' | t }}
+  </p>
+} @else {
+  <app-activity-table [feed]="log" />
+}

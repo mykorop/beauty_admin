@@ -35,6 +35,17 @@ const entry = (overrides: Record<string, unknown> = {}) => ({
 const pageOf = (items: unknown[], nextCursor: string | null = null): MockResponse =>
   apiOk({ items, nextCursor });
 
+const PERIOD_TOO_LONG =
+  'Без акаунта чи Місця журнал показує щонайбільше 31 день. Звузьте період або задайте акаунт чи Місце.';
+
+/** Answers every period with one entry and records it in `seen`, as «from..to». */
+const answeringPeriods =
+  (seen: string[]) =>
+  ({ searchParams }: URL): MockResponse => {
+    seen.push(`${searchParams.get('from') ?? ''}..${searchParams.get('to') ?? ''}`);
+    return pageOf([entry()]);
+  };
+
 /** Switches the interface; the list must be gone before the next switch opens it again. */
 const chooseLanguage = async (page: Page, name: string): Promise<void> => {
   await page.getByTestId('language-switcher').click();
@@ -595,21 +606,137 @@ test.describe('activity log screen', () => {
     await expect(page.getByTestId('activity-period-today')).toBeVisible();
   });
 
-  test('words the refusal of a period too long for the whole platform', async ({ page, mockBackend }) => {
+  test('says in place of the table that a period is too long for the whole platform, and asks for it once it is not', async ({
+    page,
+    mockBackend,
+  }) => {
+    await page.clock.setFixedTime('2026-12-24T10:00:00.000Z');
+    const seen: string[] = [];
+    await mockBackend(ADMIN, { 'GET /admin/me': ME, [ACTIVITY]: answeringPeriods(seen) });
+    const today = '..';
+    const week = '2026-10-31T22:00:00.000Z..2026-11-07T22:00:00.000Z';
+    const [from, to] = [
+      page.getByTestId('activity-filter-from'),
+      page.getByTestId('activity-filter-to'),
+    ];
+    const rows = page.getByTestId('activity-row');
+    const tooLong = page.getByTestId('activity-period-too-long');
+
+    // A link with a lone start: nothing is asked, by «Оновити» either.
+    await signIn(page, ADMIN, '/activity-log?from=2026-01-01');
+    await expect(tooLong).toHaveText(PERIOD_TOO_LONG);
+    await expect(page.locator('app-activity-table')).toHaveCount(0);
+    await page.getByTestId('activity-refresh').click();
+
+    // A week older than a month, its start set first.
+    await page.getByTestId('activity-filter-reset').click();
+    await expect(rows).toHaveCount(1);
+    await from.fill('2026-11-01');
+    await expect(tooLong).toBeVisible();
+    await expect(rows).toHaveCount(0);
+    await to.fill('2026-11-07');
+    await expect(rows).toHaveCount(1);
+    await expect(tooLong).toHaveCount(0);
+
+    // Both ends set, and too far apart.
+    await to.fill('2026-12-20');
+    await expect(tooLong).toBeVisible();
+    await expect(rows).toHaveCount(0);
+
+    // The same week, its end set first.
+    await page.getByTestId('activity-filter-reset').click();
+    await expect(page.getByTestId('activity-period-today')).toBeVisible();
+    await expect(rows).toHaveCount(1);
+    await to.fill('2026-11-07');
+    await expect(tooLong).toBeVisible();
+    await from.fill('2026-11-01');
+    await expect(rows).toHaveCount(1);
+    await expect(tooLong).toHaveCount(0);
+
+    await expect.poll(() => seen).toEqual([today, week, today, week]);
+  });
+
+  test('reads any period of an account or a Місце, and says it is too long once neither is set', async ({
+    page,
+    mockBackend,
+  }) => {
+    await page.clock.setFixedTime('2026-12-24T10:00:00.000Z');
+    const seen: string[] = [];
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      [ACTIVITY]: (url) => {
+        seen.push(url.searchParams.get('actorId') ?? url.searchParams.get('placeId') ?? 'nobody');
+        return pageOf([entry()]);
+      },
+    });
+    const rows = page.getByTestId('activity-row');
+    const tooLong = page.getByTestId('activity-period-too-long');
+    await signIn(page, ADMIN, '/activity-log?from=2026-01-01&account=client-sub-1');
+    await expect(rows).toHaveCount(1);
+
+    const account = page.getByTestId('activity-filter-account');
+    await account.fill('');
+    await account.blur();
+    await expect(tooLong).toBeVisible();
+    await expect(rows).toHaveCount(0);
+
+    const place = page.getByTestId('activity-filter-place');
+    await place.fill('salon-2');
+    await place.blur();
+    await expect(rows).toHaveCount(1);
+    await expect(tooLong).toHaveCount(0);
+    await expect.poll(() => seen).toEqual(['client-sub-1', 'salon-2']);
+  });
+
+  test('counts a period with no end up to the today of the platform’s clock, anew for «Оновити»', async ({
+    page,
+    mockBackend,
+  }) => {
+    // Half an hour before the midnight of Chișinău: 24.11–24.12 is 31 days.
+    await page.clock.setFixedTime('2026-12-24T21:30:00.000Z');
+    const seen: string[] = [];
+    await mockBackend(ADMIN, { 'GET /admin/me': ME, [ACTIVITY]: answeringPeriods(seen) });
+    const rows = page.getByTestId('activity-row');
+    const tooLong = page.getByTestId('activity-period-too-long');
+    await signIn(page, ADMIN, '/activity-log?from=2026-11-24');
+    await expect(rows).toHaveCount(1);
+
+    await page.getByTestId('activity-refresh').click();
+    await expect.poll(() => seen).toHaveLength(2);
+    await expect(rows).toHaveCount(1);
+
+    // A quarter past it the same period is 32 days, though the browser's own day is still the 24th.
+    await page.clock.setFixedTime('2026-12-24T22:15:00.000Z');
+    await page.getByTestId('activity-refresh').click();
+    await expect(tooLong).toBeVisible();
+    await expect(rows).toHaveCount(0);
+
+    await page.getByTestId('activity-filter-from').fill('2026-11-25');
+    await expect(rows).toHaveCount(1);
+    await expect
+      .poll(() => seen)
+      .toEqual([
+        '2026-11-23T22:00:00.000Z..',
+        '2026-11-23T22:00:00.000Z..',
+        '2026-11-24T22:00:00.000Z..',
+      ]);
+  });
+
+  test('words a refusal of the period by the backend all the same', async ({
+    page,
+    mockBackend,
+  }) => {
     await mockBackend(ADMIN, {
       'GET /admin/me': ME,
       [ACTIVITY]: (url) =>
         url.searchParams.has('from') ? apiError(400, 'ACTIVITY_PERIOD_TOO_LONG') : pageOf([entry()]),
     });
-    await signIn(page, ADMIN, '/activity-log');
-    await expect(page.getByTestId('activity-row')).toHaveCount(1);
+    // One day is short enough for the panel, as it would be if the backend's limit had changed.
+    await signIn(page, ADMIN, '/activity-log?from=2026-09-21&to=2026-09-21');
 
-    await page.getByTestId('activity-filter-from').fill('2026-08-01');
-
-    await expect(page.getByTestId('toast')).toContainText(
-      'Без акаунта чи Місця журнал показує щонайбільше 31 день. Звузьте період або задайте акаунт чи Місце.',
-    );
+    await expect(page.getByTestId('toast')).toContainText(PERIOD_TOO_LONG);
     await expect(page.getByTestId('activity-failed')).toBeVisible();
+    await expect(page.getByTestId('activity-period-too-long')).toHaveCount(0);
   });
 
   test('loads older entries on demand under the same period, and «Оновити» starts over', async ({
@@ -626,7 +753,7 @@ test.describe('activity log screen', () => {
           : pageOf([entry()], 'next-1');
       },
     });
-    await signIn(page, ADMIN, '/activity-log?from=2026-09-20');
+    await signIn(page, ADMIN, '/activity-log?from=2026-09-20&to=2026-09-24');
     const rows = page.getByTestId('activity-row');
     await expect(rows).toHaveCount(1);
 
@@ -634,16 +761,21 @@ test.describe('activity log screen', () => {
 
     await expect(rows).toHaveCount(2);
     await expect(page.getByTestId('activity-more')).toHaveCount(0);
-    expect(Object.fromEntries(seen.at(-1)!)).toEqual({ from: '2026-09-19T21:00:00.000Z', cursor: 'next-1' });
+    const period = { from: '2026-09-19T21:00:00.000Z', to: '2026-09-24T21:00:00.000Z' };
+    await expect
+      .poll(() => Object.fromEntries(seen.at(-1)!))
+      .toEqual({ ...period, cursor: 'next-1' });
 
     await page.getByTestId('activity-refresh').click();
 
     await expect(rows).toHaveCount(1);
     await expect(page.getByTestId('activity-more')).toBeVisible();
-    expect(Object.fromEntries(seen.at(-1)!)).toEqual({ from: '2026-09-19T21:00:00.000Z' });
+    await expect.poll(() => Object.fromEntries(seen.at(-1)!)).toEqual(period);
   });
 
   test('a page asked under the old period never lands under the new one', async ({ page, mockBackend }) => {
+    // The start alone is a period up to today, and it must be short enough to be asked for.
+    await page.clock.setFixedTime('2026-09-21T10:00:00.000Z');
     const late = holdResponse(pageOf([entry({ activityId: 'late', route: 'POST /client/late-route' })]));
     await mockBackend(ADMIN, {
       'GET /admin/me': ME,

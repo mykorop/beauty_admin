@@ -4,6 +4,7 @@ import {
   activityPeriodNote,
   changeFilters,
   changeNote,
+  isPeriodTooLong,
   NO_ACTIVITY_LOG_FILTERS,
   openPeriod,
   parseActivityLogFilters,
@@ -217,6 +218,59 @@ describe('openPeriod', () => {
   it('is none once either end of a period is set', () => {
     expect(openPeriod(filters({ from: '2026-09-01' }))).toBeNull();
     expect(openPeriod(filters({ to: '2026-09-21', account: 'client-sub-1' }))).toBeNull();
+  });
+});
+
+describe('isPeriodTooLong', () => {
+  const tooLong = (overrides: Partial<ActivityLogFilters>) =>
+    isPeriodTooLong(filters(overrides), '2026-12-24');
+
+  it('lets 31 days be asked for, both ends counted, and not 32', () => {
+    expect(tooLong({ from: '2026-11-01', to: '2026-12-01' })).toBeFalse();
+    expect(tooLong({ from: '2026-11-01', to: '2026-12-02' })).toBeTrue();
+  });
+
+  it('counts a lone start up to today', () => {
+    expect(tooLong({ from: '2026-11-24' })).toBeFalse();
+    expect(tooLong({ from: '2026-11-23' })).toBeTrue();
+  });
+
+  it('counts a lone end back to the oldest day kept', () => {
+    // 90 days before today is 25 September.
+    expect(tooLong({ to: '2026-10-25' })).toBeFalse();
+    expect(tooLong({ to: '2026-10-26' })).toBeTrue();
+    expect(tooLong({ to: '2026-12-17' })).toBeTrue();
+  });
+
+  it('counts neither the days after today nor those no longer kept', () => {
+    expect(tooLong({ from: '2026-11-24', to: '2027-03-01' })).toBeFalse();
+    expect(tooLong({ from: '2026-01-01', to: '2026-10-25' })).toBeFalse();
+    expect(tooLong({ from: '2026-01-01', to: '2026-10-26' })).toBeTrue();
+  });
+
+  it('lets a period with no day to read be asked for', () => {
+    expect(tooLong({ from: '2026-01-01', to: '2026-06-30' })).toBeFalse();
+    expect(tooLong({ to: '2026-06-30' })).toBeFalse();
+    expect(tooLong({ from: '2027-03-01' })).toBeFalse();
+  });
+
+  it('is never so for today, the period with no end set', () => {
+    expect(tooLong({})).toBeFalse();
+    expect(tooLong({ role: 'client' })).toBeFalse();
+  });
+
+  it('is never so for an account or a Місце, and no other filter changes it', () => {
+    expect(tooLong({ from: '2026-01-01', account: 'client-sub-1' })).toBeFalse();
+    expect(tooLong({ to: '2026-12-17', place: 'salon-2' })).toBeFalse();
+    expect(
+      tooLong({
+        from: '2026-01-01',
+        role: 'client',
+        outcome: 'failed',
+        service: 'client-api',
+        route: 'POST /client/appointments',
+      }),
+    ).toBeTrue();
   });
 });
 

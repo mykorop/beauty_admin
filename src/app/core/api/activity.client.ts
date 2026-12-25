@@ -157,7 +157,7 @@ export type ActivityService = (typeof ACTIVITY_SERVICES)[number];
  * backend serves today on the platform's clock — or, for an account or a Місце, all it keeps. An
  * account is named by its id (`actorId`) or its email (`account`), never both; `placeId` is a Салон
  * or a Незалежний майстер. Without an account or a Місце the period is at most a month, and one
- * longer — or with no start — is refused with `ACTIVITY_PERIOD_TOO_LONG`.
+ * longer is refused with `ACTIVITY_PERIOD_TOO_LONG`; `to` alone counts from the oldest day kept.
  */
 export type ActivityLogQuery = {
   from?: string;

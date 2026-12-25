@@ -7,7 +7,7 @@ import {
   type ActivityRoleFilter,
   type ActivityService,
 } from '../../core/api/activity.client';
-import { addCalendarDays } from '../../shared/calendar-day';
+import { addCalendarDays, calendarDaysBetween } from '../../shared/calendar-day';
 import { oneOf } from '../../shared/one-of';
 import { askedPeriod, isReversed, type PeriodNote } from '../../shared/period';
 import { PLATFORM_TIME_ZONE, zonedDayStart } from '../../shared/platform-clock';
@@ -140,6 +140,28 @@ export function openPeriod(filters: ActivityLogFilters): 'today' | 'kept' | null
     return null;
   }
   return filters.account || filters.place ? 'kept' : 'today';
+}
+
+/** The most days `admin-api` reads of the whole platform's log (`ACTIVITY_DAY_FEED_MAX_DAYS`). */
+const MAX_PLATFORM_LOG_DAYS = 31;
+/** How many days `admin-api` keeps an entry (`ACTIVITY_RETENTION_DAYS`). */
+const RETENTION_DAYS = 90;
+
+/**
+ * Whether the backend would refuse the period as too long (`ACTIVITY_PERIOD_TOO_LONG`). Its days are
+ * counted as the backend counts them: from the oldest day kept when the start is older or not set,
+ * and up to `today`, a day on the platform's clock, when the end is later or not set. The log of an
+ * account or a Місце is read for any period.
+ */
+export function isPeriodTooLong(filters: ActivityLogFilters, today: string): boolean {
+  const { from, to, account, place } = filters;
+  if (account || place || !(from || to)) {
+    return false;
+  }
+  const oldestKept = addCalendarDays(today, -RETENTION_DAYS);
+  const first = from && from > oldestKept ? from : oldestKept;
+  const last = to && to < today ? to : today;
+  return calendarDaysBetween(first, last) + 1 > MAX_PLATFORM_LOG_DAYS;
 }
 
 /** `null` makes the router drop the parameter, so a cleared filter leaves the address too. */
