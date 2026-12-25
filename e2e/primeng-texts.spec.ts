@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { apiError, apiOk } from './fixtures/api-mock';
 import { ADMIN, expect, LANGUAGES, signIn, switchLanguage, test } from './fixtures/app.fixture';
+import { closeList, openList, searchOf } from './fixtures/select';
 
 /**
  * The strings PrimeNG brings itself (empty lists, the names a screen reader meets) in the panel's
@@ -73,18 +74,21 @@ test('a list with nothing left by its filter says so in the language just switch
   await signIn(page, ADMIN, '/salons');
   // The header and a page of 25.
   await expect(page.getByRole('row')).toHaveCount(26);
+  const filter = page.getByTestId('salons-city-filter');
 
   for (const language of LANGUAGES) {
     await switchLanguage(page, language.name);
 
     const { options, nothing } = NAMES[language.code];
-    await page.getByTestId('salons-city-filter').click();
-    await expect(page.getByRole('listbox', { name: options })).toBeVisible();
-    await page.locator('.p-select-filter').fill('zzzz');
-    await expect(page.getByRole('listbox')).toHaveText(nothing);
+    const list = page.getByRole('listbox', { name: options });
+    await expect(async () => {
+      await openList(filter);
+      await expect(list).toBeVisible({ timeout: 2_000 });
+      await searchOf(filter).fill('zzzz', { timeout: 2_000 });
+      await expect(list).toHaveText(nothing, { timeout: 2_000 });
+    }).toPass();
 
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('listbox')).toBeHidden();
+    await closeList(filter);
   }
 });
 

@@ -44,7 +44,10 @@ const LIST = 'GET /admin/appointments';
 const DAY_STATE = 'GET /admin/appointments/day';
 const DAY_START = 'POST /admin/appointments/day';
 
-/** The page polls every two seconds; a result is two polls away at most. */
+/** How often the page asks how a gathering is getting on: `TABLE_RUN_POLL_MS` of the app. */
+const POLL_MS = 2_000;
+
+/** A result is two polls away at most. */
 const FOLLOW = { timeout: 10_000 };
 
 const platformDay = (instant: number): string =>
@@ -488,11 +491,21 @@ test.describe('Записи всієї платформи за день', () => 
     page,
     mockBackend,
   }) => {
-    let answer = dayState({
-      run: run({ runId: 'run-2', scannedItems: 1250, estimatedItems: 5000 }),
-      result: gathered([appointment()]),
-    });
-    await mockBackend(ADMIN, routes({ [DAY_STATE]: () => answer }));
+    const reading = (scannedItems: number) =>
+      dayState({
+        run: run({ runId: 'run-2', scannedItems, estimatedItems: 5000 }),
+        result: gathered([appointment()]),
+      });
+    const refused = holdResponse(apiError(500, 'INTERNAL_SERVER_ERROR'));
+    const ended = holdResponse(
+      dayState({
+        run: run({ runId: 'run-2', status: 'succeeded' }),
+        result: gathered([appointment(), independent], { runId: 'run-2' }),
+      }),
+    );
+    let answer: () => MockResponse | Promise<MockResponse> = () => reading(1250);
+    await mockBackend(ADMIN, routes({ [DAY_STATE]: () => answer() }));
+    await page.clock.install();
     await signIn(page, ADMIN, `/appointments?date=${DAY}`);
 
     const section = page.getByTestId('appointments-day');
@@ -503,22 +516,22 @@ test.describe('Записи всієї платформи за день', () => 
     await expect(bar).toHaveAttribute('aria-valuetext', /^Опрацьовано 1\s?250 з ≈ 5\s?000…$/);
 
     // A failed status check speaks for itself: whether the gathering still runs is not known.
-    answer = apiError(500, 'INTERNAL_SERVER_ERROR');
-    await expect(section.getByRole('alert')).toContainText('Можливо, воно вже завершилося', FOLLOW);
+    answer = refused.respond;
+    await page.clock.fastForward(POLL_MS);
+    await refused.requested;
+    await refused.release();
+    await expect(section.getByRole('alert')).toContainText('Можливо, воно вже завершилося');
     await expect(status).toHaveText('');
 
-    answer = dayState({
-      run: run({ runId: 'run-2', scannedItems: 2500, estimatedItems: 5000 }),
-      result: gathered([appointment()]),
-    });
+    answer = () => reading(2500);
     await page.getByRole('button', { name: 'Перевірити ще раз' }).click();
     await expect(status).toHaveText('Збирання Записів за день триває.');
 
-    answer = dayState({
-      run: run({ runId: 'run-2', status: 'succeeded' }),
-      result: gathered([appointment(), independent], { runId: 'run-2' }),
-    });
-    await expect(status).toHaveText('Записи за день зібрано.', FOLLOW);
+    answer = ended.respond;
+    await page.clock.fastForward(POLL_MS);
+    await ended.requested;
+    await ended.release();
+    await expect(status).toHaveText('Записи за день зібрано.');
     await expect(bar).toHaveCount(0);
   });
 
@@ -916,8 +929,7 @@ test.describe('Кого пропонують Салон, Майстер і Кл�
       const picker = page.getByTestId(testId);
       await openSelect(picker);
       expect(await optionNames(picker)).toEqual([...names]);
-      await page.keyboard.press('Escape');
-      await expect(page.getByRole('listbox')).toBeHidden();
+      await closeList(picker);
     }
   });
 

@@ -4,7 +4,7 @@ import { apiOk } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, submitPassword, submitTotp, test } from './fixtures/app.fixture';
 import { VALID_TOTP } from './fixtures/cognito-mock';
 import { pressInPlace, scrollOf, scrollPageTo } from './fixtures/scroll';
-import { choose } from './fixtures/select';
+import { choose, openSelect, searchOf } from './fixtures/select';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 
@@ -217,12 +217,11 @@ test.describe('salons list', () => {
     const filter = page.getByTestId('salons-city-filter');
 
     await expect(async () => {
-      await filter.click({ timeout: 2_000 });
-      await page.locator('.p-select-filter').fill('chisinau', { timeout: 2_000 });
-      await expect(page.getByRole('option')).toHaveText(['Chișinău'], { timeout: 2_000 });
-      await page.getByRole('option', { name: 'Chișinău' }).click({ timeout: 2_000 });
-      await expect(filter).toContainText('Chișinău', { timeout: 2_000 });
+      await openSelect(filter);
+      await searchOf(filter).fill('chisinau', { timeout: 2_000 });
+      await expect(filter.getByRole('option')).toHaveText(['Chișinău'], { timeout: 2_000 });
     }).toPass();
+    await choose(filter, 'Chișinău', 'chisinau');
 
     await expect(rowNames(page)).toHaveText(['Beauty Lab', 'Atelier']);
   });

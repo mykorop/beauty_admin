@@ -641,22 +641,23 @@ test.describe('salon master Ротація', () => {
     mockBackend,
   }) => {
     const { day, routes } = backend();
+    const { held, respond: refuse } = holdAfterFirst(() =>
+      apiError(409, 'SCHEDULE_CHANGE_HAS_APPOINTMENTS', 'Booked appointments no longer fit', {
+        dates: [day(9), day(10)],
+        appointmentCount: 3,
+        appointments: [],
+      }),
+    );
     const mock = await mockBackend(
       ADMIN,
       routes({
-        [PATTERN]: (_url, body) => {
+        [PATTERN]: (url, body) => {
           const { pattern, allowExistingAppointments } = body as {
             pattern: Pattern & { patternType: string };
             allowExistingAppointments?: boolean;
           };
           const { patternType: _patternType, ...stored } = pattern;
-          return allowExistingAppointments
-            ? apiOk({ schedulePattern: stored })
-            : apiError(409, 'SCHEDULE_CHANGE_HAS_APPOINTMENTS', 'Booked appointments no longer fit', {
-                dates: [day(9), day(10)],
-                appointmentCount: 3,
-                appointments: [],
-              });
+          return allowExistingAppointments ? apiOk({ schedulePattern: stored }) : refuse(url);
         },
       }),
     );
@@ -676,7 +677,10 @@ test.describe('salon master Ротація', () => {
     const reason = page.getByTestId('rotation-reason');
     await reason.fill('Master asked');
     await reason.press('Enter');
-    await expect.poll(() => mock.bodies[PATTERN]?.length).toBe(2);
+    await expect.poll(() => held.length).toBe(1);
+    // The first question goes with the press, so the one that is there next is the second.
+    await expect(page.getByTestId('rotation-conflict')).toHaveCount(0);
+    await held[0].release();
     await expect(page.getByTestId('rotation-conflict')).toBeVisible();
 
     // The reason is no part of the cycle the Записи were named for: the question stays while it is
