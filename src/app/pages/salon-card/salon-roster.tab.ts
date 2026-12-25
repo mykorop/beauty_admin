@@ -8,6 +8,7 @@ import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
 import { announceLoads } from '../../shared/announcer';
 import { type NameListItem, NameList } from '../../shared/name-list/name-list';
+import { PersonAvatar } from '../../shared/person-avatar';
 import { cardDates, loadedCard } from '../../shared/profile-card/loaded-card';
 import { ROSTER_STATUS_SEVERITY } from '../../shared/profile-status';
 import { formatRating } from '../../shared/rating';
@@ -22,7 +23,7 @@ import { SALON_CARD } from './salon-card';
  */
 @Component({
   selector: 'app-salon-roster-tab',
-  imports: [NameList, RouterLink, ShownNamePipe, Tag, TranslatePipe],
+  imports: [NameList, PersonAvatar, RouterLink, ShownNamePipe, Tag, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (rows(); as rows) {
@@ -49,20 +50,11 @@ import { SALON_CARD } from './salon-card';
               <tr class="border-b border-divider last:border-0" data-testid="roster-row">
                 <td class="px-4 py-3">
                   <div class="flex items-center gap-3">
-                    @if (row.master.masterAvatar) {
-                      <img
-                        class="size-9 rounded-full object-cover"
-                        alt=""
-                        data-testid="roster-avatar"
-                        [src]="row.master.masterAvatar"
-                      />
-                    } @else {
-                      <span
-                        class="flex size-9 items-center justify-center rounded-full bg-raised text-muted"
-                        aria-hidden="true"
-                        ><i class="pi pi-user"></i
-                      ></span>
-                    }
+                    <app-person-avatar
+                      class="size-9"
+                      data-testid="roster-avatar"
+                      [url]="row.master.masterAvatar"
+                    />
                     <div>
                       <a
                         class="font-medium hover:underline"

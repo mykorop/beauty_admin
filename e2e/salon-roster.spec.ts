@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { apiError, apiOk, type MockRoutes } from './fixtures/api-mock';
 import { ADMIN, expect, LANGUAGES, signIn, test } from './fixtures/app.fixture';
+import { mockPictures } from './fixtures/pictures';
 import { choose } from './fixtures/select';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
@@ -148,6 +149,9 @@ async function expectClientNotes(page: Page, count: 0 | 1): Promise<void> {
   await expect(page.getByTestId('copies-note')).toHaveCount(count);
 }
 
+const LIVE_AVATAR = 'https://res.cloudinary.com/demo/image/upload/v1/master_images/m2/avatar/a.jpg';
+const GONE_AVATAR = 'https://res.cloudinary.com/demo/image/upload/v1/master_images/m2/avatar/b.jpg';
+
 const invite = (overrides: Record<string, unknown> = {}) => ({
   inviteId: 'i1',
   email: 'new.master@bookme.md',
@@ -253,6 +257,64 @@ test.describe('salon roster', () => {
     await list.getByRole('link', { name: 'Haircut' }).click();
     await expect(page).toHaveURL(/\/salons\/s1\/masters\/m2\/services$/);
     await expect(page.getByTestId('copies-empty')).toBeVisible();
+  });
+
+  test('an avatar whose file is gone gives way to the sign of a Майстер without one', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockPictures(page, [GONE_AVATAR]);
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salon()),
+      'GET /admin/salons/s1/masters': apiOk({
+        items: [
+          master({ masterId: 'm3', masterAvatar: LIVE_AVATAR }),
+          master({ masterId: 'm4', masterAvatar: '' }),
+          master({ masterAvatar: GONE_AVATAR }),
+        ],
+      }),
+    });
+    await signIn(page, ADMIN, '/salons/s1/roster');
+
+    const avatars = page.getByTestId('roster-avatar');
+    await expect(avatars).toHaveCount(3);
+    await expect(avatars.nth(0).locator('img')).toHaveJSProperty('naturalWidth', 320);
+    await expect(avatars.nth(0).getByTestId('avatar-placeholder')).toHaveCount(0);
+    for (const avatar of [avatars.nth(1), avatars.nth(2)]) {
+      await expect(avatar.getByTestId('avatar-placeholder')).toBeVisible();
+      await expect(avatar.locator('img')).toHaveCount(0);
+    }
+  });
+
+  test('«Профіль» of a Майстер shows the sign of a person once the file of his avatar is gone', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockPictures(page, [GONE_AVATAR]);
+    let masterAvatar = LIVE_AVATAR;
+    await mockBackend(ADMIN, {
+      ...cardOf(master()),
+      [`GET ${MASTER_PATH}`]: () => apiOk(master({ masterAvatar })),
+    });
+    await signIn(page, ADMIN, '/salons/s1/masters/m2/profile');
+
+    const name = page.getByTestId('field-name');
+    await expect(name.locator('img')).toHaveJSProperty('naturalWidth', 320);
+    await expect(name.getByTestId('avatar-placeholder')).toHaveCount(0);
+
+    masterAvatar = GONE_AVATAR;
+    await page.reload();
+
+    await expect(name.getByTestId('avatar-placeholder')).toBeVisible();
+    await expect(name.locator('img')).toHaveCount(0);
+
+    // Without an avatar there is his name alone.
+    masterAvatar = '';
+    await page.reload();
+
+    await expect(name).toHaveText('Ion Popa');
+    await expect(name.getByTestId('avatar-placeholder')).toHaveCount(0);
   });
 
   test('offers no way to add a master past an Інвайт', async ({ page, mockBackend }) => {

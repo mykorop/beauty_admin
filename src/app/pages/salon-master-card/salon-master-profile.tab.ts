@@ -6,6 +6,7 @@ import type { TranslationKey } from '../../i18n/translations';
 import { SalonMastersClient } from '../../core/api/salon-masters.client';
 import { salonMasterClientVisibility } from '../../shared/client-visibility/client-visibility';
 import { ClientVisibilityFields } from '../../shared/client-visibility/client-visibility.fields';
+import { PersonAvatar } from '../../shared/person-avatar';
 import { cardDates, loadedCard } from '../../shared/profile-card/loaded-card';
 import { formatRating } from '../../shared/rating';
 import { reasonAction } from '../../shared/reason-dialog/reason-action';
@@ -27,6 +28,7 @@ import { SalonMasterForm } from './salon-master.form';
   imports: [
     ButtonDirective,
     ClientVisibilityFields,
+    PersonAvatar,
     ReasonDialog,
     SalonMasterForm,
     ShownNamePipe,
@@ -80,8 +82,9 @@ import { SalonMasterForm } from './salon-master.form';
       <dl class="profile-fields">
         <dt class="text-muted">{{ 'master.field.name' | t }}</dt>
         <dd class="flex items-center gap-3" data-testid="field-name">
+          <!-- Without an avatar the name stands alone; the sign is for one that is gone. -->
           @if (master.masterAvatar) {
-            <img class="size-10 rounded-full object-cover" alt="" [src]="master.masterAvatar" />
+            <app-person-avatar class="size-10" [url]="master.masterAvatar" />
           }
           {{ master.masterName | shownName }}
         </dd>

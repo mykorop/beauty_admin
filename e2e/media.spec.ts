@@ -7,6 +7,7 @@ import {
   type MockRoutes,
 } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { mockPictures } from './fixtures/pictures';
 import { choose } from './fixtures/select';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
@@ -105,18 +106,6 @@ const masterCard = (overrides: Record<string, unknown> = {}) => ({
   updatedAt: '2026-05-02T11:30:00.000Z',
   ...overrides,
 });
-
-/** Lets every picture load, but for the addresses in `broken`. */
-async function mockPictures(page: Page, broken: string[] = []): Promise<void> {
-  await page.route('https://res.cloudinary.com/**', (route) =>
-    broken.includes(route.request().url())
-      ? route.fulfill({ status: 404, body: '' })
-      : route.fulfill({
-          contentType: 'image/svg+xml',
-          body: '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240"><rect width="320" height="240" fill="#579bb1"/></svg>',
-        }),
-  );
-}
 
 test.describe('вкладка «Фото й сертифікати» Салону', () => {
   test('shows the gallery and the certificates, and warns that deleting is final', async ({ page, mockBackend }) => {
