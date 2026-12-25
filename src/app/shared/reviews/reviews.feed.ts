@@ -1,6 +1,7 @@
 import type { Observable } from 'rxjs';
 import type { ClientsClient } from '../../core/api/clients.client';
 import type { ReviewsClient, ReviewsPage, ReviewsScope } from '../../core/api/reviews.client';
+import type { TranslationKey } from '../../i18n/translations';
 import { toApiQuery, type ReviewFilters } from './review-filters';
 
 /** Which of the table's filters the endpoint behind a feed can be asked for. */
@@ -17,6 +18,8 @@ export type ReviewFilterName = keyof ReviewFilters;
 export type ReviewsFeed = {
   /** Only these controls are drawn; a feed that names none shows no filter row at all. */
   readonly filters: readonly ReviewFilterName[];
+  /** What stands over the `rating` filter, whose score it counts; `null` for a feed without it. */
+  readonly ratingLabelKey: TranslationKey | null;
   list(filters: ReviewFilters, timeZone: string, cursor?: string): Observable<ReviewsPage>;
 };
 
@@ -30,6 +33,8 @@ const ENTITY_FILTERS: readonly ReviewFilterName[] = ['from', 'to', 'rating', 'st
 export function entityReviewsFeed(client: ReviewsClient, scope: ReviewsScope): ReviewsFeed {
   return {
     filters: ENTITY_FILTERS,
+    // The backend's rule: the Майстер's score once he is named, in a Салон too.
+    ratingLabelKey: scope.masterId ? 'reviews.filter.rating.master' : 'reviews.filter.rating.salon',
     list: (filters, timeZone, cursor) => client.list(toApiQuery(scope, filters, timeZone), cursor),
   };
 }
@@ -45,6 +50,7 @@ export function entityReviewsFeed(client: ReviewsClient, scope: ReviewsScope): R
 export function clientReviewsFeed(client: ClientsClient, clientId: string): ReviewsFeed {
   return {
     filters: [],
+    ratingLabelKey: null,
     list: (_filters, _timeZone, cursor) => client.reviews(clientId, cursor),
   };
 }

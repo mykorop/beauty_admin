@@ -93,6 +93,13 @@ export class ReviewsTable {
     query: () => ({ source: this.feed(), timezone: this.timezone(), filters: this.filters() }),
     read: ({ source, timezone, filters }, cursor) => source.list(filters, timezone, cursor),
   });
+  /** Why the table is empty: with pages left, the filters may have emptied only the ones read. */
+  protected readonly emptyKey = computed((): TranslationKey => {
+    if (this.reviews.hasMore()) {
+      return 'reviews.emptyPage';
+    }
+    return this.filtered() ? 'reviews.emptyFiltered' : 'reviews.empty';
+  });
   /** Reviews an action has answered with since this list was read, by id: drawn as answered. */
   private readonly answered = this.reviews.listState<ReadonlyMap<string, Review>>(new Map());
 

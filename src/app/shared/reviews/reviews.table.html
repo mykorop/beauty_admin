@@ -27,19 +27,23 @@
       />
     </label>
   }
-  @if (shows('rating')) {
-    <p-select
-      data-testid="reviews-filter-rating"
-      class="w-40"
-      optionLabel="label"
-      optionValue="value"
-      [options]="ratingOptions"
-      [showClear]="true"
-      [placeholder]="'reviews.filter.rating' | t"
-      [ariaLabel]="'reviews.filter.rating' | t"
-      [ngModel]="filters().rating"
-      (ngModelChange)="setFilter({ rating: $event })"
-    />
+  @if (shows('rating') && feed().ratingLabelKey; as labelKey) {
+    <label class="flex flex-col gap-1 text-xs text-muted">
+      {{ labelKey | t }}
+      <!-- text-[1rem]: the options keep their size, and the field the height of the dates. -->
+      <p-select
+        data-testid="reviews-filter-rating"
+        class="w-40 text-[1rem]"
+        optionLabel="label"
+        optionValue="value"
+        [options]="ratingOptions"
+        [showClear]="true"
+        [placeholder]="'reviews.filter.rating' | t"
+        [ariaLabel]="labelKey | t"
+        [ngModel]="filters().rating"
+        (ngModelChange)="setFilter({ rating: $event })"
+      />
+    </label>
   }
   @if (shows('state')) {
     <p-select
@@ -155,7 +159,7 @@
         } @empty {
           <tr>
             <td colspan="7" class="py-8 text-center text-muted" data-testid="reviews-empty">
-              {{ (reviews.hasMore() ? 'reviews.emptyPage' : 'reviews.empty') | t }}
+              {{ emptyKey() | t }}
             </td>
           </tr>
         }

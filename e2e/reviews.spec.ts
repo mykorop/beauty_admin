@@ -1,5 +1,6 @@
+import type { Page } from '@playwright/test';
 import { apiError, apiOk } from './fixtures/api-mock';
-import { ADMIN, expect, signIn, switchLanguage, test } from './fixtures/app.fixture';
+import { ADMIN, expect, LANGUAGES, signIn, switchLanguage, test } from './fixtures/app.fixture';
 import {
   choose,
   expectOnly,
@@ -27,6 +28,21 @@ const review = (overrides: Record<string, unknown> = {}) => ({
   hiddenReason: null,
   ...overrides,
 });
+
+/** What stands over the rating filter: a visit to a Салон is scored twice. */
+const RATING_OF = {
+  uk: { salon: 'Оцінка Салону', master: 'Оцінка Майстра' },
+  ru: { salon: 'Оценка Салона', master: 'Оценка Мастера' },
+  ro: { salon: 'Nota Salonului', master: 'Nota Maestrului' },
+};
+const ratingField = (page: Page) =>
+  page.locator('label').filter({ has: page.getByTestId('reviews-filter-rating') });
+
+const NONE_FILTERED = {
+  uk: 'Відгуків за цими фільтрами немає.',
+  ru: 'Отзывов по этим фильтрам нет.',
+  ro: 'Nu există recenzii pentru aceste filtre.',
+};
 
 const SALONS = apiOk({
   builtAt: '2026-09-20T10:00:00.000Z',
@@ -207,6 +223,75 @@ test.describe('стрічка модерації відгуків', () => {
     // The days become instants on the platform's clock; `to` covers the 21st in full.
     expect(last?.get('from')).toBe('2026-08-31T21:00:00.000Z');
     expect(last?.get('to')).toBe('2026-09-21T21:00:00.000Z');
+  });
+
+  for (const { code, name } of LANGUAGES) {
+    test(`the rating filter says whose score it counts, in ${name}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/salons': SALONS,
+        'GET /admin/masters': MASTERS,
+        // As the backend counts it: the Майстер's score once he is named, the Салон's otherwise.
+        [REVIEWS]: ({ searchParams }) => {
+          const { masterRating, salonRating } = review();
+          const score = searchParams.has('masterId') ? masterRating : salonRating;
+          const asked = searchParams.get('rating');
+          return apiOk({
+            items: asked === null || asked === String(score) ? [review()] : [],
+            nextCursor: null,
+          });
+        },
+      });
+      await page.addInitScript(
+        (language) => localStorage.setItem('bookme.admin.language', language),
+        code,
+      );
+      const rating = page.getByTestId('reviews-filter-rating');
+      const field = ratingField(page);
+      const empty = page.getByTestId('reviews-empty');
+
+      await signIn(page, ADMIN, '/reviews?salonId=s1');
+      await expect(field).toContainText(RATING_OF[code].salon);
+      await choose(rating, '1');
+      await expect(empty).toHaveText(NONE_FILTERED[code]);
+      await choose(rating, '2');
+      await expect(page.getByTestId('review-row')).toHaveCount(1);
+      await expect(field).toContainText(RATING_OF[code].salon);
+      await expect(rating.getByRole('combobox')).toHaveAccessibleName(RATING_OF[code].salon);
+
+      await page.goto('/reviews?masterId=m9');
+      await expect(field).toContainText(RATING_OF[code].master);
+      await choose(rating, '2');
+      await expect(empty).toHaveText(NONE_FILTERED[code]);
+      await choose(rating, '1');
+      await expect(page.getByTestId('review-row')).toHaveCount(1);
+      await expect(field).toContainText(RATING_OF[code].master);
+      await expect(rating.getByRole('combobox')).toHaveAccessibleName(RATING_OF[code].master);
+    });
+  }
+
+  test('an empty list blames the filters only when one is set', async ({ page, mockBackend }) => {
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons': SALONS,
+      'GET /admin/masters': MASTERS,
+      [REVIEWS]: apiOk({ items: [], nextCursor: null }),
+    });
+    const empty = page.getByTestId('reviews-empty');
+
+    await signIn(page, ADMIN, '/reviews?salonId=s1');
+    await expect(empty).toHaveText('Відгуків немає.');
+
+    for (const filter of ['from=2026-09-01', 'to=2026-09-21', 'rating=1', 'state=hidden']) {
+      await page.goto(`/reviews?salonId=s1&${filter}`);
+      await expect(empty, filter).toHaveText(NONE_FILTERED.uk);
+    }
+
+    await page.getByTestId('reviews-filter-reset').click();
+    await expect(empty).toHaveText('Відгуків немає.');
   });
 
   test('hides a review with a reason and redraws the row from the answer', async ({ page, mockBackend }) => {
@@ -573,6 +658,7 @@ test.describe('вкладка «Відгуки» картки', () => {
     await expect(page.getByTestId('review-when')).toContainText('13:00');
     expect(seen.at(-1)?.get('salonId')).toBe('s1');
     expect(seen.at(-1)?.has('masterId')).toBe(false);
+    await expect(ratingField(page)).toContainText(RATING_OF.uk.salon);
   });
 
   /**
@@ -631,5 +717,7 @@ test.describe('вкладка «Відгуки» картки', () => {
     await expect(page.getByTestId('review-row')).toHaveCount(1);
     expect(seen.at(-1)?.get('salonId')).toBe('s1');
     expect(seen.at(-1)?.get('masterId')).toBe('m1');
+    // Of the two scores of such a visit the filter counts his own.
+    await expect(ratingField(page)).toContainText(RATING_OF.uk.master);
   });
 });
