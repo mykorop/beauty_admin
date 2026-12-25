@@ -620,6 +620,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'activityLog.effect.openHistory': 'Deschide «Istoric»',
   'activityLog.effect.openAuditLog': 'Deschide în Jurnalul de acțiuni',
   'activityLog.effectsOmitted': 'Alte livrări pe care înregistrarea nu le enumeră: {{count}}',
+  'activityLog.field.service': 'Serviciu tehnic',
   'activityLog.field.requestId': 'requestId',
   'activityLog.copy': 'Copiază',
   'activityLog.copied': 'requestId a fost copiat.',

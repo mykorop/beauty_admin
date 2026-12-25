@@ -612,6 +612,7 @@ export const UK_TRANSLATIONS = {
   'activityLog.effect.openHistory': 'Відкрити «Історію»',
   'activityLog.effect.openAuditLog': 'Відкрити в Журналі дій',
   'activityLog.effectsOmitted': 'Ще доставок, яких запис не перелічує: {{count}}',
+  'activityLog.field.service': 'Сервіс',
   'activityLog.field.requestId': 'requestId',
   'activityLog.copy': 'Копіювати',
   'activityLog.copied': 'requestId скопійовано.',

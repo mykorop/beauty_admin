@@ -614,6 +614,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'activityLog.effect.openHistory': 'Открыть «Историю»',
   'activityLog.effect.openAuditLog': 'Открыть в Журнале действий',
   'activityLog.effectsOmitted': 'Ещё доставок, которых запись не перечисляет: {{count}}',
+  'activityLog.field.service': 'Сервис',
   'activityLog.field.requestId': 'requestId',
   'activityLog.copy': 'Копировать',
   'activityLog.copied': 'requestId скопирован.',

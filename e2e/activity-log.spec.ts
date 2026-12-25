@@ -1263,6 +1263,68 @@ test.describe('activity log screen', () => {
     }
   });
 
+  test('expands a row into the service and the stage that wrote it, in words and by their own names, and as they came once unknown', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      [ACTIVITY]: pageOf([
+        entry({
+          service: 'salon-api',
+          stage: 'staging',
+          route: 'POST /salon/appointments',
+          pathParams: {},
+        }),
+        entry({ activityId: 'act-2', service: 'client-api', stage: 'dev' }),
+        entry({
+          activityId: 'act-3',
+          service: 'cognito',
+          stage: 'staging',
+          route: 'auth.code-sent',
+          triggerSource: 'CustomMessage_ForgotPassword',
+          emailDomain: 'example.com',
+          pathParams: {},
+        }),
+        // Neither the service nor the stage is one the panel knows.
+        entry({ activityId: 'act-4', service: 'partner-api', stage: 'preview' }),
+      ]),
+    });
+    await signIn(page, ADMIN, '/activity-log');
+    const details = page.getByTestId('activity-details');
+    const service = details.getByTestId('activity-service');
+    const label = details.locator('dt:has(+ [data-testid="activity-service"])');
+    const toggle = (row: number) => page.getByTestId('activity-row-toggle').nth(row);
+
+    await toggle(0).click();
+    await expect(label).toHaveText('Сервіс');
+    await expect(service).toHaveText('Бізнес-застосунок: Салон salon-api · staging');
+
+    await toggle(0).click();
+    await toggle(1).click();
+    await expect(service).toHaveText('Клієнтський застосунок client-api · dev');
+
+    await toggle(1).click();
+    await toggle(2).click();
+    await expect(service).toHaveText('Реєстрація й коди cognito · staging');
+
+    await toggle(2).click();
+    await toggle(3).click();
+    await expect(service).toHaveText('partner-api · preview');
+
+    // In Romanian the filter's «Serviciu» is also the word for a послуга: here it says which.
+    for (const { code, name, words } of [
+      { code: 'ru', name: 'Сервис', words: 'Бизнес-приложение: Салон' },
+      { code: 'ro', name: 'Serviciu tehnic', words: 'Aplicația business: Salon' },
+    ]) {
+      await page.evaluate((it) => localStorage.setItem('bookme.admin.language', it), code);
+      await page.reload();
+      await toggle(0).click();
+      await expect(label).toHaveText(name);
+      await expect(service).toHaveText(`${words} salon-api · staging`);
+    }
+  });
+
   test('expands a row into what the request caused: each push, SMS and email, whom it went to and whether it did, and the Журнал дій row it wrote', async ({
     page,
     mockBackend,

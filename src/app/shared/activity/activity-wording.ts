@@ -36,6 +36,14 @@ export function activityClientPlatformLabel(i18n: I18nService, platform: string)
   return i18n.optional(`activityLog.clientPlatform.${platform}`) ?? platform;
 }
 
+/**
+ * The service that wrote an entry, as the «Сервіс» filter words it — `null` for one the panel does
+ * not know: its own name always stands beside, and would be said twice.
+ */
+export function activityServiceLabel(i18n: I18nService, service: string): string | null {
+  return i18n.optional(`activityLog.service.${service}`);
+}
+
 /** An id of a request's address, worded by what it names — or, unworded, by its parameter. */
 export function activityPathIdLabel(i18n: I18nService, pathId: PathId): string {
   return pathId.kind ? i18n.t(`activityLog.pathId.${pathId.kind}`) : pathId.param;

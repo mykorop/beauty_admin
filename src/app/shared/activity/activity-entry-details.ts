@@ -14,6 +14,7 @@ import {
   activityClientAppLabel,
   activityClientPlatformLabel,
   activityPathIdLabel,
+  activityServiceLabel,
   activityTriggerLabel,
 } from './activity-wording';
 
@@ -25,9 +26,12 @@ import {
  * request's address, each leading to its screen where the panel has one, the app, version and
  * platform the request came from — to tell an old build's failure from a new one's — what the
  * request caused (each push, SMS and email it tried, whom it went to and whether it did, and the
- * Журнал дій row it wrote, leading to the «Історія» where its old and new values are), the
- * `requestId` a developer finds the request's CloudWatch lines by, with a button to copy it, and —
- * where the build names a Sentry organisation — the request's trace and its failure's event there.
+ * Журнал дій row it wrote, leading to the «Історія» where its old and new values are), the service
+ * and the stage that wrote it, in words and by their own names, for a developer to know whose
+ * CloudWatch log groups to look in (two go by another: the routes under `/salon/masters` log as
+ * `salon-masters`, Cognito's triggers as `salon-api`), the `requestId` that finds the request's
+ * lines there, with a button to copy it, and — where the build names a Sentry organisation — the
+ * request's trace and its failure's event there.
  * Shared, like `AuditEntryDetails`, so the «Активність» tab of a card words an entry as the screen
  * does.
  */
@@ -165,6 +169,13 @@ import {
           }
         </dd>
       }
+      <dt class="text-muted">{{ 'activityLog.field.service' | t }}</dt>
+      <dd data-testid="activity-service">
+        {{ serviceLabel() }}
+        <span class="font-mono text-muted" [class.ml-2]="serviceLabel()"
+          >{{ entry().service }} · {{ entry().stage }}</span
+        >
+      </dd>
       <dt class="text-muted">{{ 'activityLog.field.requestId' | t }}</dt>
       <dd class="flex flex-wrap items-center gap-2">
         <span class="font-mono" data-testid="activity-request-id">{{ entry().requestId }}</span>
@@ -245,6 +256,11 @@ export class ActivityEntryDetails {
   protected triggerLabel(triggerSource: string): string {
     return activityTriggerLabel(this.i18n, triggerSource);
   }
+
+  /** The service that wrote the entry, worded; `null` for one shown by its own name alone. */
+  protected readonly serviceLabel = computed(() =>
+    activityServiceLabel(this.i18n, this.entry().service),
+  );
 
   /**
    * The app the request came from, worded, with its version; `null` when it named none — and for an

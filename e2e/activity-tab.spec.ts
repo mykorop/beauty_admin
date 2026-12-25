@@ -298,6 +298,9 @@ test.describe('«Активність» on a card', () => {
     await expect(
       page.getByTestId('activity-details').getByTestId('activity-request-id'),
     ).toHaveText('req-2');
+    await expect(page.getByTestId('activity-details').getByTestId('activity-service')).toHaveText(
+      'Бізнес-застосунок: Салон salon-api · dev',
+    );
 
     const owner = page.getByTestId('activity-tab-owner');
     await expect(owner).toHaveText('Активність Власника');
