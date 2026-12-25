@@ -5,7 +5,10 @@ import { SILENT_ERROR_CODES } from './admin-api.interceptor';
 import { EDIT_CONFLICT_CODE } from './api-error';
 import { adminApiUrl } from './admin-api-url';
 import { withReason } from './reason-body';
-import type { ServiceBookingCounts } from '../../shared/service-catalog/service-catalog.model';
+import type {
+  CatalogService,
+  ServiceBookingCounts,
+} from '../../shared/service-catalog/service-catalog.model';
 
 /** One Копія майстра as the table and the form read it. */
 export type MasterService = {
@@ -13,7 +16,7 @@ export type MasterService = {
   name: string;
   description: string;
   category: string;
-  /** The master's own — what the Клієнт sees and books. */
+  /** The master's own, as `price` is — a Запис is booked at these, never at the Каталог's. */
   durationMinutes: number;
   /** The stored price as typed — per hour when `priceUnit` is `PER_HOUR`. */
   price: number;
@@ -21,8 +24,14 @@ export type MasterService = {
   priceUnit: string;
   /** The Копія's own switch; the service is offered only while the Каталог's is on too. */
   isActive: boolean;
-  /** What the Каталог holds for the same service; `null` once it holds it no more. */
-  catalog: { durationMinutes: number; price: number; isActive: boolean } | null;
+  /**
+   * What the Каталог holds for the same service; `null` once it holds it no more. Whether it is a
+   * Прихована послуга stands here alone: a Копія has no such mark of its own.
+   */
+  catalog: Pick<
+    CatalogService,
+    'durationMinutes' | 'price' | 'isActive' | 'hiddenFromClients'
+  > | null;
   createdAt: string;
   /** Goes back as-is with a PATCH. */
   updatedAt: string;

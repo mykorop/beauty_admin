@@ -23,7 +23,7 @@ import { shownName, ShownNamePipe } from '../../shared/shown-name';
 import { salonScope } from '../salon-card/salon-card';
 import { copyGoneToast, MasterServiceForm } from './master-service.form';
 import { priceText } from './master-service-options';
-import { isOffered, servicesWithoutCopy } from './master-service-patch';
+import { servicesWithoutCopy, unseenReason } from './master-service-patch';
 import { SALON_MASTER_CARD } from './salon-master-card';
 
 /**
@@ -133,12 +133,23 @@ import { SALON_MASTER_CARD } from './salon-master-card';
                   {{ row.catalogPrice ?? '—' }}
                 </td>
                 <td class="px-4 py-3">
-                  <p-tag
-                    data-testid="copy-row-active"
-                    [severity]="row.copy.isActive ? 'success' : 'secondary'"
-                    [value]="(row.copy.isActive ? 'services.active.yes' : 'services.active.no') | t"
-                  />
-                  @if (row.notOfferedKey; as key) {
+                  <div class="flex flex-wrap gap-1">
+                    <p-tag
+                      data-testid="copy-row-active"
+                      [severity]="row.copy.isActive ? 'success' : 'secondary'"
+                      [value]="
+                        (row.copy.isActive ? 'services.active.yes' : 'services.active.no') | t
+                      "
+                    />
+                    @if (row.copy.catalog?.hiddenFromClients) {
+                      <p-tag
+                        severity="warn"
+                        data-testid="copy-row-hidden"
+                        [value]="'services.hiddenFromClients' | t"
+                      />
+                    }
+                  </div>
+                  @if (row.unseenReason; as key) {
                     <p class="mt-1 text-xs text-warning" data-testid="copy-row-not-offered">
                       {{ key | t }}
                     </p>
@@ -271,13 +282,7 @@ export class SalonMasterServicesTab {
           : null,
         priceDiffers: !!copy.catalog && copy.catalog.price !== copy.price,
         durationDiffers: !!copy.catalog && copy.catalog.durationMinutes !== copy.durationMinutes,
-        // A Копія that is on, yet no Клієнт can book it — the reason is in the Каталог.
-        notOfferedKey:
-          !copy.isActive || isOffered(copy)
-            ? null
-            : copy.catalog
-              ? ('copies.notOffered.catalogInactive' as const)
-              : ('copies.notOffered.catalogMissing' as const),
+        unseenReason: unseenReason(copy, this.collaborationEnded()),
         // A Копія added since the list was read has had no Запис yet.
         bookings: bookingCounts[copy.serviceId] ?? 0,
       })) ?? null

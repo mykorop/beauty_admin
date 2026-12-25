@@ -1,6 +1,6 @@
 import type { Locator } from '@playwright/test';
 import { apiError, apiOk } from './fixtures/api-mock';
-import { ADMIN, expect, LANGUAGES, signIn, test } from './fixtures/app.fixture';
+import { ADMIN, expect, LANGUAGES, signIn, switchLanguage, test } from './fixtures/app.fixture';
 import { expectMarked, expectUnmarked } from './fixtures/field';
 import { choose, heightOf, openSelect, optionNames, optionsOf, searchOf } from './fixtures/select';
 
@@ -143,6 +143,33 @@ const expectOffered = (select: Locator, names: string[], typed = ''): Promise<vo
       .toEqual(names);
   }).toPass(ALL);
 
+/** The mark of a Прихована послуга, what is said of its Копія, and the note under the table. */
+const COPY_TEXTS = {
+  uk: {
+    mark: 'Прихована від Клієнтів',
+    reason:
+      'Послугу приховано від Клієнтів у Каталозі — Клієнти її не бачать, записує лише бізнес.',
+    note: 'Запис створюється за ціною й тривалістю Копії. Каталог послуг Салону звідси не змінюється.',
+  },
+  ru: {
+    mark: 'Скрыта от Клиентов',
+    reason: 'Услуга скрыта от Клиентов в Каталоге — Клиенты её не видят, записывает только бизнес.',
+    note: 'Запись создаётся по цене и длительности Копии. Каталог услуг Салона отсюда не меняется.',
+  },
+  ro: {
+    mark: 'Ascuns de Clienți',
+    reason:
+      'Serviciul este ascuns de Clienți în Catalog — Clienții nu îl văd, îi programează doar businessul.',
+    note: 'Programarea se face la prețul și durata Copiei. Catalogul de servicii al Salonului nu se modifică de aici.',
+  },
+} as const;
+const HIDDEN_IN_CATALOG = {
+  durationMinutes: 30,
+  price: 500,
+  isActive: true,
+  hiddenFromClients: true,
+};
+
 const base = (
   copies: unknown[],
   catalog: unknown[] = [catalogService()],
@@ -212,6 +239,90 @@ test.describe('salon master service copies', () => {
     await expect(rows.nth(2).getByTestId('copy-row-catalog-price')).toHaveText('—');
     await expect(rows.nth(2).getByTestId('copy-row-not-offered')).toHaveCount(0);
     await expect(page.getByTestId('copies-note')).toBeVisible();
+  });
+
+  test('marks the Копія of a Прихована послуга, and says why no Клієнт sees it', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(
+      ADMIN,
+      base([
+        copy({ catalog: HIDDEN_IN_CATALOG }),
+        copy({ serviceId: 'svc2', isActive: false, catalog: HIDDEN_IN_CATALOG }),
+        copy({ serviceId: 'svc3', catalog: { ...HIDDEN_IN_CATALOG, isActive: false } }),
+        copy({ serviceId: 'svc4', catalog: { ...HIDDEN_IN_CATALOG, hiddenFromClients: false } }),
+        // As an older admin-api answers.
+        copy({ serviceId: 'svc5' }),
+      ]),
+    );
+    await signIn(page, ADMIN, TAB);
+
+    const rows = page.getByTestId('copy-row');
+    await expect(rows).toHaveCount(5);
+    const mark = (index: number) => rows.nth(index).getByTestId('copy-row-hidden');
+    const reason = (index: number) => rows.nth(index).getByTestId('copy-row-not-offered');
+    await expect(rows.nth(0).getByTestId('copy-row-active')).toHaveText('Активна');
+    await expect(mark(0)).toHaveText(COPY_TEXTS.uk.mark);
+    await expect(reason(0)).toHaveText(COPY_TEXTS.uk.reason);
+    // Off itself, it needs no reason.
+    await expect(rows.nth(1).getByTestId('copy-row-active')).toHaveText('Деактивована');
+    await expect(mark(1)).toHaveText(COPY_TEXTS.uk.mark);
+    await expect(reason(1)).toHaveCount(0);
+    // Switched off in the Каталог too: the business does not book it either.
+    await expect(mark(2)).toHaveText(COPY_TEXTS.uk.mark);
+    await expect(reason(2)).toHaveText('Послугу деактивовано в Каталозі — Клієнти її не бачать.');
+    for (const index of [3, 4]) {
+      await expect(mark(index)).toHaveCount(0);
+      await expect(reason(index)).toHaveCount(0);
+    }
+
+    for (const { code, name } of LANGUAGES) {
+      await switchLanguage(page, name);
+      await expect(mark(0)).toHaveText(COPY_TEXTS[code].mark);
+      await expect(reason(0)).toHaveText(COPY_TEXTS[code].reason);
+      await expect(page.getByTestId('copies-note')).toHaveText(COPY_TEXTS[code].note);
+    }
+  });
+
+  test('says in the form that it is a Прихована послуга, and offers nothing to change it', async ({
+    page,
+    mockBackend,
+  }) => {
+    const hidden = { ...BEARD, hiddenFromClients: true };
+    const styling = catalogService({ serviceId: 'svc3', name: 'Styling', category: 'styling' });
+    await mockBackend(
+      ADMIN,
+      base([copy({ catalog: HIDDEN_IN_CATALOG })], [catalogService(), hidden, styling]),
+    );
+    await signIn(page, ADMIN, TAB);
+
+    await page.getByTestId('copy-edit').click();
+    await expect(page.getByTestId('copy-hidden')).toHaveText(COPY_TEXTS.uk.mark);
+    await expect(page.getByTestId('copy-form').getByRole('checkbox')).toHaveCount(1);
+    await page.getByTestId('copy-cancel').click();
+
+    // A new one says it as soon as such a послуга is chosen.
+    await page.getByTestId('copy-new').click();
+    const service = page.getByTestId('copy-service');
+    await choose(service, BEARD_OPTION, undefined, 'Beard trim');
+    await expect(page.getByTestId('copy-hidden')).toHaveText(COPY_TEXTS.uk.mark);
+    await choose(service, 'Styling · Укладка · 30 хв · 500 MDL', undefined, 'Styling');
+    await expect(page.getByTestId('copy-hidden')).toHaveCount(0);
+  });
+
+  test('does not say that the business books a Прихована послуга with a Майстер whose співпраця has ended', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      ...base([copy({ catalog: HIDDEN_IN_CATALOG })]),
+      'GET /admin/salons/s1/masters/m2': apiOk({ ...MASTER, status: 'INACTIVE' }),
+    });
+    await signIn(page, ADMIN, TAB);
+
+    await expect(page.getByTestId('copy-row-hidden')).toHaveText(COPY_TEXTS.uk.mark);
+    await expect(page.getByTestId('copy-row-not-offered')).toHaveCount(0);
   });
 
   test('edits price, duration and activity of a Копія — only what changed', async ({

@@ -236,6 +236,11 @@ const withStored = (values: readonly string[], stored: string | undefined): read
         [binary]="true"
         [appHeldChoice]="edit.busy()"
       />
+      @if (current()?.hiddenFromClients) {
+        <p class="field-hint text-xs text-muted" data-testid="service-hidden">
+          {{ 'services.hiddenFromClients' | t }}
+        </p>
+      }
 
       <label class="pt-2 text-muted" for="service-reason">{{ 'salon.edit.reason' | t }}</label>
       <input

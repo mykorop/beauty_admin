@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { apiError, apiOk, type MockResponse, type MockRoutes } from './fixtures/api-mock';
-import { ADMIN, expect, signIn, switchLanguage, test } from './fixtures/app.fixture';
+import { ADMIN, expect, LANGUAGES, signIn, switchLanguage, test } from './fixtures/app.fixture';
 import { expectMarked } from './fixtures/field';
 import {
   expectFieldsNameTheirDay,
@@ -82,6 +82,13 @@ const open = (dayOfWeek: number, start = '09:00', end = '18:00') => ({
   slots: [{ start, end }],
 });
 const closed = (dayOfWeek: number) => ({ dayOfWeek, isOpen: false, slots: [] });
+
+/** What stands under his Каталог: which price counts, and nothing of what the Клієнт sees. */
+const OWN_CATALOG_NOTE = {
+  uk: 'Запис створюється за ціною й тривалістю звідси: Копій майстра в Незалежного майстра немає.',
+  ru: 'Запись создаётся по цене и длительности отсюда: Копий мастера у Независимого мастера нет.',
+  ro: 'Programarea se face la prețul și durata de aici: un Maestru independent nu are Copii de serviciu.',
+} as const;
 
 /** A week no Салон could bound: he works Saturdays, and starts before any salon opens. */
 const MASTER_WEEK = [
@@ -208,6 +215,67 @@ test.describe('independent master service catalog', () => {
     await expect(page.getByTestId('service-row-copies')).toHaveCount(0);
     await expect(page.getByTestId('services-copies-note')).toHaveCount(0);
     await expect(page.getByTestId('services-own-catalog-note')).toBeVisible();
+  });
+
+  test('marks a Прихована послуга in the list and in the form, where nothing changes it', async ({
+    page,
+    mockBackend,
+  }) => {
+    const mock = await mockBackend(ADMIN, {
+      ...catalogRoutes([
+        service({ hiddenFromClients: true }),
+        service({ serviceId: 'svc2', isActive: false, hiddenFromClients: true }),
+        service({ serviceId: 'svc3', hiddenFromClients: false }),
+        // As an older admin-api answers.
+        service({ serviceId: 'svc4' }),
+      ]),
+      [`PATCH ${SERVICES_PATH}/svc1`]: apiOk(
+        service({ price: 600, hiddenFromClients: true, updatedAt: '2026-09-21T10:00:00.000Z' }),
+      ),
+    });
+    await signIn(page, ADMIN, '/independent-masters/m1/services');
+
+    const rows = page.getByTestId('service-row');
+    await expect(rows).toHaveCount(4);
+    const mark = (index: number) => rows.nth(index).getByTestId('service-row-hidden');
+    await expect(rows.nth(0).getByTestId('service-row-active')).toHaveText('Активна');
+    await expect(mark(0)).toHaveText('Прихована від Клієнтів');
+    await expect(rows.nth(1).getByTestId('service-row-active')).toHaveText('Деактивована');
+    await expect(mark(1)).toHaveText('Прихована від Клієнтів');
+    await expect(mark(2)).toHaveCount(0);
+    await expect(mark(3)).toHaveCount(0);
+
+    await rows.nth(3).getByTestId('service-edit').click();
+    await expect(page.getByTestId('service-form')).toBeVisible();
+    await expect(page.getByTestId('service-hidden')).toHaveCount(0);
+    await page.getByTestId('service-cancel').click();
+
+    await rows.nth(0).getByTestId('service-edit').click();
+    await expect(page.getByTestId('service-hidden')).toHaveText('Прихована від Клієнтів');
+    // A line of text: the only thing to tick is still the activity.
+    await expect(page.getByTestId('service-form').getByRole('checkbox')).toHaveCount(1);
+    await page.getByTestId('service-price').fill('600');
+    await page.getByTestId('service-save').click();
+
+    await expect(rows.nth(0).getByTestId('service-row-price')).toContainText('600');
+    await expect(mark(0)).toBeVisible();
+    expect(mock.bodies[`PATCH ${SERVICES_PATH}/svc1`]).toEqual([
+      { updatedAt: '2026-06-01T00:00:00.000Z', price: 600 },
+    ]);
+  });
+
+  test('says under his Каталог which price counts, not what the Клієнт sees', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, catalogRoutes([service()]));
+    await signIn(page, ADMIN, '/independent-masters/m1/services');
+
+    const note = page.getByTestId('services-own-catalog-note');
+    for (const { code, name } of LANGUAGES) {
+      await switchLanguage(page, name);
+      await expect(note).toHaveText(OWN_CATALOG_NOTE[code]);
+    }
   });
 
   test('creates a service in MDL only, priced as the Клієнт will book it', async ({

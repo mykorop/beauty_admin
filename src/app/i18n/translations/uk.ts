@@ -976,7 +976,7 @@ export const UK_TRANSLATIONS = {
   'services.new': 'Нова послуга',
   'services.empty': 'У Каталозі послуг ще нічого немає.',
   'services.copiesNote':
-    'Ціна й тривалість Каталогу — лише відправна точка: Клієнт бачить ціну й тривалість Копії майстра, і зміни Каталогу на Копії не переносяться.',
+    'Ціна й тривалість Каталогу — лише відправна точка: Запис створюється за ціною й тривалістю Копії майстра, і зміни Каталогу на Копії не переносяться.',
   'services.column.duration': 'Тривалість',
   'services.column.masterCopies': 'Майстрів із Копією',
   'services.copies.off': 'Копію деактивовано',
@@ -988,6 +988,7 @@ export const UK_TRANSLATIONS = {
   'services.value.priceUnit.PER_SERVICE': 'за послугу',
   'services.active.yes': 'Активна',
   'services.active.no': 'Деактивована',
+  'services.hiddenFromClients': 'Прихована від Клієнтів',
   'services.deactivate': 'Деактивувати',
   'services.activate': 'Активувати',
   'services.deactivated': 'Послугу деактивовано.',
@@ -1021,11 +1022,13 @@ export const UK_TRANSLATIONS = {
   'copies.new.none': 'Майстер уже має Копії всіх послуг Каталогу.',
   'copies.empty': 'У Майстра ще немає жодної Копії послуги.',
   'copies.note':
-    'Ціна й тривалість Копії — саме те, що бачить і бронює Клієнт. Каталог послуг Салону звідси не змінюється.',
+    'Запис створюється за ціною й тривалістю Копії. Каталог послуг Салону звідси не змінюється.',
   'copies.column.catalogDuration': 'Тривалість у Каталозі',
   'copies.column.catalogPrice': 'Ціна в Каталозі',
   'copies.notOffered.catalogInactive': 'Послугу деактивовано в Каталозі — Клієнти її не бачать.',
   'copies.notOffered.catalogMissing': 'Послуги вже немає в Каталозі — Клієнти її не бачать.',
+  'copies.hiddenInCatalog':
+    'Послугу приховано від Клієнтів у Каталозі — Клієнти її не бачать, записує лише бізнес.',
   'copies.remove': 'Прибрати',
   'copies.remove.title': 'Прибрати Копію послуги',
   'copies.remove.message':
@@ -1081,7 +1084,7 @@ export const UK_TRANSLATIONS = {
   'audit.action.master.time-off.create': 'Створення Відсутності Незалежного майстра',
   'audit.action.master.time-off.remove': 'Видалення Відсутності Незалежного майстра',
   'services.ownCatalogNote':
-    'Ціна й тривалість тут — саме ті, які бачить і бронює Клієнт: Копій майстра в Незалежного майстра немає.',
+    'Запис створюється за ціною й тривалістю звідси: Копій майстра в Незалежного майстра немає.',
   'error.MASTER_DELETED': 'Майстра видалено — змінювати його не можна.',
   'error.MASTER_ON_ROSTER':
     'Тепер це Майстер салону, тому ця картка застаріла. Оновіть сторінку — відкриється його картка в Списку майстрів Салону.',

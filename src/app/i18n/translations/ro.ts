@@ -1016,7 +1016,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'services.new': 'Serviciu nou',
   'services.empty': 'Catalogul de servicii este încă gol.',
   'services.copiesNote':
-    'Prețul și durata din Catalog sunt doar punctul de pornire: Clientul vede prețul și durata Copiei maestrului, iar modificările din Catalog nu se transferă pe Copii.',
+    'Prețul și durata din Catalog sunt doar punctul de pornire: Programarea se face la prețul și durata Copiei maestrului, iar modificările din Catalog nu se transferă pe Copii.',
   'services.column.duration': 'Durată',
   'services.column.masterCopies': 'Maeștri cu Copie',
   'services.copies.off': 'Copie dezactivată',
@@ -1028,6 +1028,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'services.value.priceUnit.PER_SERVICE': 'per serviciu',
   'services.active.yes': 'Activ',
   'services.active.no': 'Dezactivat',
+  'services.hiddenFromClients': 'Ascuns de Clienți',
   'services.deactivate': 'Dezactivează',
   'services.activate': 'Activează',
   'services.deactivated': 'Serviciul a fost dezactivat.',
@@ -1061,11 +1062,13 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'copies.new.none': 'Maestrul are deja Copii ale tuturor serviciilor din Catalog.',
   'copies.empty': 'Maestrul nu are încă nicio Copie de serviciu.',
   'copies.note':
-    'Prețul și durata Copiei sunt exact ceea ce vede și rezervă Clientul. Catalogul de servicii al Salonului nu se modifică de aici.',
+    'Programarea se face la prețul și durata Copiei. Catalogul de servicii al Salonului nu se modifică de aici.',
   'copies.column.catalogDuration': 'Durata în Catalog',
   'copies.column.catalogPrice': 'Prețul în Catalog',
   'copies.notOffered.catalogInactive': 'Serviciul este dezactivat în Catalog — Clienții nu îl văd.',
   'copies.notOffered.catalogMissing': 'Serviciul nu mai există în Catalog — Clienții nu îl văd.',
+  'copies.hiddenInCatalog':
+    'Serviciul este ascuns de Clienți în Catalog — Clienții nu îl văd, îi programează doar businessul.',
   'copies.remove': 'Elimină',
   'copies.remove.title': 'Elimină Copia serviciului',
   'copies.remove.message':
@@ -1123,7 +1126,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'audit.action.master.time-off.create': 'Crearea Absenței Maestrului independent',
   'audit.action.master.time-off.remove': 'Ștergerea Absenței Maestrului independent',
   'services.ownCatalogNote':
-    'Prețul și durata de aici sunt exact cele pe care Clientul le vede și le rezervă: un Maestru independent nu are Copii de serviciu.',
+    'Programarea se face la prețul și durata de aici: un Maestru independent nu are Copii de serviciu.',
   'error.MASTER_DELETED': 'Maestrul a fost șters — nu poate fi modificat.',
   'error.MASTER_ON_ROSTER':
     'Acum este Maestru al salonului, așa că această fișă nu mai este actuală. Reîncărcați pagina — se va deschide fișa lui din Lista maeștrilor Salonului.',

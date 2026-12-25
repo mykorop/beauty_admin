@@ -978,7 +978,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'services.new': 'Новая услуга',
   'services.empty': 'В Каталоге услуг пока ничего нет.',
   'services.copiesNote':
-    'Цена и длительность Каталога — лишь отправная точка: Клиент видит цену и длительность Копии мастера, и изменения Каталога на Копии не переносятся.',
+    'Цена и длительность Каталога — лишь отправная точка: Запись создаётся по цене и длительности Копии мастера, и изменения Каталога на Копии не переносятся.',
   'services.column.duration': 'Длительность',
   'services.column.masterCopies': 'Мастеров с Копией',
   'services.copies.off': 'Копия деактивирована',
@@ -990,6 +990,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'services.value.priceUnit.PER_SERVICE': 'за услугу',
   'services.active.yes': 'Активна',
   'services.active.no': 'Деактивирована',
+  'services.hiddenFromClients': 'Скрыта от Клиентов',
   'services.deactivate': 'Деактивировать',
   'services.activate': 'Активировать',
   'services.deactivated': 'Услуга деактивирована.',
@@ -1023,11 +1024,13 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'copies.new.none': 'У Мастера уже есть Копии всех услуг Каталога.',
   'copies.empty': 'У Мастера ещё нет ни одной Копии услуги.',
   'copies.note':
-    'Цена и длительность Копии — именно то, что видит и бронирует Клиент. Каталог услуг Салона отсюда не меняется.',
+    'Запись создаётся по цене и длительности Копии. Каталог услуг Салона отсюда не меняется.',
   'copies.column.catalogDuration': 'Длительность в Каталоге',
   'copies.column.catalogPrice': 'Цена в Каталоге',
   'copies.notOffered.catalogInactive': 'Услуга деактивирована в Каталоге — Клиенты её не видят.',
   'copies.notOffered.catalogMissing': 'Услуги уже нет в Каталоге — Клиенты её не видят.',
+  'copies.hiddenInCatalog':
+    'Услуга скрыта от Клиентов в Каталоге — Клиенты её не видят, записывает только бизнес.',
   'copies.remove': 'Убрать',
   'copies.remove.title': 'Убрать Копию услуги',
   'copies.remove.message':
@@ -1085,7 +1088,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'audit.action.master.time-off.create': 'Создание Отсутствия Независимого мастера',
   'audit.action.master.time-off.remove': 'Удаление Отсутствия Независимого мастера',
   'services.ownCatalogNote':
-    'Цена и длительность здесь — именно те, которые видит и бронирует Клиент: Копий мастера у Независимого мастера нет.',
+    'Запись создаётся по цене и длительности отсюда: Копий мастера у Независимого мастера нет.',
   'error.MASTER_DELETED': 'Мастер удалён — изменять его нельзя.',
   'error.MASTER_ON_ROSTER':
     'Теперь это Мастер салона, поэтому эта карточка устарела. Обновите страницу — откроется его карточка в Списке мастеров Салона.',

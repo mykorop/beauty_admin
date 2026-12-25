@@ -119,13 +119,22 @@ type ToggleOutcome = {
                   {{ row.service.currency }}
                 </td>
                 <td class="px-4 py-3">
-                  <p-tag
-                    data-testid="service-row-active"
-                    [severity]="row.service.isActive ? 'success' : 'secondary'"
-                    [value]="
-                      (row.service.isActive ? 'services.active.yes' : 'services.active.no') | t
-                    "
-                  />
+                  <div class="flex flex-wrap gap-1">
+                    <p-tag
+                      data-testid="service-row-active"
+                      [severity]="row.service.isActive ? 'success' : 'secondary'"
+                      [value]="
+                        (row.service.isActive ? 'services.active.yes' : 'services.active.no') | t
+                      "
+                    />
+                    @if (row.service.hiddenFromClients) {
+                      <p-tag
+                        severity="warn"
+                        data-testid="service-row-hidden"
+                        [value]="'services.hiddenFromClients' | t"
+                      />
+                    }
+                  </div>
                 </td>
                 @if (copies()) {
                   <td class="px-4 py-3" data-testid="service-row-copies">

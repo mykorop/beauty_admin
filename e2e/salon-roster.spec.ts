@@ -229,7 +229,7 @@ const cardOf = (link: ReturnType<typeof master>) => ({
   }),
 });
 
-/** The notes on what a Клієнт sees and books: under the calendar, then under the Копії послуг. */
+/** The notes on what a Клієнт sees, under the calendar, and on what counts for a Запис, under the Копії. */
 async function expectClientNotes(page: Page, count: 0 | 1): Promise<void> {
   const tab = (path: string) => page.locator(`[data-testid="card-tab"][href*="/${path}"]`);
   await tab('schedule').click();

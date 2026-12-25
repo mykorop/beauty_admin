@@ -138,6 +138,11 @@ export const copyGoneToast = (copy: MasterService): DoneToast => ({
           />
         }
       }
+      @if (catalogValues()?.hiddenFromClients) {
+        <p class="field-hint text-xs text-muted" data-testid="copy-hidden">
+          {{ 'services.hiddenFromClients' | t }}
+        </p>
+      }
 
       <label class="pt-2 text-muted" for="copy-duration">{{
         'services.field.durationMinutes' | t

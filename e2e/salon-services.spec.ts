@@ -72,6 +72,22 @@ const DICTIONARIES = apiOk({
   serviceCurrencies: ['MDL'],
 });
 
+/** The mark of a Прихована послуга, and the note under the Каталог: which price counts. */
+const CATALOG_TEXTS = {
+  uk: {
+    mark: 'Прихована від Клієнтів',
+    note: 'Ціна й тривалість Каталогу — лише відправна точка: Запис створюється за ціною й тривалістю Копії майстра, і зміни Каталогу на Копії не переносяться.',
+  },
+  ru: {
+    mark: 'Скрыта от Клиентов',
+    note: 'Цена и длительность Каталога — лишь отправная точка: Запись создаётся по цене и длительности Копии мастера, и изменения Каталога на Копии не переносятся.',
+  },
+  ro: {
+    mark: 'Ascuns de Clienți',
+    note: 'Prețul și durata din Catalog sunt doar punctul de pornire: Programarea se face la prețul și durata Copiei maestrului, iar modificările din Catalog nu se transferă pe Copii.',
+  },
+} as const;
+
 const base = (
   items: unknown[],
   salonOverrides: Record<string, unknown> = {},
@@ -216,6 +232,41 @@ test.describe('salon service catalog', () => {
     await expect(rows.nth(1).getByTestId('service-row-category')).toHaveText('Барберинг');
     await expect(rows.nth(1).getByTestId('service-row-active')).toHaveText('Деактивована');
     await expect(page.getByTestId('services-copies-note')).toBeVisible();
+  });
+
+  test('marks a Прихована послуга, also once it is deactivated, and says which price counts', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      ...base([
+        service({ hiddenFromClients: true }),
+        service({ serviceId: 'svc2', hiddenFromClients: false }),
+      ]),
+      [`DELETE ${SERVICES_PATH}/svc1`]: apiOk(
+        service({
+          isActive: false,
+          hiddenFromClients: true,
+          updatedAt: '2026-09-21T10:00:00.000Z',
+        }),
+      ),
+    });
+    await signIn(page, ADMIN, '/salons/s1/services');
+
+    const rows = page.getByTestId('service-row');
+    const active = rows.nth(0).getByTestId('service-row-active');
+    const mark = rows.nth(0).getByTestId('service-row-hidden');
+    await expect(active).toHaveText('Активна');
+    for (const { code, name } of LANGUAGES) {
+      await switchLanguage(page, name);
+      await expect(mark).toHaveText(CATALOG_TEXTS[code].mark);
+      await expect(page.getByTestId('services-copies-note')).toHaveText(CATALOG_TEXTS[code].note);
+    }
+    await expect(rows.nth(1).getByTestId('service-row-hidden')).toHaveCount(0);
+
+    await rows.nth(0).getByTestId('service-deactivate').click();
+    await expect(active).toHaveText('Dezactivat');
+    await expect(mark).toHaveText(CATALOG_TEXTS.ro.mark);
   });
 
   test('creates a new service — in MDL only', async ({ page, mockBackend }) => {

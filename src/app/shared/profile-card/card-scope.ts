@@ -68,7 +68,7 @@ export type CardScope = {
   /**
    * The link of a Майстер салону to his Салон is `INACTIVE` — he has left, or is a Власник-майстер
    * who is off booking. Either way no Клієнт sees or books him there, so the tabs leave out their
-   * notes on what a Клієнт gets. `false` on every other card.
+   * notes on what a Клієнт gets and what a Запис is booked at. `false` on every other card.
    */
   collaborationEnded: boolean;
   capabilities: CardCapabilities;
