@@ -1,8 +1,9 @@
 import { inject, Injectable } from '@angular/core';
 import { type Params, PRIMARY_OUTLET, Router } from '@angular/router';
-import { from, ignoreElements, map, type Observable, of, switchMap } from 'rxjs';
+import { filter, from, ignoreElements, map, type Observable, of, switchMap } from 'rxjs';
 import { masterPath } from '../../core/api/admin-api-url';
 import { type Master, MastersClient } from '../../core/api/masters.client';
+import type { ProfileReadOptions } from '../../core/api/profile.client';
 import type { CardScope } from '../../shared/profile-card/card-scope';
 import {
   type CardAdapter,
@@ -23,9 +24,9 @@ const TABS_IN_SALON = ['profile', 'schedule', 'appointments', 'reviews', 'histor
  * How a Незалежний майстер's card reads and describes him.
  *
  * A Майстер салону reached by this address is not shown here at all — his card is the one inside
- * his Ростер, and a read that finds him on one sends the reader straight there, to the same tab if
- * that card has it. That is also why Блокування is offered here: only a Незалежний майстер is his
- * own listing, and only his own listing can leave search.
+ * his Ростер, and a read the reader waits for that finds him on one leads straight there, to the
+ * same tab if that card has it. That is also why Блокування is offered here: only a Незалежний
+ * майстер is his own listing, and only his own listing can leave search.
  */
 @Injectable({ providedIn: 'root' })
 export class MasterCardAdapter implements CardAdapter<string, Master, null> {
@@ -38,8 +39,11 @@ export class MasterCardAdapter implements CardAdapter<string, Master, null> {
     );
   }
 
-  reload({ profile }: Loaded<Master, null>): Observable<Master> {
-    return this.readUnlessOnRoster(profile.masterId);
+  /** In the background a Майстер now on a Ростер answers nothing: the reader is left where he is. */
+  reload({ profile }: Loaded<Master, null>, options?: ProfileReadOptions): Observable<Master> {
+    return options?.inBackground
+      ? this.masters.get(profile.masterId, options).pipe(filter((master) => !master.salon?.current))
+      : this.readUnlessOnRoster(profile.masterId);
   }
 
   header({ profile }: Loaded<Master, null>): CardHeader {

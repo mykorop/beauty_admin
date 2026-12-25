@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { forkJoin, map, type Observable } from 'rxjs';
+import type { ProfileReadOptions } from '../../core/api/profile.client';
 import { type SalonMaster, SalonMastersClient } from '../../core/api/salon-masters.client';
 import { type Salon, SalonsClient } from '../../core/api/salons.client';
 import { profileCardLink } from '../../shared/profile-card-link';
@@ -41,8 +42,11 @@ export class SalonMasterCardAdapter implements CardAdapter<SalonMasterIds, Salon
   }
 
   /** The link alone: its Салон stays as the card read it. */
-  reload({ profile, context }: Loaded<SalonMaster, Salon>): Observable<SalonMaster> {
-    return this.masters.get(context.salonId, profile.masterId);
+  reload(
+    { profile, context }: Loaded<SalonMaster, Salon>,
+    options?: ProfileReadOptions,
+  ): Observable<SalonMaster> {
+    return this.masters.get(context.salonId, profile.masterId, options);
   }
 
   header({ profile, context }: Loaded<SalonMaster, Salon>): CardHeader {

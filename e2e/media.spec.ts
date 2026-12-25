@@ -705,3 +705,109 @@ test.describe('Видалення вмісту', () => {
     await expect(page.getByTestId('media-certificate-delete')).toHaveCount(0);
   });
 });
+
+/**
+ * The gallery is part of the profile's own row, so a photo gone from it moves the `updatedAt` a save
+ * of «Профіль» goes under. The card reads the profile again, also when the tab is left at once.
+ */
+test.describe('«Профіль» after a photo is gone from the gallery', () => {
+  const MOVED = '2026-09-22T09:00:00.000Z';
+  const PROFILES = [
+    {
+      name: 'Салон',
+      path: '/salons/s1',
+      api: '/admin/salons/s1',
+      save: 'PATCH /admin/salons/s1/profile',
+      card: salonCard,
+      media: salonMedia(),
+    },
+    {
+      name: 'Незалежний майстер',
+      path: '/independent-masters/m1',
+      api: '/admin/masters/m1',
+      save: 'PATCH /admin/masters/m1',
+      card: masterCard,
+      media: { ...salonMedia(), avatarUrl: AVATAR },
+    },
+  ];
+
+  for (const { name, path, api, save, card, media } of PROFILES) {
+    const left = { ...media, images: [OTHER_PHOTO] };
+    /** The card as it opens; as the deletion has left it; and a save only under that `updatedAt`. */
+    const routes = (moved: () => MockResponse | Promise<MockResponse>): MockRoutes => {
+      let reads = 0;
+      return {
+        'GET /admin/me': ME,
+        [`GET ${api}`]: () => (reads++ === 0 ? apiOk(card()) : moved()),
+        [`GET ${api}/media`]: apiOk(media),
+        [`GET ${api}/appointments/upcoming-count`]: apiOk({ count: 4 }),
+        [save]: (_url, body) =>
+          (body as { updatedAt: string }).updatedAt === MOVED
+            ? apiOk(card({ bufferMinutes: 25, updatedAt: '2026-09-22T09:05:00.000Z' }))
+            : apiError(409, 'EDIT_CONFLICT'),
+      };
+    };
+    const deleteFirstPhoto = async (page: Page) => {
+      await page.getByTestId('media-photo-delete').first().click();
+      await page.getByTestId('reason-input').fill('Порушує правила платформи');
+      await page.getByTestId('reason-confirm').click();
+      await expect(page.getByTestId('media-photo')).toHaveCount(1);
+      await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+    };
+    const openForm = async (page: Page) => {
+      await page.getByTestId('card-tab').filter({ hasText: 'Профіль' }).click();
+      await page.getByTestId('profile-edit').click();
+      await page.getByTestId('edit-bufferMinutes').fill('25');
+    };
+
+    test(`${name}: the administrator’s own next save goes under the new \`updatedAt\``, async ({
+      page,
+      mockBackend,
+    }) => {
+      const late = holdResponse(apiOk(card({ updatedAt: MOVED })));
+      const mock = await mockBackend(ADMIN, {
+        ...routes(late.respond),
+        [`DELETE ${api}/images`]: apiOk(left),
+      });
+      await signIn(page, ADMIN, `${path}/media`);
+      await deleteFirstPhoto(page);
+      await late.requested;
+
+      // The tab that asked for the read is gone by the time it lands, under the open form.
+      await openForm(page);
+      await late.release();
+      // Asked and drawn after the read had its chance.
+      await page.getByTestId('block-open').click();
+      await expect(page.getByTestId('block-upcoming')).toContainText('4');
+      await page.getByTestId('reason-cancel').click();
+      await expect(page.getByTestId('edit-conflict')).toHaveCount(0);
+      await expect(page.getByTestId('edit-bufferMinutes')).toHaveValue('25');
+      await page.getByTestId('edit-save').click();
+
+      await expect(page.getByTestId('profile-form')).toHaveCount(0);
+      await expect.poll(() => mock.bodies[save]).toEqual([{ updatedAt: MOVED, bufferMinutes: 25 }]);
+    });
+
+    test(`${name}: so does the one after a photo that was gone already`, async ({
+      page,
+      mockBackend,
+    }) => {
+      let reads = 0;
+      const mock = await mockBackend(ADMIN, {
+        ...routes(() => apiOk(card({ description: 'Gallery tidied up', updatedAt: MOVED }))),
+        [`GET ${api}/media`]: () => apiOk(reads++ === 0 ? media : left),
+        [`DELETE ${api}/images`]: apiError(404, 'NOT_FOUND'),
+      });
+      await signIn(page, ADMIN, `${path}/media`);
+      await deleteFirstPhoto(page);
+
+      await page.getByTestId('card-tab').filter({ hasText: 'Профіль' }).click();
+      await expect(page.getByTestId('field-description')).toHaveText('Gallery tidied up');
+      await openForm(page);
+      await page.getByTestId('edit-save').click();
+
+      await expect(page.getByTestId('profile-form')).toHaveCount(0);
+      await expect.poll(() => mock.bodies[save]).toEqual([{ updatedAt: MOVED, bufferMinutes: 25 }]);
+    });
+  }
+});

@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { map, type Observable } from 'rxjs';
 import { salonPath } from '../../core/api/admin-api-url';
+import type { ProfileReadOptions } from '../../core/api/profile.client';
 import { type Salon, SalonsClient } from '../../core/api/salons.client';
 import type { CardScope } from '../../shared/profile-card/card-scope';
 import {
@@ -51,8 +52,8 @@ export class SalonCardAdapter implements CardAdapter<string, Salon, null> {
     return this.salons.get(salonId).pipe(map((salon) => ({ profile: salon, context: null })));
   }
 
-  reload({ profile }: Loaded<Salon, null>): Observable<Salon> {
-    return this.salons.get(profile.salonId);
+  reload({ profile }: Loaded<Salon, null>, options?: ProfileReadOptions): Observable<Salon> {
+    return this.salons.get(profile.salonId, options);
   }
 
   header({ profile }: Loaded<Salon, null>): CardHeader {

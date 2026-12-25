@@ -7,6 +7,7 @@ import type { DayHours } from './master-schedule.model';
 import { adminApiUrl, salonPath } from './admin-api-url';
 import { withAllowedAppointments } from './allow-existing-appointments';
 import type { ProfileClientVisibility } from './client-visibility.model';
+import { profileReadContext, type ProfileReadOptions } from './profile.client';
 import { withReason } from './reason-body';
 
 export type SalonStatus = 'active' | 'blocked' | 'deleted';
@@ -155,10 +156,8 @@ export class SalonsClient {
   }
 
   /** A missing salon is the card's own screen, not a toast: `NOT_FOUND` is left to the caller. */
-  get(salonId: string): Observable<Salon> {
-    return this.http.get<Salon>(salonUrl(salonId), {
-      context: new HttpContext().set(SILENT_ERROR_CODES, ['NOT_FOUND']),
-    });
+  get(salonId: string, options?: ProfileReadOptions): Observable<Salon> {
+    return this.http.get<Salon>(salonUrl(salonId), { context: profileReadContext(options) });
   }
 
   hours(salonId: string): Observable<SalonHours> {

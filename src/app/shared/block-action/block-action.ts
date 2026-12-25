@@ -1,5 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  linkedSignal,
+  output,
+} from '@angular/core';
 import { ButtonDirective } from 'primeng/button';
+import type { BlockDirection } from '../../core/api/profile.client';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
 import type { ReasonAction } from '../reason-dialog/reason-action';
@@ -24,18 +32,19 @@ import { ReasonDialog } from '../reason-dialog/reason-dialog';
  */
 type BlockCopy = Record<'open' | 'title' | 'message' | 'confirm', TranslationKey>;
 
-const BLOCK_COPY: BlockCopy = {
-  open: 'block.open',
-  title: 'block.title',
-  message: 'block.message',
-  confirm: 'block.confirm',
-};
-
-const UNBLOCK_COPY: BlockCopy = {
-  open: 'unblock.open',
-  title: 'unblock.title',
-  message: 'unblock.message',
-  confirm: 'unblock.confirm',
+const COPY: Record<BlockDirection, BlockCopy> = {
+  block: {
+    open: 'block.open',
+    title: 'block.title',
+    message: 'block.message',
+    confirm: 'block.confirm',
+  },
+  unblock: {
+    open: 'unblock.open',
+    title: 'unblock.title',
+    message: 'unblock.message',
+    confirm: 'unblock.confirm',
+  },
 };
 
 @Component({
@@ -52,12 +61,12 @@ const UNBLOCK_COPY: BlockCopy = {
       [outlined]="true"
       [severity]="blocked() ? 'secondary' : 'danger'"
       [label]="openLabelKey() | t"
-      (click)="action().ask()"
+      (click)="action().ask(offered())"
     ></button>
     <app-reason-dialog
       [titleKey]="titleKey()"
       [confirmLabelKey]="confirmLabelKey()"
-      [confirmSeverity]="blocked() ? 'primary' : 'danger'"
+      [confirmSeverity]="asked() === 'unblock' ? 'primary' : 'danger'"
       [busy]="action().busy()"
       [visible]="action().open()"
       (visibleChange)="$event || action().dismiss()"
@@ -90,10 +99,10 @@ export class BlockAction {
   /** The profile's own name, as the dialog names it. */
   readonly subject = input.required<string>();
   /**
-   * The card's Блокування, or its lifting: the direction is `blocked()` at the moment the reason is
-   * confirmed.
+   * The card's Блокування, or its lifting: the direction is what its dialog was opened on. The
+   * profile may change behind an open dialog, and must not turn the decision round.
    */
-  readonly action = input.required<ReasonAction<void>>();
+  readonly action = input.required<ReasonAction<BlockDirection>>();
 
   /**
    * How many Записи the profile still has ahead of it, or `null` while it is unknown.
@@ -114,14 +123,24 @@ export class BlockAction {
    */
   readonly cancelUpcoming = output<void>();
 
+  protected readonly offered = computed<BlockDirection>(() =>
+    this.blocked() ? 'unblock' : 'block',
+  );
+  /**
+   * Which way the dialog asks — kept once it closes, so its words do not flip to the other direction
+   * as it fades out on the answer.
+   */
+  protected readonly asked = linkedSignal<BlockDirection | null, BlockDirection>({
+    source: () => this.action().asked(),
+    computation: (asked, last) => asked ?? last?.value ?? 'block',
+  });
+
   protected readonly upcomingStated = computed(
-    () => !this.blocked() && (this.upcomingCount() ?? 0) > 0,
+    () => this.asked() === 'block' && (this.upcomingCount() ?? 0) > 0,
   );
 
-  private readonly copy = computed(() => (this.blocked() ? UNBLOCK_COPY : BLOCK_COPY));
-
-  protected readonly openLabelKey = computed(() => this.copy().open);
-  protected readonly titleKey = computed(() => this.copy().title);
-  protected readonly messageKey = computed(() => this.copy().message);
-  protected readonly confirmLabelKey = computed(() => this.copy().confirm);
+  protected readonly openLabelKey = computed(() => COPY[this.offered()].open);
+  protected readonly titleKey = computed(() => COPY[this.asked()].title);
+  protected readonly messageKey = computed(() => COPY[this.asked()].message);
+  protected readonly confirmLabelKey = computed(() => COPY[this.asked()].confirm);
 }

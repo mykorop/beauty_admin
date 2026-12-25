@@ -20,10 +20,11 @@ import { ApiError, NETWORK_ERROR_CODE } from './api-error';
 import { REFUSAL_LIFE_MS, ToldRefusals } from './told-refusals';
 
 /**
- * Error codes the caller words itself, so the interceptor must not also raise a toast for them.
- * The `ApiError` is thrown either way.
+ * Error codes the caller words itself, so the interceptor must not also raise a toast for them;
+ * `'all'` for a read nobody waits for, whose failure nobody is told. The `ApiError` is thrown either
+ * way.
  */
-export const SILENT_ERROR_CODES = new HttpContextToken<readonly string[]>(() => []);
+export const SILENT_ERROR_CODES = new HttpContextToken<readonly string[] | 'all'>(() => []);
 
 /**
  * How the panel names itself to `admin-api` — `admin/<version> (web)`, the version being this
@@ -145,7 +146,11 @@ export const adminApiInterceptor: HttpInterceptorFn = (req, next) => {
         return throwError(() => error);
       }
       const apiError = error instanceof ApiError ? error : toApiError(error);
-      const silent = apiError.status === UNAUTHORIZED || req.context.get(SILENT_ERROR_CODES).includes(apiError.code);
+      const silentCodes = req.context.get(SILENT_ERROR_CODES);
+      const silent =
+        apiError.status === UNAUTHORIZED ||
+        silentCodes === 'all' ||
+        silentCodes.includes(apiError.code);
       const repeated = req.method === 'GET' && refusals.toldRecently(apiError.code);
       if (!silent && !repeated) {
         refusals.record(apiError.code);

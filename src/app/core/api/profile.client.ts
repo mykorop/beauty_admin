@@ -7,6 +7,19 @@ import { adminApiUrl, type AdminPath } from './admin-api-url';
 import { withReason } from './reason-body';
 import { EDIT_CONFLICT_CODE } from './api-error';
 
+/** Laying a Блокування, or lifting it: the request of either is called by it. */
+export type BlockDirection = 'block' | 'unblock';
+
+/** How the profile of a card is read, whichever its kind. */
+export type ProfileReadOptions = {
+  /** Nobody waits for the answer: no refusal is told, and nobody is sent to another card by it. */
+  inBackground?: boolean;
+};
+
+/** A profile that is not there is the card's own screen, not a toast: `NOT_FOUND` is left to it. */
+export const profileReadContext = ({ inBackground }: ProfileReadOptions = {}): HttpContext =>
+  new HttpContext().set(SILENT_ERROR_CODES, inBackground ? 'all' : ['NOT_FOUND']);
+
 /**
  * A profile as a whole — whichever kind, at its own path: its Блокування and the edit of its
  * Профіль. Every answer is the whole profile, which the card then shows.

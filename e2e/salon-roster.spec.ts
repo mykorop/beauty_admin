@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { apiError, apiOk } from './fixtures/api-mock';
+import { apiError, apiOk, type MockRoutes } from './fixtures/api-mock';
 import { ADMIN, expect, LANGUAGES, signIn, test } from './fixtures/app.fixture';
 import { choose } from './fixtures/select';
 
@@ -468,6 +468,19 @@ test.describe('salon master editing', () => {
 });
 
 test.describe('removal from the Ростер', () => {
+  const REMOVED_AT = '2026-09-22T09:00:00.000Z';
+  /** The link, and its removal: read again, it is an ended one with an `updatedAt` of its own. */
+  const removable = (): MockRoutes => {
+    let link = master();
+    return {
+      [`GET ${MASTER_PATH}`]: () => apiOk(link),
+      [`DELETE ${MASTER_PATH}`]: () => {
+        link = master({ status: 'INACTIVE', updatedAt: REMOVED_AT });
+        return apiOk({ removed: true, masterId: 'm2', status: 'INACTIVE' });
+      },
+    };
+  };
+
   test('asks for a reason first: no confirming without one, then a DELETE that carries it', async ({
     page,
     mockBackend,
@@ -475,8 +488,7 @@ test.describe('removal from the Ростер', () => {
     const mock = await mockBackend(ADMIN, {
       'GET /admin/me': ME,
       'GET /admin/salons/s1': apiOk(salon()),
-      [`GET ${MASTER_PATH}`]: apiOk(master()),
-      [`DELETE ${MASTER_PATH}`]: apiOk({ removed: true, masterId: 'm2', status: 'INACTIVE' }),
+      ...removable(),
     });
     await signIn(page, ADMIN, '/salons/s1/masters/m2/profile');
 
@@ -498,6 +510,38 @@ test.describe('removal from the Ростер', () => {
     expect(mock.bodies[`DELETE ${MASTER_PATH}`]).toEqual([
       { reason: 'Salon closed, master asked to be released' },
     ]);
+  });
+
+  test('the next own save of the ended link goes under the `updatedAt` the removal has left', async ({
+    page,
+    mockBackend,
+  }) => {
+    const mock = await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salon()),
+      ...removable(),
+      [`PATCH ${MASTER_PATH}`]: (_url, body) =>
+        (body as { updatedAt: string | null }).updatedAt === REMOVED_AT
+          ? apiOk(master({ status: 'INACTIVE', commissionPercent: 50 }))
+          : apiError(409, 'EDIT_CONFLICT'),
+    });
+    await signIn(page, ADMIN, '/salons/s1/masters/m2/profile');
+    const updatedAt = page.getByTestId('field-updatedAt');
+    const before = await updatedAt.innerText();
+
+    await page.getByTestId('master-remove').click();
+    await page.getByTestId('reason-input').fill('Salon closed');
+    await page.getByTestId('reason-confirm').click();
+    await expect(page.getByTestId('card-status')).toHaveText('Співпрацю завершено');
+    await expect(updatedAt).not.toHaveText(before);
+    await page.getByTestId('master-edit').click();
+    await page.getByTestId('edit-commissionPercent').fill('50');
+    await page.getByTestId('edit-save').click();
+
+    await expect(page.getByTestId('master-form')).toHaveCount(0);
+    await expect
+      .poll(() => mock.bodies[`PATCH ${MASTER_PATH}`])
+      .toEqual([{ updatedAt: REMOVED_AT, commissionPercent: 50 }]);
   });
 
   test('cancelling sends nothing and forgets what was typed', async ({ page, mockBackend }) => {
@@ -527,8 +571,7 @@ test.describe('removal from the Ростер', () => {
       'GET /admin/salons/s1': apiOk(
         salon({ status: 'deleted', deletedAt: '2026-08-01T12:00:00.000Z' }),
       ),
-      [`GET ${MASTER_PATH}`]: apiOk(master()),
-      [`DELETE ${MASTER_PATH}`]: apiOk({ removed: true, masterId: 'm2', status: 'INACTIVE' }),
+      ...removable(),
     });
     await signIn(page, ADMIN, '/salons/s1/masters/m2/profile');
 

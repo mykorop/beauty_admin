@@ -1,9 +1,9 @@
-import { HttpClient, HttpContext } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import type { Observable } from 'rxjs';
-import { SILENT_ERROR_CODES } from './admin-api.interceptor';
 import { adminApiUrl, masterPath } from './admin-api-url';
 import type { ProfileClientVisibility, SalonClientVisibility } from './client-visibility.model';
+import { profileReadContext, type ProfileReadOptions } from './profile.client';
 import type { ShortLink } from './salons.client';
 
 /** A Незалежний майстер wears the same three states as a Салон. */
@@ -112,9 +112,9 @@ export class MastersClient {
   }
 
   /** A missing master is the card's own screen, not a toast: `NOT_FOUND` is left to the caller. */
-  get(masterId: string): Observable<Master> {
+  get(masterId: string, options?: ProfileReadOptions): Observable<Master> {
     return this.http.get<Master>(adminApiUrl(masterPath(masterId)), {
-      context: new HttpContext().set(SILENT_ERROR_CODES, ['NOT_FOUND']),
+      context: profileReadContext(options),
     });
   }
 }

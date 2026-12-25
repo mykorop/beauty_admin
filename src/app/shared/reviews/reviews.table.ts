@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -65,6 +65,9 @@ export class ReviewsTable {
    */
   readonly timezone = input.required<string>();
 
+  /** A review was hidden or returned, so the ratings it counts in have changed. */
+  readonly moderated = output<void>();
+
   /** Moderation is one address whatever feed the review was found in (`/admin/reviews/{id}/…`). */
   private readonly client = inject(ReviewsClient);
   private readonly i18n = inject(I18nService);
@@ -114,8 +117,10 @@ export class ReviewsTable {
       review.hiddenAt
         ? this.client.unhide(review.reviewId, reason || undefined)
         : this.client.hide(review.reviewId, reason),
-    accept: (updated) =>
-      this.answered.update((answered) => new Map(answered).set(updated.reviewId, updated)),
+    accept: (updated) => {
+      this.answered.update((answered) => new Map(answered).set(updated.reviewId, updated));
+      this.moderated.emit();
+    },
     reasonRequired: (review) => !review.hiddenAt,
   });
 

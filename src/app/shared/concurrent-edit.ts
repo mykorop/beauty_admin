@@ -20,7 +20,8 @@ export type ConcurrentEditSource<V, F, P extends object> = {
   form: AbstractControl<unknown, F>;
   /**
    * What the form is open on, as the backend last answered it — `null` for one not created yet. May
-   * be replaced under the open form: the answer to an own Блокування is the whole fresh profile.
+   * be replaced under the open form: the answer to an own Блокування is the whole fresh profile, and
+   * after a refused save the card reads it again.
    */
   current: Signal<V | null>;
   /**

@@ -159,6 +159,25 @@ describe('adminApiInterceptor', () => {
     expect(messages.add).not.toHaveBeenCalled();
   });
 
+  it('tells nothing of a read nobody waits for, and still tells the same refusal of the next one', async () => {
+    const refuse = async (context?: HttpContext): Promise<void> => {
+      http.get(ME_URL, { context }).subscribe({ error: () => undefined });
+      await flushPromises();
+      backend
+        .expectOne(ME_URL)
+        .flush(
+          { success: false, error: { code: 'INTERNAL_SERVER_ERROR', message: 'no' } },
+          { status: 500, statusText: '' },
+        );
+    };
+
+    await refuse(new HttpContext().set(SILENT_ERROR_CODES, 'all'));
+    expect(messages.add).not.toHaveBeenCalled();
+
+    await refuse();
+    expect(messages.add).toHaveBeenCalledTimes(1);
+  });
+
   describe('a path no record of ours has', () => {
     const recordUrl = (id: string): string => `${environment.adminApiUrl}/admin/clients/${id}`;
 

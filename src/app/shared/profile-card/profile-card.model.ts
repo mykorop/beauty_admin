@@ -1,6 +1,7 @@
 import type { Signal, Type } from '@angular/core';
 import type { Routes } from '@angular/router';
 import type { Observable } from 'rxjs';
+import type { ProfileReadOptions } from '../../core/api/profile.client';
 import type { TranslationKey } from '../../i18n/translations';
 import type { CardScope } from './card-scope';
 
@@ -56,8 +57,12 @@ export interface CardAdapter<I, P extends Versioned, C> {
    * fails. A read may answer nothing and send the reader to where the profile really is.
    */
   read(ids: I): Observable<Loaded<P, C>>;
-  /** Reads the profile alone again — what its owner saved meanwhile, after an edit conflict. */
-  reload?(loaded: Loaded<P, C>): Observable<P>;
+  /**
+   * Reads the profile alone again — what its owner saved meanwhile, after an edit conflict. A read
+   * in the background (`CardStore.refresh`) answers nothing where this one would send the reader to
+   * another card.
+   */
+  reload?(loaded: Loaded<P, C>, options?: ProfileReadOptions): Observable<P>;
   header(loaded: Loaded<P, C>): CardHeader;
   scope(loaded: Loaded<P, C>): CardScope;
 }
@@ -115,7 +120,7 @@ export function cardRoutes(tabs: readonly CardTab[]): Routes {
  * becomes the card — header and every tab — before the sender hears of it. The requests are cold:
  * whoever sends one binds it to the opening that asked (the reason action and the concurrent edit
  * do), so an answer that lands after the card has moved on is dropped, whichever profile it is
- * about.
+ * about. Only `refresh` sends at once, and the card binds it itself.
  */
 export type LoadedCard<P, C> = {
   readonly profile: Signal<P>;
@@ -129,6 +134,14 @@ export type LoadedCard<P, C> = {
   update(change: { patch: Partial<P>; reason?: string }): Observable<P>;
   /** Reads the profile again — what was saved meanwhile, after an edit conflict. */
   reload(): Observable<P>;
-  /** Any other change of the profile: the answer to `request`, folded into it, becomes the card. */
+  /**
+   * Says that an action has moved the profile and has not answered with it: the card reads it again
+   * in the background, also when the tab that says so is left at once.
+   */
+  refresh(): void;
+  /**
+   * Any other change of the profile: the answer to `request`, folded into it, becomes the card. An
+   * answer that is only a part of the profile is followed by a `refresh`.
+   */
   change<T>(request: Observable<T>, fold: (profile: P, answer: T) => P): Observable<T>;
 };

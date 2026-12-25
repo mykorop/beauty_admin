@@ -1,8 +1,8 @@
-import { HttpClient, HttpContext } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import type { Observable } from 'rxjs';
-import { SILENT_ERROR_CODES } from './admin-api.interceptor';
 import { adminApiUrl, salonPath } from './admin-api-url';
+import { profileReadContext, type ProfileReadOptions } from './profile.client';
 
 /** Mirror of the platform's fixed list of specializations; changing it is not the panel's job. */
 export const MASTER_SPECIALIZATIONS = [
@@ -94,9 +94,9 @@ export class SalonMastersClient {
   }
 
   /** A master outside this Ростер is the card's own screen, not a toast: `NOT_FOUND` is left to the caller. */
-  get(salonId: string, masterId: string): Observable<SalonMaster> {
+  get(salonId: string, masterId: string, options?: ProfileReadOptions): Observable<SalonMaster> {
     return this.http.get<SalonMaster>(salonUrl(salonId, `masters/${encodeURIComponent(masterId)}`), {
-      context: new HttpContext().set(SILENT_ERROR_CODES, ['NOT_FOUND']),
+      context: profileReadContext(options),
     });
   }
 

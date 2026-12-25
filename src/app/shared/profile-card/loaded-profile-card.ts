@@ -21,6 +21,7 @@ import {
 import { Message } from 'primeng/message';
 import { Tag } from 'primeng/tag';
 import { filter } from 'rxjs';
+import type { BlockDirection } from '../../core/api/profile.client';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { UpcomingAppointments } from '../appointments/upcoming-appointments';
 import { ENTRY_PARAM } from '../audit/asked-entry';
@@ -188,9 +189,9 @@ export class LoadedProfileCard {
     () => this.scope().capabilities.block && this.scope().writable,
   );
 
-  /** Блокування, or its lifting — which way is the profile's state as the reason is confirmed. */
+  /** Блокування, or its lifting — whichever way the dialog asks. */
   protected readonly block = reasonAction({
-    run: (reason) => this.store.toggleBlock(reason),
+    run: (reason, direction: BlockDirection) => this.store.block(direction, reason),
     toast: (header) => (header.blocked ? 'block.done' : 'unblock.done'),
   });
 
@@ -244,6 +245,7 @@ export class LoadedProfileCard {
       scope: this.scope,
       update: (change) => this.store.update(change),
       reload: () => this.store.reload(),
+      refresh: () => this.store.refresh(),
       change: (request, fold) => this.store.change(request, fold),
     };
   }

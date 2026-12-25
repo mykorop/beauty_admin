@@ -1,0 +1,179 @@
+import { provideZonelessChangeDetection } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { of, Subject } from 'rxjs';
+import { ApiError, EDIT_CONFLICT_CODE } from '../../core/api/api-error';
+import { ProfileClient, type ProfileReadOptions } from '../../core/api/profile.client';
+import { CardLifetime } from './card-lifetime';
+import type { CardScope } from './card-scope';
+import { CardStore } from './card-store';
+import type { CardAdapter, CardHeader, Loaded, Versioned } from './profile-card.model';
+
+type Place = Versioned & { name: string };
+
+const OPENED: Place = { name: 'Beauty Lab', updatedAt: 'opened' };
+const THEIRS: Place = { name: 'Hair Lab', updatedAt: 'theirs' };
+const NEWER: Place = { name: 'Hair Lab & Spa', updatedAt: 'newer' };
+
+describe('CardStore, reading the profile again in the background', () => {
+  let store: CardStore;
+  /** The reads after the one the card opened with, each answered by the test. */
+  let reads: { answer: Subject<Versioned>; options?: ProfileReadOptions }[];
+  /** The changes sent, likewise. */
+  let changes: Subject<Versioned>[];
+  let client: jasmine.SpyObj<ProfileClient>;
+
+  const adapter = {
+    read: () => of({ profile: OPENED, context: null }),
+    reload: (_loaded: Loaded<Versioned, unknown>, options?: ProfileReadOptions) => {
+      const answer = new Subject<Versioned>();
+      reads.push({ answer, options });
+      return answer;
+    },
+    header: () => ({}) as CardHeader,
+    scope: () =>
+      ({ capabilities: { profileEdit: '/admin/salons/s1/profile' } }) as unknown as CardScope,
+  } satisfies CardAdapter<unknown, Versioned, unknown>;
+
+  const sent = () => {
+    const answer = new Subject<Versioned>();
+    changes.push(answer);
+    return answer;
+  };
+  const shown = () => store.loaded()?.profile;
+  const land = (answer: Subject<Versioned>, profile: Versioned) => {
+    answer.next(profile);
+    answer.complete();
+  };
+  const conflict = () => new ApiError(EDIT_CONFLICT_CODE, 'Conflict', 409);
+
+  beforeEach(() => {
+    reads = [];
+    changes = [];
+    client = jasmine.createSpyObj<ProfileClient>('ProfileClient', ['update', 'block', 'unblock']);
+    client.update.and.callFake(sent as never);
+    client.block.and.callFake(sent as never);
+    client.unblock.and.callFake(sent as never);
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        CardLifetime,
+        CardStore,
+        { provide: ProfileClient, useValue: client },
+      ],
+    });
+    store = TestBed.inject(CardStore);
+    store.open(adapter, 's1');
+  });
+
+  it('takes in what the read brings, and says that nobody waits for it', () => {
+    store.refresh();
+    expect(shown()).toEqual(OPENED);
+
+    land(reads[0].answer, THEIRS);
+
+    expect(shown()).toEqual(THEIRS);
+    expect(reads.map(({ options }) => options)).toEqual([{ inBackground: true }]);
+  });
+
+  it('reads after a save refused with EDIT_CONFLICT, and the refusal does not wait for the read', () => {
+    let refusal: unknown;
+    store.update({ patch: { name: 'Nails' } }).subscribe({ error: (error) => (refusal = error) });
+    expect(reads).toHaveSize(0);
+
+    changes[0].error(conflict());
+
+    expect((refusal as ApiError).code).toBe(EDIT_CONFLICT_CODE);
+    expect(shown()).toEqual(OPENED);
+    land(reads[0].answer, THEIRS);
+    expect(shown()).toEqual(THEIRS);
+  });
+
+  it('reads nothing after any other refusal of a save', () => {
+    store.update({ patch: { name: 'Nails' } }).subscribe({ error: () => undefined });
+
+    changes[0].error(new ApiError('VALIDATION_ERROR', 'Invalid', 422));
+
+    expect(reads).toHaveSize(0);
+  });
+
+  it('changes nothing when the read fails', () => {
+    store.refresh();
+
+    reads[0].answer.error(new ApiError('INTERNAL_SERVER_ERROR', 'Down', 500));
+
+    expect(shown()).toEqual(OPENED);
+    expect(store.failure()).toBeNull();
+  });
+
+  const overtakenBy: [string, () => void][] = [
+    [
+      'a save',
+      () => {
+        store.update({ patch: { name: 'Hair Lab & Spa' } }).subscribe();
+        land(changes[0], NEWER);
+      },
+    ],
+    [
+      '«Перезавантажити»',
+      () => {
+        store.reload().subscribe();
+        land(reads[1].answer, NEWER);
+      },
+    ],
+    [
+      'a Блокування',
+      () => {
+        store.block('block', 'Fraud').subscribe();
+        land(changes[0], NEWER);
+      },
+    ],
+    [
+      'any other change',
+      () => {
+        store.change(of(NEWER), (_profile, answer) => answer).subscribe();
+      },
+    ],
+  ];
+  for (const [what, overtake] of overtakenBy) {
+    it(`drops a read that lands after ${what} has become the card`, () => {
+      store.refresh();
+      overtake();
+      expect(shown()).toEqual(NEWER);
+
+      land(reads[0].answer, THEIRS);
+
+      expect(shown()).toEqual(NEWER);
+    });
+  }
+
+  it('lets the last of two reads be the card, whichever lands first', () => {
+    store.refresh();
+    store.refresh();
+
+    land(reads[0].answer, THEIRS);
+    expect(shown()).toEqual(OPENED);
+    land(reads[1].answer, NEWER);
+
+    expect(shown()).toEqual(NEWER);
+  });
+
+  it('drops the read of an earlier opening', () => {
+    store.refresh();
+    store.open(adapter, 's1');
+
+    land(reads[0].answer, THEIRS);
+
+    expect(shown()).toEqual(OPENED);
+  });
+
+  it('sends a Блокування the way it was asked, whatever the card shows by then', () => {
+    store.refresh();
+    land(reads[0].answer, THEIRS);
+
+    store.block('block', 'Fraud').subscribe();
+    store.block('unblock', 'Sorted out').subscribe();
+
+    expect(client.block).toHaveBeenCalledOnceWith(jasmine.anything(), 'Fraud');
+    expect(client.unblock).toHaveBeenCalledOnceWith(jasmine.anything(), 'Sorted out');
+  });
+});

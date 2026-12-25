@@ -12,7 +12,7 @@ import type { TranslationKey } from '../../i18n/translations';
 import { doneToasts } from '../done-toast';
 import { reasonAction } from '../reason-dialog/reason-action';
 import { ReasonDialog } from '../reason-dialog/reason-dialog';
-import { cardScope } from '../profile-card/loaded-card';
+import { LOADED_CARD } from '../profile-card/loaded-card';
 import { formatVenueDate } from '../venue-date';
 
 /** What a confirmation is about, how it words itself, and how to tell that its target is gone. */
@@ -28,6 +28,8 @@ type MediaAsk = {
   heldBy: (media: ProfileMedia) => boolean;
   /** How it is told that it was gone before the removal. */
   goneKey: TranslationKey;
+  /** Without it the profile has another `updatedAt`: a photo, unlike the others, is on its row. */
+  movesProfile?: true;
 };
 
 /** The content after a removal, or as read anew when its target was gone before it. */
@@ -62,7 +64,8 @@ export class MediaTab {
   private readonly i18n = inject(I18nService);
   private readonly messages = inject(MessageService);
   private readonly tell = doneToasts();
-  private readonly scope = cardScope();
+  private readonly card = inject(LOADED_CARD);
+  private readonly scope = this.card.scope;
 
   protected readonly writable = computed(() => this.scope().writable);
   /** Only a profile with an avatar of its own has one to destroy: an always-refusing button is worse. */
@@ -80,6 +83,9 @@ export class MediaTab {
    * administrator — so after `NOT_FOUND` the content is read anew, and taken in as the answer once
    * it shows that the target is gone. Any other refusal — an owner who reordered the gallery in
    * between, a Видалений profile — leaves the dialog open with the reason as typed.
+   *
+   * With a photo gone, by this removal or before it, the card reads the profile again, or the next
+   * save of «Профіль» would go under the old `updatedAt` and be refused.
    */
   protected readonly removal = reasonAction({
     run: (reason, ask: MediaAsk) =>
@@ -91,8 +97,11 @@ export class MediaTab {
             : throwError(() => error),
         ),
       ),
-    accept: ({ media, alreadyGone }, { goneKey }) => {
+    accept: ({ media, alreadyGone }, { goneKey, movesProfile }) => {
       this.media.set(media);
+      if (movesProfile) {
+        this.card.refresh();
+      }
       if (alreadyGone) {
         this.tell({ key: goneKey, warn: true });
       }
@@ -177,6 +186,7 @@ export class MediaTab {
       destroy: (reason) => this.client.deleteImage(this.scope(), imageUrl, reason),
       heldBy: ({ images }) => images.includes(imageUrl),
       goneKey: 'media.photo.gone',
+      movesProfile: true,
     });
   }
 

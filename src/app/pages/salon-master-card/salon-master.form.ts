@@ -18,8 +18,8 @@ import { SALON_MASTER_CARD } from './salon-master-card';
 /**
  * Editing the link of a Майстер салону: спеціалізація and Комісія — and nothing else; there is no
  * status control here, and the horizon is the Салон's, changed on the Салон's card. Sends only what
- * changed, under the `updatedAt` the form was opened with (`null` for a link nobody edited yet); if
- * the Власник салону got there first, offers to reload instead of overwriting.
+ * changed, under the `updatedAt` the card shows (`null` for a link nobody edited yet); if the
+ * Власник салону got there first, offers to reload instead of overwriting.
  */
 @Component({
   selector: 'app-salon-master-form',

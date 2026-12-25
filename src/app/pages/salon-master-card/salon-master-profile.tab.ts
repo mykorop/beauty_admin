@@ -131,7 +131,7 @@ export class SalonMasterProfileTab {
 
   /**
    * Вилучення з Ростеру. The link stays on the Ростер as an ended one, so the card stays open on it
-   * with the status the answer brings.
+   * with the status the answer brings, and reads the rest again: the link has another `updatedAt`.
    */
   protected readonly removal = reasonAction({
     run: (reason) =>
@@ -139,6 +139,7 @@ export class SalonMasterProfileTab {
         this.masters.remove(this.salon().salonId, this.profile().masterId, reason),
         (master, { status }) => ({ ...master, status }),
       ),
+    accept: () => this.card.refresh(),
     toast: 'salonMaster.remove.done',
   });
 

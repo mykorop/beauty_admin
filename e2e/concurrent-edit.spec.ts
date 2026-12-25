@@ -1,5 +1,12 @@
 import type { Page } from '@playwright/test';
-import { apiError, apiOk, holdResponse, type MockRoutes } from './fixtures/api-mock';
+import {
+  apiError,
+  apiOk,
+  holdResponse,
+  type MockResponse,
+  type MockRoutes,
+} from './fixtures/api-mock';
+import { listenTo } from './fixtures/announcements';
 import { ADMIN, expect, goBackTo, signIn, test } from './fixtures/app.fixture';
 
 /**
@@ -10,8 +17,8 @@ import { ADMIN, expect, goBackTo, signIn, test } from './fixtures/app.fixture';
  *
  * Each form's own suite covers what it sends and the reload itself. This one runs all five through
  * the same steps, and adds what was not covered yet: that saving stays shut until the reload, an own
- * Блокування under the two open forms of a Профіль, late answers for the forms that were not bound
- * to the card, and a Копія майстра removed meanwhile.
+ * Блокування under the two open forms of a Профіль, what the card itself reads after a refused save,
+ * late answers for the forms that were not bound to the card, and a Копія майстра removed meanwhile.
  */
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
@@ -144,11 +151,17 @@ const DICTIONARIES = apiOk({
   serviceCurrencies: ['MDL'],
 });
 
-/** The first read is what the form opens on; every later one is what was saved meanwhile. */
-const readThenFresh = (first: unknown, fresh: unknown): MockRoutes[string] => {
+/** The first read is what the form opens on; `again` answers every later one. */
+const readThen = (
+  first: unknown,
+  again: () => MockResponse | Promise<MockResponse>,
+): MockRoutes[string] => {
   let reads = 0;
-  return () => apiOk(reads++ === 0 ? first : fresh);
+  return () => (reads++ === 0 ? apiOk(first) : again());
 };
+/** Every later read is what was saved meanwhile. */
+const readThenFresh = (first: unknown, fresh: unknown): MockRoutes[string] =>
+  readThen(first, () => apiOk(fresh));
 
 /** Refused as a lost race once, then saved. */
 const conflictThenSaved = (saved: unknown): MockRoutes[string] => {
@@ -492,12 +505,20 @@ test.describe('own Блокування under the open form of a Профіль'
       page,
       mockBackend,
     }) => {
+      let state: Record<string, unknown> = {};
       const mock = await mockBackend(
         ADMIN,
         routes({
-          [`GET ${api}`]: readThenFresh(row(), row({ ...THEIRS, updatedAt: FRESH })),
-          [`POST ${api}/block`]: apiOk(row(BLOCKED)),
-          [`POST ${api}/unblock`]: apiOk(row(LIFTED)),
+          [`GET ${api}`]: () => apiOk(row(state)),
+          [`POST ${api}/block`]: () => {
+            // The other save comes right after it, so the card reads both once its own is refused.
+            state = { ...BLOCKED, ...THEIRS, updatedAt: FRESH };
+            return apiOk(row(BLOCKED));
+          },
+          [`POST ${api}/unblock`]: () => {
+            state = { ...THEIRS, updatedAt: FRESH };
+            return apiOk(row(LIFTED));
+          },
           [save]: conflictThenSaved(
             row({ ...THEIRS, bufferMinutes: 25, updatedAt: '2026-09-21T10:00:00.000Z' }),
           ),
@@ -531,6 +552,298 @@ test.describe('own Блокування under the open form of a Профіль'
 
 const tab = (page: Page, path: string) =>
   page.locator(`a[data-testid="card-tab"][href$="/${path}"]`);
+
+/**
+ * A save refused with `EDIT_CONFLICT` tells the panel that the profile has moved. The card reads it
+ * again behind the form, so that «Скасувати» leaves the profile as it is now. Nobody waits for that
+ * read: it changes nothing that was typed, says nothing when it fails, and gives way to every later
+ * answer. The same read after an own deletion of a photo is in media.spec.ts.
+ */
+test.describe('a refused save, and the card behind the form', () => {
+  const RENAMED = 'Renamed meanwhile';
+  const OWNER = { name: RENAMED, description: 'Written by the owner', updatedAt: FRESH };
+  const CARDS = [
+    {
+      name: 'Салон',
+      path: '/salons/s1/profile',
+      read: 'GET /admin/salons/s1',
+      save: 'PATCH /admin/salons/s1/profile',
+      open: 'profile-edit',
+      form: 'profile-form',
+      field: 'edit-bufferMinutes',
+      moved: 'field-description',
+      opened: salon(),
+      movedFrom: 'Hair and nails',
+      fresh: salon(OWNER),
+      movedTo: OWNER.description,
+      saved: salon({ ...OWNER, bufferMinutes: 25, updatedAt: '2026-09-21T10:00:00.000Z' }),
+      sent: { bufferMinutes: 25 },
+    },
+    {
+      name: 'Незалежний майстер',
+      path: '/independent-masters/m1/profile',
+      read: 'GET /admin/masters/m1',
+      save: 'PATCH /admin/masters/m1',
+      open: 'profile-edit',
+      form: 'profile-form',
+      field: 'edit-bufferMinutes',
+      moved: 'field-description',
+      opened: master(),
+      movedFrom: 'Barber',
+      fresh: master(OWNER),
+      movedTo: OWNER.description,
+      saved: master({ ...OWNER, bufferMinutes: 25, updatedAt: '2026-09-21T10:00:00.000Z' }),
+      sent: { bufferMinutes: 25 },
+    },
+    {
+      name: 'Майстер салону',
+      path: '/salons/s1/masters/m2/profile',
+      read: 'GET /admin/salons/s1/masters/m2',
+      save: 'PATCH /admin/salons/s1/masters/m2',
+      /** The card reads his Салон beside him. */
+      routes: { 'GET /admin/salons/s1': apiOk(salon()) } as MockRoutes,
+      open: 'master-edit',
+      form: 'master-form',
+      field: 'edit-commissionPercent',
+      moved: 'field-specialization',
+      opened: salonMaster(),
+      movedFrom: 'Барбер',
+      fresh: salonMaster({
+        masterName: RENAMED,
+        specialization: 'nail_specialist',
+        updatedAt: FRESH,
+      }),
+      movedTo: 'Майстер нігтьового сервісу',
+      saved: salonMaster({
+        specialization: 'nail_specialist',
+        commissionPercent: 25,
+        updatedAt: '2026-09-21T10:00:00.000Z',
+      }),
+      sent: { commissionPercent: 25 },
+    },
+  ];
+
+  const conflictOf = (page: Page) => page.getByTestId('edit-conflict');
+
+  for (const card of CARDS) {
+    const typeAndSave = async (page: Page) => {
+      await page.getByTestId(card.open).click();
+      await page.getByTestId(card.field).fill('25');
+      await page.getByTestId('edit-save').click();
+    };
+
+    test(`${card.name}: «Скасувати» leaves the profile as it is now, and the next save goes through`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const late = holdResponse(apiOk(card.fresh));
+      const mock = await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        ...card.routes,
+        [card.read]: readThen(card.opened, late.respond),
+        [card.save]: conflictThenSaved(card.saved),
+      });
+      await signIn(page, ADMIN, card.path);
+      await expect(page.getByTestId(card.moved)).toHaveText(card.movedFrom);
+      await typeAndSave(page);
+
+      // The banner does not wait for the read, and the read takes nothing from the form.
+      await expect(conflictOf(page)).toBeVisible();
+      await late.requested;
+      await expect(page.getByTestId(card.field)).toHaveValue('25');
+      await late.release();
+      await expect(page.getByTestId('card-title')).toHaveText(RENAMED);
+      await expect(conflictOf(page)).toBeVisible();
+      await expect(page.getByTestId(card.field)).toHaveValue('25');
+      await expect(page.getByTestId('edit-save')).toBeDisabled();
+
+      await page.getByTestId('edit-cancel').click();
+      await expect(page.getByTestId(card.moved)).toHaveText(card.movedTo);
+      await typeAndSave(page);
+
+      await expect(page.getByTestId(card.form)).toHaveCount(0);
+      await expect
+        .poll(() => mock.bodies[card.save])
+        .toEqual([
+          { updatedAt: (card.opened as { updatedAt: string | null }).updatedAt, ...card.sent },
+          { updatedAt: FRESH, ...card.sent },
+        ]);
+    });
+
+    test(`${card.name}: a read that lands under the next form sends none of the old values`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const late = holdResponse(apiOk(card.fresh));
+      const mock = await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        ...card.routes,
+        [card.read]: readThen(card.opened, late.respond),
+        [card.save]: conflictThenSaved(card.saved),
+      });
+      await signIn(page, ADMIN, card.path);
+      await typeAndSave(page);
+      await expect(conflictOf(page)).toBeVisible();
+      await late.requested;
+      await page.getByTestId('edit-cancel').click();
+      await page.getByTestId(card.open).click();
+      await page.getByTestId(card.field).fill('30');
+      await expect(conflictOf(page)).toHaveCount(0);
+
+      await late.release();
+
+      await expect(conflictOf(page)).toBeVisible();
+      await expect(page.getByTestId(card.field)).toHaveValue('30');
+      await expect(page.getByTestId('edit-save')).toBeDisabled();
+      await expect.poll(() => mock.bodies[card.save]).toHaveLength(1);
+    });
+
+    test(`${card.name}: a read that fails changes nothing and says nothing`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const late = holdResponse(apiError(500, 'INTERNAL_SERVER_ERROR'));
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        ...card.routes,
+        [card.read]: readThen(card.opened, late.respond),
+        [card.save]: apiError(409, 'EDIT_CONFLICT'),
+        'GET /admin/audit': apiOk({ items: [], nextCursor: null }),
+      });
+      await signIn(page, ADMIN, card.path);
+      await expect(page.getByTestId(card.moved)).toHaveText(card.movedFrom);
+      const told = await listenTo(page.locator('p-toast'));
+      await typeAndSave(page);
+      await expect(conflictOf(page)).toBeVisible();
+      await late.requested;
+      await late.release();
+
+      await expect(page.getByTestId(card.field)).toHaveValue('25');
+      await page.getByTestId('edit-cancel').click();
+      // A read of the card's own, drawn after the failure had its chance to be told.
+      await tab(page, 'history').click();
+      await expect(page.getByTestId('history-empty')).toBeVisible();
+      expect(await told()).toEqual([]);
+      await tab(page, 'profile').click();
+      await expect(page.getByTestId(card.moved)).toHaveText(card.movedFrom);
+    });
+  }
+
+  for (const { name, path, api, save, row } of PROFILES) {
+    const theirBlock = { ...BLOCKED, blockedReason: 'Laid by a colleague' };
+
+    test(`${name}: an open «Заблокувати» stays one when the read brings a colleague’s Блокування`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const late = holdResponse(apiOk(row(theirBlock)));
+      // No route for a lifting: sent, it would fail the test as unmatched.
+      const mock = await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        [`GET ${api}`]: readThen(row(), late.respond),
+        [`GET ${api}/appointments/upcoming-count`]: apiOk({ count: 3 }),
+        [save]: apiError(409, 'EDIT_CONFLICT'),
+        [`POST ${api}/block`]: apiError(409, 'PROFILE_ALREADY_BLOCKED'),
+      });
+      await signIn(page, ADMIN, path);
+      await page.getByTestId('profile-edit').click();
+      await page.getByTestId('edit-bufferMinutes').fill('25');
+      await page.getByTestId('edit-save').click();
+      await expect(conflictOf(page)).toBeVisible();
+      await late.requested;
+      await page.getByTestId('block-open').click();
+      await page.getByTestId('reason-input').fill('Fraud reports');
+      await expect(page.getByTestId('block-upcoming')).toBeVisible();
+
+      await late.release();
+
+      await expect(page.getByTestId('card-status')).toHaveText('Заблокований');
+      await expect(page.getByTestId('block-open')).toHaveText('Зняти Блокування');
+      await expect(page.getByTestId('reason-confirm')).toHaveText('Заблокувати');
+      await expect(page.getByTestId('block-upcoming')).toBeVisible();
+      await expect(page.getByTestId('reason-input')).toHaveValue('Fraud reports');
+      await page.getByTestId('reason-confirm').click();
+
+      await expect
+        .poll(() => mock.bodies[`POST ${api}/block`])
+        .toEqual([{ reason: 'Fraud reports' }]);
+      await expect(page.getByText('Профіль уже заблоковано.')).toBeVisible();
+    });
+
+    test(`${name}: a read that lands after an own Блокування does not lift it on the card`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const late = holdResponse(apiOk(row({ ...THEIRS, updatedAt: FRESH })));
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        [`GET ${api}`]: readThen(row(), late.respond),
+        [`GET ${api}/appointments/upcoming-count`]: apiOk({ count: 0 }),
+        [save]: apiError(409, 'EDIT_CONFLICT'),
+        [`POST ${api}/block`]: apiOk(row({ ...THEIRS, ...BLOCKED })),
+        'GET /admin/audit': apiOk({ items: [], nextCursor: null }),
+      });
+      await signIn(page, ADMIN, path);
+      await page.getByTestId('profile-edit').click();
+      await page.getByTestId('edit-bufferMinutes').fill('25');
+      await page.getByTestId('edit-save').click();
+      await expect(conflictOf(page)).toBeVisible();
+      await late.requested;
+      await toggleBlock(page, 'Заблокований');
+      await page.getByTestId('edit-cancel').click();
+
+      await late.release();
+      // A read of the card's own, drawn after the late one had its chance.
+      await tab(page, 'history').click();
+      await expect(page.getByTestId('history-empty')).toBeVisible();
+
+      await expect(page.getByTestId('card-status')).toHaveText('Заблокований');
+      await expect(page.getByTestId('card-blocked-banner')).toContainText('Fraud reports');
+    });
+  }
+
+  test('a Незалежний майстер who has joined a Ростер meanwhile: what was typed is not left for his other card', async ({
+    page,
+    mockBackend,
+  }) => {
+    const late = holdResponse(
+      apiOk(
+        master({
+          updatedAt: FRESH,
+          salon: {
+            salonId: 's1',
+            name: 'Beauty Lab',
+            status: 'active',
+            current: true,
+            joinedAt: FRESH,
+            leftAt: null,
+          },
+        }),
+      ),
+    );
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/masters/m1': readThen(master(), late.respond),
+      'GET /admin/masters/m1/appointments/upcoming-count': apiOk({ count: 4 }),
+      'PATCH /admin/masters/m1': apiError(409, 'EDIT_CONFLICT'),
+    });
+    await signIn(page, ADMIN, '/independent-masters/m1/profile');
+    await page.getByTestId('profile-edit').click();
+    await page.getByTestId('edit-description').fill('Barber and stylist');
+    await page.getByTestId('edit-save').click();
+    await expect(conflictOf(page)).toBeVisible();
+    await late.requested;
+
+    await late.release();
+    // Asked and drawn after the read had its chance.
+    await page.getByTestId('block-open').click();
+    await expect(page.getByTestId('block-upcoming')).toContainText('4');
+    await page.getByTestId('reason-cancel').click();
+
+    await expect(page).toHaveURL(/\/independent-masters\/m1\/profile$/);
+    await expect(page.getByTestId('edit-description')).toHaveValue('Barber and stylist');
+  });
+});
 
 test.describe('конкурентна правка, answered after the card moved on', () => {
   test('a Каталог save of one Салон neither closes the next Салон’s form nor lands in its Каталог', async ({

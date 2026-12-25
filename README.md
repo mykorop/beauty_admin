@@ -133,10 +133,14 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
 
 - A new backend `error.code` gets an `error.<CODE>` entry in all three dictionaries, and its line in
   the list of `translations.spec.ts`, which asks for those entries; without an entry the code itself
-  is shown. A caller that words a code itself passes it in `SILENT_ERROR_CODES`. An
-  answer without the envelope, from API Gateway itself, gets the code `HTTP_<status>` if the browser
-  may read it (CORS; otherwise `NETWORK_ERROR`) and it is not a 401: every 5xx of those reads as
-  `INTERNAL_SERVER_ERROR`, and a 429 has its own entry.
+  is shown. A caller that words a code itself passes it in `SILENT_ERROR_CODES`; a read nobody waits
+  for passes `'all'` there. An answer without the envelope, from API Gateway itself, gets the code
+  `HTTP_<status>` if the browser may read it (CORS; otherwise `NETWORK_ERROR`) and it is not a 401:
+  every 5xx of those reads as `INTERNAL_SERVER_ERROR`, and a 429 has its own entry.
+- An action that moves the profile's `updatedAt`, or a value its card shows, and does not answer with
+  the whole profile (a deleted photo, a hidden review, a Майстер taken off the Ростер) calls
+  `refresh()` of the loaded card (`src/app/shared/profile-card/`), which reads the profile again in
+  the background. Without it the next save of «Профіль» goes under the old `updatedAt` and is refused.
 - U+00A0 joins a number to its currency or short unit («400 MDL», «45 хв», «/ год»), so that no line
   ends between the two: `\u00a0` in a dictionary or in TypeScript, `&nbsp;` in a template.
   `translations.spec.ts` fails a text with an ordinary space between a parameter and its unit. In e2e

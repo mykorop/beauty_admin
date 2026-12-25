@@ -115,6 +115,24 @@ const salonCard = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+const salonMasterCard = (overrides: Record<string, unknown> = {}) => ({
+  masterId: 'm1',
+  masterName: 'Ion Popa',
+  masterAvatar: '',
+  email: 'ion@bookme.md',
+  status: 'ACTIVE',
+  userId: 'm1',
+  claimedAt: '2026-02-01T00:00:00.000Z',
+  commissionPercent: 20,
+  rating: 4.6,
+  reviewCount: 7,
+  specialization: 'barber',
+  bookingForwardDays: 30,
+  joinedAt: '2026-02-01T00:00:00.000Z',
+  updatedAt: '2026-05-02T11:30:00.000Z',
+  ...overrides,
+});
+
 test.describe('стрічка модерації відгуків', () => {
   // Far from Chișinău on purpose: the feed spans venues and runs on the platform's clock.
   test.use({ timezoneId: 'America/Los_Angeles' });
@@ -690,22 +708,7 @@ test.describe('вкладка «Відгуки» картки', () => {
     await mockBackend(ADMIN, {
       'GET /admin/me': ME,
       'GET /admin/salons/s1': apiOk(salonCard()),
-      'GET /admin/salons/s1/masters/m1': apiOk({
-        masterId: 'm1',
-        masterName: 'Ion Popa',
-        masterAvatar: '',
-        email: 'ion@bookme.md',
-        status: 'ACTIVE',
-        userId: 'm1',
-        claimedAt: '2026-02-01T00:00:00.000Z',
-        commissionPercent: 20,
-        rating: 4.6,
-        reviewCount: 7,
-        specialization: 'barber',
-        bookingForwardDays: 30,
-        joinedAt: '2026-02-01T00:00:00.000Z',
-        updatedAt: '2026-05-02T11:30:00.000Z',
-      }),
+      'GET /admin/salons/s1/masters/m1': apiOk(salonMasterCard()),
       [REVIEWS]: (url) => {
         seen.push(url.searchParams);
         return apiOk({ items: [review()], nextCursor: null });
@@ -720,4 +723,80 @@ test.describe('вкладка «Відгуки» картки', () => {
     // Of the two scores of such a visit the filter counts his own.
     await expect(ratingField(page)).toContainText(RATING_OF.uk.master);
   });
+
+  /** One card of each kind that shows a «Рейтинг». */
+  for (const { name, path, card, routes } of [
+    {
+      name: 'Салон',
+      path: '/salons/s1',
+      card: 'GET /admin/salons/s1',
+      routes: (rating: () => number) => ({
+        'GET /admin/salons/s1': () => apiOk(salonCard({ rating: rating() })),
+      }),
+    },
+    {
+      name: 'Незалежний майстер',
+      path: '/independent-masters/m1',
+      card: 'GET /admin/masters/m1',
+      routes: (rating: () => number) => ({
+        'GET /admin/masters/m1': () =>
+          apiOk({
+            ...salonCard({ name: 'Ion Popa', rating: rating() }),
+            masterId: 'm1',
+            specialization: 'barber',
+            salon: null,
+          }),
+      }),
+    },
+    {
+      name: 'Майстер салону',
+      path: '/salons/s1/masters/m1',
+      card: 'GET /admin/salons/s1/masters/m1',
+      routes: (rating: () => number) => ({
+        'GET /admin/salons/s1': apiOk(salonCard()),
+        'GET /admin/salons/s1/masters/m1': () => apiOk(salonMasterCard({ rating: rating() })),
+      }),
+    },
+  ]) {
+    test(`${name}: «Профіль» shows the «Рейтинг» a hidden or returned review leaves`, async ({
+      page,
+      mockBackend,
+    }) => {
+      let hidden = false;
+      const state = () => review(hidden ? { hiddenAt: '2026-09-22T09:00:00.000Z' } : {});
+      const turn = (next: boolean) => () => {
+        hidden = next;
+        return apiOk(state());
+      };
+      const mock = await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        ...routes(() => (hidden ? 4.9 : 3.1)),
+        [REVIEWS]: () => apiOk({ items: [state()], nextCursor: null }),
+        'POST /admin/reviews/r1/hide': turn(true),
+        'POST /admin/reviews/r1/unhide': turn(false),
+      });
+      await signIn(page, ADMIN, `${path}/profile`);
+      const rating = page.getByTestId('field-rating');
+      const openTab = (label: string) =>
+        page.getByTestId('card-tab').filter({ hasText: label }).click();
+      await expect(rating).toContainText('3,1');
+
+      await openTab('Відгуки');
+      await page.getByTestId('review-hide').click();
+      await page.getByTestId('reason-input').fill('Образи');
+      await page.getByTestId('reason-confirm').click();
+      await expect(page.getByTestId('review-unhide')).toBeVisible();
+      await openTab('Профіль');
+      await expect(rating).toContainText('4,9');
+
+      await openTab('Відгуки');
+      await page.getByTestId('review-unhide').click();
+      await page.getByTestId('reason-confirm').click();
+      await expect(page.getByTestId('review-hide')).toBeVisible();
+      await openTab('Профіль');
+      await expect(rating).toContainText('3,1');
+      // Once to open the card, and once after each of the two actions.
+      await expect.poll(() => mock.bodies[card]).toHaveLength(3);
+    });
+  }
 });

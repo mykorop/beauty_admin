@@ -357,10 +357,15 @@ const CASES: ReasonActionCase[] = [
   {
     name: 'вилучення зі Списку майстрів',
     path: '/salons/s1/masters/m2/profile',
-    routes: {
-      'GET /admin/me': ME,
-      'GET /admin/salons/s1': apiOk(salon()),
-      'GET /admin/salons/s1/masters/m2': apiOk(salonMaster()),
+    // Made anew for each test: the card reads him once more when he has been removed.
+    get routes() {
+      let reads = 0;
+      return {
+        'GET /admin/me': ME,
+        'GET /admin/salons/s1': apiOk(salon()),
+        'GET /admin/salons/s1/masters/m2': () =>
+          apiOk(salonMaster(reads++ === 0 ? {} : { status: 'INACTIVE' })),
+      };
     },
     action: 'DELETE /admin/salons/s1/masters/m2',
     answer: apiOk({ removed: true, masterId: 'm2', status: 'INACTIVE' }),

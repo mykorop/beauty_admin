@@ -1,6 +1,7 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { EMPTY, map, type Observable, tap } from 'rxjs';
-import { ProfileClient } from '../../core/api/profile.client';
+import { ApiError, EDIT_CONFLICT_CODE } from '../../core/api/api-error';
+import { type BlockDirection, ProfileClient } from '../../core/api/profile.client';
 import { type CardFailure, cardFailure, CardLifetime } from './card-lifetime';
 import type { CardAdapter, CardHeader, Loaded, Versioned } from './profile-card.model';
 
@@ -12,9 +13,10 @@ type Shown = Loaded<Versioned, unknown>;
  *
  * Every id the card is handed opens it anew: nothing asked for before can land on the new opening,
  * and what it keeps — the profile, the refusal — starts over. The profile is written here and
- * nowhere else: by the read of the opening, and by the answer to each change sent through here,
- * which becomes the card before the sender hears of it. The changes are cold: whoever sends one
- * binds it to the opening that asked.
+ * nowhere else: by the read of the opening, by the answer to each change sent through here, which
+ * becomes the card before the sender hears of it, and by a read in the background once the panel
+ * knows that the profile has moved (`refresh`). The changes are cold: whoever sends one binds it to
+ * the opening that asked.
  */
 @Injectable()
 export class CardStore {
@@ -25,6 +27,8 @@ export class CardStore {
   private readonly openings = signal(0);
   private readonly current = this.lifetime.state<Shown | null>(null);
   private readonly failed = this.lifetime.state<CardFailure | null>(null);
+  /** The read in the background, one at a time. */
+  private readonly background = this.lifetime.nested();
 
   /** `null` until the opening has read its profile. */
   readonly loaded = this.current.asReadonly();
@@ -48,24 +52,24 @@ export class CardStore {
   }
 
   /**
-   * Lays a Блокування, or lifts the one the card shows. The dialog's own button decided which way
-   * this goes, so the state the card sees as it is sent decides — not the one the answer brings
-   * back. Answers with the header the answer makes.
+   * Lays a Блокування, or lifts it — the way the dialog asked, whatever state the card has taken in
+   * since it opened. Answers with the header the answer makes.
    */
-  toggleBlock(reason: string): Observable<CardHeader> {
+  block(direction: BlockDirection, reason: string): Observable<CardHeader> {
     const shown = this.current();
     const adapter = this.adapter;
     if (!shown || !adapter) {
       return EMPTY;
     }
-    const scope = adapter.scope(shown);
-    const request = adapter.header(shown).blocked
-      ? this.profiles.unblock<Versioned>(scope, reason)
-      : this.profiles.block<Versioned>(scope, reason);
+    const request = this.profiles[direction]<Versioned>(adapter.scope(shown), reason);
     return this.accept(request).pipe(map((profile) => adapter.header({ ...shown, profile })));
   }
 
-  /** Saves an edit of the Профіль under the `updatedAt` the card shows, where the kind has one. */
+  /**
+   * Saves an edit of the Профіль under the `updatedAt` the card shows, where the kind has one. When
+   * somebody else has saved since, the sender hears of it at once, and the card reads what stands
+   * now behind the form.
+   */
   update(change: { patch: object; reason?: string }): Observable<Versioned> {
     const shown = this.current();
     const path = shown && this.adapter?.scope(shown).capabilities.profileEdit;
@@ -74,6 +78,14 @@ export class CardStore {
     }
     return this.accept(
       this.profiles.update<Versioned>(path, { updatedAt: shown.profile.updatedAt, ...change }),
+    ).pipe(
+      tap({
+        error: (error: unknown) => {
+          if (error instanceof ApiError && error.code === EDIT_CONFLICT_CODE) {
+            this.refresh();
+          }
+        },
+      }),
     );
   }
 
@@ -84,22 +96,41 @@ export class CardStore {
     return reload ? this.accept(reload) : EMPTY;
   }
 
+  /**
+   * Reads the profile again in the background, where the kind can: the panel knows that it has
+   * moved, and the card would go on under old values and an old `updatedAt`. Sent for the opening of
+   * the card, so a tab left at once does not drop it. Nobody waits for it: a failure changes nothing
+   * and is not told. Any other answer that becomes the card meanwhile is the newer one, and drops
+   * it; so does a later read of this kind.
+   */
+  refresh(): void {
+    const shown = this.current();
+    const read = shown && this.adapter?.reload?.(shown, { inBackground: true });
+    if (read) {
+      this.background.renew();
+      this.background.run(read, { next: (profile) => this.show(() => profile) });
+    }
+  }
+
   /** Any other change of the profile: `request`'s answer, folded into the profile, becomes the card. */
   change<T>(
     request: Observable<T>,
     fold: (profile: Versioned, answer: T) => Versioned,
   ): Observable<T> {
     return request.pipe(
-      tap((answer) =>
-        this.current.update((shown) => shown && { ...shown, profile: fold(shown.profile, answer) }),
-      ),
+      tap((answer) => {
+        this.background.renew();
+        this.show((profile) => fold(profile, answer));
+      }),
     );
   }
 
   /** The answer becomes the card — header and every tab — before the sender hears of it. */
   private accept(request: Observable<Versioned>): Observable<Versioned> {
-    return request.pipe(
-      tap((profile) => this.current.update((shown) => shown && { ...shown, profile })),
-    );
+    return this.change(request, (_profile, answer) => answer);
+  }
+
+  private show(next: (profile: Versioned) => Versioned): void {
+    this.current.update((shown) => shown && { ...shown, profile: next(shown.profile) });
   }
 }
