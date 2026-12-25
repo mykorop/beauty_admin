@@ -1,7 +1,7 @@
 import type { HttpContext } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
-import { catchError, defaultIfEmpty, EMPTY, map, type Observable, tap } from 'rxjs';
-import { ApiError, EDIT_CONFLICT_CODE } from '../../core/api/api-error';
+import { catchError, defaultIfEmpty, EMPTY, map, type Observable, tap, throwError } from 'rxjs';
+import { ApiError, EDIT_CONFLICT_CODE, PROFILE_NOT_BLOCKED_CODE } from '../../core/api/api-error';
 import { type BlockDirection, ProfileClient } from '../../core/api/profile.client';
 import { readAnewOn } from '../read-anew';
 import type { SentAction } from '../sent-action';
@@ -62,8 +62,10 @@ export class CardStore {
   }
 
   /**
-   * Lays a Блокування, or lifts it — the way the dialog asked, whatever state the card has taken in
-   * since it opened. Answers with the header the answer makes.
+   * Lays a Блокування, or lifts the one the card shows — the way the dialog asked, whatever state the
+   * card has taken in since it opened. If the card shows none by then, no lifting is sent, for it
+   * could end one laid since, unseen: it is refused as admin-api would refuse it. Answers with the
+   * header the answer makes.
    */
   block(direction: BlockDirection, reason: string, context?: HttpContext): Observable<CardHeader> {
     const shown = this.current();
@@ -71,7 +73,18 @@ export class CardStore {
     if (!shown || !adapter) {
       return EMPTY;
     }
-    const request = this.profiles[direction]<Versioned>(adapter.scope(shown), reason, context);
+    const scope = adapter.scope(shown);
+    const blockedAt = adapter.header(shown).blocked?.at;
+    let request: Observable<Versioned>;
+    if (direction === 'block') {
+      request = this.profiles.block(scope, reason, context);
+    } else if (blockedAt) {
+      request = this.profiles.unblock(scope, { reason, blockedAt }, context);
+    } else {
+      request = throwError(
+        () => new ApiError(PROFILE_NOT_BLOCKED_CODE, 'The card shows no Блокування to lift', 409),
+      );
+    }
     return this.accept(request).pipe(map((profile) => adapter.header({ ...shown, profile })));
   }
 
@@ -167,13 +180,15 @@ export class CardStore {
         map((profile) => overtaken({ profile, header: adapter.header({ ...shown, profile }) })),
         defaultIfEmpty(null),
         map((told) => {
-          if (!told || told === 'refusal') {
-            sent.refuse(refusal.code);
-          }
-          if (!told) {
+          if (!told || (told !== 'refusal' && 'refusedAs' in told)) {
+            sent.refuse(told?.refusedAs ?? refusal.code);
             throw refusal;
           }
-          return { overtaken: true, toast: told === 'refusal' ? null : told };
+          if (told === 'refusal') {
+            sent.refuse(refusal.code);
+            return { overtaken: true, toast: null };
+          }
+          return { overtaken: true, toast: told };
         }),
       );
 

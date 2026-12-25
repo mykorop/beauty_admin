@@ -174,6 +174,8 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
   leaves the refusals that say so unsaid. After one of them the card reads the profile again and shows
   it; `overtaken` tells by that profile whether anything is left to do. If not, the dialog closes and
   the toast says why; otherwise the refusal is worded and the dialog stays, with the reason as typed.
+  A lifting names the Блокування it lifts by the `blockedAt` the card shows: if a newer one stands
+  (`BLOCK_CHANGED`), the card shows its reason, and the next press lifts that one.
 - U+00A0 joins a number to its currency or short unit («400 MDL», «45 хв», «/ год»), so that no line
   ends between the two: `\u00a0` in a dictionary or in TypeScript, `&nbsp;` in a template.
   `translations.spec.ts` fails a text with an ordinary space between a parameter and its unit. In e2e

@@ -621,7 +621,7 @@ test.describe('client card', () => {
     await expect(page.getByTestId('card-blocked-banner')).toHaveCount(0);
     await expect(page.getByTestId('card-status')).toHaveText('Активний');
     expect(mock.bodies['POST /admin/clients/c1/unblock']).toEqual([
-      { reason: 'Client explained the absences' },
+      { reason: 'Client explained the absences', blockedAt: BLOCKED.blockedAt },
     ]);
   });
 
@@ -757,6 +757,45 @@ test.describe('client card', () => {
       expect(mock.bodies[`POST /admin/clients/c1/${action}`]).toHaveLength(1);
     });
   }
+
+  test('shows the new reason when he was blocked anew meanwhile, and the next press lifts that one', async ({
+    page,
+    mockBackend,
+  }) => {
+    let now = client({ status: 'blocked', ...BLOCKED });
+    const mock = await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/clients/c1': () => apiOk(now),
+      // As admin-api: only the Блокування that is named is lifted.
+      'POST /admin/clients/c1/unblock': (_url, body) =>
+        (body as { blockedAt?: string }).blockedAt === now.blockedAt
+          ? apiOk(client())
+          : apiError(409, 'BLOCK_CHANGED'),
+    });
+    await signIn(page, ADMIN, '/clients/c1/profile');
+    const banner = page.getByTestId('card-blocked-banner');
+    await expect(banner).toContainText('Repeated no-shows');
+    now = client(theirBlock);
+
+    await page.getByTestId('block-open').click();
+    await page.getByTestId('reason-input').fill('Client explained the absences');
+    await page.getByTestId('reason-confirm').click();
+
+    await expect(page.locator('.p-toast-message')).toHaveText([
+      'Помилка Профіль тим часом розблокували й заблокували знову. Нова причина — на картці.',
+    ]);
+    await expect(banner).toContainText('Laid by a colleague');
+    await expect(page.getByTestId('reason-input')).toHaveValue('Client explained the absences');
+
+    await page.getByTestId('reason-confirm').click();
+
+    await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+    await expect(page.getByTestId('card-status')).toHaveText('Активний');
+    expect(mock.bodies['POST /admin/clients/c1/unblock']).toEqual([
+      { reason: 'Client explained the absences', blockedAt: BLOCKED.blockedAt },
+      { reason: 'Client explained the absences', blockedAt: theirBlock.blockedAt },
+    ]);
+  });
 
   const clientDeletedWords = {
     uk: 'Клієнта видалено — змінювати його не можна.',

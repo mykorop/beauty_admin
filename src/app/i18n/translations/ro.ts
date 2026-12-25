@@ -583,6 +583,9 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'unblock.already': 'Profilul a fost deja deblocat.',
   'error.PROFILE_ALREADY_BLOCKED': 'Profilul este deja blocat. Reîncărcați pagina.',
   'error.PROFILE_NOT_BLOCKED': 'Profilul nu este blocat. Reîncărcați pagina.',
+  'error.BLOCK_CHANGED': 'Blocarea profilului s-a schimbat între timp. Reîncărcați pagina.',
+  'error.BLOCKED_ANEW':
+    'Între timp profilul a fost deblocat și blocat din nou. Motivul nou este în fișă.',
   'audit.action.salon.block': 'Blocarea Salonului',
   'audit.action.salon.unblock': 'Deblocarea Salonului',
   'audit.action.master.block': 'Blocarea Maestrului',

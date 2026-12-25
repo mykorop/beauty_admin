@@ -142,9 +142,13 @@ export type OvertakenAction<P> = {
   /**
    * Whether the profile, read again after one of them, leaves the action nothing to do, and how that
    * is told: in words of its own, or in those of the refusal. `null` while it still is what the
-   * action was meant for.
+   * action was meant for; `refusedAs` where that is so, but the profile calls for other words than
+   * the refusal's: those of `error.<refusedAs>`.
    */
-  overtaken: (fresh: { profile: P; header: CardHeader }) => DoneToast | 'refusal' | null;
+  overtaken: (fresh: {
+    profile: P;
+    header: CardHeader;
+  }) => DoneToast | 'refusal' | { refusedAs: string } | null;
 };
 
 /** How such an action has ended: with its answer, or overtaken; `toast` is `null` once it is told. */
@@ -186,10 +190,11 @@ export type LoadedCard<P, C> = {
    */
   change<T>(request: Observable<T>, fold: (profile: P, answer: T) => P): Observable<T>;
   /**
-   * An action whose refusal may say that the profile has changed, so that no retry can succeed: the
-   * card then reads the profile again and shows it as it is now. The action ends as `overtaken` if
+   * An action whose refusal may say that the profile has changed, so the same request cannot succeed:
+   * the card then reads the profile again and shows it as it is now. The action ends as `overtaken` if
    * that leaves it nothing to do, and closes its dialog like a success. Otherwise it is refused, in
-   * the words of the refusal: also when the read fails, and when the card was left before it.
+   * the words of the refusal or `refusedAs`: also when the read fails, and when the card was left
+   * before it.
    */
   attempt<T>(
     request: Observable<T>,

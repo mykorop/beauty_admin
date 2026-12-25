@@ -579,6 +579,9 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'unblock.already': 'Блокировка уже снята.',
   'error.PROFILE_ALREADY_BLOCKED': 'Профиль уже заблокирован. Обновите страницу.',
   'error.PROFILE_NOT_BLOCKED': 'Профиль не заблокирован. Обновите страницу.',
+  'error.BLOCK_CHANGED': 'Блокировка профиля тем временем изменилась. Обновите страницу.',
+  'error.BLOCKED_ANEW':
+    'Профиль тем временем разблокировали и заблокировали снова. Новая причина — на карточке.',
   'audit.action.salon.block': 'Блокировка Салона',
   'audit.action.salon.unblock': 'Снятие Блокировки Салона',
   'audit.action.master.block': 'Блокировка Мастера',

@@ -187,22 +187,27 @@ export class LoadedProfileCard {
 
   /**
    * Блокування, or its lifting — whichever way the dialog asks. Another administrator, or this one
-   * in another tab, may have done it already, and the owner may have closed the account.
+   * in another tab, may have done it already, and the owner may have closed the account. A profile
+   * lifted and blocked anew has a reason not seen in this dialog yet: it stays open, and the next
+   * press lifts the Блокування that the card shows by then.
    */
   protected readonly block = reasonAction({
-    run: (reason, direction: BlockDirection, sent) =>
-      this.store.attempt(this.store.block(direction, reason, sent.context()), sent, {
+    run: (reason, direction: BlockDirection, sent) => {
+      const seen = this.view().blocked;
+      return this.store.attempt(this.store.block(direction, reason, sent.context()), sent, {
         codes: BLOCK_STATE_CODES,
         overtaken: ({ header }) => {
           if (header.deleted) {
             return 'refusal';
           }
           if (!!header.blocked !== (direction === 'block')) {
-            return null;
+            const blockedAnew = header.blocked && header.blocked.at !== seen?.at;
+            return blockedAnew ? { refusedAs: 'BLOCKED_ANEW' } : null;
           }
           return { key: header.blocked ? 'block.already' : 'unblock.already', warn: true };
         },
-      }),
+      });
+    },
     about: () => this.view().subject,
     toast: (end) => {
       if (end.overtaken) {

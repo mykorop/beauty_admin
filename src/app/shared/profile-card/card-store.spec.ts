@@ -37,7 +37,10 @@ describe('CardStore, reading the profile again in the background', () => {
       reads.push({ answer, options });
       return answer;
     },
-    header: () => ({}) as CardHeader,
+    header: ({ profile }: Loaded<Versioned, unknown>) => {
+      const { blockedAt } = profile as { blockedAt?: string };
+      return { blocked: blockedAt ? { at: blockedAt, reason: null } : null } as CardHeader;
+    },
     scope: () =>
       ({ capabilities: { profileEdit: '/admin/salons/s1/profile' } }) as unknown as CardScope,
   } satisfies CardAdapter<unknown, Versioned, unknown>;
@@ -203,15 +206,38 @@ describe('CardStore, reading the profile again in the background', () => {
     expect(shown()).toEqual(OPENED);
   });
 
-  it('sends a Блокування the way it was asked, whatever the card shows by then', () => {
+  const blocked = (blockedAt: string) => ({ updatedAt: 'opened', blockedAt });
+
+  it('sends a Блокування as one, also when the card shows by then that another stands', () => {
     store.refresh();
-    land(reads[0].answer, THEIRS);
+    land(reads[0].answer, blocked('09:00'));
 
     store.block('block', 'Fraud').subscribe();
-    store.block('unblock', 'Sorted out').subscribe();
 
     expect(client.block).toHaveBeenCalledOnceWith(jasmine.anything(), 'Fraud', undefined);
-    expect(client.unblock).toHaveBeenCalledOnceWith(jasmine.anything(), 'Sorted out', undefined);
+    expect(client.unblock).not.toHaveBeenCalled();
+  });
+
+  it('does not send a lifting once the card shows none to lift, and refuses it as admin-api would', () => {
+    let refusal: unknown;
+    store.block('unblock', 'Sorted out').subscribe({ error: (error) => (refusal = error) });
+
+    expect((refusal as ApiError).code).toBe('PROFILE_NOT_BLOCKED');
+    expect(client.unblock).not.toHaveBeenCalled();
+    expect(client.block).not.toHaveBeenCalled();
+  });
+
+  it('names the Блокування to lift as the card shows it at the press', () => {
+    store.open({ ...adapter, read: () => of({ profile: blocked('09:00'), context: null }) }, 's1');
+    store.block('unblock', 'Sorted out').subscribe();
+    store.refresh();
+    land(reads[0].answer, blocked('10:30'));
+    store.block('unblock', 'Sorted out').subscribe();
+
+    expect(client.unblock.calls.allArgs().map(([, lifting]) => lifting)).toEqual([
+      { reason: 'Sorted out', blockedAt: '09:00' },
+      { reason: 'Sorted out', blockedAt: '10:30' },
+    ]);
   });
 });
 
@@ -257,9 +283,9 @@ describe('CardStore, an action that somebody else may have taken first', () => {
       return header.active ? null : { key: 'block.done', warn: true };
     },
   };
-  const attempt = (): void => {
+  const attempt = (action = blocking): void => {
     const status = () => (store.loaded()?.profile as State).status;
-    store.attempt(request, sent, blocking).subscribe({
+    store.attempt(request, sent, action).subscribe({
       next: (end: ActionEnd<string>) => heard.push(end, status()),
       error: (error: ApiError) => heard.push(error.code, status()),
     });
@@ -334,6 +360,19 @@ describe('CardStore, an action that somebody else may have taken first', () => {
       expect(sent.refuse).toHaveBeenCalledOnceWith(REFUSED);
     });
   }
+
+  it('stays refused, in other words, where the profile read again calls for them', () => {
+    const changed: OvertakenAction<Versioned> = {
+      ...blocking,
+      overtaken: () => ({ refusedAs: 'BLOCKED_ANEW' }),
+    };
+    attempt(changed);
+    refuse();
+    land({ ...ACTIVE, updatedAt: 'theirs' });
+
+    expect(heard).toEqual([REFUSED, 'active']);
+    expect(sent.refuse).toHaveBeenCalledOnceWith('BLOCKED_ANEW');
+  });
 
   it('shows the profile it has read, also when the refusal stands', () => {
     attempt();

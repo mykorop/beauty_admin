@@ -575,6 +575,9 @@ export const UK_TRANSLATIONS = {
   'unblock.already': 'Блокування вже знято.',
   'error.PROFILE_ALREADY_BLOCKED': 'Профіль уже заблоковано. Оновіть сторінку.',
   'error.PROFILE_NOT_BLOCKED': 'Профіль не заблоковано. Оновіть сторінку.',
+  'error.BLOCK_CHANGED': 'Блокування профілю тим часом змінилося. Оновіть сторінку.',
+  'error.BLOCKED_ANEW':
+    'Профіль тим часом розблокували й заблокували знову. Нова причина — на картці.',
   'audit.action.salon.block': 'Блокування Салону',
   'audit.action.salon.unblock': 'Зняття Блокування Салону',
   'audit.action.master.block': 'Блокування Майстра',

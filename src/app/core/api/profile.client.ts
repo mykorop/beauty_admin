@@ -12,12 +12,13 @@ export type BlockDirection = 'block' | 'unblock';
 
 /**
  * Refusals of a Блокування, or of its lifting, by the state of the profile: it is already as asked,
- * or Видалений. `block` and `unblock` leave these to the caller, which reads the profile anew before
- * it words them.
+ * under another Блокування than the one to lift, or Видалений. `block` and `unblock` leave these to
+ * the caller, which reads the profile anew before it words them.
  */
 export const BLOCK_STATE_CODES: readonly string[] = [
   'PROFILE_ALREADY_BLOCKED',
   PROFILE_NOT_BLOCKED_CODE,
+  'BLOCK_CHANGED',
   'SALON_DELETED',
   'MASTER_DELETED',
   'CLIENT_DELETED',
@@ -56,12 +57,18 @@ export class ProfileClient {
     );
   }
 
-  unblock<P>(scope: CardScope, reason: string, context?: HttpContext): Observable<P> {
-    return this.http.post<P>(
-      adminApiUrl(`${scope.base}/unblock`),
-      { reason },
-      { context: stateUnsaid(context) },
-    );
+  /**
+   * Lifts the Блокування laid at `blockedAt`, exactly as the profile was read with it: if another one
+   * stands by now, with a reason the administrator has not seen, the backend refuses.
+   */
+  unblock<P>(
+    scope: CardScope,
+    lifting: { reason: string; blockedAt: string },
+    context?: HttpContext,
+  ): Observable<P> {
+    return this.http.post<P>(adminApiUrl(`${scope.base}/unblock`), lifting, {
+      context: stateUnsaid(context),
+    });
   }
 
   /**
