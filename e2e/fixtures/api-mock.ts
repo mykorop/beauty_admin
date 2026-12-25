@@ -41,6 +41,9 @@ export function apiError(status: number, code: string, message = code, details?:
   return { status, body: { success: false, error: { code, message, ...(details === undefined ? {} : { details }) } } };
 }
 
+/** The request reaches the backend, and the line breaks before its answer is back: status 0. */
+export const NO_ANSWER: MockResponse = { status: 0, body: null };
+
 /** An answer the spec lets go of itself: see `holdResponse`. */
 export type HeldResponse = {
   /** The route entry, or what a function entry returns for the call it holds. */
@@ -139,6 +142,10 @@ export async function installApiMock(context: BrowserContext, routes: MockRoutes
     (mock.bodies[key] ??= []).push(body);
     const entry = typeof matched === 'function' ? await matched(url, body) : matched;
     try {
+      if (entry.status === NO_ANSWER.status) {
+        await route.abort('connectionreset');
+        return;
+      }
       await route.fulfill({
         status: entry.status ?? 200,
         contentType: 'application/json',

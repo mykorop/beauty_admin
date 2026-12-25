@@ -3,7 +3,16 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MessageService } from 'primeng/api';
 import { ButtonDirective } from 'primeng/button';
 import { Tag } from 'primeng/tag';
-import { catchError, forkJoin, map, type Observable, Subject, throwError } from 'rxjs';
+import {
+  catchError,
+  forkJoin,
+  map,
+  type Observable,
+  startWith,
+  Subject,
+  switchMap,
+  throwError,
+} from 'rxjs';
 import { ApiError, EDIT_CONFLICT_CODE } from '../../core/api/api-error';
 import { type Dictionaries, DictionariesClient } from '../../core/api/dictionaries.client';
 import { ServiceCatalogClient } from '../../core/api/service-catalog.client';
@@ -59,6 +68,7 @@ type ToggleOutcome = {
           [dictionaries]="dictionaries"
           (closed)="close($event)"
           (reloaded)="put($event)"
+          (mayBeStored)="readAnew()"
         />
       }
     } @else if (rows(); as rows) {
@@ -231,6 +241,7 @@ export class ServiceCatalogTab {
   protected readonly dictionaries = signal<Dictionaries | null>(null);
   protected readonly failed = signal(false);
   protected readonly retries = new Subject<void>();
+  private readonly rereads = new Subject<void>();
   protected readonly busy = this.level.state(false);
   /** The open form: on a service, or on a new one (`service: null`). */
   protected readonly editing = signal<{ service: CatalogService | null } | null>(null);
@@ -263,11 +274,18 @@ export class ServiceCatalogTab {
 
   constructor() {
     announceLoads(() => (this.failed() ? 'card.failed' : this.services() && 'announce.loaded'));
-    forkJoin({
-      catalog: this.catalog.list(this.scope()),
-      dictionaries: inject(DictionariesClient).get(),
-    })
-      .pipe(retriedOn(this.retries, this.failed), takeUntilDestroyed())
+    const dictionaries = inject(DictionariesClient);
+    this.rereads
+      .pipe(
+        startWith(undefined),
+        switchMap(() =>
+          forkJoin({
+            catalog: this.catalog.list(this.scope()),
+            dictionaries: dictionaries.get(),
+          }).pipe(retriedOn(this.retries, this.failed)),
+        ),
+        takeUntilDestroyed(),
+      )
       .subscribe(({ catalog, dictionaries }) => {
         this.services.set(catalog.items);
         this.bookingCounts.set(catalog.bookingCounts ?? {});
@@ -280,6 +298,16 @@ export class ServiceCatalogTab {
       this.put(saved);
     }
     this.editing.set(null);
+  }
+
+  /**
+   * With no table until the answer has come: one without the new service would have it created once
+   * more, and under another id.
+   */
+  protected readAnew(): void {
+    this.services.set(null);
+    this.failed.set(false);
+    this.rereads.next();
   }
 
   protected deactivate({ serviceId }: CatalogService): void {
@@ -329,14 +357,18 @@ export class ServiceCatalogTab {
 
   /** Replaces a service in place with what was saved or read anew, or appends a new one. */
   protected put(saved: CatalogService): void {
-    this.services.update((services) => {
-      const known = services?.some((service) => service.serviceId === saved.serviceId);
-      return known
-        ? (services ?? []).map((service) =>
-            service.serviceId === saved.serviceId ? saved : service,
-          )
-        : [...(services ?? []), saved];
-    });
+    const services = this.services();
+    if (!services) {
+      // The read on its way may have begun before this one was saved.
+      this.readAnew();
+      return;
+    }
+    const known = services.some((service) => service.serviceId === saved.serviceId);
+    this.services.set(
+      known
+        ? services.map((service) => (service.serviceId === saved.serviceId ? saved : service))
+        : [...services, saved],
+    );
   }
 }
 

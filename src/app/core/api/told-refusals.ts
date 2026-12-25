@@ -4,8 +4,8 @@ import { Injectable } from '@angular/core';
 export const REFUSAL_LIFE_MS = 8000;
 
 /**
- * When each refusal was last told, by its code. Without a connection every read of every section
- * fails, and the one toast on screen already says why.
+ * When each refusal was last told, by the code it was worded as. Without a connection every read of
+ * every section fails, and the one toast on screen already says why.
  */
 @Injectable({ providedIn: 'root' })
 export class ToldRefusals {

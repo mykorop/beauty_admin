@@ -15,11 +15,14 @@ import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
+import { tap } from 'rxjs';
+import { ApiError } from '../../core/api/api-error';
 import type { Dictionaries } from '../../core/api/dictionaries.client';
 import { ServiceCatalogClient } from '../../core/api/service-catalog.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { concurrentEdit } from '../concurrent-edit';
+import { SAVED_TOAST } from '../done-toast';
 import { FieldError } from '../field-error';
 import {
   BUSINESS_DESCRIPTION_MAX_LENGTH,
@@ -49,7 +52,8 @@ const withStored = (values: readonly string[], stored: string | undefined): read
 
 /**
  * One послуга of a Каталог: a new one (MDL only) or an existing one, of which only the changed
- * fields are sent, under the `updatedAt` the form was opened with.
+ * fields are sent, under the `updatedAt` the form was opened with. A new one is sent under one id
+ * however often it is tried, so a try whose answer was lost is not stored a second time.
  *
  * Whose Каталог it writes is the card's scope. In a Салон, ціна and тривалість are the starting
  * point for Копії майстрів that never follow, and the form says so the moment either is touched on
@@ -313,7 +317,7 @@ const withStored = (values: readonly string[], stored: string | undefined): read
           [text]="true"
           [label]="'salon.edit.cancel' | t"
           [disabled]="edit.busy()"
-          (click)="closed.emit(null)"
+          (click)="cancel()"
         ></button>
       </div>
     </form>
@@ -328,10 +332,12 @@ export class ServiceCatalogForm implements OnInit {
   readonly service = input.required<CatalogService | null>();
   readonly dictionaries = input.required<Dictionaries>();
 
-  /** The saved service, or `null` when cancelled — either way the tab goes back to the table. */
+  /** The saved service, or `null` when cancelled — either way the form is done with. */
   readonly closed = output<CatalogService | null>();
   /** What a conflict reload brought: the table's too, even if the form is cancelled after it. */
   readonly reloaded = output<CatalogService>();
+  /** Cancelled with a new service that may be stored: only the Каталог read anew can tell. */
+  readonly mayBeStored = output<void>();
 
   protected readonly limits = {
     name: { max: SERVICE_NAME_MAX_LENGTH },
@@ -342,6 +348,10 @@ export class ServiceCatalogForm implements OnInit {
 
   /** What the form is open on: the input, until a conflict reload brings a fresher one. */
   protected readonly current = signal<CatalogService | null>(null);
+  /** The id of the new service, made once for every try of this form. */
+  private readonly newServiceId = crypto.randomUUID();
+  /** The answer to a try at the new service was lost, whatever became of the tries after it. */
+  private answerLost = false;
 
   protected readonly form = new FormGroup({
     name: new FormControl('', {
@@ -383,7 +393,16 @@ export class ServiceCatalogForm implements OnInit {
         });
       }
       const fields = toCatalogServiceFields(this.form.getRawValue());
-      return fields && this.catalog.create(this.scope(), { fields, reason });
+      return (
+        fields &&
+        this.catalog.create(this.scope(), { serviceId: this.newServiceId, fields, reason }).pipe(
+          tap({
+            error: (error: unknown) => {
+              this.answerLost ||= error instanceof ApiError && error.mayBeDone;
+            },
+          }),
+        )
+      );
     },
     reload: (service) => this.catalog.get(this.scope(), service.serviceId),
     fill: (service) => {
@@ -391,6 +410,11 @@ export class ServiceCatalogForm implements OnInit {
       this.reloaded.emit(service);
     },
     saved: (service) => this.closed.emit(service),
+    // A creation is answered with what an earlier try has stored, not with what is typed by now.
+    toast: (service, typed, patch) =>
+      patch === null && Object.keys(buildCatalogServicePatch(service, typed)).length > 0
+        ? { key: 'services.form.storedByFirstTry', warn: true }
+        : SAVED_TOAST,
   });
 
   protected readonly warnsAboutCopies = computed(() => {
@@ -405,6 +429,13 @@ export class ServiceCatalogForm implements OnInit {
 
   protected invalid(control: keyof typeof this.form.controls): boolean {
     return isMarked(this.form.controls[control]);
+  }
+
+  protected cancel(): void {
+    if (this.answerLost) {
+      this.mayBeStored.emit();
+    }
+    this.closed.emit(null);
   }
 
   private resetTo(service: CatalogService | null): void {

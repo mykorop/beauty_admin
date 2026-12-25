@@ -1,16 +1,24 @@
 import { HttpClient, HttpContext, provideHttpClient, withInterceptors } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  type TestRequest,
+} from '@angular/common/http/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MessageService } from 'primeng/api';
+import type { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../auth/auth.service';
 import { SessionExpiry } from '../auth/session-expiry';
 import { SessionNotRenewed } from '../auth/session-not-renewed';
 import { adminApiInterceptor, SILENT_ERROR_CODES } from './admin-api.interceptor';
 import { ApiError } from './api-error';
+import { AppointmentsClient } from './appointments.client';
+import { StatsClient } from './stats.client';
 
 const ME_URL = `${environment.adminApiUrl}/admin/me`;
+const NO_CONNECTION = 'Немає зв’язку із сервером. Перевірте з’єднання.';
 
 /** Lets the interceptor's token promise settle so the request reaches the testing backend. */
 const flushPromises = (): Promise<void> => new Promise((resolve) => setTimeout(resolve));
@@ -260,6 +268,132 @@ describe('adminApiInterceptor', () => {
     expect(messages.add).toHaveBeenCalledTimes(1);
   });
 
+  describe('a write whose answer does not come', () => {
+    const MAY_BE_SAVED =
+      'Відповідь не надійшла. Можливо, зміну вже збережено: перевірте, перш ніж повторювати.';
+    const SERVER_FAILED = 'Помилка на сервері. Спробуйте пізніше.';
+    let online: jasmine.Spy;
+
+    beforeEach(() => {
+      online = spyOnProperty(navigator, 'onLine').and.returnValue(true);
+    });
+
+    /** Sends the request, has `fail` end it, and answers with what the caller gets. */
+    const failed = async (
+      request: Observable<unknown>,
+      fail: (sent: TestRequest) => void,
+    ): Promise<ApiError> => {
+      let error: unknown;
+      request.subscribe({ error: (value: unknown) => (error = value) });
+      await flushPromises();
+      fail(backend.expectOne(() => true));
+      return error as ApiError;
+    };
+    const loseAnswer = (sent: TestRequest): void => sent.error(new ProgressEvent('error'));
+    const told = (): (string | undefined)[] =>
+      messages.add.calls.allArgs().map(([message]) => message.detail);
+
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
+      it(`says of a ${method} that it may be saved, under the same code`, async () => {
+        const error = await failed(http.request(method, ME_URL), loseAnswer);
+
+        expect(told()).toEqual([MAY_BE_SAVED]);
+        expect(error).toEqual(
+          jasmine.objectContaining({ code: 'NETWORK_ERROR', status: 0, mayBeDone: true }),
+        );
+      });
+    }
+
+    for (const [what, request] of [
+      ['a read', () => http.get(ME_URL)],
+      ['«Порахувати»', () => TestBed.inject(StatsClient).startDetailed()],
+      ['«Зібрати Записи за день»', () => TestBed.inject(AppointmentsClient).startDay('2026-12-25')],
+    ] as const) {
+      it(`says only that there is no connection of ${what}, which changes nothing`, async () => {
+        const error = await failed(request(), loseAnswer);
+
+        expect(told()).toEqual([NO_CONNECTION]);
+        expect(error.code).toBe('NETWORK_ERROR');
+        expect(error.mayBeDone).toBeFalse();
+      });
+    }
+
+    it('says only that there is no connection of a write made offline: it has never left', async () => {
+      online.and.returnValue(false);
+
+      const error = await failed(http.post(ME_URL, {}), (sent) => {
+        // The line may be back by the time the request has failed.
+        online.and.returnValue(true);
+        loseAnswer(sent);
+      });
+
+      expect(told()).toEqual([NO_CONNECTION]);
+      expect(error.mayBeDone).toBeFalse();
+    });
+
+    it('says that it may be saved when the browser went offline while it was on its way', async () => {
+      const error = await failed(http.post(ME_URL, {}), (sent) => {
+        online.and.returnValue(false);
+        loseAnswer(sent);
+      });
+
+      expect(told()).toEqual([MAY_BE_SAVED]);
+      expect(error.mayBeDone).toBeTrue();
+    });
+
+    it('says it of a write sent again under a renewed token too', async () => {
+      const refuse = (sent: TestRequest): void =>
+        sent.flush(
+          { success: false, error: { code: 'UNAUTHORIZED', message: 'expired' } },
+          { status: 401, statusText: '' },
+        );
+      await failed(http.post(ME_URL, {}), refuse);
+      await flushPromises();
+      expect(told()).toEqual([]);
+
+      loseAnswer(backend.expectOne(ME_URL));
+
+      expect(told()).toEqual([MAY_BE_SAVED]);
+    });
+
+    for (const { status, detail, mayBeDone } of [
+      // API Gateway has stopped waiting; the handler may have gone on.
+      { status: 503, detail: MAY_BE_SAVED, mayBeDone: true },
+      { status: 504, detail: MAY_BE_SAVED, mayBeDone: true },
+      { status: 500, detail: SERVER_FAILED, mayBeDone: false },
+      { status: 502, detail: SERVER_FAILED, mayBeDone: false },
+    ]) {
+      it(`words a ${status} API Gateway answers a write with: «${detail}»`, async () => {
+        const error = await failed(http.post(ME_URL, {}), (sent) =>
+          sent.flush({ message: 'Timeout' }, { status, statusText: 'Refused' }),
+        );
+
+        expect(told()).toEqual([detail]);
+        expect(error.code).toBe(`HTTP_${status}`);
+        expect(error.mayBeDone).toBe(mayBeDone);
+      });
+    }
+
+    it('takes an answer of admin-api itself for one, whatever its status', async () => {
+      const error = await failed(http.post(ME_URL, {}), (sent) =>
+        sent.flush(
+          { success: false, error: { code: 'INTERNAL_SERVER_ERROR', message: 'no' } },
+          { status: 503, statusText: '' },
+        ),
+      );
+
+      expect(told()).toEqual([SERVER_FAILED]);
+      expect(error.mayBeDone).toBeFalse();
+    });
+
+    it('still tells that there is no connection when the read after it fails', async () => {
+      await failed(http.post(ME_URL, {}), loseAnswer);
+      await failed(http.get(ME_URL), loseAnswer);
+
+      expect(told()).toEqual([MAY_BE_SAVED, NO_CONNECTION]);
+    });
+  });
+
   describe('refusals that repeat', () => {
     let now: number;
 
@@ -351,7 +485,7 @@ describe('adminApiInterceptor', () => {
     {
       cause: 'NetworkError',
       code: 'NETWORK_ERROR',
-      detail: 'Немає зв’язку із сервером. Перевірте з’єднання.',
+      detail: NO_CONNECTION,
     },
     {
       cause: 'TooManyRequestsException',
@@ -398,7 +532,10 @@ describe('adminApiInterceptor', () => {
     expect(auth.getIdToken).toHaveBeenCalledTimes(2);
     expect(sessionExpiry.expire).not.toHaveBeenCalled();
     expect((error as ApiError).code).toBe('NETWORK_ERROR');
-    expect(messages.add).toHaveBeenCalledTimes(1);
+    // admin-api refused the only try that was sent, so nothing may be saved.
+    expect(messages.add).toHaveBeenCalledOnceWith(
+      jasmine.objectContaining({ detail: NO_CONNECTION }),
+    );
   });
 
   it('expires the session when Cognito refuses to renew it after a 401', async () => {

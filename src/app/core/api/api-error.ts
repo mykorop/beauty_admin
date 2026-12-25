@@ -10,6 +10,11 @@ export class ApiError extends Error {
     message: string,
     readonly status: number,
     readonly details?: unknown,
+    /**
+     * The answer to a write was lost, or API Gateway stopped waiting for it: the change may be stored
+     * all the same. `false` when nothing was sent, and for a request that changes nothing.
+     */
+    readonly mayBeDone = false,
   ) {
     super(message);
     this.name = 'ApiError';

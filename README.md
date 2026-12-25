@@ -138,8 +138,13 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
   is shown. A caller that words a code itself passes it in `SILENT_ERROR_CODES`; a read nobody waits
   for, or one whose caller words any failure, passes `'all'` there. An answer without the envelope,
   from API Gateway itself, gets the code `HTTP_<status>` if the browser may read it (CORS; otherwise
-  `NETWORK_ERROR`) and it is not a 401: every 5xx of those reads as `INTERNAL_SERVER_ERROR`, and a 429
-  has its own entry.
+  `NETWORK_ERROR`) and it is not a 401: every 5xx of those reads as `INTERNAL_SERVER_ERROR`, but for
+  the writes of the next point, and a 429 has its own entry.
+- A write that was sent and never answered (status 0, or a 503 or 504 of API Gateway) may be stored all
+  the same: its toast says so (`error.MAY_BE_DONE`), and its `ApiError` has `mayBeDone` beside the usual
+  code. A POST that changes nothing, as one that starts a count, passes `CHANGES_NOTHING` and fails like
+  a read. A screen that would add a second record on a repeat goes by `mayBeDone`: the form of a new
+  послуга sends every try under one `serviceId`, and its «Скасувати» reads the Каталог again.
 - An action that moves the profile's `updatedAt`, or a value its card shows, and does not answer with
   the whole profile (a deleted photo, a hidden review, a Майстер taken off the Ростер) calls
   `refresh()` of the loaded card (`src/app/shared/profile-card/`), which reads the profile again in

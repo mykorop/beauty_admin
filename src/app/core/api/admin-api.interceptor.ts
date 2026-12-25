@@ -27,6 +27,12 @@ import { REFUSAL_LIFE_MS, ToldRefusals } from './told-refusals';
 export const SILENT_ERROR_CODES = new HttpContextToken<readonly string[] | 'all'>(() => []);
 
 /**
+ * For a request that is no GET and still changes nothing, as one that only starts a count: without
+ * an answer it fails like a read, because there is nothing that may be saved.
+ */
+export const CHANGES_NOTHING = new HttpContextToken<boolean>(() => false);
+
+/**
  * How the panel names itself to `admin-api` — `admin/<version> (web)`, the version being this
  * build's `package.json` one — so a Журнал активності entry tells which build made the request
  * (`X-BookMe-Client`, which `admin-api`'s CORS lets through).
@@ -34,6 +40,12 @@ export const SILENT_ERROR_CODES = new HttpContextToken<readonly string[] | 'all'
 const BOOKME_CLIENT_HEADERS = { 'X-BookMe-Client': `admin/${version} (web)` };
 
 const UNAUTHORIZED = 401;
+
+/** API Gateway has stopped waiting for the handler, which may have gone on with the request. */
+const GATEWAY_GAVE_UP: readonly number[] = [503, 504];
+
+/** What a write that may be done all the same is worded as, whatever its code. */
+const MAY_BE_DONE_WORDING = 'MAY_BE_DONE';
 
 /**
  * A path whose id, made up in the panel's own address, is no id: `..%2Fsalons%2F<id>`, `<id>%3F`,
@@ -56,21 +68,23 @@ function isErrorEnvelope(body: unknown): body is ErrorEnvelope {
   return typeof error === 'object' && error !== null && typeof error.code === 'string';
 }
 
-function toApiError(error: HttpErrorResponse | SessionNotRenewed): ApiError {
+/** `writeSent`: the request changes something, and it has left the browser. */
+function toApiError(error: HttpErrorResponse | SessionNotRenewed, writeSent: boolean): ApiError {
   if (error instanceof SessionNotRenewed) {
     // The request was not sent, so whatever Cognito answered, it got no answer itself: status 0.
     const code = error.offline ? NETWORK_ERROR_CODE : 'INTERNAL_SERVER_ERROR';
     return new ApiError(code, error.message, 0);
   }
   if (error.status === 0) {
-    return new ApiError(NETWORK_ERROR_CODE, 'Network error', 0);
+    return new ApiError(NETWORK_ERROR_CODE, 'Network error', 0, undefined, writeSent);
   }
   if (isErrorEnvelope(error.error)) {
     const { code, message, details } = error.error.error;
     return new ApiError(code, message, error.status, details);
   }
   // No envelope: the refusal came from API Gateway itself, not from a handler.
-  return new ApiError(`HTTP_${error.status}`, error.message, error.status);
+  const mayBeDone = writeSent && GATEWAY_GAVE_UP.includes(error.status);
+  return new ApiError(`HTTP_${error.status}`, error.message, error.status, undefined, mayBeDone);
 }
 
 const noSuchRecordError = (): ApiError => new ApiError('NOT_FOUND', 'Path names no record', 404);
@@ -96,11 +110,12 @@ export function refusalMessage(i18n: I18nService, code: string): ToastMessageOpt
  * `error.code`. A 401 gets one forced token refresh and one retry; if Cognito refuses the refresh
  * or the backend the retry, the session is over, and the login screen — not a toast — is the
  * feedback; of an action it says that it was not done. When Cognito could not be asked for a token,
- * the request is not sent and fails like any other.
+ * the request is not sent and fails like any other. Of a write that was sent and got no answer the
+ * toast says that it may be saved (`ApiError.mayBeDone`); its code stays the same.
  *
  * A path that names no record is refused as `NOT_FOUND` here, and nothing is sent.
  *
- * A failed read whose code was told moments ago adds no second toast (`ToldRefusals`). The answer
+ * A failed read whose words were told moments ago adds no second toast (`ToldRefusals`). The answer
  * to an action is told every time: nothing else says that the action was refused.
  */
 export const adminApiInterceptor: HttpInterceptorFn = (req, next) => {
@@ -117,14 +132,22 @@ export const adminApiInterceptor: HttpInterceptorFn = (req, next) => {
   // Certain, not a guess: without a token nothing is sent, and admin-api answers 401 only before it
   // begins on the request.
   const undone = req.method !== 'GET';
+  const write = req.method !== 'GET' && !req.context.get(CHANGES_NOTHING);
+  let writeSent = false;
   const expireSession = (): Observable<never> =>
     from(sessionExpiry.expire({ undone })).pipe(switchMap(() => throwError(sessionExpiredError)));
 
   const send = (options: { forceRefresh: boolean }): Observable<HttpEvent<unknown>> =>
     from(auth.getIdToken(options)).pipe(
-      switchMap((token) =>
-        token ? sendWithToken(req, next, token) : expireSession(),
-      ),
+      switchMap((token) => {
+        if (!token) {
+          return expireSession();
+        }
+        // Asked now, not once it has failed: when the line breaks on the way, the browser is offline
+        // by then too, and admin-api may have the request.
+        writeSent = write && navigator.onLine;
+        return sendWithToken(req, next, token);
+      }),
     );
 
   const answer = NAMES_NO_RECORD.test(req.url.slice(environment.adminApiUrl.length))
@@ -145,16 +168,17 @@ export const adminApiInterceptor: HttpInterceptorFn = (req, next) => {
       ) {
         return throwError(() => error);
       }
-      const apiError = error instanceof ApiError ? error : toApiError(error);
+      const apiError = error instanceof ApiError ? error : toApiError(error, writeSent);
+      const wordedAs = apiError.mayBeDone ? MAY_BE_DONE_WORDING : apiError.code;
       const silentCodes = req.context.get(SILENT_ERROR_CODES);
       const silent =
         apiError.status === UNAUTHORIZED ||
         silentCodes === 'all' ||
         silentCodes.includes(apiError.code);
-      const repeated = req.method === 'GET' && refusals.toldRecently(apiError.code);
+      const repeated = req.method === 'GET' && refusals.toldRecently(wordedAs);
       if (!silent && !repeated) {
-        refusals.record(apiError.code);
-        messages.add(refusalMessage(i18n, apiError.code));
+        refusals.record(wordedAs);
+        messages.add(refusalMessage(i18n, wordedAs));
       }
       return throwError(() => apiError);
     }),

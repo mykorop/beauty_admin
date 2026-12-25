@@ -1,7 +1,8 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import type { Observable } from 'rxjs';
 import { adminApiUrl } from './admin-api-url';
+import { CHANGES_NOTHING } from './admin-api.interceptor';
 import type { TableRun } from './table-run.model';
 
 /** How many profiles of one kind there are, split the way their table splits them. */
@@ -173,6 +174,8 @@ export class StatsClient {
    * answers with the run to follow. While one is under way, the backend hands back that one.
    */
   startDetailed(): Observable<TableRun> {
-    return this.http.post<TableRun>(adminApiUrl('/admin/stats/detailed'), null);
+    return this.http.post<TableRun>(adminApiUrl('/admin/stats/detailed'), null, {
+      context: new HttpContext().set(CHANGES_NOTHING, true),
+    });
   }
 }

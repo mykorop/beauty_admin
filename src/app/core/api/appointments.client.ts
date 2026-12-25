@@ -4,7 +4,7 @@ import type { Observable } from 'rxjs';
 import type { CardScope } from '../../shared/profile-card/card-scope';
 import type { ProfileStatus } from '../../shared/profile-status';
 import { adminApiUrl, salonPath } from './admin-api-url';
-import { SILENT_ERROR_CODES } from './admin-api.interceptor';
+import { CHANGES_NOTHING, SILENT_ERROR_CODES } from './admin-api.interceptor';
 import type { TableRun } from './table-run.model';
 
 /** The four states of a Запис, as the business apps write them. */
@@ -234,7 +234,11 @@ export class AppointmentsClient {
    * hands back the run already under way.
    */
   startDay(date: string): Observable<TableRun> {
-    return this.http.post<TableRun>(adminApiUrl('/admin/appointments/day'), { date });
+    return this.http.post<TableRun>(
+      adminApiUrl('/admin/appointments/day'),
+      { date },
+      { context: new HttpContext().set(CHANGES_NOTHING, true) },
+    );
   }
 
   /**

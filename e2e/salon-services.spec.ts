@@ -1,6 +1,7 @@
-import { apiError, apiOk } from './fixtures/api-mock';
+import { apiError, apiOk, holdResponse, NO_ANSWER } from './fixtures/api-mock';
 import { ADMIN, expect, LANGUAGES, signIn, switchLanguage, test } from './fixtures/app.fixture';
 import { expectMarked, expectUnmarked, paste } from './fixtures/field';
+import { catalogOf, fillNewService, UUID } from './fixtures/new-service';
 import { choose } from './fixtures/select';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
@@ -102,6 +103,14 @@ const base = (
   'GET /admin/dictionaries': DICTIONARIES,
   [`GET ${SERVICES_PATH}`]: apiOk({ items, bookingCounts }),
 });
+
+/** The Каталог of `s1`, empty at first, that loses the answers to the POSTs `lost` names. */
+const losingCatalog = (lost: (post: number) => boolean) =>
+  catalogOf(
+    SERVICES_PATH,
+    (sent) => service({ masterCopyCount: 0, masterCopies: [], ...sent }),
+    (post) => lost(post) && NO_ANSWER,
+  );
 
 test.describe('salon service catalog', () => {
   test('names the Майстри behind the Копії count on hover, each opening his card', async ({
@@ -311,6 +320,7 @@ test.describe('salon service catalog', () => {
     await expect(page.getByTestId('service-row-name')).toHaveText('Beard trim');
     expect(mock.bodies[`POST ${SERVICES_PATH}`]).toEqual([
       {
+        serviceId: expect.stringMatching(UUID),
         name: 'Beard trim',
         description: '',
         category: 'beard_and_mustache',
@@ -413,6 +423,174 @@ test.describe('salon service catalog', () => {
       expect.objectContaining({ name: 'hair.cut' }),
       expect.objectContaining({ name: 'Haircut' }),
     ]);
+  });
+
+  test('a new service whose answer is lost is sent again under the same id, and there is one', async ({
+    page,
+    mockBackend,
+  }) => {
+    const catalog = losingCatalog((post) => post < 3);
+    const mock = await mockBackend(ADMIN, { ...base([]), ...catalog.routes });
+    await signIn(page, ADMIN, '/salons/s1/services');
+    await fillNewService(page);
+
+    const save = page.getByTestId('service-save');
+    const messages = page.locator('.p-toast-message');
+    for (const [language, text] of [
+      [
+        'Українська',
+        'Відповідь не надійшла. Можливо, зміну вже збережено: перевірте, перш ніж повторювати.',
+      ],
+      [
+        'Русский',
+        'Ответ не пришёл. Возможно, изменение уже сохранено: проверьте, прежде чем повторять.',
+      ],
+      [
+        'Română',
+        'Răspunsul nu a sosit. Poate că modificarea a fost deja salvată: verificați înainte de a repeta.',
+      ],
+    ]) {
+      await switchLanguage(page, language);
+      await save.click();
+      await expect(messages.filter({ hasText: text })).toHaveCount(1);
+      await expect(page.getByTestId('service-name')).toHaveValue('Beard trim');
+    }
+    await switchLanguage(page, 'Українська');
+    await save.click();
+
+    await expect(page.getByTestId('service-row-name')).toHaveText(['Beard trim']);
+    await expect(messages.filter({ hasText: 'Зміни збережено.' })).toHaveCount(1);
+    const sent = mock.bodies[`POST ${SERVICES_PATH}`] as { serviceId: string }[];
+    expect(sent).toHaveLength(4);
+    expect(sent[0].serviceId).toMatch(UUID);
+    expect(new Set(sent.map(({ serviceId }) => serviceId)).size).toBe(1);
+  });
+
+  for (const { language, changed, text } of [
+    {
+      language: 'Українська',
+      changed: 'price',
+      text: 'Послугу збережено ще з першої спроби, з тими даними. Відредагуйте її, якщо потрібно.',
+    },
+    {
+      language: 'Русский',
+      changed: 'category',
+      text: 'Услуга сохранена ещё с первой попытки, с теми данными. Отредактируйте её, если нужно.',
+    },
+    {
+      language: 'Română',
+      changed: 'price',
+      text: 'Serviciul a fost salvat încă de la prima încercare, cu datele de atunci. Editați-l, dacă este nevoie.',
+    },
+  ]) {
+    test(`says that the first try has stored it with another ${changed}: ${language}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const catalog = losingCatalog((post) => post === 0);
+      const mock = await mockBackend(ADMIN, { ...base([]), ...catalog.routes });
+      await signIn(page, ADMIN, '/salons/s1/services');
+      await fillNewService(page);
+      const save = page.getByTestId('service-save');
+      await save.click();
+      await expect(page.getByTestId('toast')).toContainText('Відповідь не надійшла.');
+
+      if (changed === 'price') {
+        await page.getByTestId('service-price').fill('300');
+      } else {
+        await choose(page.getByTestId('service-category'), 'Стрижки');
+      }
+      await switchLanguage(page, language);
+      await save.click();
+
+      await expect(page.locator('.p-toast-message').filter({ hasText: text })).toHaveCount(1);
+      await switchLanguage(page, 'Українська');
+      await expect(page.getByTestId('service-row')).toHaveCount(1);
+      await expect(page.getByTestId('service-row-price')).toHaveText('250');
+      await expect(page.getByTestId('service-row-category')).toHaveText('Барберинг');
+      expect(mock.bodies[`POST ${SERVICES_PATH}`]).toHaveLength(2);
+    });
+  }
+
+  test('«Скасувати» after a lost answer reads the services again, and says when it could not', async ({
+    page,
+    mockBackend,
+  }) => {
+    const catalog = losingCatalog((post) => post === 0);
+    const again = holdResponse(NO_ANSWER);
+    let reads = 0;
+    const mock = await mockBackend(ADMIN, {
+      ...base([]),
+      ...catalog.routes,
+      [`GET ${SERVICES_PATH}`]: () => (++reads === 2 ? again.respond() : catalog.read()),
+    });
+    await signIn(page, ADMIN, '/salons/s1/services');
+    await expect(page.getByTestId('services-empty')).toBeVisible();
+
+    // Nothing was sent, so there is nothing to look for.
+    await fillNewService(page);
+    await page.getByTestId('service-cancel').click();
+    await expect(page.getByTestId('services-empty')).toBeVisible();
+    expect(reads).toBe(1);
+
+    await fillNewService(page);
+    await page.getByTestId('service-save').click();
+    await expect(page.getByTestId('toast')).toContainText('Відповідь не надійшла.');
+    await page.getByTestId('service-cancel').click();
+    // The table without the service would invite to create it once more.
+    await expect(page.getByTestId('services-loading')).toBeVisible();
+    await expect(page.getByTestId('service-new')).toHaveCount(0);
+
+    await again.release();
+    await expect(page.getByTestId('services-failed')).toBeVisible();
+    await expect(page.getByTestId('toast')).toContainText('Немає зв’язку із сервером.');
+    await page.getByTestId('services-failed-retry').click();
+    await expect(page.getByTestId('service-row-name')).toHaveText(['Beard trim']);
+
+    // The next form is of another service, though it is filled in alike.
+    await fillNewService(page);
+    await page.getByTestId('service-save').click();
+    await expect(page.getByTestId('service-row')).toHaveCount(2);
+    const [first, second] = mock.bodies[`POST ${SERVICES_PATH}`] as { serviceId: string }[];
+    expect(second.serviceId).toMatch(UUID);
+    expect(second.serviceId).not.toBe(first.serviceId);
+  });
+
+  test('a service switched off while the list is read again is shown switched off', async ({
+    page,
+    mockBackend,
+  }) => {
+    const off = service({ isActive: false, updatedAt: '2026-09-21T10:00:00.000Z' });
+    const deactivation = holdResponse(apiOk(off));
+    // Read before the deactivation was stored, and never answered in time.
+    const early = holdResponse(apiOk({ items: [service()], bookingCounts: {} }));
+    let reads = 0;
+    await mockBackend(ADMIN, {
+      ...base([]),
+      [`GET ${SERVICES_PATH}`]: () => {
+        reads++;
+        return reads === 2
+          ? early.respond()
+          : apiOk({ items: [reads === 1 ? service() : off], bookingCounts: {} });
+      },
+      [`DELETE ${SERVICES_PATH}/svc1`]: deactivation.respond,
+      [`POST ${SERVICES_PATH}`]: NO_ANSWER,
+    });
+    await signIn(page, ADMIN, '/salons/s1/services');
+
+    await page.getByTestId('service-deactivate').click();
+    await deactivation.requested;
+    await fillNewService(page);
+    await page.getByTestId('service-save').click();
+    await expect(page.getByTestId('toast')).toContainText('Відповідь не надійшла.');
+    await page.getByTestId('service-cancel').click();
+    await early.requested;
+    await deactivation.release();
+
+    await expect(page.getByTestId('service-row-active')).toHaveText('Деактивована');
+    await early.release();
+    await expect(page.getByTestId('service-row-active')).toHaveText('Деактивована');
+    expect(reads).toBe(3);
   });
 
   test('stops a name longer than 100 characters or of spaces alone and a long description, and cuts none', async ({

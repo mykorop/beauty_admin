@@ -36,11 +36,17 @@ export class ServiceCatalogClient {
     return this.http.get<CatalogService>(servicesUrl(scope, serviceId));
   }
 
+  /**
+   * `serviceId` is a UUID of the caller's, the same for every try at one service: once a try has
+   * stored it, the next is answered with the stored service, whatever it sends, and nothing is
+   * written.
+   */
   create(
     scope: CardScope,
-    request: { fields: CatalogServiceFields; reason?: string },
+    request: { serviceId: string; fields: CatalogServiceFields; reason?: string },
   ): Observable<CatalogService> {
     return this.http.post<CatalogService>(servicesUrl(scope), {
+      serviceId: request.serviceId,
       ...request.fields,
       ...withReason(request.reason),
     });

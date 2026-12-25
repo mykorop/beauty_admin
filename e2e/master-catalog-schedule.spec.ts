@@ -1,7 +1,14 @@
 import type { Page } from '@playwright/test';
-import { apiError, apiOk, type MockResponse, type MockRoutes } from './fixtures/api-mock';
+import {
+  apiError,
+  apiOk,
+  type MockResponse,
+  type MockRoutes,
+  NO_ANSWER,
+} from './fixtures/api-mock';
 import { ADMIN, expect, LANGUAGES, signIn, switchLanguage, test } from './fixtures/app.fixture';
 import { expectMarked } from './fixtures/field';
+import { catalogOf, fillNewService, UUID } from './fixtures/new-service';
 import {
   expectFieldsNameTheirDay,
   expectSplitDayWarned,
@@ -313,6 +320,7 @@ test.describe('independent master service catalog', () => {
     await expect(page.getByTestId('service-row-name')).toHaveText('Beard trim');
     expect(mock.bodies[`POST ${SERVICES_PATH}`]).toEqual([
       {
+        serviceId: expect.stringMatching(UUID),
         name: 'Beard trim',
         description: '',
         category: 'beard_and_mustache',
@@ -322,6 +330,47 @@ test.describe('independent master service catalog', () => {
         isActive: true,
       },
     ]);
+  });
+
+  test('a new service whose answer is lost is stored once, sent again or looked for in the table', async ({
+    page,
+    mockBackend,
+  }) => {
+    // Two tries of each form: the first is always lost, and the last one refused.
+    const answers = [NO_ANSWER, false, NO_ANSWER, apiError(500, 'INTERNAL_SERVER_ERROR')] as const;
+    const catalog = catalogOf(
+      SERVICES_PATH,
+      (sent) => service(sent),
+      (post) => answers[post],
+    );
+    const mock = await mockBackend(ADMIN, { ...catalogRoutes([]), ...catalog.routes });
+    await signIn(page, ADMIN, '/independent-masters/m1/services');
+    const save = page.getByTestId('service-save');
+    const lost = page
+      .locator('.p-toast-message')
+      .filter({ hasText: 'Відповідь не надійшла. Можливо, зміну вже збережено' });
+
+    await fillNewService(page);
+    await save.click();
+    await expect(lost).toHaveCount(1);
+    await save.click();
+    await expect(page.getByTestId('service-row')).toHaveCount(1);
+
+    await fillNewService(page);
+    await save.click();
+    await expect.poll(() => mock.bodies[`POST ${SERVICES_PATH}`].length).toBe(3);
+    await save.click();
+    await expect(page.getByTestId('toast')).toContainText('Помилка на сервері.');
+    // The second try was answered, and the first may be stored all the same.
+    await page.getByTestId('service-cancel').click();
+    await expect(page.getByTestId('service-row')).toHaveCount(2);
+
+    const [first, repeat, other] = (
+      mock.bodies[`POST ${SERVICES_PATH}`] as { serviceId: string }[]
+    ).map(({ serviceId }) => serviceId);
+    expect(first).toMatch(UUID);
+    expect(repeat).toBe(first);
+    expect(other).not.toBe(first);
   });
 
   test('never warns about Копії — a new price is the one Клієнти book at', async ({

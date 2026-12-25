@@ -1057,6 +1057,8 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'services.form.editTitle': 'Editarea serviciului',
   'services.form.mdlOnly': 'Un serviciu nou poate fi evaluat doar în MDL — aceeași regulă ca pentru business.',
   'services.form.perHourHint': 'Prețul acestui serviciu este pe oră.',
+  'services.form.storedByFirstTry':
+    'Serviciul a fost salvat încă de la prima încercare, cu datele de atunci. Editați-l, dacă este nevoie.',
   'services.form.copiesWarning':
     'Copiile maeștrilor nu se modifică: noul preț sau noua durată rămâne doar în Catalog. Maeștri cu Copia acestui serviciu: {{count}}. Prețul și durata unei Copii se editează separat, în fișa fiecărui astfel de Maestru.',
 
@@ -1190,6 +1192,8 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'error.INTERNAL_SERVER_ERROR': 'Eroare de server. Încercați mai târziu.',
   'error.HTTP_429': 'Prea multe cereri. Încercați mai târziu.',
   'error.NETWORK_ERROR': 'Nu există conexiune cu serverul. Verificați conexiunea.',
+  'error.MAY_BE_DONE':
+    'Răspunsul nu a sosit. Poate că modificarea a fost deja salvată: verificați înainte de a repeta.',
   'error.PAGE_NOT_LOADED':
     'Pagina nu a putut fi deschisă. Verificați conexiunea și încercați din nou. Dacă nu ajută, reîncărcați pagina.',
 
