@@ -81,8 +81,6 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'stats.detailed.running': 'Идёт расчёт детальной статистики.',
   'stats.detailed.succeeded': 'Детальная статистика готова.',
   'stats.detailed.builtAt': 'Построено {{time}}',
-  'stats.detailed.rates': 'Курс валют от {{date}}',
-  'stats.detailed.ratesDefault': 'Курс валют — стандартный: сохранённого курса нет',
   'stats.detailed.failed.TIMED_OUT': 'Последний расчёт не уложился в 15 минут. Попробуйте ещё раз.',
   'stats.detailed.failed.FAILED': 'Последний расчёт не удался. Попробуйте ещё раз.',
   'stats.detailed.previousResult': 'Ниже — результат предыдущего расчёта.',
@@ -125,8 +123,8 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'stats.value.series.ahead': 'Забронированная наперёд',
   'stats.value.amount': '{{amount}}\u00a0MDL',
   'stats.value.notRevenue':
-    'Сумма цен услуг в Записях, кроме отменённых и тех, где Клиент не пришёл, в MDL по текущему курсу. Это не выручка: платформа не проводит платежей.',
-  'stats.value.unconverted': 'Записей с ценой, которую не удалось перевести в MDL, — в сумме их нет: {{count}}',
+    'Сумма цен услуг в Записях, кроме отменённых и тех, где Клиент не пришёл, в MDL. Это не выручка: платформа не проводит платежей.',
+  'stats.value.unconverted': 'Записей без цены в MDL — в сумме их нет: {{count}}',
   'stats.tops.title': 'Топ за 30 дней',
   'stats.tops.hint':
     'По числу Записей, которые состоялись или ещё состоятся, — без отменённых и тех, где Клиент не пришёл. Удалённые и Заблокированные профили в топ не попадают.',

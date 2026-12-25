@@ -143,18 +143,6 @@ export class DetailedStatsSection {
     formatBuiltAt(this.result()?.builtAt, this.i18n.locale()),
   );
 
-  protected readonly ratesNote = computed(() => {
-    const result = this.result();
-    if (!result) {
-      return null;
-    }
-    return result.ratesUpdatedAt
-      ? this.i18n.t('stats.detailed.rates', {
-          date: this.formats().platformDay(result.ratesUpdatedAt),
-        })
-      : this.i18n.t('stats.detailed.ratesDefault');
-  });
-
   protected readonly periodOptions = computed(() =>
     STATS_PERIODS.map((value) => ({
       value,

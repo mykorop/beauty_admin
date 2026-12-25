@@ -1,6 +1,5 @@
 import { apiOk } from './fixtures/api-mock';
 import { ADMIN, EMPTY_STATS, expect, signIn, test } from './fixtures/app.fixture';
-import { detailedStatsResult } from './fixtures/detailed-stats';
 
 /**
  * A day reads the same wherever the browser is. A moment on a screen that spans venues is on the
@@ -94,28 +93,6 @@ for (const timezoneId of ['America/Los_Angeles', 'Pacific/Kiritimati']) {
 
         await page.getByTestId(link).filter({ hasText: REGISTERED[0].row.name }).click();
         await expect(page.getByTestId('field-createdAt')).toContainText(REGISTERED[0].day);
-      });
-    }
-
-    for (const { ratesUpdatedAt, day } of [
-      { ratesUpdatedAt: '2026-11-23T21:59:00.000Z', day: '23 лист. 2026 р.' },
-      { ratesUpdatedAt: '2026-11-23T22:00:00.000Z', day: '24 лист. 2026 р.' },
-    ]) {
-      test(`«Курс валют від» gives the day of Chișinău, ${ratesUpdatedAt}`, async ({
-        page,
-        mockBackend,
-      }) => {
-        await mockBackend(ADMIN, {
-          'GET /admin/me': ME,
-          'GET /admin/stats/basic': EMPTY_STATS,
-          'GET /admin/stats/detailed': apiOk({
-            run: null,
-            result: detailedStatsResult({ ratesUpdatedAt }),
-          }),
-        });
-        await signIn(page, ADMIN);
-
-        await expect(page.getByTestId('detailed-stats-rates')).toHaveText(`Курс валют від ${day}`);
       });
     }
 

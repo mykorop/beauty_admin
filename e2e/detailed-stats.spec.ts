@@ -315,7 +315,6 @@ test.describe('Детальна статистика', () => {
     await expect(page.getByTestId('detailed-stats-result')).toBeVisible(FOLLOW);
     await expect(page.getByTestId('detailed-stats-progress')).toHaveCount(0);
     await expect(page.getByTestId('detailed-stats-built-at')).toContainText('Побудовано');
-    await expect(page.getByTestId('detailed-stats-rates')).toContainText('Курс валют від');
 
     await expect(page.getByTestId('growth-total-clients')).toHaveText('+8');
     await expect(page.getByTestId('chart-growth-salons')).toBeVisible();
@@ -528,7 +527,7 @@ test.describe('Детальна статистика', () => {
     const ended = holdResponse(
       detailed({
         run: run({ runId: 'run-2', status: 'succeeded', scannedItems: 5200 }),
-        result: result({ runId: 'run-2', ratesUpdatedAt: null }),
+        result: result({ runId: 'run-2', builtAt: '2026-09-24T09:00:00.000Z' }),
       }),
     );
     let answer: () => MockResponse | Promise<MockResponse> = () =>
@@ -566,10 +565,10 @@ test.describe('Детальна статистика', () => {
     await ended.requested;
     // The previous result stays on screen until the answer is here.
     await expect(checkAgain).toHaveClass(/p-button-loading/);
-    await expect(page.getByTestId('detailed-stats-rates')).toContainText('Курс валют від');
+    await expect(page.getByTestId('detailed-stats-built-at')).toContainText('23.09.26');
     await ended.release();
 
-    await expect(page.getByTestId('detailed-stats-rates')).toContainText('типовий');
+    await expect(page.getByTestId('detailed-stats-built-at')).toContainText('24.09.26');
     await expect(failure).toHaveCount(0);
     await expect(page.getByTestId('detailed-stats-progress')).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Детальна статистика' })).toBeFocused();
@@ -741,19 +740,19 @@ test.describe('Детальна статистика', () => {
     await expect(figure).toHaveText(/^\+1\u00a0252$/);
     await expect(note('Профілів без дати реєстрації')).toHaveText(/: 1\u00a0539\s*$/);
     await expect(note('Записів без дати')).toHaveText(/: 2\u00a0803\s*$/);
-    await expect(note('не вдалося перевести в MDL')).toHaveText(/: 12\u00a0345\s*$/);
+    await expect(note('без ціни в MDL')).toHaveText(/: 12\u00a0345\s*$/);
 
     await switchLanguage(page, 'Română');
     await expect(figure).toHaveText('+1.252');
     await expect(note('Profiluri fără dată de înregistrare')).toHaveText(/: 1\.539\s*$/);
     await expect(note('Programări fără dată')).toHaveText(/: 2\.803\s*$/);
-    await expect(note('nu a putut fi convertit în MDL')).toHaveText(/: 12\.345\s*$/);
+    await expect(note('fără preț în MDL')).toHaveText(/: 12\.345\s*$/);
 
     await switchLanguage(page, 'Русский');
     await expect(figure).toHaveText(/^\+1\u00a0252$/);
     await expect(note('Профилей без даты регистрации')).toHaveText(/: 1\u00a0539\s*$/);
     await expect(note('Записей без даты')).toHaveText(/: 2\u00a0803\s*$/);
-    await expect(note('не удалось перевести в MDL')).toHaveText(/: 12\u00a0345\s*$/);
+    await expect(note('без цены в MDL')).toHaveText(/: 12\u00a0345\s*$/);
   });
 
   test('hovering a day of the Записи chart lists every state of it', async ({

@@ -81,8 +81,6 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'stats.detailed.running': 'Calculul statisticii detaliate este în curs.',
   'stats.detailed.succeeded': 'Statistica detaliată este gata.',
   'stats.detailed.builtAt': 'Construită la {{time}}',
-  'stats.detailed.rates': 'Curs valutar din {{date}}',
-  'stats.detailed.ratesDefault': 'Curs valutar implicit: nu există un curs salvat',
   'stats.detailed.failed.TIMED_OUT': 'Ultimul calcul nu s-a încadrat în 15 minute. Încercați din nou.',
   'stats.detailed.failed.FAILED': 'Ultimul calcul a eșuat. Încercați din nou.',
   'stats.detailed.previousResult': 'Mai jos este rezultatul calculului anterior.',
@@ -125,8 +123,8 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'stats.value.series.ahead': 'Rezervată în avans',
   'stats.value.amount': '{{amount}}\u00a0MDL',
   'stats.value.notRevenue':
-    'Suma prețurilor serviciilor din programări, fără cele anulate și cele la care Clientul nu s-a prezentat, în MDL la cursul curent. Nu este încasare: platforma nu procesează plăți.',
-  'stats.value.unconverted': 'Programări cu preț care nu a putut fi convertit în MDL — nu intră în sumă: {{count}}',
+    'Suma prețurilor serviciilor din programări, fără cele anulate și cele la care Clientul nu s-a prezentat, în MDL. Nu este încasare: platforma nu procesează plăți.',
+  'stats.value.unconverted': 'Programări fără preț în MDL — nu intră în sumă: {{count}}',
   'stats.tops.title': 'Top pe 30 de zile',
   'stats.tops.hint':
     'După numărul de Programări care au avut sau vor avea loc — fără cele anulate și cele la care Clientul nu s-a prezentat. Profilurile Șterse și Blocate nu intră în top.',

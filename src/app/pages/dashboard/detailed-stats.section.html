@@ -80,9 +80,6 @@
             (ngModelChange)="choose({ step: $event })"
           />
         </div>
-        @if (ratesNote(); as ratesNote) {
-          <span class="text-xs text-muted" data-testid="detailed-stats-rates">{{ ratesNote }}</span>
-        }
       </div>
 
       <h3 class="mb-2 text-base font-semibold text-ink">{{ 'stats.growth.title' | t }}</h3>

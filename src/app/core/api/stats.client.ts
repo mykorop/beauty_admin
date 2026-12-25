@@ -137,8 +137,6 @@ export type DetailedStats = {
   /** When the table was read: «зараз» for everything the figures call past or ahead. */
   builtAt: string;
   timeZone: string;
-  /** When the exchange rates the values were converted at were fetched; `null` for the defaults. */
-  ratesUpdatedAt: string | null;
   scannedItems: number;
   /** The platform's calendar date at `builtAt`. */
   today: string;

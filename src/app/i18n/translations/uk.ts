@@ -79,8 +79,6 @@ export const UK_TRANSLATIONS = {
   'stats.detailed.running': 'Обчислення детальної статистики триває.',
   'stats.detailed.succeeded': 'Детальна статистика готова.',
   'stats.detailed.builtAt': 'Побудовано {{time}}',
-  'stats.detailed.rates': 'Курс валют від {{date}}',
-  'stats.detailed.ratesDefault': 'Курс валют — типовий: збереженого курсу немає',
   'stats.detailed.failed.TIMED_OUT': 'Останнє обчислення не встигло за 15 хвилин. Спробуйте ще раз.',
   'stats.detailed.failed.FAILED': 'Останнє обчислення не вдалося. Спробуйте ще раз.',
   'stats.detailed.previousResult': 'Нижче — результат попереднього обчислення.',
@@ -123,8 +121,8 @@ export const UK_TRANSLATIONS = {
   'stats.value.series.ahead': 'Заброньована наперед',
   'stats.value.amount': '{{amount}}\u00a0MDL',
   'stats.value.notRevenue':
-    'Сума цін послуг у Записах, окрім скасованих і тих, де Клієнт не з’явився, у MDL за поточним курсом. Це не виручка: платформа платежів не проводить.',
-  'stats.value.unconverted': 'Записів із ціною, яку не вдалося перевести в MDL, — у сумі їх немає: {{count}}',
+    'Сума цін послуг у Записах, окрім скасованих і тих, де Клієнт не з’явився, у MDL. Це не виручка: платформа платежів не проводить.',
+  'stats.value.unconverted': 'Записів без ціни в MDL — у сумі їх немає: {{count}}',
   'stats.tops.title': 'Топ за 30 днів',
   'stats.tops.hint':
     'За кількістю Записів, що відбулися або ще відбудуться, — без скасованих і тих, де Клієнт не з’явився. Видалені й Заблоковані профілі в топ не потрапляють.',
