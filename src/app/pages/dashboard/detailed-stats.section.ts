@@ -150,9 +150,7 @@ export class DetailedStatsSection {
     }
     return result.ratesUpdatedAt
       ? this.i18n.t('stats.detailed.rates', {
-          date: new Intl.DateTimeFormat(this.i18n.locale(), { dateStyle: 'medium' }).format(
-            new Date(result.ratesUpdatedAt),
-          ),
+          date: this.formats().platformDay(result.ratesUpdatedAt),
         })
       : this.i18n.t('stats.detailed.ratesDefault');
   });

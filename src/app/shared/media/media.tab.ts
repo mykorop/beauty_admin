@@ -41,6 +41,13 @@ const certificateName = (certificate: Certificate): string =>
   certificate.title || certificate.certificateId;
 
 /**
+ * A day of a certificate as its owner typed it. It is stored as midnight UTC and is no moment, so
+ * it is read in UTC: the clock of a venue west of Greenwich would give the day before.
+ */
+const certificateDay = (iso: string | null, locale: string): string =>
+  formatVenueDate(iso, locale, 'UTC');
+
+/**
  * «Фото й сертифікати» of a Салон or of a Незалежний майстер: the gallery, the avatar and the
  * certificates with the files behind them.
  *
@@ -113,7 +120,6 @@ export class MediaTab {
 
   protected readonly certificates = computed(() => {
     const locale = this.i18n.locale();
-    const timezone = this.scope().timezone;
     const certificates = this.media()?.certificates;
     return (
       certificates?.map((certificate) => ({
@@ -123,8 +129,8 @@ export class MediaTab {
         dates: this.i18n.t(
           certificate.expiresAt ? 'media.certificate.period' : 'media.certificate.issued',
           {
-            issued: formatVenueDate(certificate.issuedAt, locale, timezone),
-            expires: formatVenueDate(certificate.expiresAt, locale, timezone),
+            issued: certificateDay(certificate.issuedAt, locale),
+            expires: certificateDay(certificate.expiresAt, locale),
           },
         ),
       })) ?? null

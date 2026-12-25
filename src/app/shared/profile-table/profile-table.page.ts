@@ -8,6 +8,8 @@ import { Announcer } from '../announcer';
 import { formatBuiltAt } from '../built-at';
 import { countFormat } from '../count';
 import { SCROLL_TO } from '../kept-scroll';
+import { PLATFORM_TIME_ZONE } from '../platform-clock';
+import { formatVenueDate } from '../venue-date';
 import { ListAddress } from './list-address';
 import { keepPaginatorFocus } from './paginator-focus';
 import {
@@ -186,12 +188,9 @@ export abstract class ProfileTablePage<Row extends ProfileRow, Sort extends keyo
     this.load(false);
   }
 
+  /** The day of a row on the platform's clock: a list spans venues, so it is on none of theirs. */
   protected formatDate(iso: string): string {
-    const date = new Date(iso);
-    if (Number.isNaN(date.getTime())) {
-      return '—';
-    }
-    return new Intl.DateTimeFormat(this.i18n.locale(), { dateStyle: 'medium' }).format(date);
+    return formatVenueDate(iso, this.i18n.locale(), PLATFORM_TIME_ZONE);
   }
 
   protected refresh(): void {
