@@ -150,7 +150,11 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
           <app-appointments-conflict
             class="mt-4"
             testId="time-off"
-            message="timeOff.conflict"
+            [message]="
+              form.controls.type.value === 'CUSTOM_HOURS'
+                ? 'timeOff.conflict.hours'
+                : 'timeOff.conflict'
+            "
             confirmLabel="timeOff.conflict.confirm"
             [conflict]="conflict"
             [busy]="busy()"

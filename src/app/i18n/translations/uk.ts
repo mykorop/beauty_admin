@@ -356,6 +356,8 @@ export const UK_TRANSLATIONS = {
   'timeOff.refusal.tooFar': 'Період має закінчитися до {{date}} включно.',
   'timeOff.conflict':
     'У цьому періоді вже є активні Записи: {{count}} ({{dates}}). Відсутність нічого не скасовує — Записи лишаться, нових на ці дні не буде.',
+  'timeOff.conflict.hours':
+    'Поза цим вікном уже є активні Записи: {{count}} ({{dates}}). Особливі години нічого не скасовують — ці Записи лишаться. Нові Записи Клієнти зможуть створити на ці дні лише в межах вікна.',
   'timeOff.conflict.confirm': 'Усе одно створити',
   'audit.action.salon.master.schedule-pattern.update': 'Зміна Ротації Майстра',
   'audit.action.salon.master.time-off.create': 'Створення Відсутності Майстра',

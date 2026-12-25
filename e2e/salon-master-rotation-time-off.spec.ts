@@ -576,6 +576,83 @@ test.describe('salon master Відсутності', () => {
     ]);
   });
 
+  test('says over the Записи that особливі години take new ones within the window, a Вихідний and a Відпустка none', async ({
+    page,
+    mockBackend,
+  }) => {
+    const { day, routes } = backend();
+    const mock = await mockBackend(
+      ADMIN,
+      routes({
+        [TIME_OFF]: (_url, body) => {
+          const { timeOff } = body as { timeOff: Record<string, unknown> };
+          return timeOff['allowExistingAppointments']
+            ? { status: 201, body: apiOk({ groupId: 'g9', createdAt: '', ...timeOff }).body }
+            : apiError(409, 'TIME_OFF_HAS_APPOINTMENTS', 'Booked appointments in range', {
+                dates: ['2026-10-12'],
+                appointmentCount: 1,
+                appointments: [],
+              });
+        },
+      }),
+    );
+    await signIn(page, ADMIN, TAB);
+    const question = page.getByTestId('time-off-conflict');
+    const save = page.getByTestId('time-off-save');
+    await page.getByTestId('time-off-add').click();
+    await page.getByTestId('time-off-from').fill(day(8));
+
+    for (const { language, hours, dayOff } of [
+      {
+        language: 'Русский',
+        hours:
+          'Вне этого окна уже есть активные Записи: 1 (12 окт. 2026 г.). Особые часы ничего не отменяют — эти Записи останутся. Новые Записи Клиенты смогут создать на эти дни только в пределах окна.',
+        dayOff:
+          'В этом периоде уже есть активные Записи: 1 (12 окт. 2026 г.). Отсутствие ничего не отменяет — Записи останутся, новых на эти дни не будет.',
+      },
+      {
+        language: 'Română',
+        hours:
+          'În afara acestui interval există deja Programări active: 1 (12 oct. 2026). Orele speciale nu anulează nimic — aceste Programări rămân. Clienții vor putea face Programări noi în aceste zile doar în limitele intervalului.',
+        dayOff:
+          'În această perioadă există deja Programări active: 1 (12 oct. 2026). Absența nu anulează nimic — Programările rămân, iar altele noi în aceste zile nu vor fi.',
+      },
+      {
+        language: 'Українська',
+        hours:
+          'Поза цим вікном уже є активні Записи: 1 (12 жовт. 2026 р.). Особливі години нічого не скасовують — ці Записи лишаться. Нові Записи Клієнти зможуть створити на ці дні лише в межах вікна.',
+        dayOff:
+          'У цьому періоді вже є активні Записи: 1 (12 жовт. 2026 р.). Відсутність нічого не скасовує — Записи лишаться, нових на ці дні не буде.',
+      },
+    ]) {
+      await switchLanguage(page, language);
+      // A Вихідний, then a Відпустка: both close their days.
+      await page.getByTestId('time-off-type-DAY_OFF').check();
+      for (const last of [day(8), day(9)]) {
+        await page.getByTestId('time-off-to').fill(last);
+        await expect(question).toHaveCount(0);
+        await save.click();
+        await expect(question).toContainText(dayOff);
+      }
+      await page.getByTestId('time-off-type-CUSTOM_HOURS').check();
+      await expect(question).toHaveCount(0);
+      await save.click();
+      await expect(question).toContainText(hours);
+    }
+
+    await page.getByTestId('time-off-confirm').click();
+    await expect(page.getByTestId('time-off-form')).toHaveCount(0);
+    expect(mock.bodies[TIME_OFF]?.at(-1)).toEqual({
+      timeOff: {
+        type: 'CUSTOM_HOURS',
+        fromDate: day(8),
+        toDate: day(9),
+        slots: [{ start: '09:00', end: '13:00' }],
+        allowExistingAppointments: true,
+      },
+    });
+  });
+
   test('asks about the Записи anew once the dates, the type or the hours they were named for have changed', async ({
     page,
     mockBackend,

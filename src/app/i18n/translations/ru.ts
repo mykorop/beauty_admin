@@ -359,6 +359,8 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'timeOff.refusal.tooFar': 'Период должен закончиться до {{date}} включительно.',
   'timeOff.conflict':
     'В этом периоде уже есть активные Записи: {{count}} ({{dates}}). Отсутствие ничего не отменяет — Записи останутся, новых на эти дни не будет.',
+  'timeOff.conflict.hours':
+    'Вне этого окна уже есть активные Записи: {{count}} ({{dates}}). Особые часы ничего не отменяют — эти Записи останутся. Новые Записи Клиенты смогут создать на эти дни только в пределах окна.',
   'timeOff.conflict.confirm': 'Всё равно создать',
   'audit.action.salon.master.schedule-pattern.update': 'Изменение Ротации Мастера',
   'audit.action.salon.master.time-off.create': 'Создание Отсутствия Мастера',

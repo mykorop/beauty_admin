@@ -584,6 +584,35 @@ test.describe('independent master working schedule', () => {
     ]);
   });
 
+  test('says over his Записи that особливі години take new ones within the window', async ({
+    page,
+    mockBackend,
+  }) => {
+    await page.clock.setFixedTime(new Date('2026-12-10T09:00:00Z'));
+    await mockBackend(
+      ADMIN,
+      scheduleRoutes({
+        'POST /admin/masters/m1/time-off': apiError(
+          409,
+          'TIME_OFF_HAS_APPOINTMENTS',
+          'Booked appointments in range',
+          { dates: ['2026-12-14'], appointmentCount: 1, appointments: [] },
+        ),
+      }),
+    );
+    await signIn(page, ADMIN, '/independent-masters/m1/schedule');
+
+    await page.getByTestId('time-off-add').click();
+    await page.getByTestId('time-off-type-CUSTOM_HOURS').check();
+    await page.getByTestId('time-off-from').fill('2026-12-14');
+    await page.getByTestId('time-off-to').fill('2026-12-14');
+    await page.getByTestId('time-off-save').click();
+
+    await expect(page.getByTestId('time-off-conflict')).toContainText(
+      'Поза цим вікном уже є активні Записи: 1 (14 груд. 2026 р.). Особливі години нічого не скасовують — ці Записи лишаться. Нові Записи Клієнти зможуть створити на ці дні лише в межах вікна.',
+    );
+  });
+
   test('files a Відсутність no Салон week could refuse', async ({ page, mockBackend }) => {
     const CREATE = 'POST /admin/masters/m1/time-off';
     const mock = await mockBackend(

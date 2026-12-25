@@ -359,6 +359,8 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'timeOff.refusal.tooFar': 'Perioada trebuie să se încheie până la {{date}} inclusiv.',
   'timeOff.conflict':
     'În această perioadă există deja Programări active: {{count}} ({{dates}}). Absența nu anulează nimic — Programările rămân, iar altele noi în aceste zile nu vor fi.',
+  'timeOff.conflict.hours':
+    'În afara acestui interval există deja Programări active: {{count}} ({{dates}}). Orele speciale nu anulează nimic — aceste Programări rămân. Clienții vor putea face Programări noi în aceste zile doar în limitele intervalului.',
   'timeOff.conflict.confirm': 'Creează oricum',
   'audit.action.salon.master.schedule-pattern.update': 'Modificarea Rotației Maestrului',
   'audit.action.salon.master.time-off.create': 'Crearea unei Absențe a Maestrului',
