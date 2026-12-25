@@ -39,9 +39,10 @@ import { WeekHoursEditor, type WeekHoursSaveRequest } from './week-hours.editor'
  * whole difference between a Майстер салону and a Незалежний майстер: a roster master works inside
  * the Години роботи of his Салон (`domain.md` §1d), so the week is shown next to them and a day that
  * sticks out is marked; a Незалежний майстер answers to no salon week, so the column, the warning and
- * the read that fetched them are all absent. The editor only gets the bounds to show, the calendar
- * only a schedule to draw, the two sections only the calls that write — never in a Видалений
- * profile, where the backend refuses every write as well.
+ * the read that fetched them are all absent, and no text on his tab speaks of a Салон. The editor
+ * only gets the bounds to show, the calendar only a schedule to draw, the two sections only the calls
+ * that write — never in a Видалений profile, where the backend refuses every write as well — and the
+ * Відсутності whether a Салон sees their reason.
  */
 @Component({
   selector: 'app-working-schedule',
@@ -137,6 +138,7 @@ import { WeekHoursEditor, type WeekHoursSaveRequest } from './week-hours.editor'
         [todayDate]="schedule.todayDate"
         [weeklyHours]="schedule.weeklyHours"
         [writable]="writable()"
+        [inSalon]="inSalon()"
         [create]="createTimeOff"
         [remove]="removeTimeOff"
         (changed)="months.next($event ? monthOf($event) : latestMonth())"
@@ -175,6 +177,8 @@ export class WorkingScheduleTab {
 
   protected readonly writable = computed(() => this.scope().writable);
   protected readonly collaborationEnded = computed(() => this.scope().collaborationEnded);
+  /** The Салон that bounds his week is also the one that sees the reason of his Відсутність. */
+  protected readonly inSalon = computed(() => this.scope().capabilities.scheduleBounds !== null);
   /** A week nothing bounds shows one column and marks no day as sticking out. */
   protected readonly bounded = computed(() => this.bounds() !== null);
   /** Bounds that were never stored bound nothing — «не задано», not «зачинено». */

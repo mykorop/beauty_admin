@@ -131,7 +131,7 @@ test.describe('salon hours editing', () => {
     await expect(monday).toHaveValue('09:00');
     await expect(monday).toHaveAccessibleDescription('');
     const split =
-      'Власник задав кілька вікон (09:00 – 13:00, 14:00 – 19:00). Вони збережуться, доки ви не зміните цей день; після зміни лишиться одне вікно.';
+      'Задано кілька вікон (09:00 – 13:00, 14:00 – 19:00). Вони збережуться, доки ви не зміните цей день; після зміни лишиться одне вікно.';
     const tuesday = row(page, 1);
     for (const field of ['hours-open', 'hours-start', 'hours-end']) {
       await expect(tuesday.getByTestId(field)).toHaveAccessibleDescription(split);

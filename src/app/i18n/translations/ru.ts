@@ -319,7 +319,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'hours.edit.to': 'Закрытие',
   'hours.edit.missingHour': 'Укажите начало и конец.',
   'hours.edit.splitDay':
-    'Владелец задал несколько окон ({{slots}}). Они сохранятся, пока вы не измените этот день; после изменения останется одно окно.',
+    'Задано несколько окон ({{slots}}). Они сохранятся, пока вы не измените этот день; после изменения останется одно окно.',
   'hours.edit.saved': 'Часы работы сохранены.',
   'hours.refusal.noOpenDay': 'В неделе должен быть хотя бы один открытый день.',
   'hours.refusal.shortWindow': '{{day}}: окно должно длиться не менее 60 минут.',
@@ -376,6 +376,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'timeOff.window.from': 'начало',
   'timeOff.window.to': 'конец',
   'timeOff.reason': 'Причина Отсутствия — её видят Мастер и Салон (необязательно)',
+  'timeOff.reason.independent': 'Причина Отсутствия — её видит Мастер (необязательно)',
   'timeOff.reason.column': 'Причина',
   'timeOff.period': 'Период',
   'timeOff.type': 'Тип',

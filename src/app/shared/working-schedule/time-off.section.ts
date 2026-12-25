@@ -57,8 +57,9 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
 /**
  * The Відсутності of a Майстер, one row per period as it was filed — never per date: what kind it
  * is, and why. Filed over a range of dates and removed whole, through the `create` and `remove` it
- * was handed: it does not know whether the Майстер works in a Салон. Filing a Відсутність cancels
- * nothing — Записи standing in the range are named, and the administrator confirms over them.
+ * was handed: whether the Майстер works in a Салон only decides who the form says will see the
+ * reason. Filing a Відсутність cancels nothing — Записи standing in the range are named, and the
+ * administrator confirms over them.
  */
 @Component({
   selector: 'app-time-off-section',
@@ -182,7 +183,7 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
           }
           <div>
             <label class="flex flex-col gap-1 text-muted">
-              {{ 'timeOff.reason' | t }}
+              {{ (inSalon() ? 'timeOff.reason' : 'timeOff.reason.independent') | t }}
               <input
                 pInputText
                 data-testid="time-off-reason"
@@ -405,6 +406,8 @@ export class TimeOffSection {
   /** The stored week of the Майстер: особливі години need a day he works. */
   readonly weeklyHours = input.required<DayHours[]>();
   readonly writable = input(true);
+  /** A Майстер салону: his Салон sees the reason too. A Незалежний майстер has none to see it. */
+  readonly inSalon = input.required<boolean>();
   readonly create = input.required<(request: TimeOffCreateRequest) => Observable<unknown>>();
   readonly remove =
     input.required<(groupId: string, reason?: string) => Observable<unknown>>();

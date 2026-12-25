@@ -702,7 +702,57 @@ test.describe('independent master working schedule', () => {
     await page.getByTestId('time-off-add').click();
     await page.getByTestId('time-off-type-CUSTOM_HOURS').check();
 
-    await expectTimeOffFieldsNamed(page);
+    await expectTimeOffFieldsNamed(page, 'independent');
+  });
+
+  test('names no Салон and no Власник on his schedule, a day of two windows included', async ({
+    page,
+    mockBackend,
+  }) => {
+    const twoWindows = {
+      ...open(1),
+      slots: [
+        { start: '09:00', end: '13:00' },
+        { start: '14:00', end: '19:00' },
+      ],
+    };
+    await mockBackend(
+      ADMIN,
+      scheduleRoutes({
+        [SCHEDULE]: (url: URL) =>
+          schedule(
+            url,
+            MASTER_WEEK.map((day) => (day.dayOfWeek === 1 ? twoWindows : day)),
+          ),
+      }),
+    );
+    await signIn(page, ADMIN, '/independent-masters/m1/schedule');
+    await page.getByTestId('hours-edit').click();
+    await page.getByTestId('rotation-edit').click();
+    await expect(page.getByTestId('rotation-form')).toBeVisible();
+    await page.getByTestId('time-off-add').click();
+    await page.getByTestId('time-off-type-CUSTOM_HOURS').check();
+
+    for (const [language, split] of [
+      [
+        'Русский',
+        'Задано несколько окон (09:00 – 13:00, 14:00 – 19:00). Они сохранятся, пока вы не измените этот день; после изменения останется одно окно.',
+      ],
+      [
+        'Română',
+        'Sunt setate mai multe intervale (09:00 – 13:00, 14:00 – 19:00). Ele se păstrează până modificați această zi; după modificare rămâne un singur interval.',
+      ],
+      [
+        'Українська',
+        'Задано кілька вікон (09:00 – 13:00, 14:00 – 19:00). Вони збережуться, доки ви не зміните цей день; після зміни лишиться одне вікно.',
+      ],
+    ]) {
+      await switchLanguage(page, language);
+      await expect(editRow(page, 0).getByTestId('hours-split')).toHaveText(split);
+      await expect(page.locator('app-working-schedule')).not.toContainText(
+        /салон|salon|власник|владел|proprietar/i,
+      );
+    }
   });
 
   test('files a Відсутність no Салон week could refuse', async ({ page, mockBackend }) => {

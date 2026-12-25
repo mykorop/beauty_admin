@@ -805,7 +805,7 @@ test.describe('salon master Відсутності', () => {
     await page.getByTestId('time-off-add').click();
     await page.getByTestId('time-off-type-CUSTOM_HOURS').check();
 
-    await expectTimeOffFieldsNamed(page);
+    await expectTimeOffFieldsNamed(page, 'inSalon');
   });
 
   test('says that особливі години take an hour at least, and files a window of one', async ({

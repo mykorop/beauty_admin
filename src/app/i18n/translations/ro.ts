@@ -320,7 +320,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'hours.edit.to': 'Închidere',
   'hours.edit.missingHour': 'Indicați începutul și sfârșitul.',
   'hours.edit.splitDay':
-    'Proprietarul a setat mai multe intervale ({{slots}}). Ele se păstrează până modificați această zi; după modificare rămâne un singur interval.',
+    'Sunt setate mai multe intervale ({{slots}}). Ele se păstrează până modificați această zi; după modificare rămâne un singur interval.',
   'hours.edit.saved': 'Programul de lucru a fost salvat.',
   'hours.refusal.noOpenDay': 'Săptămâna trebuie să aibă cel puțin o zi deschisă.',
   'hours.refusal.shortWindow': '{{day}}: intervalul trebuie să dureze cel puțin 60 de minute.',
@@ -377,6 +377,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'timeOff.window.from': 'început',
   'timeOff.window.to': 'sfârșit',
   'timeOff.reason': 'Motivul Absenței — îl văd Maestrul și Salonul (opțional)',
+  'timeOff.reason.independent': 'Motivul Absenței — îl vede Maestrul (opțional)',
   'timeOff.reason.column': 'Motiv',
   'timeOff.period': 'Perioadă',
   'timeOff.type': 'Tip',

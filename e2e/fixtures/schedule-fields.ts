@@ -70,28 +70,44 @@ const TIME_OFF_FORM = [
     type: 'Тип',
     from: 'Часы, которые Мастер работает: начало',
     to: 'Часы, которые Мастер работает: конец',
+    reason: {
+      independent: 'Причина Отсутствия — её видит Мастер (необязательно)',
+      inSalon: 'Причина Отсутствия — её видят Мастер и Салон (необязательно)',
+    },
   },
   {
     language: 'Română',
     type: 'Tip',
     from: 'Orele în care Maestrul lucrează: început',
     to: 'Orele în care Maestrul lucrează: sfârșit',
+    reason: {
+      independent: 'Motivul Absenței — îl vede Maestrul (opțional)',
+      inSalon: 'Motivul Absenței — îl văd Maestrul și Salonul (opțional)',
+    },
   },
   {
     language: 'Українська',
     type: 'Тип',
     from: 'Години, які Майстер працює: початок',
     to: 'Години, які Майстер працює: кінець',
+    reason: {
+      independent: 'Причина Відсутності — її бачить Майстер (необов’язково)',
+      inSalon: 'Причина Відсутності — її бачать Майстер і Салон (необов’язково)',
+    },
   },
 ];
 
 /**
  * The form of a Відсутність is open on особливі години with nothing wrong in it: in every language
- * its two times say whose hours they are and its types are one group. Leaves the panel in Ukrainian.
+ * its two times say whose hours they are, its types are one group and its reason says who sees it:
+ * for a Майстер салону the Салон too. Leaves the panel in Ukrainian.
  */
-export async function expectTimeOffFieldsNamed(page: Page): Promise<void> {
+export async function expectTimeOffFieldsNamed(
+  page: Page,
+  masterKind: 'independent' | 'inSalon',
+): Promise<void> {
   const form = page.getByTestId('time-off-form');
-  for (const { language, type, from, to } of TIME_OFF_FORM) {
+  for (const { language, type, from, to, reason } of TIME_OFF_FORM) {
     await switchLanguage(page, language);
     await expect(
       form.getByRole('radiogroup', { name: type, exact: true }).getByRole('radio'),
@@ -104,5 +120,6 @@ export async function expectTimeOffFieldsNamed(page: Page): Promise<void> {
       await expect(field).toHaveAccessibleName(name);
       await expect(field).toHaveAccessibleDescription(TIME_OFF_WINDOW_HINT[language]);
     }
+    await expect(form.getByTestId('time-off-reason')).toHaveAccessibleName(reason[masterKind]);
   }
 }

@@ -316,7 +316,7 @@ export const UK_TRANSLATIONS = {
   'hours.edit.to': 'Закриття',
   'hours.edit.missingHour': 'Вкажіть початок і кінець.',
   'hours.edit.splitDay':
-    'Власник задав кілька вікон ({{slots}}). Вони збережуться, доки ви не зміните цей день; після зміни лишиться одне вікно.',
+    'Задано кілька вікон ({{slots}}). Вони збережуться, доки ви не зміните цей день; після зміни лишиться одне вікно.',
   'hours.edit.saved': 'Години роботи збережено.',
   'hours.refusal.noOpenDay': 'У тижні має бути хоча б один відкритий день.',
   'hours.refusal.shortWindow': '{{day}}: вікно має тривати щонайменше 60 хвилин.',
@@ -373,6 +373,7 @@ export const UK_TRANSLATIONS = {
   'timeOff.window.from': 'початок',
   'timeOff.window.to': 'кінець',
   'timeOff.reason': 'Причина Відсутності — її бачать Майстер і Салон (необов’язково)',
+  'timeOff.reason.independent': 'Причина Відсутності — її бачить Майстер (необов’язково)',
   'timeOff.reason.column': 'Причина',
   'timeOff.period': 'Період',
   'timeOff.type': 'Тип',
