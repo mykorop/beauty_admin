@@ -373,6 +373,8 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'timeOff.window': 'Часы, которые Мастер работает',
   'timeOff.window.hint':
     'Это окно, которое остаётся рабочим, а не время отсутствия. Особые часы подаются только на дни, когда Мастер работает по неделе.',
+  'timeOff.window.from': 'начало',
+  'timeOff.window.to': 'конец',
   'timeOff.reason': 'Причина Отсутствия — её видят Мастер и Салон (необязательно)',
   'timeOff.reason.column': 'Причина',
   'timeOff.period': 'Период',

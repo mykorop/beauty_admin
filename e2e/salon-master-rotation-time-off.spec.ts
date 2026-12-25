@@ -10,6 +10,7 @@ import {
 import { listenTo } from './fixtures/announcements';
 import { ADMIN, expect, signIn, switchLanguage, test } from './fixtures/app.fixture';
 import { expectMarked, expectUnmarked, paste } from './fixtures/field';
+import { expectTimeOffFieldsNamed, TIME_OFF_WINDOW_HINT } from './fixtures/schedule-fields';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 const SCHEDULE = 'GET /admin/salons/s1/masters/m2/schedule';
@@ -229,6 +230,40 @@ test.describe('salon master Ротація', () => {
     await expect(length).toHaveAccessibleName('Довжина циклу, днів');
     await expect(length).toHaveAccessibleDescription('');
     await expect(page.getByTestId('rotation-save')).toBeEnabled();
+  });
+
+  test('names the days of the cycle as one group, described by its rule', async ({
+    page,
+    mockBackend,
+  }) => {
+    const { routes } = backend();
+    await mockBackend(ADMIN, routes());
+    await signIn(page, ADMIN, TAB);
+    await page.getByTestId('rotation-edit').click();
+
+    for (const [language, name, hint] of [
+      [
+        'Русский',
+        'Рабочие дни цикла',
+        'День 1 — дата отсчёта. Нужен хотя бы один рабочий и хотя бы один выходной день. Ротация только убирает дни из недельных часов и никогда не открывает новых.',
+      ],
+      [
+        'Română',
+        'Zilele lucrătoare ale ciclului',
+        'Ziua 1 este data de referință. Este nevoie de cel puțin o zi lucrătoare și cel puțin o zi liberă. Rotația doar scoate zile din orele săptămânale și nu deschide niciodată altele noi.',
+      ],
+      [
+        'Українська',
+        'Робочі дні циклу',
+        'День 1 — дата відліку. Потрібен хоча б один робочий і хоча б один вихідний день. Ротація лише прибирає дні з тижневих годин і ніколи не відкриває нових.',
+      ],
+    ]) {
+      await switchLanguage(page, language);
+      const cycle = page.getByRole('group', { name, exact: true });
+      await expect(cycle).toHaveAccessibleDescription(hint);
+      await expect(cycle.getByRole('checkbox')).toHaveCount(4);
+      await expect(cycle.getByRole('checkbox', { name: '1', exact: true })).toBeChecked();
+    }
   });
 
   test('says what a cycle misses under the date or the days, and stores nothing of it', async ({
@@ -760,6 +795,19 @@ test.describe('salon master Відсутності', () => {
     }
   });
 
+  test('names the types and the times in the form of a Відсутність', async ({
+    page,
+    mockBackend,
+  }) => {
+    const { routes } = backend();
+    await mockBackend(ADMIN, routes());
+    await signIn(page, ADMIN, TAB);
+    await page.getByTestId('time-off-add').click();
+    await page.getByTestId('time-off-type-CUSTOM_HOURS').check();
+
+    await expectTimeOffFieldsNamed(page);
+  });
+
   test('says that особливі години take an hour at least, and files a window of one', async ({
     page,
     mockBackend,
@@ -788,7 +836,10 @@ test.describe('salon master Відсутності', () => {
       ['Українська', 'Вікно має тривати щонайменше 60 хвилин.'],
     ]) {
       await switchLanguage(page, language);
-      await expectMarked(page.getByTestId('time-off-end'), text);
+      await expectMarked(
+        page.getByTestId('time-off-end'),
+        `${text} ${TIME_OFF_WINDOW_HINT[language]}`,
+      );
     }
     await expectUnmarked(page.getByTestId('time-off-to'));
     await expect(page.getByTestId('time-off-save')).toBeDisabled();

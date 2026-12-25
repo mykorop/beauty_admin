@@ -82,7 +82,11 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
         (ngSubmit)="submit()"
       >
         <div class="flex flex-col gap-4 rounded-lg border border-divider bg-panel px-6 py-4">
-          <div class="flex flex-wrap gap-4">
+          <div
+            class="flex flex-wrap gap-4"
+            role="radiogroup"
+            [attr.aria-label]="'timeOff.type' | t"
+          >
             @for (type of types; track type.value) {
               <label class="flex items-center gap-2">
                 <input
@@ -144,8 +148,8 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
                   type="time"
                   data-testid="time-off-start"
                   formControlName="start"
-                  [attr.aria-label]="'hours.edit.from' | t"
-                  aria-describedby="time-off-window-error"
+                  [attr.aria-label]="('timeOff.window' | t) + ': ' + ('timeOff.window.from' | t)"
+                  aria-describedby="time-off-window-error time-off-window-hint"
                   [readonly]="busy()"
                   [invalid]="windowIssue() !== null"
                   [attr.aria-invalid]="windowIssue() !== null"
@@ -156,8 +160,8 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
                   type="time"
                   data-testid="time-off-end"
                   formControlName="end"
-                  [attr.aria-label]="'hours.edit.to' | t"
-                  aria-describedby="time-off-window-error"
+                  [attr.aria-label]="('timeOff.window' | t) + ': ' + ('timeOff.window.to' | t)"
+                  aria-describedby="time-off-window-error time-off-window-hint"
                   [readonly]="busy()"
                   [invalid]="windowIssue() !== null"
                   [attr.aria-invalid]="windowIssue() !== null"
@@ -171,7 +175,9 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
                   [key]="issue"
                 />
               }
-              <p class="mt-2 text-xs text-muted">{{ 'timeOff.window.hint' | t }}</p>
+              <p id="time-off-window-hint" class="mt-2 text-xs text-muted">
+                {{ 'timeOff.window.hint' | t }}
+              </p>
             </div>
           }
           <div>

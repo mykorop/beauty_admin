@@ -11,6 +11,10 @@
         data-testid="hours-edit-day"
         [formGroup]="week.at(row.dayOfWeek)"
       >
+        @let toggleKey =
+          week.at(row.dayOfWeek).controls.isOpen.value ? 'hours.edit.dayOpen' : 'hours.closed';
+        @let noteIds = 'hours-bounds-' + row.dayOfWeek + ' hours-split-' + row.dayOfWeek;
+        @let timeNoteIds = 'hours-error-' + row.dayOfWeek + ' ' + noteIds;
         <div class="hours-edit-row">
           <span class="hours-day-name font-medium first-letter:uppercase">{{ row.name }}</span>
           <label class="hours-day-toggle flex items-center gap-2">
@@ -19,12 +23,11 @@
               class="schedule-choice"
               data-testid="hours-open"
               formControlName="isOpen"
+              [attr.aria-label]="row.name + ', ' + (toggleKey | t)"
+              [attr.aria-describedby]="noteIds"
               [appHeldChoice]="busy()"
             />
-            {{
-              (week.at(row.dayOfWeek).controls.isOpen.value ? 'hours.edit.dayOpen' : 'hours.closed')
-                | t
-            }}
+            {{ toggleKey | t }}
           </label>
           @if (week.at(row.dayOfWeek).controls.isOpen.value) {
             <div class="hours-window">
@@ -33,8 +36,8 @@
                 type="time"
                 data-testid="hours-start"
                 formControlName="start"
-                [attr.aria-label]="'hours.edit.from' | t"
-                [attr.aria-describedby]="'hours-error-' + row.dayOfWeek"
+                [attr.aria-label]="row.name + ', ' + ('hours.edit.from' | t)"
+                [attr.aria-describedby]="timeNoteIds"
                 [readonly]="busy()"
                 [invalid]="week.at(row.dayOfWeek).controls.start.invalid"
                 [attr.aria-invalid]="week.at(row.dayOfWeek).controls.start.invalid"
@@ -45,8 +48,8 @@
                 type="time"
                 data-testid="hours-end"
                 formControlName="end"
-                [attr.aria-label]="'hours.edit.to' | t"
-                [attr.aria-describedby]="'hours-error-' + row.dayOfWeek"
+                [attr.aria-label]="row.name + ', ' + ('hours.edit.to' | t)"
+                [attr.aria-describedby]="timeNoteIds"
                 [readonly]="busy()"
                 [invalid]="week.at(row.dayOfWeek).controls.end.invalid"
                 [attr.aria-invalid]="week.at(row.dayOfWeek).controls.end.invalid"
@@ -66,6 +69,7 @@
           <p
             class="mt-1 text-xs"
             data-testid="hours-bounds"
+            [id]="'hours-bounds-' + row.dayOfWeek"
             [class.text-warning]="outside().has(row.dayOfWeek)"
             [class.text-muted]="!outside().has(row.dayOfWeek)"
           >
@@ -76,7 +80,11 @@
           </p>
         }
         @if (row.split && !touched(row.dayOfWeek)) {
-          <p class="mt-1 text-xs text-muted" data-testid="hours-split">
+          <p
+            class="mt-1 text-xs text-muted"
+            data-testid="hours-split"
+            [id]="'hours-split-' + row.dayOfWeek"
+          >
             {{ 'hours.edit.splitDay' | t: { slots: row.split } }}
           </p>
         }

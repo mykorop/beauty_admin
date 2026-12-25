@@ -172,6 +172,9 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
   accessible name: a heading above them or a `<label>` around the group gives none. It is the text on
   screen, by its `id` (`ariaLabelledBy` of the group, `aria-labelledby`) or by its key in `aria-label`,
   which a `p-table` takes for its `table` through `[pt]`; where there is no such text, a key of its own.
+- A field that repeats in a form is named with what tells it apart, in `aria-label`: «понеділок,
+  Відкриття». What the screen says of that row, as the Години роботи of the Салон, goes into
+  `aria-describedby`, after the text of the error.
 - Until the first page or the sign-in form opens, the window shows the loading sign of
   `src/index.html`: markup and CSS only, so it does not wait for a script. `App` takes it away then,
   or when the first page fails to load.

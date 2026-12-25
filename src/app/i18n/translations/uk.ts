@@ -370,6 +370,8 @@ export const UK_TRANSLATIONS = {
   'timeOff.window': 'Години, які Майстер працює',
   'timeOff.window.hint':
     'Це вікно, що лишається робочим, а не час відсутності. Особливі години подаються лише на дні, коли Майстер працює за тижнем.',
+  'timeOff.window.from': 'початок',
+  'timeOff.window.to': 'кінець',
   'timeOff.reason': 'Причина Відсутності — її бачать Майстер і Салон (необов’язково)',
   'timeOff.reason.column': 'Причина',
   'timeOff.period': 'Період',

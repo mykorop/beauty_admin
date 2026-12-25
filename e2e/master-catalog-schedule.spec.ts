@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { apiError, apiOk, type MockResponse, type MockRoutes } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, switchLanguage, test } from './fixtures/app.fixture';
 import { expectMarked } from './fixtures/field';
+import { expectFieldsNameTheirDay, expectTimeOffFieldsNamed } from './fixtures/schedule-fields';
 
 /**
  * The Каталог послуг and the Робочий графік of a Незалежний майстер — the same editors the Салон
@@ -443,6 +444,17 @@ test.describe('independent master working schedule', () => {
     ]);
   });
 
+  test('names every field of his week by its day', async ({ page, mockBackend }) => {
+    await mockBackend(ADMIN, scheduleRoutes());
+    await signIn(page, ADMIN, '/independent-masters/m1/schedule');
+    await page.getByTestId('hours-edit').click();
+
+    await expectFieldsNameTheirDay(page);
+    await expect(
+      page.getByLabel('понеділок, Відкриття', { exact: true }),
+    ).toHaveAccessibleDescription('');
+  });
+
   test('says which hour a day misses, and lets the day be closed without it', async ({
     page,
     mockBackend,
@@ -679,6 +691,18 @@ test.describe('independent master working schedule', () => {
     await expect(page.getByTestId('time-off-conflict')).toContainText(
       'Поза цим вікном уже є активні Записи: 1 (14 груд. 2026 р.). Особливі години нічого не скасовують — ці Записи лишаться. Нові Записи Клієнти зможуть створити на ці дні лише в межах вікна.',
     );
+  });
+
+  test('names the types and the times in the form of his Відсутність', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, scheduleRoutes());
+    await signIn(page, ADMIN, '/independent-masters/m1/schedule');
+    await page.getByTestId('time-off-add').click();
+    await page.getByTestId('time-off-type-CUSTOM_HOURS').check();
+
+    await expectTimeOffFieldsNamed(page);
   });
 
   test('files a Відсутність no Салон week could refuse', async ({ page, mockBackend }) => {

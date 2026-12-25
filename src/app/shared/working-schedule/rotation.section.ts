@@ -123,8 +123,8 @@ export type RotationSaveRequest = {
               }
             </div>
           </div>
-          <div>
-            <p class="text-muted">{{ 'rotation.workingDays' | t }}</p>
+          <div role="group" aria-labelledby="rotation-days" aria-describedby="rotation-days-hint">
+            <p id="rotation-days" class="text-muted">{{ 'rotation.workingDays' | t }}</p>
             <div class="mt-2 flex flex-wrap gap-2">
               @for (day of cycleDays(); track day.offset) {
                 <label
@@ -153,7 +153,7 @@ export type RotationSaveRequest = {
                 {{ 'rotation.noWorkingDay' | t }}
               </p>
             }
-            <p class="mt-2 text-xs text-muted">{{ 'rotation.hint' | t }}</p>
+            <p id="rotation-days-hint" class="mt-2 text-xs text-muted">{{ 'rotation.hint' | t }}</p>
           </div>
         </div>
 

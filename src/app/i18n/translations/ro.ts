@@ -374,6 +374,8 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'timeOff.window': 'Orele în care Maestrul lucrează',
   'timeOff.window.hint':
     'Acesta este intervalul care rămâne lucrător, nu timpul absenței. Orele speciale se aplică doar în zilele în care Maestrul lucrează conform săptămânii.',
+  'timeOff.window.from': 'început',
+  'timeOff.window.to': 'sfârșit',
   'timeOff.reason': 'Motivul Absenței — îl văd Maestrul și Salonul (opțional)',
   'timeOff.reason.column': 'Motiv',
   'timeOff.period': 'Perioadă',

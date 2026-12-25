@@ -9,6 +9,7 @@ import {
 } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
 import { expectMarked } from './fixtures/field';
+import { expectFieldsNameTheirDay } from './fixtures/schedule-fields';
 import { scrollOf } from './fixtures/scroll';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
@@ -229,6 +230,26 @@ test.describe('salon master working schedule', () => {
     await expect(cell(page, 7).getByTestId('calendar-day-hours')).toHaveText('11:00 – 17:00');
   });
 
+  test('names every field of the week by its day, and describes it by the Години роботи of the Салон', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, routes());
+    await signIn(page, ADMIN, TAB);
+    await page.getByTestId('hours-edit').click();
+
+    await expectFieldsNameTheirDay(page);
+
+    for (const field of ['hours-open', 'hours-start', 'hours-end']) {
+      await expect(editRow(page, 0).getByTestId(field)).toHaveAccessibleDescription(
+        'Години роботи Салону: 09:00 – 18:00',
+      );
+      await expect(editRow(page, 5).getByTestId(field)).toHaveAccessibleDescription(
+        'Години роботи Салону: Зачинено · поза Годинами роботи Салону',
+      );
+    }
+  });
+
   test('says which hour a day misses instead of measuring it, and lets the day be closed without it', async ({
     page,
     mockBackend,
@@ -240,17 +261,26 @@ test.describe('salon master working schedule', () => {
     const save = page.getByTestId('hours-save');
 
     // Monday inside the hours of the Салон, Saturday on a day it is closed.
-    for (const index of [0, 5]) {
+    for (const [index, bounds] of [
+      [0, '09:00 – 18:00'],
+      [5, 'Зачинено'],
+    ] as const) {
       const day = editRow(page, index);
       await day.getByTestId('hours-end').fill('');
-      await expectMarked(day.getByTestId('hours-end'), 'Вкажіть початок і кінець.');
+      await expectMarked(
+        day.getByTestId('hours-end'),
+        `Вкажіть початок і кінець. Години роботи Салону: ${bounds}`,
+      );
       await expect(day.getByTestId('hours-outside')).toHaveCount(0);
       await expect(save).toBeDisabled();
       await day.getByTestId('hours-open').uncheck();
       await expect(save).toBeEnabled();
     }
     await editRow(page, 0).getByTestId('hours-open').check();
-    await expectMarked(editRow(page, 0).getByTestId('hours-end'), 'Вкажіть початок і кінець.');
+    await expectMarked(
+      editRow(page, 0).getByTestId('hours-end'),
+      'Вкажіть початок і кінець. Години роботи Салону: 09:00 – 18:00',
+    );
     await expect(save).toBeDisabled();
 
     await editRow(page, 0).getByTestId('hours-open').uncheck();

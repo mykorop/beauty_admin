@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { apiError, apiOk, type MockRoutes } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
 import { expectMarked, expectUnmarked, paste } from './fixtures/field';
+import { expectFieldsNameTheirDay } from './fixtures/schedule-fields';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 const PUT = 'PUT /admin/salons/s1/hours';
@@ -116,6 +117,30 @@ test.describe('salon hours editing', () => {
     expect((mock.bodies[PUT][0] as { salonHours: unknown[] }).salonHours[2]).toEqual(closed(2));
   });
 
+  test('names every field by its day, and describes it by the windows the day is stored with', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, routes(apiOk(STORED)));
+    await signIn(page, ADMIN, '/salons/s1/hours');
+    await page.getByTestId('hours-edit').click();
+
+    await expectFieldsNameTheirDay(page);
+
+    const monday = page.getByLabel('понеділок, Відкриття', { exact: true });
+    await expect(monday).toHaveValue('09:00');
+    await expect(monday).toHaveAccessibleDescription('');
+    const split =
+      'Власник задав кілька вікон (09:00 – 13:00, 14:00 – 19:00). Вони збережуться, доки ви не зміните цей день; після зміни лишиться одне вікно.';
+    const tuesday = row(page, 1);
+    for (const field of ['hours-open', 'hours-start', 'hours-end']) {
+      await expect(tuesday.getByTestId(field)).toHaveAccessibleDescription(split);
+    }
+    // A changed day is one window from here on, and nothing speaks of the others.
+    await tuesday.getByTestId('hours-end').fill('20:00');
+    await expect(tuesday.getByTestId('hours-end')).toHaveAccessibleDescription('');
+  });
+
   test('says under a day which hour it misses, and lets the day be closed without it', async ({
     page,
     mockBackend,
@@ -129,7 +154,7 @@ test.describe('salon hours editing', () => {
 
     await start.fill('');
     await expectMarked(start, 'Вкажіть початок і кінець.');
-    await expect(start).toHaveAccessibleName('Відкриття');
+    await expect(start).toHaveAccessibleName('понеділок, Відкриття');
     await expect(save).toBeDisabled();
 
     // Closed, the day goes without hours, so none can be missing.
