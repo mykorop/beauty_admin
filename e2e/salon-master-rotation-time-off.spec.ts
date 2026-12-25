@@ -155,6 +155,8 @@ const backend = (
 const cell = (page: Page, index: number) => page.getByTestId('calendar-day').nth(index);
 const rotationDay = (page: Page, index: number) => page.getByTestId('rotation-day').nth(index);
 const row = (page: Page, index: number) => page.getByTestId('time-off-row').nth(index);
+/** The class of a button that shows its request is on its way. */
+const LOADING = /p-button-loading/;
 
 test.describe('salon master Ротація', () => {
   test('sets a Ротація counted from today, and the calendar follows it', async ({ page, mockBackend }) => {
@@ -1330,6 +1332,115 @@ test.describe('salon master Відсутності', () => {
     // Both dates of the group are worked again.
     await expect(cell(page, 8)).toHaveAttribute('data-status', 'OPEN');
     await expect(cell(page, 9)).toHaveAttribute('data-status', 'OPEN');
+  });
+
+  test('removes one Відсутність at a time: until the answer no other can be asked about or added', async ({
+    page,
+    mockBackend,
+  }) => {
+    const { state, routes } = backend({ timeOff: true });
+    const removal = holdResponse(apiOk({ removed: true, groupId: 'g1' }));
+    await mockBackend(
+      ADMIN,
+      routes({
+        'DELETE /admin/salons/s1/masters/m2/time-off/g1': () => {
+          state.timeOff = (state.timeOff ?? []).filter((group) => group.groupId !== 'g1');
+          return removal.respond();
+        },
+      }),
+    );
+    await signIn(page, ADMIN, TAB);
+    const add = page.getByTestId('time-off-add');
+
+    await row(page, 0).getByTestId('time-off-remove').click();
+    await row(page, 0).getByTestId('time-off-remove-confirm').click();
+    await removal.requested;
+
+    await expect(row(page, 0).getByTestId('time-off-remove-confirm')).toHaveClass(LOADING);
+    await expect(row(page, 0).getByTestId('time-off-remove-cancel')).toBeDisabled();
+    await expect(row(page, 1).getByTestId('time-off-remove')).toBeDisabled();
+    await expect(add).toBeDisabled();
+
+    await removal.release();
+    await expect(page.getByTestId('time-off-row')).toHaveCount(1);
+    await expect(add).toBeEnabled();
+    await row(page, 0).getByTestId('time-off-remove').click();
+    await expect(row(page, 0).getByTestId('time-off-remove-reason')).toBeEditable();
+  });
+
+  test('shows a removal on its own row, not in the open form of another Відсутність', async ({
+    page,
+    mockBackend,
+  }) => {
+    const { day, routes } = backend({ timeOff: true });
+    const removal = holdResponse(apiError(500, 'INTERNAL_SERVER_ERROR'));
+    await mockBackend(
+      ADMIN,
+      routes({ 'DELETE /admin/salons/s1/masters/m2/time-off/g1': removal.respond }),
+    );
+    await signIn(page, ADMIN, TAB);
+    const save = page.getByTestId('time-off-save');
+    const reason = page.getByTestId('time-off-reason');
+
+    await page.getByTestId('time-off-add').click();
+    await page.getByTestId('time-off-from').fill(day(14));
+    await page.getByTestId('time-off-to').fill(day(14));
+    await row(page, 0).getByTestId('time-off-remove').click();
+    await row(page, 0).getByTestId('time-off-remove-confirm').click();
+    await removal.requested;
+
+    await expect(row(page, 0).getByTestId('time-off-remove-confirm')).toHaveClass(LOADING);
+    await expect(save).toBeDisabled();
+    await expect(save).not.toHaveClass(LOADING);
+    await expect(page.getByTestId('time-off-cancel')).toBeEnabled();
+    await reason.fill('Concediu');
+
+    await removal.release();
+    await expect(row(page, 0).getByTestId('time-off-remove')).toBeEnabled();
+    await expect(save).toBeEnabled();
+    await expect(reason).toHaveValue('Concediu');
+  });
+
+  test('starts no removal while a Відсутність is being filed, and keeps the question already asked', async ({
+    page,
+    mockBackend,
+  }) => {
+    const { state, day, routes } = backend({ timeOff: true });
+    const filed = holdResponse(apiOk({}));
+    await mockBackend(
+      ADMIN,
+      routes({
+        [TIME_OFF]: (_url, body) => {
+          const { timeOff } = body as { timeOff: Record<string, unknown> };
+          state.timeOff = [...(state.timeOff ?? []), { groupId: 'g9', slots: [], ...timeOff }];
+          return filed.respond();
+        },
+      }),
+    );
+    await signIn(page, ADMIN, TAB);
+    const save = page.getByTestId('time-off-save');
+    const confirm = row(page, 0).getByTestId('time-off-remove-confirm');
+    const reason = row(page, 0).getByTestId('time-off-remove-reason');
+
+    await page.getByTestId('time-off-add').click();
+    await page.getByTestId('time-off-from').fill(day(14));
+    await page.getByTestId('time-off-to').fill(day(14));
+    await row(page, 0).getByTestId('time-off-remove').click();
+    await reason.fill('Filed by mistake');
+    await save.click();
+    await filed.requested;
+
+    await expect(save).toHaveClass(LOADING);
+    await expect(confirm).toBeDisabled();
+    await expect(confirm).not.toHaveClass(LOADING);
+    await expect(row(page, 1).getByTestId('time-off-remove')).toBeDisabled();
+
+    await filed.release();
+    // The list has been read again.
+    await expect(page.getByTestId('time-off-row')).toHaveCount(3);
+    await expect(confirm).toBeEnabled();
+    await expect(reason).toHaveValue('Filed by mistake');
+    await expect(row(page, 1).getByTestId('time-off-remove')).toBeEnabled();
   });
 
   test('removed while another month is read, still ends on the month asked for', async ({

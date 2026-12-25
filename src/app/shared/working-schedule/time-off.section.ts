@@ -97,7 +97,7 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
                   class="schedule-choice"
                   formControlName="type"
                   [value]="type.value"
-                  [appHeldChoice]="busy()"
+                  [appHeldChoice]="filing()"
                   [attr.data-testid]="'time-off-type-' + type.value"
                 />
                 {{ type.key | t }}
@@ -114,7 +114,7 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
                   data-testid="time-off-from"
                   formControlName="fromDate"
                   aria-describedby="time-off-dates-error"
-                  [readonly]="busy()"
+                  [readonly]="filing()"
                   [invalid]="dateMarked('fromDate')"
                   [attr.aria-invalid]="dateMarked('fromDate')"
                 />
@@ -127,7 +127,7 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
                   data-testid="time-off-to"
                   formControlName="toDate"
                   aria-describedby="time-off-dates-error"
-                  [readonly]="busy()"
+                  [readonly]="filing()"
                   [invalid]="dateMarked('toDate')"
                   [attr.aria-invalid]="dateMarked('toDate')"
                 />
@@ -153,7 +153,7 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
                   formControlName="start"
                   [attr.aria-label]="('timeOff.window' | t) + ': ' + ('timeOff.window.from' | t)"
                   aria-describedby="time-off-window-error time-off-window-hint"
-                  [readonly]="busy()"
+                  [readonly]="filing()"
                   [invalid]="windowIssue() !== null"
                   [attr.aria-invalid]="windowIssue() !== null"
                 />
@@ -165,7 +165,7 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
                   formControlName="end"
                   [attr.aria-label]="('timeOff.window' | t) + ': ' + ('timeOff.window.to' | t)"
                   aria-describedby="time-off-window-error time-off-window-hint"
-                  [readonly]="busy()"
+                  [readonly]="filing()"
                   [invalid]="windowIssue() !== null"
                   [attr.aria-invalid]="windowIssue() !== null"
                 />
@@ -191,7 +191,7 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
                 data-testid="time-off-reason"
                 formControlName="reason"
                 aria-describedby="time-off-reason-error"
-                [readonly]="busy()"
+                [readonly]="filing()"
                 [invalid]="reasonMarked()"
                 [attr.aria-invalid]="reasonMarked()"
               />
@@ -217,7 +217,7 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
           data-testid="time-off-audit-reason"
           formControlName="auditReason"
           aria-describedby="time-off-audit-reason-error"
-          [readonly]="busy()"
+          [readonly]="filing()"
           [invalid]="auditReasonMarked()"
           [attr.aria-invalid]="auditReasonMarked()"
         />
@@ -241,7 +241,7 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
             "
             confirmLabel="timeOff.conflict.confirm"
             [conflict]="conflict"
-            [busy]="busy()"
+            [busy]="filing()"
             [held]="!canSave()"
             (confirm)="submit(true)"
           />
@@ -263,7 +263,7 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
             data-testid="time-off-save"
             [label]="'timeOff.create' | t"
             [disabled]="!canSave()"
-            [loading]="busy()"
+            [loading]="filing()"
           ></button>
           <button
             pButton
@@ -272,7 +272,7 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
             data-testid="time-off-cancel"
             [text]="true"
             [label]="'salon.edit.cancel' | t"
-            [disabled]="busy()"
+            [disabled]="filing()"
             (click)="adding.set(false)"
           ></button>
         </div>
@@ -286,6 +286,7 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
           icon="pi pi-plus"
           data-testid="time-off-add"
           [label]="'timeOff.add' | t"
+          [disabled]="busy()"
           (click)="open()"
         ></button>
       </div>
@@ -341,7 +342,7 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
                     data-testid="time-off-remove-reason"
                     aria-describedby="time-off-remove-reason-error"
                     [formControl]="removeReason"
-                    [readonly]="busy()"
+                    [readonly]="dropping() === row.groupId"
                     [invalid]="removeReasonMarked()"
                     [attr.aria-invalid]="removeReasonMarked()"
                   />
@@ -359,8 +360,8 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
                     severity="danger"
                     data-testid="time-off-remove-confirm"
                     [label]="'timeOff.remove' | t"
-                    [disabled]="removeReasonMarked()"
-                    [loading]="busy()"
+                    [disabled]="filing() || removeReasonMarked()"
+                    [loading]="dropping() === row.groupId"
                     (click)="drop(row.groupId)"
                   ></button>
                   <button
@@ -371,7 +372,7 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
                     data-testid="time-off-remove-cancel"
                     [text]="true"
                     [label]="'salon.edit.cancel' | t"
-                    [disabled]="busy()"
+                    [disabled]="dropping() === row.groupId"
                     (click)="removing.set(null)"
                   ></button>
                 } @else if (writable()) {
@@ -384,6 +385,7 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
                     data-testid="time-off-remove"
                     [text]="true"
                     [label]="'timeOff.remove' | t"
+                    [disabled]="busy()"
                     (click)="askToRemove(row.groupId)"
                   ></button>
                 }
@@ -450,10 +452,14 @@ export class TimeOffSection {
   protected readonly removeReasonMarked = markedIn(this.removeReason);
 
   protected readonly adding = signal(false);
+  /** The Відсутність whose removal is asked about, by its `groupId`. */
   protected readonly removing = signal<string | null>(null);
-  protected readonly busy = signal(false);
-  /** What is on its way is the Відсутність of the form, not the removal of another one. */
-  private readonly filing = signal(false);
+  /** The Відсутність of the form is on its way. */
+  protected readonly filing = signal(false);
+  /** The Відсутність whose removal is on its way, by its `groupId`. */
+  protected readonly dropping = signal<string | null>(null);
+  /** A filing or a removal is on its way: no other is begun, and only its own place shows it. */
+  protected readonly busy = computed(() => this.filing() || this.dropping() !== null);
   private readonly refused = signal<unknown>(null);
 
   protected readonly rows = computed(() => {
@@ -545,19 +551,13 @@ export class TimeOffSection {
       return;
     }
     const { auditReason, ...value } = this.form.getRawValue();
-    this.busy.set(true);
     this.filing.set(true);
     this.refused.set(null);
     this.create()({
       timeOff: { ...buildTimeOff(value), ...withAllowedAppointments(confirmed) },
       reason: auditReason.trim() || undefined,
     })
-      .pipe(
-        finalize(() => {
-          this.busy.set(false);
-          this.filing.set(false);
-        }),
-      )
+      .pipe(finalize(() => this.filing.set(false)))
       .subscribe({
         next: () => {
           this.messages.add({
@@ -591,9 +591,9 @@ export class TimeOffSection {
     if (this.busy() || this.removeReasonMarked()) {
       return;
     }
-    this.busy.set(true);
+    this.dropping.set(groupId);
     this.remove()(groupId, this.removeReason.value.trim() || undefined)
-      .pipe(finalize(() => this.busy.set(false)))
+      .pipe(finalize(() => this.dropping.set(null)))
       .subscribe({
         next: () => {
           this.messages.add({
@@ -601,16 +601,24 @@ export class TimeOffSection {
             summary: this.i18n.t('timeOff.removed'),
             life: 4000,
           });
-          this.removing.set(null);
+          this.closeQuestion(groupId);
           this.changed.emit(null);
         },
         // Already a toast. `NOT_FOUND` means somebody removed it first — then it is gone here too.
         error: (error: unknown) => {
-          this.removing.set(null);
+          this.closeQuestion(groupId);
           if (error instanceof ApiError && error.code === 'NOT_FOUND') {
             this.changed.emit(null);
           }
         },
       });
+  }
+
+  /**
+   * The question about this Відсутність only. A press on another row may come before its button is
+   * drawn disabled, and what is asked there is not answered by this removal.
+   */
+  private closeQuestion(groupId: string): void {
+    this.removing.update((asked) => (asked === groupId ? null : asked));
   }
 }
