@@ -3,6 +3,8 @@ import type { TranslationKey } from './uk';
 export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'app.title': 'BookMe · Administrare',
 
+  'shell.skipToContent': 'Salt la conținut',
+
   'nav.menu': 'Navigare',
   'nav.dashboard': 'Panou',
   'nav.salons': 'Saloane',

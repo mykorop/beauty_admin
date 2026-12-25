@@ -1,4 +1,8 @@
 <div class="admin-shell">
+  <!-- By hand: followed as a link, it would leave the page for the dashboard (`<base href="/">`). -->
+  <a class="skip-link" href="#main-content" (click)="$event.preventDefault(); content.focus()">{{
+    'shell.skipToContent' | t
+  }}</a>
   <aside class="shell-sidebar">
     <div class="shell-brand-row">
       <div>
@@ -65,7 +69,7 @@
     </div>
   </header>
 
-  <main class="shell-workspace" tabindex="-1">
+  <main #content id="main-content" class="shell-workspace" tabindex="-1">
     <div appKeptScroll>
       <router-outlet />
     </div>

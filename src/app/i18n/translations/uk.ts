@@ -1,6 +1,8 @@
 export const UK_TRANSLATIONS = {
   'app.title': 'BookMe · Адмінка',
 
+  'shell.skipToContent': 'Перейти до вмісту',
+
   'nav.menu': 'Навігація',
   'nav.dashboard': 'Дашборд',
   'nav.salons': 'Салони',

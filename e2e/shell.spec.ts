@@ -171,6 +171,63 @@ test.describe('the open narrow menu', () => {
   });
 });
 
+/** WCAG 2.4.1: a way past what every page repeats. Below 1024px the menu is folded. */
+for (const size of [
+  { width: 1440, height: 900 },
+  { width: 1023, height: 768 },
+  { width: 390, height: 844 },
+]) {
+  test(`the first Tab at ${size.width}px offers the way past the menu to the content`, async ({
+    page,
+    mockBackend,
+  }) => {
+    await page.setViewportSize(size);
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/audit': apiOk({ items: [], nextCursor: null }),
+    });
+    const ADDRESS = '/audit-log?targetType=salon';
+    const skip = page.getByRole('link', { name: 'Перейти до вмісту' });
+    /** Nothing covers it or cuts it off: a point outside the window belongs to no element. */
+    const isWholeOnTop = () =>
+      skip.evaluate((link) => {
+        const { left, right, top, bottom } = link.getBoundingClientRect();
+        return [left + 4, right - 4].every((x) =>
+          [top + 4, bottom - 4].every((y) => document.elementFromPoint(x, y) === link),
+        );
+      });
+    const content = page.locator('main');
+    const refresh = page.getByTestId('audit-refresh').getByRole('button');
+
+    for (const { way, open } of [
+      { way: 'in place of the sign-in form', open: () => signIn(page, ADMIN, ADDRESS) },
+      { way: 'after a reload', open: () => page.reload() },
+    ]) {
+      await test.step(way, async () => {
+        await open();
+        await expect(page.getByTestId('audit-empty')).toBeVisible();
+        await expect(refresh).toBeEnabled();
+        expect(await isWholeOnTop()).toBe(false);
+
+        await page.keyboard.press('Tab');
+        await expect(skip).toBeFocused();
+        expect(await isWholeOnTop()).toBe(true);
+
+        await page.keyboard.press('Enter');
+        await expect(content).toBeFocused();
+        // The window would cut a frame drawn around it.
+        await expect(content).toHaveCSS('outline', 'rgb(245, 158, 12) solid 3px');
+        await expect(content).toHaveCSS('outline-offset', '-3px');
+        await expect(page).toHaveURL(ADDRESS);
+        expect(await isWholeOnTop()).toBe(false);
+
+        await page.keyboard.press('Tab');
+        await expect(refresh).toBeFocused();
+      });
+    }
+  });
+}
+
 /** `index.html` draws it, so it is there before any script runs and any answer comes. */
 test.describe('the loading sign', () => {
   const signOf = (page: Page) => page.getByTestId('panel-loading');
