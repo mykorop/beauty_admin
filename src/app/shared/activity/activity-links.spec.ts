@@ -1,4 +1,12 @@
-import { actorCardLink, auditRowLink, pathIdsOf, placeCardLink, recipientCardLink } from './activity-links';
+import type { ActivityEntry } from '../../core/api/activity.client';
+import {
+  actorCardLink,
+  auditRowLink,
+  auditTargetLink,
+  pathIdsOf,
+  placeCardLink,
+  recipientCardLink,
+} from './activity-links';
 
 describe('actorCardLink', () => {
   it('leads to the card of a Клієнт, a Власник (his Основний салон) and a Майстер', () => {
@@ -86,7 +94,15 @@ describe('pathIdsOf', () => {
     pathParams: Record<string, string>,
     place: { salonId?: string; masterId?: string } = {},
     status = 200,
-  ) => ({ pathParams, salonId: place.salonId ?? null, masterId: place.masterId ?? null, status });
+    names: Partial<Pick<ActivityEntry, 'place' | 'master'>> = {},
+  ) => ({
+    pathParams,
+    salonId: place.salonId ?? null,
+    masterId: place.masterId ?? null,
+    status,
+    place: null,
+    ...names,
+  });
 
   it('names a Салон, a Майстер and a Клієнт of the address, each leading to its card', () => {
     expect(
@@ -97,10 +113,73 @@ describe('pathIdsOf', () => {
         ),
       ),
     ).toEqual([
-      { param: 'salonId', kind: 'salon', id: 's-1', link: ['/salons', 's-1'] },
-      { param: 'masterId', kind: 'master', id: 'm-1', link: ['/salons', 's-1', 'masters', 'm-1'] },
-      { param: 'clientId', kind: 'client', id: 'c-1', link: ['/clients', 'c-1'] },
+      { param: 'salonId', kind: 'salon', id: 's-1', name: null, link: ['/salons', 's-1'] },
+      {
+        param: 'masterId',
+        kind: 'master',
+        id: 'm-1',
+        name: null,
+        link: ['/salons', 's-1', 'masters', 'm-1'],
+      },
+      { param: 'clientId', kind: 'client', id: 'c-1', name: null, link: ['/clients', 'c-1'] },
     ]);
+  });
+
+  it('names a Майстер and his Салон as the entry does, and nobody else of the address', () => {
+    const named = pathIdsOf(
+      entry(
+        { salonId: 's-1', masterId: 'm-1', serviceId: 'svc-1' },
+        { salonId: 's-1', masterId: 'm-1' },
+        200,
+        {
+          place: { type: 'salon', id: 's-1', name: 'Beauty Lab' },
+          master: { id: 'm-1', name: 'Ion Popa' },
+        },
+      ),
+    );
+
+    expect(named.map(({ id, name }) => [id, name])).toEqual([
+      ['s-1', 'Beauty Lab'],
+      ['m-1', 'Ion Popa'],
+      ['svc-1', null],
+    ]);
+  });
+
+  it('names a Незалежний майстер by his Місце, which he is himself', () => {
+    const [master] = pathIdsOf(
+      entry({ masterId: 'm-1' }, { masterId: 'm-1' }, 200, {
+        place: { type: 'master', id: 'm-1', name: 'Nina Lupu' },
+        master: null,
+      }),
+    );
+
+    expect(master.name).toBe('Nina Lupu');
+  });
+
+  it('tells a Власник-майстер from his Основний салон, whose id is his', () => {
+    const named = pathIdsOf(
+      entry({ salonId: 'o-1', masterId: 'o-1' }, { salonId: 'o-1', masterId: 'o-1' }, 200, {
+        place: { type: 'salon', id: 'o-1', name: 'Beauty Lab' },
+        master: { id: 'o-1', name: 'Ana Rusu' },
+      }),
+    );
+
+    expect(named.map(({ kind, name }) => [kind, name])).toEqual([
+      ['salon', 'Beauty Lab'],
+      ['master', 'Ana Rusu'],
+    ]);
+  });
+
+  it('names nobody by the name of another: an id the entry has no name for, or whose name is not known', () => {
+    const nameOf = (names: Partial<Pick<ActivityEntry, 'place' | 'master'>>) =>
+      pathIdsOf(entry({ masterId: 'o-1' }, { salonId: 'o-1', masterId: 'o-1' }, 200, names))[0]
+        .name;
+    const place = { type: 'salon' as const, id: 'o-1', name: 'Beauty Lab' };
+
+    expect(nameOf({ place, master: { id: 'm-2', name: 'Ion Popa' } })).toBeNull();
+    expect(nameOf({ place, master: { id: 'o-1', name: null } })).toBeNull();
+    // An admin-api that does not serve `master` yet.
+    expect(nameOf({ place })).toBeNull();
   });
 
   it('leads a Власник-майстер, who has no other card, to the one inside the Салон — his Основний салон or an added one', () => {
@@ -123,7 +202,13 @@ describe('pathIdsOf', () => {
 
   it('leads a service to the catalogue of the Місце it belongs to', () => {
     expect(pathIdsOf(entry({ serviceId: 'svc-1' }, { salonId: 's-1' }))).toEqual([
-      { param: 'serviceId', kind: 'service', id: 'svc-1', link: ['/salons', 's-1', 'services'] },
+      {
+        param: 'serviceId',
+        kind: 'service',
+        id: 'svc-1',
+        name: null,
+        link: ['/salons', 's-1', 'services'],
+      },
     ]);
     expect(
       pathIdsOf(
@@ -133,6 +218,7 @@ describe('pathIdsOf', () => {
       param: 'serviceId',
       kind: 'service',
       id: 'svc-1',
+      name: null,
       link: ['/salons', 's-1', 'masters', 'm-1', 'services'],
     });
     expect(pathIdsOf(entry({ serviceId: 'svc-1' }, { masterId: 'm-1' }))).toEqual([
@@ -140,6 +226,7 @@ describe('pathIdsOf', () => {
         param: 'serviceId',
         kind: 'service',
         id: 'svc-1',
+        name: null,
         link: ['/independent-masters', 'm-1', 'services'],
       },
     ]);
@@ -147,15 +234,15 @@ describe('pathIdsOf', () => {
 
   it('names a Запис, and a service of no known Місце, without leading anywhere — the panel has no screen for them', () => {
     expect(pathIdsOf(entry({ appointmentId: 'appt-1', serviceId: 'svc-1' }))).toEqual([
-      { param: 'appointmentId', kind: 'appointment', id: 'appt-1', link: null },
-      { param: 'serviceId', kind: 'service', id: 'svc-1', link: null },
+      { param: 'appointmentId', kind: 'appointment', id: 'appt-1', name: null, link: null },
+      { param: 'serviceId', kind: 'service', id: 'svc-1', name: null, link: null },
     ]);
   });
 
   it('keeps an id it does not know as it is, by the name the address gave it', () => {
     expect(pathIdsOf(entry({ notificationId: 'n-1', type: 'avatar' }))).toEqual([
-      { param: 'notificationId', kind: null, id: 'n-1', link: null },
-      { param: 'type', kind: null, id: 'avatar', link: null },
+      { param: 'notificationId', kind: null, id: 'n-1', name: null, link: null },
+      { param: 'type', kind: null, id: 'avatar', name: null, link: null },
     ]);
   });
 
@@ -221,5 +308,27 @@ describe('auditRowLink', () => {
         entry: 'audit-1',
       },
     });
+  });
+});
+
+describe('auditTargetLink', () => {
+  const linkOf = (type: string, id: string, salonId: string | null) =>
+    auditTargetLink({
+      kind: 'audit',
+      auditId: 'audit-1',
+      target: { type, id },
+      salonId,
+      action: 'any',
+    });
+
+  it('leads to the card of whom an action was about — a Майстер салону to his card inside the Салон', () => {
+    expect(linkOf('salon', 's-1', 's-1')).toEqual(['/salons', 's-1']);
+    expect(linkOf('master', 'm-1', 's-1')).toEqual(['/salons', 's-1', 'masters', 'm-1']);
+    expect(linkOf('master', 'm-1', null)).toEqual(['/independent-masters', 'm-1']);
+    expect(linkOf('client', 'c-1', null)).toEqual(['/clients', 'c-1']);
+  });
+
+  it('leads nowhere for the platform’s settings, which have no card', () => {
+    expect(linkOf('platform', 'settings', null)).toBeNull();
   });
 });

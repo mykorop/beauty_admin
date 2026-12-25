@@ -28,6 +28,12 @@ export type ActivityActor = {
 export type ActivityPlace = { type: 'salon' | 'master'; id: string; name: string | null };
 
 /**
+ * The Майстер an entry in a Салон names: by his profile as it reads now, or — a Власник-майстер has
+ * none — by his card in that Салон. `name` is `null` when neither names him.
+ */
+export type ActivityMaster = { id: string; name: string | null };
+
+/**
  * The app a request came from, as its `X-BookMe-Client` header named it: `app` — `client` (the
  * client app), `salon` (the business app) or `admin` (this panel); `platform` — `ios`, `android`
  * or `web`; `version` — the build's own.
@@ -54,12 +60,14 @@ export type ActivityDeliveryEffect = {
 
 /**
  * The Журнал дій row an action of the Адміністратор платформи wrote: its `auditId`, the target whose
- * «Історія» lists it, the Салон the target is in (a Майстер салону's), and the action's name.
+ * «Історія» lists it, the Салон the target is in (a Майстер салону's), and the action's name. The
+ * target's `name` is the one it has now: `null` when nothing names it (the platform's settings), and
+ * absent from an `admin-api` that does not serve it yet.
  */
 export type ActivityAuditEffect = {
   kind: 'audit';
   auditId: string;
-  target: { type: string; id: string };
+  target: { type: string; id: string; name?: string | null };
   salonId: string | null;
   action: string;
 };
@@ -105,6 +113,11 @@ export type ActivityEntry = {
   masterId: string | null;
   /** Where it happened: its Салон, or — with none — its Майстер; `null` without a Місце. */
   place: ActivityPlace | null;
+  /**
+   * The Майстер it concerned in a Салон, which `place` then names. `null` for an entry without
+   * both — with no Салон he is the `place` — and absent from an `admin-api` that does not serve it yet.
+   */
+  master?: ActivityMaster | null;
   outcome: ActivityOutcome;
   status: number;
   error: ActivityError | null;

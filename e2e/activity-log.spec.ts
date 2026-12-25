@@ -1363,6 +1363,153 @@ test.describe('activity log screen', () => {
     await expect(page.getByTestId('card-title')).toHaveText('Ana Rusu');
   });
 
+  test('names the Майстер an entry in a Салон is about: under its Місце, and beside his id, with the Салон, in its details', async ({
+    page,
+    mockBackend,
+  }) => {
+    const SALON = '8364e8b2-e081-7036-9846-f43abbcad043';
+    const MASTER = 'd3d4f862-c061-7080-4b9f-eb67d4fbe19b';
+    /** The Адміністратор платформи changed a Майстер салону; whom, the entry names as it is told to. */
+    const changeOf = (
+      masterId: string,
+      activityId: string,
+      targetName: { name?: string | null },
+      overrides: Record<string, unknown>,
+    ) =>
+      entry({
+        activityId,
+        service: 'admin-api',
+        route: 'PATCH /admin/salons/{salonId}/masters/{masterId}',
+        pathParams: { masterId, salonId: SALON },
+        actor: { id: 'admin-sub', role: 'admin', name: null },
+        salonId: SALON,
+        masterId,
+        place: { type: 'salon', id: SALON, name: 'Beauty Lab' },
+        effects: [
+          {
+            kind: 'audit',
+            auditId: `audit-${activityId}`,
+            target: { type: 'master', id: masterId, ...targetName },
+            salonId: SALON,
+            action: 'salon.master.update',
+          },
+        ],
+        ...overrides,
+      });
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      [ACTIVITY]: pageOf([
+        changeOf(
+          MASTER,
+          'act-1',
+          { name: 'Ion Popa' },
+          { master: { id: MASTER, name: 'Ion Popa' } },
+        ),
+        // A Власник-майстер and his Основний салон: one id, two names.
+        changeOf(SALON, 'act-2', { name: 'Ana Rusu' }, { master: { id: SALON, name: 'Ana Rusu' } }),
+        // Nothing names them any more.
+        changeOf(
+          MASTER,
+          'act-3',
+          { name: null },
+          {
+            master: { id: MASTER, name: null },
+            place: { type: 'salon', id: SALON, name: null },
+          },
+        ),
+        // An admin-api from before the Майстер was named.
+        changeOf(MASTER, 'act-4', {}, {}),
+        // A Незалежний майстер is his own Місце.
+        entry({
+          activityId: 'act-5',
+          service: 'master-api',
+          route: 'PUT /master/{masterId}/hours',
+          pathParams: { masterId: MASTER },
+          masterId: MASTER,
+          place: { type: 'master', id: MASTER, name: 'Nina Lupu' },
+          master: null,
+        }),
+      ]),
+    });
+    await signIn(page, ADMIN, '/activity-log');
+    const place = (row: number) =>
+      page.getByTestId('activity-row').nth(row).getByTestId('activity-place');
+    const details = page.getByTestId('activity-details');
+    const id = (kind: string) => details.getByTestId('activity-path-id').filter({ hasText: kind });
+    const effect = details.getByTestId('activity-effect');
+    /** Opens a row; its details are the only ones open. */
+    const open = async (row: number) => {
+      await page.getByTestId('activity-row-toggle').nth(row).click();
+      await expect(details).toHaveCount(1);
+    };
+    const close = async (row: number) => {
+      await page.getByTestId('activity-row-toggle').nth(row).click();
+      await expect(details).toHaveCount(0);
+    };
+
+    // The closed rows tell the майстри of one Салон apart.
+    await expect(place(0)).toHaveText(/^\s*Beauty Lab\s*Салон · Ion Popa\s*$/);
+    await expect(place(1)).toHaveText(/^\s*Beauty Lab\s*Салон · Ana Rusu\s*$/);
+    await expect(place(2)).toHaveText(new RegExp(`^\\s*${SALON}\\s*Салон\\s*$`));
+    await expect(place(3)).toHaveText(/^\s*Beauty Lab\s*Салон\s*$/);
+    await expect(place(4)).toHaveText(/^\s*Nina Lupu\s*Майстер\s*$/);
+
+    await open(0);
+    const masterCard = `/salons/${SALON}/masters/${MASTER}`;
+    await expect(id('Майстер').getByRole('link')).toHaveText('Ion Popa');
+    await expect(id('Майстер').getByRole('link')).toHaveAttribute('href', masterCard);
+    await expect(id('Майстер').getByTestId('activity-id')).toHaveText(MASTER);
+    await expect(id('Салон').getByRole('link')).toHaveText('Beauty Lab');
+    await expect(id('Салон').getByRole('link')).toHaveAttribute('href', `/salons/${SALON}`);
+    await expect(id('Салон').getByTestId('activity-id')).toHaveText(SALON);
+    await expect(effect.getByTestId('activity-effect-target')).toHaveText('Ion Popa');
+    await expect(effect.getByTestId('activity-effect-target')).toHaveAttribute('href', masterCard);
+    await expect(effect.getByTestId('activity-id')).toHaveText(MASTER);
+    await expect(effect.getByTestId('activity-effect-history')).toHaveAttribute(
+      'href',
+      `${masterCard}/history?entry=audit-act-1`,
+    );
+    // The id can be selected, to be copied: it is text beside the link, not the link.
+    for (const shown of [id('Майстер'), effect]) {
+      await shown.getByTestId('activity-id').selectText();
+      expect(await page.evaluate(() => getSelection()?.toString().trim())).toBe(MASTER);
+    }
+    await close(0);
+
+    await open(1);
+    await expect(id('Майстер').getByRole('link')).toHaveText('Ana Rusu');
+    await expect(id('Майстер').getByTestId('activity-id')).toHaveText(SALON);
+    await expect(id('Салон').getByRole('link')).toHaveText('Beauty Lab');
+    await expect(id('Салон').getByTestId('activity-id')).toHaveText(SALON);
+    await expect(effect.getByTestId('activity-effect-target')).toHaveText('Ana Rusu');
+    await close(1);
+
+    // Without a name the id is all there is, and leads where the name would.
+    await open(2);
+    await expect(id('Майстер').getByRole('link')).toHaveText(MASTER);
+    await expect(id('Майстер').getByRole('link')).toHaveAttribute('href', masterCard);
+    await expect(id('Салон').getByRole('link')).toHaveText(SALON);
+    await expect(effect).toContainText(MASTER);
+    await expect(effect.getByRole('link')).toHaveText('Відкрити «Історію»');
+    await expect(details.getByTestId('activity-id')).toHaveCount(0);
+    await close(2);
+
+    await open(3);
+    await expect(id('Майстер').getByRole('link')).toHaveText(MASTER);
+    await expect(id('Салон').getByRole('link')).toHaveText('Beauty Lab');
+    await expect(effect).toContainText(MASTER);
+    await expect(effect.getByRole('link')).toHaveText('Відкрити «Історію»');
+    await close(3);
+
+    await open(4);
+    await expect(id('Майстер').getByRole('link')).toHaveText('Nina Lupu');
+    await expect(id('Майстер').getByRole('link')).toHaveAttribute(
+      'href',
+      `/independent-masters/${MASTER}`,
+    );
+    await expect(id('Майстер').getByTestId('activity-id')).toHaveText(MASTER);
+  });
+
   test('expands a row into the app, version and platform the request came from, and names none the app did not name', async ({
     page,
     mockBackend,

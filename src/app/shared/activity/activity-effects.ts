@@ -1,6 +1,11 @@
 import type { ActivityEffect, ActivityEntry } from '../../core/api/activity.client';
 import type { I18nService } from '../../i18n/i18n.service';
-import { type AuditRowLink, auditRowLink, recipientCardLink } from './activity-links';
+import {
+  type AuditRowLink,
+  auditRowLink,
+  auditTargetLink,
+  recipientCardLink,
+} from './activity-links';
 import { activityRoleLabel } from './activity-wording';
 
 /**
@@ -40,6 +45,8 @@ export type EffectLine =
       action: string;
       target: string;
       targetId: string;
+      /** Whom the action was about, by name, and his card; `null` without a name or a card. */
+      named: { name: string; link: string[] } | null;
       /** Where the row is read, with its old and new values. */
       link: AuditRowLink;
       linkLabel: string;
@@ -67,12 +74,15 @@ function lineOf(
   const channel = worded(i18n, `activityLog.effect.kind.${effect.kind}`, effect.kind);
   if (effect.kind === 'audit') {
     const link = auditRowLink(effect, createdAt);
+    const { name } = effect.target;
+    const card = auditTargetLink(effect);
     return {
       kind: 'audit',
       channel,
       action: worded(i18n, `audit.action.${effect.action}`, effect.action),
       target: worded(i18n, `audit.targetType.${effect.target.type}`, effect.target.type),
       targetId: effect.target.id,
+      named: name && card ? { name, link: card } : null,
       link,
       linkLabel: i18n.t(link.to === 'history' ? 'activityLog.effect.openHistory' : 'activityLog.effect.openAuditLog'),
     };

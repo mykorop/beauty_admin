@@ -23,9 +23,10 @@ import {
  * fields that failed the check, when that was the reason — for an account's sign-up or a code
  * Cognito sent, what Cognito did it for and the domain of the address (never the address), what the
  * app sent (the body, redacted by the backend, marked when it was cut at 4 KB), the ids of the
- * request's address, each leading to its screen where the panel has one, the app, version and
- * platform the request came from — to tell an old build's failure from a new one's — what the
- * request caused (each push, SMS and email it tried, whom it went to and whether it did, and the
+ * request's address, each leading to its screen where the panel has one — a Салон and a Майстер by
+ * name, with the id support looks them up by beside it — the app, version and platform the request
+ * came from — to tell an old build's failure from a new one's — what the request caused (each push,
+ * SMS and email it tried, whom it went to and whether it did, and the
  * Журнал дій row it wrote, leading to the «Історія» where its old and new values are), the service
  * and the stage that wrote it, in words and by their own names, for a developer to know whose
  * CloudWatch log groups to look in (two go by another: the routes under `/salon/masters` log as
@@ -97,7 +98,12 @@ import {
             @for (pathId of ids; track pathId.param) {
               <li data-testid="activity-path-id">
                 <span class="text-muted" [class.font-mono]="!pathId.kind">{{ pathIdLabel(pathId) }}</span>
-                @if (pathId.link; as link) {
+                @if (pathId.name; as name) {
+                  <a class="ml-2 hover:underline" [routerLink]="pathId.link">{{ name }}</a>
+                  <span class="ml-2 font-mono text-xs text-muted" data-testid="activity-id">{{
+                    pathId.id
+                  }}</span>
+                } @else if (pathId.link; as link) {
                   <a class="ml-2 font-mono hover:underline" [routerLink]="link">{{ pathId.id }}</a>
                 } @else {
                   <span class="ml-2 font-mono">{{ pathId.id }}</span>
@@ -150,7 +156,19 @@ import {
                 } @else if (line.kind === 'audit') {
                   <span>{{ line.action }}</span>
                   <span class="text-muted">{{ line.target }}</span>
-                  <span class="font-mono">{{ line.targetId }}</span>
+                  @if (line.named; as named) {
+                    <a
+                      class="hover:underline"
+                      data-testid="activity-effect-target"
+                      [routerLink]="named.link"
+                      >{{ named.name }}</a
+                    >
+                    <span class="font-mono text-xs text-muted" data-testid="activity-id">{{
+                      line.targetId
+                    }}</span>
+                  } @else {
+                    <span class="font-mono">{{ line.targetId }}</span>
+                  }
                   <a
                     class="hover:underline"
                     data-testid="activity-effect-history"

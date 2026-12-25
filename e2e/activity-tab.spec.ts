@@ -256,6 +256,38 @@ test.describe('«Активність» on a card', () => {
     });
   }
 
+  test('a Салон tells which of its Майстри each entry is about, before one is opened', async ({
+    page,
+    mockBackend,
+  }) => {
+    const about = (activityId: string, id: string, name: string) =>
+      entry({
+        activityId,
+        service: 'admin-api',
+        route: 'PATCH /admin/salons/{salonId}/masters/{masterId}',
+        pathParams: { salonId: 's1', masterId: id },
+        salonId: 's1',
+        masterId: id,
+        place: { type: 'salon', id: 's1', name: 'Beauty Lab' },
+        master: { id, name },
+      });
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salon()),
+      [ACTIVITY]: pageOf([about('act-1', 'm1', 'Ion Popa'), about('act-2', 'm2', 'Nina Lupu')]),
+    });
+    await signIn(page, ADMIN, '/salons/s1/activity');
+
+    await expect(page.getByTestId('activity-place')).toHaveText([
+      /Салон · Ion Popa/,
+      /Салон · Nina Lupu/,
+    ]);
+
+    await page.getByTestId('activity-row-toggle').first().click();
+    const link = page.getByTestId('activity-path-id').getByRole('link', { name: 'Ion Popa' });
+    await expect(link).toHaveAttribute('href', '/salons/s1/masters/m1');
+  });
+
   test('a Салон shows its Місце, opens it in the «Журнал активності», and leads on to its Власник across his Мережа', async ({
     page,
     mockBackend,

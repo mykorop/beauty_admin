@@ -71,12 +71,16 @@ export type AuditRowLink = {
   queryParams: Record<string, string>;
 };
 
-/** The card whose «Історія» lists a Журнал дій row, by the row's target. */
-const HISTORY_CARD: Partial<Record<string, (id: string, salonId: string | null) => string[]>> = {
+/** The card of whom a Журнал дій row is about, by the row's target; its «Історія» lists the row. */
+const TARGET_CARD: Partial<Record<string, (id: string, salonId: string | null) => string[]>> = {
   salon: (id) => profileCardLink('salon', id),
   master: masterCardLink,
   client: clientCardLink,
 };
+
+/** The card of whom an action was about; `null` for the platform's settings, which have none. */
+export const auditTargetLink = ({ target, salonId }: ActivityAuditEffect): string[] | null =>
+  TARGET_CARD[target.type]?.(target.id, salonId) ?? null;
 
 /**
  * Where the Журнал дій row an entry links to is read, with its old and new values: the «Історія» of
@@ -86,7 +90,7 @@ const HISTORY_CARD: Partial<Record<string, (id: string, salonId: string | null) 
  * and its action. Either screen shows that very row and marks it (`askedEntry`).
  */
 export function auditRowLink(effect: ActivityAuditEffect, createdAt: string): AuditRowLink {
-  const card = HISTORY_CARD[effect.target.type]?.(effect.target.id, effect.salonId);
+  const card = auditTargetLink(effect);
   if (card) {
     return {
       to: 'history',
@@ -117,10 +121,17 @@ export type PathIdKind = 'appointment' | 'service' | 'master' | 'salon' | 'clien
 
 /**
  * One id of a request's address: the parameter it stood in, what it names (`null` — something the
- * panel does not word, shown by its parameter), and the screen of the panel that shows it — `null`
- * where there is none.
+ * panel does not word, shown by its parameter), the name the entry has for it — of a Салон or a
+ * Майстер alone, `null` where it has none — and the screen of the panel that shows it, `null` where
+ * there is none.
  */
-export type PathId = { param: string; kind: PathIdKind | null; id: string; link: string[] | null };
+export type PathId = {
+  param: string;
+  kind: PathIdKind | null;
+  id: string;
+  name: string | null;
+  link: string[] | null;
+};
 
 /** The Місце an entry names by its ids — what the link of a Майстер or a service is built from. */
 type EntryPlaceIds = Pick<ActivityEntry, 'salonId' | 'masterId'>;
@@ -160,13 +171,36 @@ function serviceCatalogLink({ salonId, masterId }: EntryPlaceIds): string[] | nu
   return masterId ? ['/independent-masters', masterId, 'services'] : null;
 }
 
+/** Whom an entry names: its Місце and, in a Салон, its Майстер. */
+type EntryNames = Pick<ActivityEntry, 'place' | 'master'>;
+
+/**
+ * The name an entry has for an id of its address — found by what the id names too: a Власник-майстер
+ * and his Основний салон go by one id and two names.
+ */
+function nameOf(kind: PathIdKind, id: string, { place, master }: EntryNames): string | null {
+  if (kind === 'master' && master?.id === id) {
+    return master.name;
+  }
+  return place?.type === kind && place.id === id ? place.name : null;
+}
+
 /**
  * The ids of an entry's request address, in the order the entry keeps them: each the panel knows
- * worded and, where the panel has a screen for it, leading there; any other kept as it came.
+ * worded, named where the entry names it and, where the panel has a screen for it, leading there;
+ * any other kept as it came.
  */
-export function pathIdsOf(entry: Pick<ActivityEntry, 'pathParams'> & EntryWhereabouts): PathId[] {
+export function pathIdsOf(
+  entry: Pick<ActivityEntry, 'pathParams'> & EntryWhereabouts & EntryNames,
+): PathId[] {
   return Object.entries(entry.pathParams).map(([param, id]) => {
     const known = KNOWN_PATH_PARAMS.get(param);
-    return { param, kind: known?.kind ?? null, id, link: known?.link(id, entry) ?? null };
+    return {
+      param,
+      kind: known?.kind ?? null,
+      id,
+      name: known ? nameOf(known.kind, id, entry) : null,
+      link: known?.link(id, entry) ?? null,
+    };
   });
 }

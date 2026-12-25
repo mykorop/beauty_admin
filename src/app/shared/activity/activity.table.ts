@@ -119,7 +119,7 @@ const OUTCOME_SEVERITY: Record<ActivityOutcome, 'success' | 'warn' | 'danger'> =
                       [routerLink]="placeLink(place)"
                       >{{ place.name ?? place.id }}</a
                     >
-                    <span class="block text-xs text-muted">{{ placeTypeLabel(place) }}</span>
+                    <span class="block text-xs text-muted">{{ placeLabel(entry, place) }}</span>
                   } @else {
                     <span class="text-muted">—</span>
                   }
@@ -254,9 +254,10 @@ export class ActivityTable {
     return activityTriggerLabel(this.i18n, triggerSource);
   }
 
-  /** «Салон» or «Майстер» — which kind of Місце it is. */
-  protected placeTypeLabel(place: ActivityPlace): string {
-    return this.i18n.t(`activityLog.place.${place.type}`);
+  /** Under the name of a Місце: its kind, «Салон» or «Майстер» — and, in a Салон, the Майстер the entry names. */
+  protected placeLabel(entry: ActivityEntry, place: ActivityPlace): string {
+    const type = this.i18n.t(`activityLog.place.${place.type}`);
+    return entry.master?.name ? `${type} · ${entry.master.name}` : type;
   }
 
   protected roleLabel(role: string): string {

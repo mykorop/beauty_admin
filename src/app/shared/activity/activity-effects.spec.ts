@@ -118,7 +118,7 @@ describe('effectLinesOf', () => {
       linesOf({
         kind: 'audit',
         auditId: 'a-1',
-        target: { type: 'salon', id: 's-1' },
+        target: { type: 'salon', id: 's-1', name: 'Beauty Lab' },
         salonId: 's-1',
         action: 'salon.block',
       }),
@@ -129,6 +129,7 @@ describe('effectLinesOf', () => {
         action: 'Блокування Салону',
         target: 'Салон',
         targetId: 's-1',
+        named: { name: 'Beauty Lab', link: ['/salons', 's-1'] },
         link: {
           to: 'history',
           path: ['/salons', 's-1', 'history'],
@@ -137,6 +138,30 @@ describe('effectLinesOf', () => {
         linkLabel: 'Відкрити «Історію»',
       },
     ]);
+  });
+
+  it('names whom a row is about only where admin-api does: not without a name, nor from one that does not serve it yet', () => {
+    const lineFor = (target: { type: string; id: string; name?: string | null }) =>
+      linesOf({
+        kind: 'audit',
+        auditId: 'a-1',
+        target,
+        salonId: 's-1',
+        action: 'salon.master.update',
+      })[0];
+
+    expect(lineFor({ type: 'master', id: 'm-1', name: 'Ion Popa' })).toEqual(
+      jasmine.objectContaining({
+        targetId: 'm-1',
+        named: { name: 'Ion Popa', link: ['/salons', 's-1', 'masters', 'm-1'] },
+      }),
+    );
+    expect(lineFor({ type: 'master', id: 'm-1', name: null })).toEqual(
+      jasmine.objectContaining({ targetId: 'm-1', named: null }),
+    );
+    expect(lineFor({ type: 'master', id: 'm-1' })).toEqual(
+      jasmine.objectContaining({ targetId: 'm-1', named: null }),
+    );
   });
 
   it('leads a row about the platform’s settings, which have no card, to the Журнал дій, and says so', () => {
