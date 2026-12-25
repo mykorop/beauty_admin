@@ -37,7 +37,8 @@ describe('pathIdsOf', () => {
   const entry = (
     pathParams: Record<string, string>,
     place: { salonId?: string; masterId?: string } = {},
-  ) => ({ pathParams, salonId: place.salonId ?? null, masterId: place.masterId ?? null });
+    status = 200,
+  ) => ({ pathParams, salonId: place.salonId ?? null, masterId: place.masterId ?? null, status });
 
   it('names a Салон, a Майстер and a Клієнт of the address, each leading to its card', () => {
     expect(
@@ -49,10 +50,27 @@ describe('pathIdsOf', () => {
       ),
     ).toEqual([
       { param: 'salonId', kind: 'salon', id: 's-1', link: ['/salons', 's-1'] },
-      // A Майстер салону reached by this address is sent on to his card inside the Салон.
-      { param: 'masterId', kind: 'master', id: 'm-1', link: ['/independent-masters', 'm-1'] },
+      { param: 'masterId', kind: 'master', id: 'm-1', link: ['/salons', 's-1', 'masters', 'm-1'] },
       { param: 'clientId', kind: 'client', id: 'c-1', link: ['/clients', 'c-1'] },
     ]);
+  });
+
+  it('leads a Власник-майстер, who has no other card, to the one inside the Салон — his Основний салон or an added one', () => {
+    const linkIn = (salonId: string) =>
+      pathIdsOf(entry({ masterId: 'o-1' }, { salonId, masterId: 'o-1' }))[0].link;
+
+    expect(linkIn('o-1')).toEqual(['/salons', 'o-1', 'masters', 'o-1']);
+    expect(linkIn('added-1')).toEqual(['/salons', 'added-1', 'masters', 'o-1']);
+  });
+
+  it('leads a Майстер to his own card without a Салон, or when the entry was refused with 404 — he may not be of that Салон', () => {
+    const linkOf = (salonId: string | undefined, status: number) =>
+      pathIdsOf(entry({ masterId: 'm-1' }, { salonId, masterId: 'm-1' }, status))[0].link;
+
+    expect(linkOf(undefined, 200)).toEqual(['/independent-masters', 'm-1']);
+    expect(linkOf('s-1', 404)).toEqual(['/independent-masters', 'm-1']);
+    // Another refusal does not say so.
+    expect(linkOf('s-1', 409)).toEqual(['/salons', 's-1', 'masters', 'm-1']);
   });
 
   it('leads a service to the catalogue of the Місце it belongs to', () => {

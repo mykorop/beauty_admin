@@ -1083,14 +1083,15 @@ test.describe('activity log screen', () => {
 
     await toggle(0).click();
 
-    // The ids of the address, worded: a Майстер to his card, a service to the Копії it is one of.
+    // The ids of the address, worded: a Майстер to his card inside the Салон, a service to the
+    // Копії it is one of.
     const ids = details.getByTestId('activity-path-id');
     await expect(ids).toHaveCount(2);
     await expect(ids.nth(0)).toContainText('Майстер');
     await expect(ids.nth(0).getByRole('link')).toHaveText('iryna');
     await expect(ids.nth(0).getByRole('link')).toHaveAttribute(
       'href',
-      '/independent-masters/iryna',
+      '/salons/salon-2/masters/iryna',
     );
     await expect(ids.nth(1)).toContainText('Послуга');
     await expect(ids.nth(1).getByRole('link')).toHaveText('svc-cut');
@@ -1132,6 +1133,79 @@ test.describe('activity log screen', () => {
     await toggle(3).click();
     await expect(details.getByTestId('activity-request-id')).toHaveText('req-1');
     await expect(details.getByTestId('activity-path-ids')).toHaveCount(0);
+  });
+
+  test('leads the id of a Власник-майстер to his card inside the Салон, and one refused with 404 to the card of a Незалежний майстер', async ({
+    page,
+    mockBackend,
+  }) => {
+    // One id for the Власник and his Основний салон; he has no card of a Незалежний майстер.
+    const OWNER = '8364e8b2-e081-7036-9846-f43abbcad043';
+    const STRANGER = '5b1f0c9e-2d47-4c1a-8f36-7e90a2d4c611';
+    const hoursOf = (masterId: string, overrides: Record<string, unknown> = {}) =>
+      entry({
+        service: 'salon-api',
+        route: 'PUT /salon/masters/{masterId}/hours',
+        pathParams: { masterId },
+        actor: { id: OWNER, role: 'salon', name: 'Ana Rusu' },
+        salonId: OWNER,
+        masterId,
+        place: { type: 'salon', id: OWNER, name: 'Beauty Lab' },
+        ...overrides,
+      });
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      [ACTIVITY]: pageOf([
+        hoursOf(OWNER),
+        hoursOf(STRANGER, {
+          activityId: 'act-2',
+          outcome: 'rejected',
+          status: 404,
+          error: { code: 'NOT_FOUND', message: 'Master not found' },
+        }),
+      ]),
+      [`GET /admin/masters/${OWNER}`]: apiError(404, 'NOT_FOUND'),
+      [`GET /admin/salons/${OWNER}`]: apiOk({
+        salonId: OWNER,
+        name: 'Beauty Lab',
+        owner: { ownerId: OWNER, name: 'Ana Rusu', email: 'ana@beautylab.md' },
+        timezone: 'Europe/Chisinau',
+        status: 'active',
+        shortLinks: { random: null, handle: null },
+        createdAt: '2026-01-10T22:30:00.000Z',
+        updatedAt: '2026-05-02T11:30:00.000Z',
+      }),
+      [`GET /admin/salons/${OWNER}/masters/${OWNER}`]: apiOk({
+        masterId: OWNER,
+        isOwner: true,
+        masterName: 'Ana Rusu',
+        masterAvatar: '',
+        email: 'ana@beautylab.md',
+        specialization: 'barber',
+        status: 'ACTIVE',
+        commissionPercent: 0,
+        bookingForwardDays: 30,
+        rating: 0,
+        reviewCount: 0,
+        joinedAt: '2026-01-10T22:30:00.000Z',
+        updatedAt: null,
+      }),
+    });
+    await signIn(page, ADMIN, '/activity-log');
+    const id = page.getByTestId('activity-details').getByTestId('activity-path-id');
+    const toggle = (row: number) => page.getByTestId('activity-row-toggle').nth(row);
+
+    await toggle(1).click();
+    await expect(id).toHaveCount(1);
+    await expect(id.getByRole('link')).toHaveAttribute('href', `/independent-masters/${STRANGER}`);
+
+    await toggle(1).click();
+    await toggle(0).click();
+    await expect(id.getByRole('link')).toHaveText(OWNER);
+    await id.getByRole('link').click();
+
+    await expect(page).toHaveURL(new RegExp(`/salons/${OWNER}/masters/${OWNER}/profile$`));
+    await expect(page.getByTestId('card-title')).toHaveText('Ana Rusu');
   });
 
   test('expands a row into the app, version and platform the request came from, and names none the app did not name', async ({

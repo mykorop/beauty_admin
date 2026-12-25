@@ -18,6 +18,10 @@ import { venueDate } from '../venue-date';
 
 const clientCardLink = (id: string): string[] => ['/clients', id];
 
+/** The card of a Майстер inside `salonId` — a Власник-майстер's only one — or, without it, his own. */
+const masterCardLink = (id: string, salonId: string | null): string[] =>
+  salonId ? ['/salons', salonId, 'masters', id] : profileCardLink('independentMaster', id);
+
 /** By role. An Адміністратор has no card of his own, nor does the Адміністратор платформи. */
 const ACTOR_CARD: Partial<Record<string, (id: string) => string[]>> = {
   client: clientCardLink,
@@ -51,9 +55,7 @@ export type AuditRowLink = {
 /** The card whose «Історія» lists a Журнал дій row, by the row's target. */
 const HISTORY_CARD: Partial<Record<string, (id: string, salonId: string | null) => string[]>> = {
   salon: (id) => profileCardLink('salon', id),
-  // A Майстер салону lives inside the Салон he was changed in; any other Майстер, on his own card.
-  master: (id, salonId) =>
-    salonId ? ['/salons', salonId, 'masters', id] : profileCardLink('independentMaster', id),
+  master: masterCardLink,
   client: clientCardLink,
 };
 
@@ -101,20 +103,30 @@ export type PathIdKind = 'appointment' | 'service' | 'master' | 'salon' | 'clien
  */
 export type PathId = { param: string; kind: PathIdKind | null; id: string; link: string[] | null };
 
-/** The Місце an entry names by its ids — what a service's link needs to find its Каталог. */
+/** The Місце an entry names by its ids — what the link of a Майстер or a service is built from. */
 type EntryPlaceIds = Pick<ActivityEntry, 'salonId' | 'masterId'>;
+
+/** What an entry tells of where its ids live: its Місце, and how the request was answered. */
+type EntryWhereabouts = EntryPlaceIds & Pick<ActivityEntry, 'status'>;
 
 /** The path parameters the panel knows, by name: what each names, and where its screen is. */
 const KNOWN_PATH_PARAMS = new Map<
   string,
-  { kind: PathIdKind; link: (id: string, place: EntryPlaceIds) => string[] | null }
+  { kind: PathIdKind; link: (id: string, entry: EntryWhereabouts) => string[] | null }
 >([
   // A Запис is opened inside a list of Записи, and the Записи of its Місце show a window of days
   // that need not hold it: the panel has no screen of one Запис to lead to.
   ['appointmentId', { kind: 'appointment', link: () => null }],
   // A service lives in the Каталог послуг of its Місце — of a Майстер салону, among his Копії.
-  ['serviceId', { kind: 'service', link: (_id, place) => serviceCatalogLink(place) }],
-  ['masterId', { kind: 'master', link: (id) => profileCardLink('independentMaster', id) }],
+  ['serviceId', { kind: 'service', link: (_id, entry) => serviceCatalogLink(entry) }],
+  // A 404 may say that he is not of this Салон, where a link would be dead: his own card instead.
+  [
+    'masterId',
+    {
+      kind: 'master',
+      link: (id, { salonId, status }) => masterCardLink(id, status === 404 ? null : salonId),
+    },
+  ],
   ['salonId', { kind: 'salon', link: (id) => profileCardLink('salon', id) }],
   ['clientId', { kind: 'client', link: clientCardLink }],
 ]);
@@ -133,9 +145,7 @@ function serviceCatalogLink({ salonId, masterId }: EntryPlaceIds): string[] | nu
  * The ids of an entry's request address, in the order the entry keeps them: each the panel knows
  * worded and, where the panel has a screen for it, leading there; any other kept as it came.
  */
-export function pathIdsOf(
-  entry: Pick<ActivityEntry, 'pathParams' | 'salonId' | 'masterId'>,
-): PathId[] {
+export function pathIdsOf(entry: Pick<ActivityEntry, 'pathParams'> & EntryWhereabouts): PathId[] {
   return Object.entries(entry.pathParams).map(([param, id]) => {
     const known = KNOWN_PATH_PARAMS.get(param);
     return { param, kind: known?.kind ?? null, id, link: known?.link(id, entry) ?? null };
