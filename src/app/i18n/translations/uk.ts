@@ -193,6 +193,9 @@ export const UK_TRANSLATIONS = {
   'profile.status.active': 'Активний',
   'profile.status.blocked': 'Заблокований',
   'profile.status.deleted': 'Видалений',
+  'profile.unknown.salon': 'Невідомий Салон',
+  'profile.unknown.master': 'Невідомий Майстер',
+  'profile.unknown.client': 'Невідомий Клієнт',
 
   'card.failed': 'Не вдалося завантажити дані. Оновіть сторінку.',
   'salon.backToList': 'До списку Салонів',

@@ -20,6 +20,7 @@ import {
   type Observable,
   of,
   type OperatorFunction,
+  startWith,
   switchMap,
   tap,
 } from 'rxjs';
@@ -38,6 +39,7 @@ import { FilterDay } from '../../shared/filter-day';
 import type { PeriodNote } from '../../shared/period';
 import { handedOverNote, PeriodNoteLine } from '../../shared/period-note';
 import { PLATFORM_TIME_ZONE } from '../../shared/platform-clock';
+import { nameInRows } from '../../shared/profile-picker/name-in-rows';
 import type { PickableProfile } from '../../shared/profile-picker/profile-options';
 import { ProfilePicker } from '../../shared/profile-picker/profile-picker';
 import { venueToday } from '../../shared/venue-date';
@@ -53,7 +55,10 @@ import {
 } from './platform-appointment-filters';
 import { PlatformAppointmentsTable } from './platform-appointments.table';
 
-/** A picker whose list cannot be read is left empty; the other pickers, and the list, stand. */
+/**
+ * A picker whose list cannot be read offers nobody but the one the address chooses; the other
+ * pickers, and the list, stand.
+ */
 const orEmpty = <T>(): OperatorFunction<T[], T[]> => catchError(() => of([]));
 
 /**
@@ -121,7 +126,7 @@ export class AppointmentsPage {
         map((list) => list.items.map((salon) => ({ ...salon, id: salon.salonId }))),
         orEmpty<PickableProfile>(),
       ),
-    { initialValue: [] },
+    { initialValue: null },
   );
 
   protected readonly clients = toSignal(
@@ -131,7 +136,7 @@ export class AppointmentsPage {
         map((list) => list.items.map((client) => ({ ...client, id: client.clientId }))),
         orEmpty<PickableProfile>(),
       ),
-    { initialValue: [] },
+    { initialValue: null },
   );
 
   private readonly chosenSalon = computed(() => this.filters()?.salonId ?? null);
@@ -143,7 +148,7 @@ export class AppointmentsPage {
   protected readonly masters = toSignal(
     toObservable(this.chosenSalon).pipe(
       distinctUntilChanged(),
-      switchMap((salonId): Observable<PickableProfile[]> =>
+      switchMap((salonId): Observable<PickableProfile[] | null> =>
         (salonId
           ? this.roster.roster(salonId).pipe(
               map((roster) =>
@@ -156,10 +161,23 @@ export class AppointmentsPage {
           : this.independentMasters
               .list()
               .pipe(map((list) => list.items.map((master) => ({ ...master, id: master.masterId }))))
-        ).pipe(orEmpty<PickableProfile>()),
+        ).pipe(orEmpty<PickableProfile>(), startWith(null)),
       ),
     ),
-    { initialValue: [] },
+    { initialValue: null },
+  );
+
+  // Narrowed to somebody, every row is that one's: it says his name, or none.
+  protected readonly salonNameInRows = nameInRows(this.chosenSalon, () =>
+    this.items()?.map(({ venueName }) => venueName),
+  );
+  protected readonly masterNameInRows = nameInRows(
+    () => this.filters()?.masterId ?? null,
+    () => this.items()?.map(({ masterName }) => masterName),
+  );
+  protected readonly clientNameInRows = nameInRows(
+    () => this.filters()?.clientId ?? null,
+    () => this.items()?.map(({ clientName }) => clientName),
   );
 
   constructor() {

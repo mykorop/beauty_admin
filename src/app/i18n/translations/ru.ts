@@ -195,6 +195,9 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'profile.status.active': 'Активный',
   'profile.status.blocked': 'Заблокирован',
   'profile.status.deleted': 'Удалён',
+  'profile.unknown.salon': 'Неизвестный Салон',
+  'profile.unknown.master': 'Неизвестный Мастер',
+  'profile.unknown.client': 'Неизвестный Клиент',
 
   'card.failed': 'Не удалось загрузить данные. Обновите страницу.',
   'salon.backToList': 'К списку Салонов',

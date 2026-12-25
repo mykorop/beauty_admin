@@ -1,8 +1,8 @@
 import type { ProfileStatus } from '../profile-status';
 
 /**
- * Whom a picker can offer: a row of the Салони, Незалежні майстри or Клієнти list, or a Майстер of
- * a Ростер, who is offered by his name alone.
+ * Whom a picker can offer: a row of the Салони, Незалежні майстри or Клієнти list, or, by name
+ * alone, a Майстер of a Ростер and the chosen one no list holds.
  */
 export type PickableProfile = {
   id: string;
@@ -44,6 +44,21 @@ export function profileOptions(
     .filter(({ id, status }) => status !== 'deleted' || id === wording.chosen)
     .map((profile) => profileOption(profile, wording.stateLabel))
     .sort((a, b) => compare(a.title, b.title) || compare(a.details, b.details));
+}
+
+/**
+ * `profiles` and, after them, the chosen one when they do not hold it: an id of the address that is
+ * not on the Ростер, or anybody at all when the list failed to load. What is shown is narrowed to
+ * that profile, and an option is what lets the field say so. `name` is all there is to call it by;
+ * while it is empty, there is nothing to say yet.
+ */
+export function withChosen(
+  profiles: readonly PickableProfile[],
+  chosen: string | null,
+  name: string,
+): PickableProfile[] {
+  const missing = chosen && name && !profiles.some(({ id }) => id === chosen);
+  return missing ? [...profiles, { id: chosen, name }] : [...profiles];
 }
 
 function profileOption(

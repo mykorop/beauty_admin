@@ -27,6 +27,8 @@ import { FilterDay } from '../filter-day';
 import type { PeriodNote } from '../period';
 import { handedOverNote, PeriodNoteLine } from '../period-note';
 import { cardScope } from '../profile-card/loaded-card';
+import { nameInRows } from '../profile-picker/name-in-rows';
+import { type PickableProfile, withChosen } from '../profile-picker/profile-options';
 import { formatVenueDateTime, venueToday } from '../venue-date';
 import { appointmentStatusLabel, formatPrice } from './appointment-wording';
 import { AppointmentDetailsPanel } from './appointment-details';
@@ -40,9 +42,6 @@ import {
   toApiQuery,
   toQueryParams,
 } from './appointment-filters';
-
-/** One Майстер as the tab's filter names him. */
-type AppointmentsFilterMaster = { masterId: string; masterName: string };
 
 /**
  * Записи of the profile a card is open on — a Салон, a Майстер салону or a Незалежний майстер: the
@@ -109,12 +108,12 @@ type AppointmentsFilterMaster = { masterId: string; masterName: string };
           [ngModel]="filters.status"
           (ngModelChange)="setFilter({ status: $event })"
         />
-        @if (masters(); as masters) {
+        @if (masterOptions(); as masters) {
           <p-select
             data-testid="appointments-filter-master"
             class="w-64"
-            optionLabel="masterName"
-            optionValue="masterId"
+            optionLabel="name"
+            optionValue="id"
             [options]="masters"
             [showClear]="true"
             [placeholder]="'appointments.filter.master' | t"
@@ -240,12 +239,24 @@ export class AppointmentsTab implements OnInit {
 
   protected readonly filters = signal<AppointmentFilters | null>(null);
   protected readonly periodNote = signal<PeriodNote | null>(null);
-  protected readonly masters = signal<AppointmentsFilterMaster[] | null>(null);
+  /** The Ростер; `null` until it has answered and on a card that has none, empty when it failed. */
+  private readonly masters = signal<PickableProfile[] | null>(null);
+  // Narrowed to a Майстер, every row is his.
+  private readonly masterNameInRows = nameInRows(
+    () => this.filters()?.masterId ?? null,
+    () => this.interaction.rows()?.map(({ masterName }) => masterName),
+  );
+  /** The Ростер, and the chosen Майстер also when he is not on it. */
+  protected readonly masterOptions = computed(() => {
+    const masters = this.masters();
+    const chosen = this.filters()?.masterId ?? null;
+    // Read before the Ростер answers too: only what was read can be kept.
+    const name = this.masterNameInRows() || this.i18n.t('profile.unknown.master');
+    return masters && withChosen(masters, chosen, name);
+  });
   /** The whole name, for the tooltip of a field that may cut it. */
   protected readonly chosenMaster = computed(
-    () =>
-      this.masters()?.find(({ masterId }) => masterId === this.filters()?.masterId)?.masterName ??
-      '',
+    () => this.masterOptions()?.find(({ id }) => id === this.filters()?.masterId)?.name ?? '',
   );
   /** The clock the answered page was cut on — the venue's, as the backend states it. */
   private readonly timezone = signal('');
@@ -303,7 +314,9 @@ export class AppointmentsTab implements OnInit {
       this.rosters
         .roster(roster.salonId)
         .pipe(
-          map(({ items }) => items.map(({ masterId, masterName }) => ({ masterId, masterName }))),
+          map(({ items }) =>
+            items.map(({ masterId, masterName }) => ({ id: masterId, name: masterName })),
+          ),
           takeUntilDestroyed(this.destroyRef),
         )
         // The filter is a convenience; a Ростер that failed to load leaves the list itself standing.

@@ -195,6 +195,9 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'profile.status.active': 'Activ',
   'profile.status.blocked': 'Blocat',
   'profile.status.deleted': 'Șters',
+  'profile.unknown.salon': 'Salon necunoscut',
+  'profile.unknown.master': 'Maestru necunoscut',
+  'profile.unknown.client': 'Client necunoscut',
 
   'card.failed': 'Datele nu au putut fi încărcate. Reîncărcați pagina.',
   'salon.backToList': 'Înapoi la lista Saloanelor',

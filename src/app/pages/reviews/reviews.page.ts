@@ -69,7 +69,7 @@ export class ReviewsPage {
         map((list) => list.items.map((salon) => ({ ...salon, id: salon.salonId }))),
         catchError(() => of([])),
       ),
-    { initialValue: [] },
+    { initialValue: null },
   );
   protected readonly masters = toSignal(
     inject(MastersClient)
@@ -78,7 +78,7 @@ export class ReviewsPage {
         map((list) => list.items.map((master) => ({ ...master, id: master.masterId }))),
         catchError(() => of([])),
       ),
-    { initialValue: [] },
+    { initialValue: null },
   );
 
   /**

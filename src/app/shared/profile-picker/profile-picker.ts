@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Select } from 'primeng/select';
 import { I18nService } from '../../i18n/i18n.service';
 import { chosenLabel } from '../chosen-label';
-import { type PickableProfile, profileOptions } from './profile-options';
+import { type PickableProfile, profileOptions, withChosen } from './profile-options';
 
 /**
  * A Салон, a Майстер or a Клієнт chosen out of all there are, as «Записи» and «Відгуки» narrow
@@ -48,10 +48,15 @@ import { type PickableProfile, profileOptions } from './profile-options';
   `,
 })
 export class ProfilePicker {
-  readonly profiles = input.required<readonly PickableProfile[]>();
+  /** `null` until the list has answered; an empty one when it could not be read. */
+  readonly profiles = input.required<readonly PickableProfile[] | null>();
   readonly chosen = input.required<string | null>();
   readonly label = input.required<string>();
   readonly placeholder = input.required<string>();
+  /** What the rows on the screen call the chosen one, when `profiles` does not hold it. */
+  readonly nameInRows = input('');
+  /** What to call it when they do not name it either. */
+  readonly unknownLabel = input.required<string>();
   /** The id of the profile chosen, or `null` once the field is cleared. */
   readonly picked = output<string | null>();
 
@@ -60,12 +65,16 @@ export class ProfilePicker {
 
   private readonly i18n = inject(I18nService);
 
-  protected readonly options = computed(() =>
-    profileOptions(this.profiles(), {
-      chosen: this.chosen(),
+  protected readonly options = computed(() => {
+    const profiles = this.profiles();
+    const chosen = this.chosen();
+    // Nobody is unknown to a list that has not answered yet.
+    const name = this.nameInRows() || (profiles ? this.unknownLabel() : '');
+    return profileOptions(withChosen(profiles ?? [], chosen, name), {
+      chosen,
       locale: this.i18n.locale(),
       stateLabel: (status) => this.i18n.t(`profile.status.${status}`),
-    }),
-  );
+    });
+  });
   protected readonly chosenLabel = computed(() => chosenLabel(this.options(), this.chosen()));
 }

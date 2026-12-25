@@ -863,6 +863,93 @@ test.describe('Кого пропонують Салон, Майстер і Кл�
     ]);
   });
 
+  test('one of the address whom no list holds is named by the Записи shown', async ({
+    page,
+    mockBackend,
+  }) => {
+    const clients = holdResponse(CLIENTS);
+    const gone = {
+      salonId: 's-gone',
+      venueName: 'Closed Doors',
+      masterId: 'm-gone',
+      masterName: 'Olga Left',
+      clientName: 'Vera Gone',
+    };
+    await mockBackend(
+      ADMIN,
+      routes({
+        'GET /admin/clients': clients.respond,
+        // A Салон nobody knows has no Ростер either.
+        'GET /admin/salons/s-gone/masters': apiError(404, 'NOT_FOUND'),
+        [LIST]: (url) =>
+          apiOk({
+            items: url.searchParams.has('status')
+              ? []
+              : [
+                  // A name may be missing in one Запис and stand in the next.
+                  appointment({ ...gone, venueName: '', masterName: '', clientName: '' }),
+                  appointment({ ...gone, appointmentId: 'a2' }),
+                ],
+          }),
+      }),
+    );
+    const salon = page.getByTestId('appointments-scope-salon').getByRole('combobox');
+    const master = page.getByTestId('appointments-scope-master').getByRole('combobox');
+    const person = page.getByTestId('appointments-scope-client').getByRole('combobox');
+    const rows = page.getByTestId('appointment-row');
+
+    await signIn(page, ADMIN, '/appointments?salonId=s-gone&masterId=m-gone&clientId=c-gone');
+    await expect(rows).toHaveCount(2);
+    await expect(salon).toHaveText('Closed Doors');
+    await expect(master).toHaveText('Olga Left');
+    // The Клієнти have not answered yet.
+    await expect(person).toHaveText('Vera Gone');
+    await clients.release();
+
+    // The names stay when the next list has no Запис to say them.
+    await choose(page.getByTestId('appointments-filter-status'), 'Скасовано');
+    await expect(page.getByTestId('appointments-empty')).toBeVisible();
+    await expect(salon).toHaveText('Closed Doors');
+    await expect(master).toHaveText('Olga Left');
+    await expect(person).toHaveText('Vera Gone');
+
+    // A Майстер салону without his Салон: the picker offers only the Незалежні майстри.
+    await page.goto('/appointments?masterId=m-gone');
+    await expect(rows).toHaveCount(2);
+    await expect(master).toHaveText('Olga Left');
+  });
+
+  test('one of the address whom neither a list nor a Запис names is shown as unknown', async ({
+    page,
+    mockBackend,
+  }) => {
+    const clients = holdResponse(CLIENTS);
+    await mockBackend(
+      ADMIN,
+      routes({
+        'GET /admin/salons': apiError(500, 'INTERNAL_SERVER_ERROR'),
+        'GET /admin/salons/s1/masters': ROSTER,
+        'GET /admin/clients': clients.respond,
+        [LIST]: apiOk({ items: [] }),
+      }),
+    );
+    const person = page.getByTestId('appointments-scope-client').getByRole('combobox');
+
+    await signIn(page, ADMIN, '/appointments?salonId=s1&masterId=m-gone&clientId=c-gone');
+    await expect(page.getByTestId('appointments-empty')).toBeVisible();
+    await expect(page.getByTestId('appointments-scope-salon').getByRole('combobox')).toHaveText(
+      'Невідомий Салон',
+    );
+    await expect(page.getByTestId('appointments-scope-master').getByRole('combobox')).toHaveText(
+      'Невідомий Майстер',
+    );
+
+    // Nobody is unknown to a list that has not answered yet.
+    await expect(person).toHaveText('Будь-який Клієнт');
+    await clients.release();
+    await expect(person).toHaveText('Невідомий Клієнт');
+  });
+
   test('a Клієнт is found by all that the Клієнти list finds him by', async ({
     page,
     mockBackend,

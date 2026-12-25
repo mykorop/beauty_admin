@@ -527,6 +527,29 @@ test.describe('вибір профілю для відгуків', () => {
       'm-gone · Видалений',
     ]);
   });
+
+  test('a profile of the address whom no list holds still shows as a chosen one', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons': apiError(500, 'INTERNAL_SERVER_ERROR'),
+      'GET /admin/masters': MASTERS,
+      [REVIEWS]: apiOk({ items: [], nextCursor: null }),
+    });
+    const salon = page.getByTestId('reviews-scope-salon').getByRole('combobox');
+    const master = page.getByTestId('reviews-scope-master').getByRole('combobox');
+
+    await signIn(page, ADMIN, '/reviews?salonId=s1');
+    await expect(salon).toHaveText('Невідомий Салон');
+    await expect(master).toHaveText('Оберіть Майстра');
+
+    // A Майстер салону: the picker offers only the Незалежні майстри.
+    await page.goto('/reviews?masterId=m1');
+    await expect(master).toHaveText('Невідомий Майстер');
+    await expect(salon).toHaveText('Оберіть Салон');
+  });
 });
 
 test.describe('вкладка «Відгуки» картки', () => {

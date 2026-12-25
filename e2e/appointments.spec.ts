@@ -6,7 +6,7 @@ import {
   type MockRoutes,
 } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
-import { choose } from './fixtures/select';
+import { choose, openSelect, optionNames } from './fixtures/select';
 
 /**
  * The Записи tab of a Салон, of a Майстер салону and of a Незалежний майстер — one table on three
@@ -260,6 +260,70 @@ test.describe('appointments in a salon card', () => {
       masterId: 'm2',
     });
   });
+
+  test('names the Майстер the address chooses, though the Салон’s list has no such one', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(
+      ADMIN,
+      salonRoutes({
+        [SALON_LIST]: (url) =>
+          listOf(
+            url.searchParams.has('status')
+              ? []
+              : [appointment({ masterId: 'm-gone', masterName: 'Olga Left' })],
+          ),
+      }),
+    );
+    await signIn(page, ADMIN, '/salons/s1/appointments?masterId=m-gone');
+    const master = page.getByTestId('appointments-filter-master');
+    await expect(page.getByTestId('appointment-row')).toHaveCount(1);
+    await expect(master.getByRole('combobox')).toHaveText('Olga Left');
+
+    // A list without his Записи takes the name away from the table, not from the field.
+    await choose(page.getByTestId('appointments-filter-status'), 'Скасовано');
+    await expect(page.getByTestId('appointments-empty')).toBeVisible();
+    await expect(master.getByRole('combobox')).toHaveText('Olga Left');
+
+    // He is there only while he is chosen.
+    const expectOffered = (names: string[]) =>
+      expect(async () => {
+        await openSelect(master);
+        expect(await optionNames(master)).toEqual(names);
+      }).toPass();
+    await expectOffered(['Ion Popa', 'Olga Left']);
+    await choose(master, 'Ion Popa');
+    await expect(page).toHaveURL(/masterId=m2/);
+    await expectOffered(['Ion Popa']);
+  });
+
+  for (const { unknown, id, roster } of [
+    { unknown: 'who is not on the Ростер', id: 'm-gone', roster: apiOk({ items: [rosterMaster] }) },
+    {
+      unknown: 'whose Ростер failed to load',
+      id: 'm2',
+      roster: apiError(500, 'INTERNAL_SERVER_ERROR'),
+    },
+  ]) {
+    test(`shows that a Майстер is chosen ${unknown}, when no Запис names him`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await mockBackend(
+        ADMIN,
+        salonRoutes({ 'GET /admin/salons/s1/masters': roster, [SALON_LIST]: listOf([]) }),
+      );
+      await signIn(page, ADMIN, `/salons/s1/appointments?masterId=${id}`);
+      await expect(page.getByTestId('appointments-empty')).toBeVisible();
+      const master = page.getByTestId('appointments-filter-master');
+      await expect(master.getByRole('combobox')).toHaveText('Невідомий Майстер');
+
+      await master.locator('.p-select-clear-icon').click();
+      await expect(page).not.toHaveURL(/masterId/);
+      await expect(master.getByRole('combobox')).toHaveText('Майстер');
+    });
+  }
 
   test('says it is loading until the answer comes, for a new filter as well', async ({
     page,

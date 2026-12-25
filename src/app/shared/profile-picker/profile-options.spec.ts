@@ -1,4 +1,4 @@
-import { type PickableProfile, profileOptions } from './profile-options';
+import { type PickableProfile, profileOptions, withChosen } from './profile-options';
 
 const person = (id: string, overrides: Partial<PickableProfile> = {}): PickableProfile => ({
   id,
@@ -97,5 +97,27 @@ describe('the options of a profile picker', () => {
       jasmine.objectContaining({ value: 'm1', label: 'Ana Rusu', details: '' }),
       jasmine.objectContaining({ value: 'm2', label: 'Ion Popa', details: '' }),
     ]);
+  });
+});
+
+describe('the chosen one a list does not hold', () => {
+  const roster = [person('m2'), person('m1')];
+
+  it('stands after the others, under the name given', () => {
+    expect(withChosen(roster, 'm-gone', 'Olga Left')).toEqual([
+      ...roster,
+      { id: 'm-gone', name: 'Olga Left' },
+    ]);
+    // The list of a read that failed is empty.
+    expect(withChosen([], 'm2', '[unknown]')).toEqual([{ id: 'm2', name: '[unknown]' }]);
+  });
+
+  it('adds nobody when the list holds the chosen one, or none is chosen', () => {
+    expect(withChosen(roster, 'm1', '[unknown]')).toEqual(roster);
+    expect(withChosen(roster, null, '[unknown]')).toEqual(roster);
+  });
+
+  it('adds nobody while there is nothing to call the chosen one', () => {
+    expect(withChosen([], 'm1', '')).toEqual([]);
   });
 });
