@@ -1156,14 +1156,17 @@ export const UK_TRANSLATIONS = {
   'media.photo.title': 'Видалити фото',
   'media.photo.message':
     'Фото зникне з галереї профілю, а файл буде знищено назавжди. Власник отримає сповіщення з причиною.',
+  'media.photo.gone': 'Фото вже видалено.',
   'media.avatar.title': 'Видалити аватар',
   'media.avatar.message':
     'Аватар зникне з профілю, а файл буде знищено назавжди. Власник отримає сповіщення з причиною.',
+  'media.avatar.gone': 'Аватар уже видалено.',
   'media.certificate.delete': 'Видалити сертифікат «{{name}}»',
   'media.certificate.deleteNumbered': 'Видалити сертифікат «{{name}}» ({{number}} з {{total}})',
   'media.certificate.title': 'Видалити сертифікат',
   'media.certificate.message':
     'Сертифікат «{{name}}» буде видалено разом зі сканом, а файл знищено назавжди. Власник отримає сповіщення з причиною.',
+  'media.certificate.gone': 'Сертифікат уже видалено.',
   'media.auditField': 'Вміст профілю',
   'media.field.image': 'Фото',
   'media.field.avatar': 'Аватар',

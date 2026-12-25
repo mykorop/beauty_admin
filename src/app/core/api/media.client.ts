@@ -1,7 +1,8 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import type { Observable } from 'rxjs';
 import type { CardScope } from '../../shared/profile-card/card-scope';
+import { SILENT_ERROR_CODES } from './admin-api.interceptor';
 import { adminApiUrl } from './admin-api-url';
 
 /** One certificate of a profile, with the file behind it — which is what the tab is read for. */
@@ -34,6 +35,9 @@ export type ProfileMedia = {
   certificates: Certificate[];
 };
 
+/** `NOT_FOUND` is left to the caller, which reads the content anew before it words it. */
+const notFoundUnsaid = (): HttpContext => new HttpContext().set(SILENT_ERROR_CODES, ['NOT_FOUND']);
+
 /**
  * The content of a profile as the panel reads and moderates it — a Салон's or a Незалежний
  * майстер's, at the profile's own path.
@@ -51,6 +55,13 @@ export class MediaClient {
     return this.http.get<ProfileMedia>(adminApiUrl(`${scope.base}/media`));
   }
 
+  /** After a removal refused with `NOT_FOUND`; the same refusal of the read is not told as well. */
+  readAnew(scope: CardScope): Observable<ProfileMedia> {
+    return this.http.get<ProfileMedia>(adminApiUrl(`${scope.base}/media`), {
+      context: notFoundUnsaid(),
+    });
+  }
+
   /**
    * One photo out of a gallery. The URL is the address — `imagesUrls` is an unkeyed array, so an
    * index would name a different picture the moment the owner reorders it.
@@ -58,6 +69,7 @@ export class MediaClient {
   deleteImage(scope: CardScope, imageUrl: string, reason: string): Observable<ProfileMedia> {
     return this.http.delete<ProfileMedia>(adminApiUrl(`${scope.base}/images`), {
       body: { imageUrl, reason },
+      context: notFoundUnsaid(),
     });
   }
 
@@ -65,6 +77,7 @@ export class MediaClient {
   deleteAvatar(scope: CardScope, reason: string): Observable<ProfileMedia> {
     return this.http.delete<ProfileMedia>(adminApiUrl(`${scope.base}/avatar`), {
       body: { reason },
+      context: notFoundUnsaid(),
     });
   }
 
@@ -76,7 +89,7 @@ export class MediaClient {
   ): Observable<ProfileMedia> {
     return this.http.delete<ProfileMedia>(
       adminApiUrl(`${scope.base}/certificates/${encodeURIComponent(certificateId)}`),
-      { body: { reason } },
+      { body: { reason }, context: notFoundUnsaid() },
     );
   }
 }

@@ -1159,14 +1159,17 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'media.photo.title': 'Удалить фото',
   'media.photo.message':
     'Фото исчезнет из галереи профиля, а файл будет уничтожен навсегда. Владелец получит уведомление с причиной.',
+  'media.photo.gone': 'Фото уже удалено.',
   'media.avatar.title': 'Удалить аватар',
   'media.avatar.message':
     'Аватар исчезнет из профиля, а файл будет уничтожен навсегда. Владелец получит уведомление с причиной.',
+  'media.avatar.gone': 'Аватар уже удалён.',
   'media.certificate.delete': 'Удалить сертификат «{{name}}»',
   'media.certificate.deleteNumbered': 'Удалить сертификат «{{name}}» ({{number}} из {{total}})',
   'media.certificate.title': 'Удалить сертификат',
   'media.certificate.message':
     'Сертификат «{{name}}» будет удалён вместе со сканом, а файл уничтожен навсегда. Владелец получит уведомление с причиной.',
+  'media.certificate.gone': 'Сертификат уже удалён.',
   'media.auditField': 'Содержимое профиля',
   'media.field.image': 'Фото',
   'media.field.avatar': 'Аватар',

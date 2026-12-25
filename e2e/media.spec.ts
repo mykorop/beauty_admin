@@ -1,6 +1,13 @@
 import type { Locator, Page } from '@playwright/test';
-import { apiError, apiOk, type MockRoutes } from './fixtures/api-mock';
+import {
+  apiError,
+  apiOk,
+  holdResponse,
+  type MockResponse,
+  type MockRoutes,
+} from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { choose } from './fixtures/select';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 
@@ -374,7 +381,9 @@ test.describe('вкладка «Фото й сертифікати» Незал�
  * Видалення вмісту, every kind on every profile that has it. The answer to a removal is the whole
  * tab, and the tab redraws from it: the target is gone and the confirmation closes, with nothing
  * read again — a later read of the tab failing is no reason to doubt a removal that succeeded.
- * A genuine refusal leaves the confirmation open with the reason as typed.
+ * A refusal that can be tried again leaves the confirmation open with the reason as typed. One that
+ * says the target is not there (`NOT_FOUND`) makes the tab read itself anew: with the target gone
+ * from it too, the confirmation closes and the tab says so; otherwise it is a refusal like the rest.
  */
 test.describe('Видалення вмісту', () => {
   const NOTE = 'Порушує правила платформи';
@@ -387,30 +396,46 @@ test.describe('Видалення вмісту', () => {
   const certificateTitled = (page: Page, title: string) =>
     page.getByTestId('media-certificate').filter({ hasText: title });
 
-  /** The tab reads once; any read after that fails, so nothing shown can have come from one. */
-  const readOnce = (media: unknown): MockRoutes[string] => {
-    let reads = 0;
-    return () => (reads++ === 0 ? apiOk(media) : apiError(500, 'INTERNAL_SERVER_ERROR'));
+  type Answer = () => MockResponse | Promise<MockResponse>;
+  const READ_FAILS: Answer = () => apiError(500, 'INTERNAL_SERVER_ERROR');
+
+  /** The tab as it opens, and what any read after that answers. */
+  const reads = (media: unknown, again: Answer): Answer => {
+    let count = 0;
+    return () => (count++ === 0 ? apiOk(media) : again());
   };
 
-  const salonRoutes = (): MockRoutes => ({
+  // Unless a test says otherwise any further read fails, so nothing shown can have come from one.
+  const salonRoutes = (again = READ_FAILS): MockRoutes => ({
     'GET /admin/me': ME,
     'GET /admin/salons/s1': apiOk(salonCard()),
-    'GET /admin/salons/s1/media': readOnce(salonBefore),
+    'GET /admin/salons/s1/media': reads(salonBefore, again),
   });
-  const masterRoutes = (): MockRoutes => ({
+  const masterRoutes = (again = READ_FAILS): MockRoutes => ({
     'GET /admin/me': ME,
     'GET /admin/masters/m1': apiOk(masterCard()),
-    'GET /admin/masters/m1/media': readOnce(masterBefore),
+    'GET /admin/masters/m1/media': reads(masterBefore, again),
   });
+
+  const ADDED_PHOTO = PHOTO.replace('a.jpg', 'added.jpg');
+  const NOT_FOUND = apiError(404, 'NOT_FOUND');
+  const toasts = (page: Page) => page.locator('.p-toast-message');
+
+  const confirmRemoval = async (page: Page, ask: Locator) => {
+    await ask.click();
+    await page.getByTestId('reason-input').fill(NOTE);
+    await page.getByTestId('reason-confirm').click();
+  };
 
   const REMOVALS: {
     media: string;
     path: string;
-    routes: () => MockRoutes;
+    routes: (again?: Answer) => MockRoutes;
+    read: string;
     remove: string;
-    answer: unknown;
+    answer: { images: string[]; avatarUrl: string | null; certificates: unknown[] };
     sent: unknown;
+    gone: string;
     ask: (page: Page) => Locator;
     target: (page: Page) => Locator;
     kept: (page: Page) => Locator;
@@ -419,9 +444,11 @@ test.describe('Видалення вмісту', () => {
       media: 'a Салон photo',
       path: '/salons/s1/media',
       routes: salonRoutes,
+      read: 'GET /admin/salons/s1/media',
       remove: 'DELETE /admin/salons/s1/images',
       answer: { ...salonBefore, images: [OTHER_PHOTO] },
       sent: { imageUrl: PHOTO, reason: NOTE },
+      gone: 'Фото вже видалено.',
       ask: (page) => page.getByTestId('media-photo').filter({ has: photo(page, PHOTO) }).getByTestId('media-photo-delete'),
       target: (page) => photo(page, PHOTO),
       kept: (page) => photo(page, OTHER_PHOTO),
@@ -430,9 +457,11 @@ test.describe('Видалення вмісту', () => {
       media: 'a Салон certificate with its scan',
       path: '/salons/s1/media',
       routes: salonRoutes,
+      read: 'GET /admin/salons/s1/media',
       remove: 'DELETE /admin/salons/s1/certificates/cert-1',
       answer: { ...salonBefore, certificates: [SECOND] },
       sent: { reason: NOTE },
+      gone: 'Сертифікат уже видалено.',
       ask: (page) => certificateTitled(page, 'Диплом перукаря').getByTestId('media-certificate-delete'),
       target: (page) => certificateTitled(page, 'Диплом перукаря'),
       kept: (page) => certificateTitled(page, 'Курс манікюру'),
@@ -441,9 +470,11 @@ test.describe('Видалення вмісту', () => {
       media: 'a Майстер photo',
       path: '/independent-masters/m1/media',
       routes: masterRoutes,
+      read: 'GET /admin/masters/m1/media',
       remove: 'DELETE /admin/masters/m1/images',
       answer: { ...masterBefore, images: [OTHER_PHOTO] },
       sent: { imageUrl: PHOTO, reason: NOTE },
+      gone: 'Фото вже видалено.',
       ask: (page) => page.getByTestId('media-photo').filter({ has: photo(page, PHOTO) }).getByTestId('media-photo-delete'),
       target: (page) => photo(page, PHOTO),
       kept: (page) => photo(page, OTHER_PHOTO),
@@ -452,9 +483,11 @@ test.describe('Видалення вмісту', () => {
       media: 'a Майстер avatar',
       path: '/independent-masters/m1/media',
       routes: masterRoutes,
+      read: 'GET /admin/masters/m1/media',
       remove: 'DELETE /admin/masters/m1/avatar',
       answer: { ...masterBefore, avatarUrl: null },
       sent: { reason: NOTE },
+      gone: 'Аватар уже видалено.',
       ask: (page) => page.getByTestId('media-avatar-delete'),
       target: (page) => page.getByTestId('media-avatar'),
       kept: (page) => photo(page, PHOTO),
@@ -463,9 +496,11 @@ test.describe('Видалення вмісту', () => {
       media: 'a Майстер certificate that has no scan',
       path: '/independent-masters/m1/media',
       routes: masterRoutes,
+      read: 'GET /admin/masters/m1/media',
       remove: 'DELETE /admin/masters/m1/certificates/cert-2',
       answer: { ...masterBefore, certificates: [certificate()] },
       sent: { reason: NOTE },
+      gone: 'Сертифікат уже видалено.',
       ask: (page) => certificateTitled(page, 'Курс манікюру').getByTestId('media-certificate-delete'),
       target: (page) => certificateTitled(page, 'Курс манікюру'),
       kept: (page) => certificateTitled(page, 'Диплом перукаря'),
@@ -478,9 +513,7 @@ test.describe('Видалення вмісту', () => {
       await signIn(page, ADMIN, removal.path);
       await expect(removal.target(page)).toHaveCount(1);
 
-      await removal.ask(page).click();
-      await page.getByTestId('reason-input').fill(NOTE);
-      await page.getByTestId('reason-confirm').click();
+      await confirmRemoval(page, removal.ask(page));
 
       await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
       await expect(removal.target(page)).toHaveCount(0);
@@ -492,18 +525,164 @@ test.describe('Видалення вмісту', () => {
       page,
       mockBackend,
     }) => {
-      const mock = await mockBackend(ADMIN, { ...removal.routes(), [removal.remove]: apiError(404, 'NOT_FOUND') });
+      const mock = await mockBackend(ADMIN, {
+        ...removal.routes(),
+        [removal.remove]: apiError(409, 'EDIT_CONFLICT'),
+      });
       await signIn(page, ADMIN, removal.path);
 
-      await removal.ask(page).click();
-      await page.getByTestId('reason-input').fill(NOTE);
-      await page.getByTestId('reason-confirm').click();
+      await confirmRemoval(page, removal.ask(page));
 
+      await expect(toasts(page)).toContainText('Дані змінились.');
       await expect(page.getByTestId('reason-dialog')).toBeVisible();
       await expect(page.getByTestId('reason-input')).toHaveValue(NOTE);
       await expect(page.getByTestId('reason-confirm')).toBeEnabled();
       await expect(removal.target(page)).toHaveCount(1);
       expect(mock.bodies[removal.remove]).toEqual([removal.sent]);
+      expect(mock.bodies[removal.read]).toHaveLength(1);
+    });
+
+    test(`says that ${removal.media} was gone already, and shows the tab as it is now`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const now = { ...removal.answer, images: [...removal.answer.images, ADDED_PHOTO] };
+      const mock = await mockBackend(ADMIN, {
+        ...removal.routes(() => apiOk(now)),
+        [removal.remove]: NOT_FOUND,
+      });
+      await signIn(page, ADMIN, removal.path);
+      await expect(photo(page, ADDED_PHOTO)).toHaveCount(0);
+
+      await confirmRemoval(page, removal.ask(page));
+
+      await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+      await expect(toasts(page)).toHaveCount(1);
+      await expect(toasts(page)).toContainText(removal.gone);
+      await expect(removal.target(page)).toHaveCount(0);
+      await expect(removal.kept(page)).toHaveCount(1);
+      // What the owner has added since the tab was read.
+      await expect(photo(page, ADDED_PHOTO)).toHaveCount(1);
+      expect(mock.bodies[removal.remove]).toEqual([removal.sent]);
+    });
+  }
+
+  test('keeps the confirmation busy until the tab has been read anew', async ({
+    page,
+    mockBackend,
+  }) => {
+    const reading = holdResponse(apiOk({ ...salonBefore, images: [OTHER_PHOTO] }));
+    const mock = await mockBackend(ADMIN, {
+      ...salonRoutes(reading.respond),
+      'DELETE /admin/salons/s1/images': NOT_FOUND,
+    });
+    await signIn(page, ADMIN, '/salons/s1/media');
+
+    await confirmRemoval(page, page.getByTestId('media-photo-delete').first());
+    await reading.requested;
+
+    await expect(page.getByTestId('reason-confirm')).toBeDisabled();
+    await expect(page.getByTestId('reason-cancel')).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('reason-dialog')).toBeVisible();
+    await expect(toasts(page)).toHaveCount(0);
+
+    await reading.release();
+
+    await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+    await expect(toasts(page)).toContainText('Фото вже видалено.');
+    await expect(page.getByTestId('media-photo')).toHaveCount(1);
+    expect(mock.bodies['DELETE /admin/salons/s1/images']).toHaveLength(1);
+  });
+
+  const UNSETTLED: { read: string; again: Answer; told: string[] }[] = [
+    { read: 'fails', again: READ_FAILS, told: ['Помилка на сервері.', 'Не знайдено.'] },
+    // The profile itself is not there: the read says the same as the removal, and it is told once.
+    { read: 'finds no profile', again: () => NOT_FOUND, told: ['Не знайдено.'] },
+    { read: 'still holds the photo', again: () => apiOk(salonBefore), told: ['Не знайдено.'] },
+  ];
+
+  for (const { read, again, told } of UNSETTLED) {
+    test(`keeps the photo and the reason as typed when the read after «not found» ${read}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const mock = await mockBackend(ADMIN, {
+        ...salonRoutes(again),
+        'DELETE /admin/salons/s1/images': NOT_FOUND,
+      });
+      await signIn(page, ADMIN, '/salons/s1/media');
+
+      await confirmRemoval(page, page.getByTestId('media-photo-delete').first());
+
+      await expect(page.getByTestId('reason-confirm')).toBeEnabled();
+      await expect(toasts(page)).toHaveCount(told.length);
+      await expect(toasts(page)).toContainText(told);
+      await expect(page.getByTestId('reason-dialog')).toBeVisible();
+      await expect(page.getByTestId('reason-input')).toHaveValue(NOTE);
+      await expect(photo(page, PHOTO)).toHaveCount(1);
+      expect(mock.bodies['DELETE /admin/salons/s1/images']).toHaveLength(1);
+      expect(mock.bodies['GET /admin/salons/s1/media']).toHaveLength(2);
+    });
+  }
+
+  test('shows the avatar the owner has put in the place of the one that was gone', async ({
+    page,
+    mockBackend,
+  }) => {
+    const newAvatar = AVATAR.replace('a.jpg', 'b.jpg');
+    await mockBackend(ADMIN, {
+      ...masterRoutes(() => apiOk({ ...masterBefore, avatarUrl: newAvatar })),
+      'DELETE /admin/masters/m1/avatar': NOT_FOUND,
+    });
+    await signIn(page, ADMIN, '/independent-masters/m1/media');
+
+    await confirmRemoval(page, page.getByTestId('media-avatar-delete'));
+
+    await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+    await expect(toasts(page)).toContainText('Аватар уже видалено.');
+    await expect(page.getByTestId('media-avatar-image')).toHaveAttribute('src', newAvatar);
+  });
+
+  const ALREADY_GONE = [
+    {
+      language: 'Русский',
+      told: ['Фото уже удалено.', 'Аватар уже удалён.', 'Сертификат уже удалён.'],
+    },
+    {
+      language: 'Română',
+      told: [
+        'Fotografia a fost deja ștearsă.',
+        'Avatarul a fost deja șters.',
+        'Certificatul a fost deja șters.',
+      ],
+    },
+  ];
+
+  for (const { language, told } of ALREADY_GONE) {
+    test(`says what was gone already in the language of the panel (${language})`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const photoGone = { ...masterBefore, images: [OTHER_PHOTO] };
+      const avatarGone = { ...photoGone, avatarUrl: null };
+      const certificateGone = { ...avatarGone, certificates: [SECOND] };
+      const answers = [photoGone, avatarGone, certificateGone];
+      await mockBackend(ADMIN, {
+        ...masterRoutes(() => apiOk(answers.shift())),
+        'DELETE /admin/masters/m1/images': NOT_FOUND,
+        'DELETE /admin/masters/m1/avatar': NOT_FOUND,
+        'DELETE /admin/masters/m1/certificates/cert-1': NOT_FOUND,
+      });
+      await signIn(page, ADMIN, '/independent-masters/m1/media');
+      await choose(page.getByTestId('language-switcher'), language);
+
+      const buttons = ['media-photo-delete', 'media-avatar-delete', 'media-certificate-delete'];
+      for (const [index, button] of buttons.entries()) {
+        await confirmRemoval(page, page.getByTestId(button).first());
+        await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+        await expect(toasts(page).filter({ hasText: told[index] })).toHaveCount(1);
+      }
     });
   }
 

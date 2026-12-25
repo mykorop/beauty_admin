@@ -1,17 +1,21 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MessageService } from 'primeng/api';
 import { ButtonDirective } from 'primeng/button';
-import { catchError, EMPTY, type Observable } from 'rxjs';
+import { catchError, EMPTY, map, type Observable, throwError } from 'rxjs';
+import { refusalMessage } from '../../core/api/admin-api.interceptor';
+import { ApiError } from '../../core/api/api-error';
 import { type Certificate, MediaClient, type ProfileMedia } from '../../core/api/media.client';
 import { I18nService, type TranslationParams } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
+import { doneToasts } from '../done-toast';
 import { reasonAction } from '../reason-dialog/reason-action';
 import { ReasonDialog } from '../reason-dialog/reason-dialog';
 import { cardScope } from '../profile-card/loaded-card';
 import { formatVenueDate } from '../venue-date';
 
-/** What a confirmation is about, and how it words itself. */
+/** What a confirmation is about, how it words itself, and how to tell that its target is gone. */
 type MediaAsk = {
   titleKey: TranslationKey;
   messageKey: TranslationKey;
@@ -20,7 +24,14 @@ type MediaAsk = {
   /** The photo or avatar about to be destroyed, with its caption; a certificate has none here. */
   picture?: { url: string; captionKey: TranslationKey };
   destroy: (reason: string) => Observable<ProfileMedia>;
+  /** Whether `media` still holds what is to be destroyed. */
+  heldBy: (media: ProfileMedia) => boolean;
+  /** How it is told that it was gone before the removal. */
+  goneKey: TranslationKey;
 };
+
+/** The content after a removal, or as read anew when its target was gone before it. */
+type RemovalOutcome = { media: ProfileMedia; alreadyGone: boolean };
 
 const certificateName = (certificate: Certificate): string =>
   certificate.title || certificate.certificateId;
@@ -49,6 +60,8 @@ const certificateName = (certificate: Certificate): string =>
 export class MediaTab {
   private readonly client = inject(MediaClient);
   private readonly i18n = inject(I18nService);
+  private readonly messages = inject(MessageService);
+  private readonly tell = doneToasts();
   private readonly scope = cardScope();
 
   protected readonly writable = computed(() => this.scope().writable);
@@ -63,12 +76,27 @@ export class MediaTab {
 
   /**
    * Видалення вмісту: the file the dialog is open on is destroyed, and the tab redraws from the
-   * answer. A refusal — an owner who reordered the gallery in between, a Видалений profile — leaves
-   * the dialog open with the reason as typed.
+   * answer. No retry can destroy a file that is gone already — removed by its owner or by another
+   * administrator — so after `NOT_FOUND` the content is read anew, and taken in as the answer once
+   * it shows that the target is gone. Any other refusal — an owner who reordered the gallery in
+   * between, a Видалений profile — leaves the dialog open with the reason as typed.
    */
   protected readonly removal = reasonAction({
-    run: (reason, ask: MediaAsk) => ask.destroy(reason),
-    accept: (media) => this.media.set(media),
+    run: (reason, ask: MediaAsk) =>
+      ask.destroy(reason).pipe(
+        map((media): RemovalOutcome => ({ media, alreadyGone: false })),
+        catchError((error: unknown) =>
+          error instanceof ApiError && error.code === 'NOT_FOUND'
+            ? this.checkGone(ask, error)
+            : throwError(() => error),
+        ),
+      ),
+    accept: ({ media, alreadyGone }, { goneKey }) => {
+      this.media.set(media);
+      if (alreadyGone) {
+        this.tell({ key: goneKey, warn: true });
+      }
+    },
   });
 
   protected readonly certificates = computed(() => {
@@ -102,6 +130,26 @@ export class MediaTab {
       .subscribe((media) => this.media.set(media));
   }
 
+  /**
+   * Reads the content anew, to see that the target `refusal` did not find is gone. If the read
+   * fails or still holds it, the refusal stands, and is worded here: the interceptor has left it
+   * unsaid.
+   */
+  private checkGone(ask: MediaAsk, refusal: ApiError): Observable<RemovalOutcome> {
+    return this.client.readAnew(this.scope()).pipe(
+      map((media): RemovalOutcome => {
+        if (ask.heldBy(media)) {
+          throw refusal;
+        }
+        return { media, alreadyGone: true };
+      }),
+      catchError(() => {
+        this.messages.add(refusalMessage(this.i18n, refusal.code));
+        return throwError(() => refusal);
+      }),
+    );
+  }
+
   /** An owner may give several certificates one title; those are told apart by a number. */
   private removeLabel(certificate: Certificate, all: Certificate[]): string {
     const name = certificateName(certificate);
@@ -127,6 +175,8 @@ export class MediaTab {
       params: place,
       picture: { url: imageUrl, captionKey: 'media.photo.number' },
       destroy: (reason) => this.client.deleteImage(this.scope(), imageUrl, reason),
+      heldBy: ({ images }) => images.includes(imageUrl),
+      goneKey: 'media.photo.gone',
     });
   }
 
@@ -136,6 +186,9 @@ export class MediaTab {
       messageKey: 'media.avatar.message',
       picture: { url: avatarUrl, captionKey: 'media.avatar' },
       destroy: (reason) => this.client.deleteAvatar(this.scope(), reason),
+      // By its address: the owner may have put another one in its place.
+      heldBy: (media) => media.avatarUrl === avatarUrl,
+      goneKey: 'media.avatar.gone',
     });
   }
 
@@ -146,6 +199,9 @@ export class MediaTab {
       params: { name: certificateName(certificate) },
       destroy: (reason) =>
         this.client.deleteCertificate(this.scope(), certificate.certificateId, reason),
+      heldBy: ({ certificates }) =>
+        certificates.some(({ certificateId }) => certificateId === certificate.certificateId),
+      goneKey: 'media.certificate.gone',
     });
   }
 }
