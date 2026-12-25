@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { apiError, apiOk, holdResponse } from './fixtures/api-mock';
 import {
   ADMIN,
@@ -45,6 +46,106 @@ test('narrow navigation opens by keyboard, closes on Escape or selection, and re
   await expect(toggle).toBeFocused();
   await expect(page.getByTestId('section-title')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test.describe('the open narrow menu', () => {
+  const menuOf = (page: Page) => ({
+    // Hidden too: a wide window has no use for the button, but its state still says what is open.
+    toggle: page.getByRole('button', { name: 'Навігація', exact: true, includeHidden: true }),
+    navigation: page.getByTestId('sidebar'),
+  });
+
+  test.beforeEach(async ({ page, mockBackend }) => {
+    await page.setViewportSize({ width: 1023, height: 768 });
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/stats/basic': EMPTY_STATS,
+      'GET /admin/stats/detailed': NO_DETAILED_STATS,
+      'GET /admin/audit': apiOk({ items: [], nextCursor: null }),
+      'GET /admin/clients': apiOk({ builtAt: '2026-12-25T09:00:00Z', items: [] }),
+    });
+  });
+
+  test('is closed by Back and Forward, and takes the focus along only from inside', async ({
+    page,
+  }) => {
+    await signIn(page, ADMIN);
+    const { toggle, navigation } = menuOf(page);
+    await toggle.click();
+    await navigation.getByRole('link', { name: 'Журнал дій' }).click();
+    await expect(page.getByRole('heading', { name: 'Журнал дій' })).toBeVisible();
+
+    await toggle.click();
+    await expect(navigation).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(navigation.getByRole('link').first()).toBeFocused();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(navigation).toBeHidden();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toBeFocused();
+
+    await toggle.click();
+    await expect(navigation).toBeVisible();
+    const signOut = page.getByTestId('sign-out').getByRole('button');
+    await signOut.focus();
+    await page.goForward();
+    await expect(page).toHaveURL(/\/audit-log$/);
+    await expect(navigation).toBeHidden();
+    await expect(signOut).toBeFocused();
+  });
+
+  test('stays closed after the window was wide in between', async ({ page }) => {
+    await signIn(page, ADMIN);
+    const { toggle, navigation } = menuOf(page);
+    await toggle.click();
+    await expect(navigation).toBeVisible();
+    await page.keyboard.press('Tab');
+    const first = navigation.getByRole('link').first();
+    await expect(first).toBeFocused();
+
+    await page.setViewportSize({ width: 1440, height: 768 });
+    await expect(toggle).toBeHidden();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    // The wide window shows the same links beside the page: whoever stands on one stays there.
+    await expect(first).toBeFocused();
+
+    await page.setViewportSize({ width: 1023, height: 768 });
+    await expect(toggle).toBeVisible();
+    await expect(navigation).toBeHidden();
+
+    // One press opens it again, the next one, on the «×», closes it.
+    await toggle.click();
+    await expect(navigation).toBeVisible();
+    await toggle.click();
+    await expect(navigation).toBeHidden();
+  });
+
+  test('is left open by a search typed under it, and closed by Back to that search', async ({
+    page,
+  }) => {
+    await signIn(page, ADMIN, '/clients');
+    const { toggle, navigation } = menuOf(page);
+    await toggle.click();
+    await page.getByTestId('clients-search').fill('Олена');
+    await expect(page).toHaveURL(/\/clients\?q=/);
+    await expect(navigation).toBeVisible();
+
+    // Choosing the section it is in drops the search; the menu closes though the page is the same.
+    await navigation.getByRole('link', { name: 'Клієнти' }).click();
+    await expect(page).toHaveURL(/\/clients$/);
+    await expect(navigation).toBeHidden();
+    // Once more, now to the very address it is at: the router goes nowhere.
+    await toggle.click();
+    await navigation.getByRole('link', { name: 'Клієнти' }).click();
+    await expect(navigation).toBeHidden();
+
+    await toggle.click();
+    await expect(navigation).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/clients\?q=/);
+    await expect(navigation).toBeHidden();
+  });
 });
 
 test.describe('language', () => {

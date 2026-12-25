@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -7,8 +8,10 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Button } from 'primeng/button';
+import { distinctUntilChanged, filter, fromEvent, map, merge } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { AdminSession } from '../core/auth/admin-session';
 import { AuthService } from '../core/auth/auth.service';
@@ -29,6 +32,7 @@ export class Shell {
   private readonly auth = inject(AuthService);
   private readonly session = inject(AdminSession);
   private readonly router = inject(Router);
+  private readonly document = inject(DOCUMENT);
 
   protected readonly sections = NAV_SECTIONS;
   protected readonly stage = environment.stage;
@@ -40,8 +44,33 @@ export class Shell {
   protected readonly signingOut = signal(false);
   protected readonly navigationOpen = signal(false);
   private readonly menuToggle = viewChild<ElementRef<HTMLButtonElement>>('menuToggle');
+  private readonly menu = viewChild<ElementRef<HTMLElement>>('menu');
 
   constructor() {
+    // The search of a list reaches the address after a pause. The page is still the same, so a menu
+    // opened meanwhile stays open; Back and Forward from one search to another do close it.
+    const pageChanges = this.router.events.pipe(
+      filter((event) => event instanceof NavigationEnd),
+      map(({ urlAfterRedirects }) => ({
+        path: urlAfterRedirects.split('?')[0],
+        byBackOrForward: this.router.currentNavigation()?.trigger === 'popstate',
+      })),
+      distinctUntilChanged((last, next) => last.path === next.path && !next.byBackOrForward),
+    );
+    // The width at which styles.css puts the menu beside the page and takes its button away.
+    const widthChanges = fromEvent(window.matchMedia('(min-width: 64rem)'), 'change');
+    merge(pageChanges, widthChanges)
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => {
+        // The focus goes to the button only from inside the menu. A wide window hides the button,
+        // so there the focus stays on its link.
+        if (this.menu()?.nativeElement.contains(this.document.activeElement)) {
+          this.closeNavigation();
+        } else {
+          this.navigationOpen.set(false);
+        }
+      });
+
     void this.readTokenEmail();
     // A tab opened over a live session has not loaded the sign-in page. Without it, on a line that
     // answers nothing, «Вийти» would end the session and leave people's data on the screen.
