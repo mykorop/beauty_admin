@@ -330,16 +330,16 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
               </td>
               <td class="px-6 py-3 time-off-actions">
                 @if (removing() === row.groupId) {
-                  <span class="mr-2 text-xs text-muted">{{
-                    'timeOff.remove.confirmText' | t
-                  }}</span>
+                  <p class="text-xs text-muted">{{ 'timeOff.remove.confirmText' | t }}</p>
+                  <label class="block text-xs text-muted" for="time-off-remove-reason">{{
+                    'salon.edit.reason' | t
+                  }}</label>
                   <input
                     pInputText
-                    class="mr-2 w-56"
+                    id="time-off-remove-reason"
+                    class="w-full"
                     data-testid="time-off-remove-reason"
                     aria-describedby="time-off-remove-reason-error"
-                    [attr.aria-label]="'salon.edit.reason' | t"
-                    [placeholder]="'salon.edit.reason' | t"
                     [formControl]="removeReason"
                     [readonly]="busy()"
                     [invalid]="removeReasonMarked()"

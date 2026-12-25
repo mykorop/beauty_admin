@@ -677,6 +677,57 @@ for (const { code } of LANGUAGES) {
   });
 }
 
+/** `salon.edit.reason`, the name of the reason that goes into the Журнал дій. */
+const REASON_LABELS: Record<string, string> = {
+  uk: 'Причина зміни (необов’язково)',
+  ru: 'Причина изменения (необязательно)',
+  ro: 'Motivul modificării (opțional)',
+};
+for (const { code } of LANGUAGES) {
+  test(`the reason of removing a Відсутність is named in full above its field, also after typing, ${code}`, async ({
+    page,
+    mockBackend,
+  }, info) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.addInitScript(
+      (language) => localStorage.setItem('bookme.admin.language', language),
+      code,
+    );
+    await mockBackend(ADMIN, routes);
+    await signIn(page, ADMIN, '/salons/s1/masters/m2/schedule');
+    await expect(page.locator('html')).toHaveAttribute('lang', code);
+    for (const kind of ['salon-master', 'independent-master']) {
+      if (kind === 'independent-master') await page.goto('/independent-masters/m1/schedule');
+      const row = page.getByTestId('time-off-row').first();
+      await row.getByTestId('time-off-remove').click();
+      const reason = row.getByTestId('time-off-remove-reason');
+      const label = row.getByText(REASON_LABELS[code], { exact: true });
+      await page.evaluate(() => document.fonts.ready);
+      for (const typed of ['', 'Помилка адміністратора']) {
+        await reason.fill(typed);
+        await expect(reason).toHaveCSS('outline-style', 'solid');
+        await expect(label).toBeVisible();
+        await expect(reason).toHaveAccessibleName(REASON_LABELS[code]);
+        const { cut, room } = await label.evaluate((node) => {
+          const words = document.createRange();
+          words.selectNodeContents(node);
+          const field = node.closest('td')!.querySelector('input')!;
+          const { outlineOffset, outlineWidth } = getComputedStyle(field);
+          const frame = parseFloat(outlineOffset) + parseFloat(outlineWidth);
+          return {
+            cut: node.scrollWidth > node.clientWidth || node.scrollHeight > node.clientHeight,
+            room: field.getBoundingClientRect().top - frame - words.getBoundingClientRect().bottom,
+          };
+        });
+        const where = `${kind}, typed «${typed}»`;
+        expect(cut, `the name is cut, ${where}`).toBe(false);
+        expect(room, `from the name to the focus frame, ${where}`).toBeGreaterThanOrEqual(0);
+      }
+      if (code === 'uk') await capture(page, info, `removal-${kind}`);
+    }
+  });
+}
+
 for (const { code } of LANGUAGES) {
   test(`a two-digit number of Записи keeps its words on one line of the narrowest day, ${code}`, async ({
     page,
