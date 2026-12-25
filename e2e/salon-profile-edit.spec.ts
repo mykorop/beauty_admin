@@ -1,5 +1,5 @@
 import { apiError, apiOk } from './fixtures/api-mock';
-import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { ADMIN, expect, signIn, switchLanguage, test } from './fixtures/app.fixture';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 const PATCH = 'PATCH /admin/salons/s1/profile';
@@ -187,8 +187,7 @@ test.describe('salon profile editing', () => {
         phoneHint: 'Numărul de contact al profilului; un număr nou devine neconfirmat.',
       },
     ]) {
-      await page.getByTestId('language-switcher').click();
-      await page.getByRole('option', { name: language }).click();
+      await switchLanguage(page, language);
 
       await expect(page.getByLabel(emailLabel, { exact: true })).toHaveValue('ana@beautylab.md');
       await expect(input(page, 'email').locator('..')).toHaveText(emailHint);

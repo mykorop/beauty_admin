@@ -209,6 +209,8 @@ test.describe('the loading sign', () => {
     await mockBackend(ADMIN, {});
     const scripts = await holdScripts(page);
     await page.goto('/', { waitUntil: 'commit' });
+    // Until its styles have come, the sign shows at once and has no clock to set.
+    await expect.poll(() => signOf(page).evaluate((sign) => sign.getAnimations().length)).toBe(1);
     await expect(signOf(page)).toBeVisible();
 
     // The clock of the sign itself, set by hand: a busy machine does not change the answer.

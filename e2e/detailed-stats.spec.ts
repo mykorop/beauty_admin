@@ -20,7 +20,10 @@ import {
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 
-/** The dashboard polls every two seconds; a result is two polls away at most. */
+/** How often the dashboard asks how a run is getting on: `TABLE_RUN_POLL_MS` of the app. */
+const POLL_MS = 2_000;
+
+/** A result is two polls away at most. */
 const FOLLOW = { timeout: 10_000 };
 
 const run = (overrides: Record<string, unknown> = {}) => ({
@@ -439,6 +442,7 @@ test.describe('Детальна статистика', () => {
     mockBackend,
   }) => {
     const refused = apiError(500, 'INTERNAL_SERVER_ERROR');
+    const refusedPoll = holdResponse(refused);
     const refusedAgain = holdResponse(refused);
     const ended = holdResponse(
       detailed({
@@ -453,12 +457,16 @@ test.describe('Детальна статистика', () => {
       'GET /admin/stats/basic': EMPTY_STATS,
       'GET /admin/stats/detailed': () => answer(),
     });
+    await page.clock.install();
     await signIn(page, ADMIN);
     await expect(page.getByTestId('detailed-stats-progress')).toBeVisible();
 
-    answer = () => refused;
+    answer = refusedPoll.respond;
+    await page.clock.fastForward(POLL_MS);
+    await refusedPoll.requested;
+    await refusedPoll.release();
     const failure = page.getByTestId('detailed-stats-follow-failed');
-    await expect(failure).toContainText('Можливо, воно вже завершилося', FOLLOW);
+    await expect(failure).toContainText('Можливо, воно вже завершилося');
     await expect(failure).not.toContainText('Порахувати');
 
     // Refused once more: the message, its button and the focus stay where they are.

@@ -1,6 +1,7 @@
 import { expect, type Page, test as base } from '@playwright/test';
 import { apiOk, type ApiMock, installApiMock, type MockResponse, type MockRoutes } from './api-mock';
 import { type CognitoAccount, installCognitoMock, VALID_TOTP } from './cognito-mock';
+import { choose } from './select';
 
 export const ADMIN: CognitoAccount = { email: 'admin@bookme.md', role: 'admin' };
 
@@ -78,13 +79,14 @@ export async function signIn(page: Page, account: CognitoAccount, path = '/'): P
 }
 
 /**
- * Switches the panel's language in the header, without a reload. The page has to have settled first:
- * a list that opens while the page under it still grows closes again.
+ * Switches the panel's language in the header, without a reload, and waits until the page is in it.
+ * For 0.1 s after a choice its list is still fading, and a click on an option of a fading list does
+ * nothing: `choose` waits until the list is gone, and picks again if a click was lost all the same.
  */
 export async function switchLanguage(page: Page, name: string): Promise<void> {
-  await page.getByTestId('language-switcher').click();
-  await page.getByRole('option', { name }).click();
-  await expect(page.getByRole('listbox')).toBeHidden();
+  const { code } = LANGUAGES.find((language) => language.name === name)!;
+  await choose(page.getByTestId('language-switcher'), name);
+  await expect(page.locator('html')).toHaveAttribute('lang', code);
 }
 
 /**

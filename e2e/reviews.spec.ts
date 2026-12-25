@@ -1,5 +1,5 @@
 import { apiError, apiOk } from './fixtures/api-mock';
-import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { ADMIN, expect, signIn, switchLanguage, test } from './fixtures/app.fixture';
 import {
   choose,
   expectOnly,
@@ -134,14 +134,12 @@ test.describe('стрічка модерації відгуків', () => {
     await expect(hint).toContainText('Списку всіх відгуків платформи немає.');
     await expect(hint).not.toContainText(/таблиц|індекс|scan/i);
 
-    await page.getByTestId('language-switcher').click();
-    await page.getByRole('option', { name: 'Русский' }).click();
+    await switchLanguage(page, 'Русский');
     await expect(hint).toContainText('выберите Салон или Независимого мастера');
     await expect(hint).toContainText('Списка всех отзывов платформы нет.');
     await expect(hint).not.toContainText(/таблиц|индекс|scan/i);
 
-    await page.getByTestId('language-switcher').click();
-    await page.getByRole('option', { name: 'Română' }).click();
+    await switchLanguage(page, 'Română');
     await expect(hint).toContainText('alegeți un Salon sau un Maestru independent');
     await expect(hint).toContainText('Nu există o listă a tuturor recenziilor platformei.');
     await expect(hint).not.toContainText(/tabel|index|scan/i);
