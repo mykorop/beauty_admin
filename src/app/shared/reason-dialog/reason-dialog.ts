@@ -25,8 +25,6 @@ import { reasonControl } from '../field-rules';
 import { KEPT_KEYBOARD } from '../kept-keyboard';
 import { markedIn } from '../marked-field';
 
-// A dialog opened from another dialog returns to the original page action.
-const dialogOpeners = new WeakMap<Element, HTMLElement>();
 let reasonInputSequence = 0;
 
 /**
@@ -165,10 +163,7 @@ export class ReasonDialog {
     effect(() => {
       if (this.visible()) {
         const active = this.document.activeElement;
-        const parentDialog = active?.closest('[role="dialog"]');
-        this.returnFocus =
-          (parentDialog && dialogOpeners.get(parentDialog)) ||
-          (active instanceof HTMLElement ? active : null);
+        this.returnFocus = active instanceof HTMLElement ? active : null;
         this.returnRegion = this.returnFocus?.closest('main') ?? null;
         this.reason.reset();
       }
@@ -177,9 +172,6 @@ export class ReasonDialog {
 
   protected focusReason(): void {
     this.dialogElement = this.reasonInput()?.nativeElement.closest('[role="dialog"]') ?? null;
-    if (this.dialogElement && this.returnFocus) {
-      dialogOpeners.set(this.dialogElement, this.returnFocus);
-    }
     this.reasonInput()?.nativeElement.focus();
   }
 
@@ -196,7 +188,7 @@ export class ReasonDialog {
 
   protected restoreFocus(): void {
     // A successful action may remove its trigger or navigate away. Never steal focus from
-    // another dialog (for example the separate upcoming-appointments cancellation).
+    // another dialog (for example the масове скасування, opened while the Блокування fades out).
     const anotherDialog = Array.from(this.document.querySelectorAll('[role="dialog"]')).some(
       (dialog) => dialog !== this.dialogElement,
     );

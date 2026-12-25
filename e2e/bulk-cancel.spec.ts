@@ -231,42 +231,51 @@ test.describe('діалог Блокування', () => {
     expect(mock.bodies[SALON_CANCEL]).toBeUndefined();
     await expect(page.getByTestId('card-upcoming-count')).toContainText('5');
 
+    // The two decisions keep a confirmation and a reason each: the one typed above never travels.
     await page.getByTestId('upcoming-cancel-open').click();
-    await page.getByTestId('reason-input').fill('Салон заблоковано');
-    await page.getByTestId('reason-confirm').click();
-    await expect(page.getByTestId('card-upcoming-banner')).toHaveCount(0);
-  });
-
-  test('offers the масове скасування from inside itself, as its own confirmed step', async ({
-    page,
-    mockBackend,
-  }) => {
-    const mock = await mockBackend(ADMIN, {
-      'GET /admin/me': ME,
-      'GET /admin/salons/s1': apiOk(salon()),
-      [SALON_COUNT]: apiOk({ count: 5 }),
-      [SALON_CANCEL]: apiOk({ cancelled: 5, failed: 0, remaining: 0 }),
-    });
-    await signIn(page, ADMIN, '/salons/s1/profile');
-
-    await page.getByTestId('block-open').click();
-    await page.getByTestId('reason-input').fill('Typed for the Блокування');
-    await page.getByTestId('block-upcoming-cancel').click();
-
-    // The offer swaps one dialog for the other, and a reason typed for Блокування never travels.
     const bulk = page.getByRole('dialog', { name: 'Масове скасування Записів' });
-    await expect(bulk).toBeVisible();
-    await expect(page.getByRole('dialog', { name: 'Блокування профілю' })).toHaveCount(0);
     await expect(bulk.getByTestId('reason-input')).toHaveValue('');
+    await expect(bulk.getByTestId('reason-confirm')).toBeDisabled();
     await bulk.getByTestId('reason-input').fill('Клієнтів треба попередити');
     await bulk.getByTestId('reason-confirm').click();
-
-    await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+    await expect(page.getByTestId('card-upcoming-banner')).toHaveCount(0);
+    expect(mock.bodies['POST /admin/salons/s1/block']).toEqual([{ reason: 'Fraud reports' }]);
     expect(mock.bodies[SALON_CANCEL]).toEqual([{ reason: 'Клієнтів треба попередити' }]);
-    // Блокування itself was never sent: the offer is a separate decision, not a bundled one.
-    expect(mock.bodies['POST /admin/salons/s1/block']).toBeUndefined();
-    await expect(page.getByTestId('card-status')).toHaveText('Активний');
   });
+
+  for (const { kind, path, api, card } of [
+    { kind: 'Салон', path: '/salons/s1/profile', api: '/admin/salons/s1', card: salon() },
+    {
+      kind: 'Незалежний майстер',
+      path: '/independent-masters/m1/profile',
+      api: '/admin/masters/m1',
+      card: master(),
+    },
+  ]) {
+    test(`leads only to the Блокування or back to an active ${kind}, never to the масове скасування`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        [`GET ${api}`]: apiOk(card),
+        [`GET ${api}/appointments/upcoming-count`]: apiOk({ count: 5 }),
+      });
+      await signIn(page, ADMIN, path);
+
+      await page.getByTestId('block-open').click();
+      const dialog = page.getByRole('dialog', { name: 'Блокування профілю' });
+      await expect(dialog.getByTestId('block-upcoming')).toContainText('5');
+      // The «×» and the two buttons under the reason: nothing beside the number acts on it.
+      await expect(dialog.getByRole('button')).toHaveText(['', 'Скасувати', 'Заблокувати']);
+      await dialog.getByTestId('reason-cancel').click();
+      await expect(dialog).toHaveCount(0);
+
+      // The number is known now, and still nobody's problem: the profile takes Записи as before.
+      await expect(page.getByTestId('card-status')).toHaveText('Активний');
+      await expect(page.getByTestId('card-upcoming-banner')).toHaveCount(0);
+    });
+  }
 
   test('says nothing about Записи when there are none, and nothing when lifting a Блокування', async ({
     page,

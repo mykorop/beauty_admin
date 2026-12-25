@@ -1,12 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   ActivatedRoute,
@@ -91,7 +83,6 @@ const TAB_MATCH: IsActiveMatchOptions = {
             [messages]="messages"
             [action]="block"
             [upcomingCount]="upcomingCount()"
-            (cancelUpcoming)="offerUpcomingCancel()"
           />
         }
       </div>
@@ -201,8 +192,6 @@ export class LoadedProfileCard {
   /** Filled by `app-upcoming-appointments`; the Блокування dialog states it before it asks. */
   protected readonly upcomingCount = signal<number | null>(null);
 
-  private readonly upcoming = viewChild(UpcomingAppointments);
-
   /**
    * The filters each tab was left with, by its path, so that its link opens it that way again. They
    * live in the address, which names one tab at a time, and are kept for this opening of the card.
@@ -228,15 +217,6 @@ export class LoadedProfileCard {
       const params = { ...tab.queryParams, [ENTRY_PARAM]: null };
       this.tabParams.update((kept) => ({ ...kept, [path]: params }));
     }
-  }
-
-  /**
-   * The Блокування dialog offered the масове скасування and the administrator took it. Блокування
-   * itself is left alone: the two decisions each keep their own confirmation and their own reason.
-   */
-  protected offerUpcomingCancel(): void {
-    this.block.dismiss();
-    this.upcoming()?.ask();
   }
 
   /** What the tabs are given (`LOADED_CARD`): made once, for whichever asks for it first. */

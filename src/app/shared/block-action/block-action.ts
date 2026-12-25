@@ -1,11 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  input,
-  linkedSignal,
-  output,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, linkedSignal } from '@angular/core';
 import { ButtonDirective } from 'primeng/button';
 import type { BlockDirection } from '../../core/api/profile.client';
 import { TranslatePipe } from '../../i18n/translate.pipe';
@@ -81,20 +74,6 @@ const COPY: Record<BlockDirection, BlockCopy> = {
           </span>
         }
       </div>
-      @if (upcomingStated()) {
-        <button
-          pButton
-          type="button"
-          size="small"
-          severity="danger"
-          class="mt-2"
-          data-testid="block-upcoming-cancel"
-          [outlined]="true"
-          [label]="'block.upcomingCancel' | t"
-          [disabled]="action().busy()"
-          (click)="cancelUpcoming.emit()"
-        ></button>
-      }
     </app-reason-dialog>
   `,
 })
@@ -118,17 +97,11 @@ export class BlockAction {
    * with the number in hand, and the масове скасування stays a separate, deliberate press
    * afterwards. Stated only when there is something to state, and only when blocking: lifting a
    * Блокування puts those Записи back in a profile that can be reached again.
+   *
+   * That press is on the banner of the card, never in this dialog: the Записи of a profile that is
+   * still active are not to be cancelled all at once, and admin-api refuses it.
    */
   readonly upcomingCount = input<number | null>(null);
-
-  /**
-   * The administrator took the offer: leave Блокування alone and go to the масове скасування.
-   *
-   * Deliberately an offer and not a checkbox on this dialog. Блокування cancelling nothing is a
-   * rule of the domain, and the two decisions are owed separate confirmations with separate
-   * reasons — so this one closes this dialog and opens that one rather than bundling them.
-   */
-  readonly cancelUpcoming = output<void>();
 
   protected readonly offered = computed<BlockDirection>(() =>
     this.blocked() ? 'unblock' : 'block',

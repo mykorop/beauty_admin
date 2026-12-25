@@ -463,7 +463,7 @@ for (const language of LANGUAGES) {
   });
 }
 
-test('chained reason dialogs return focus to the original profile action', async ({
+test('the dialogs of a Блокування and of the масове скасування after it each return focus to their own button', async ({
   page,
   mockBackend,
 }) => {
@@ -471,15 +471,28 @@ test('chained reason dialogs return focus to the original profile action', async
     'GET /admin/me': ME,
     'GET /admin/salons/s1': apiOk(salon),
     'GET /admin/salons/s1/appointments/upcoming-count': apiOk({ count: 2 }),
+    'POST /admin/salons/s1/block': apiOk({
+      ...salon,
+      status: 'blocked',
+      blockedAt: DATE,
+      blockedReason: 'Fraud reports',
+    }),
   });
   await signIn(page, ADMIN, '/salons/s1/profile');
-  await page.getByTestId('block-open').click();
-  await page.getByTestId('block-upcoming-cancel').click();
+  const block = page.getByTestId('block-open');
+  await block.click();
+  await expect(page.getByTestId('block-upcoming')).toBeVisible();
+  await page.getByTestId('reason-input').fill('Fraud reports');
+  await page.getByTestId('reason-confirm').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(block).toBeFocused();
+
+  const cancelAll = page.getByTestId('upcoming-cancel-open');
+  await cancelAll.press('Enter');
   await expect(page.getByRole('dialog', { name: 'Масове скасування Записів' })).toBeVisible();
-  await expect(page.getByTestId('reason-input')).toHaveCount(1);
   await expect(page.getByTestId('reason-input')).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(page.getByTestId('block-open')).toBeFocused();
+  await expect(cancelAll).toBeFocused();
 });
 
 test('a click on the text of a reason dialog leaves the keyboard in it', async ({

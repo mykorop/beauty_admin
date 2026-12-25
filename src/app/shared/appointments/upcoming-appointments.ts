@@ -62,7 +62,7 @@ import { ReasonDialog } from '../reason-dialog/reason-dialog';
             [outlined]="true"
             [label]="'upcoming.cancelAll' | t"
             [disabled]="cancelAll.busy()"
-            (click)="ask()"
+            (click)="cancelAll.ask()"
           ></button>
         </span>
       </p-message>
@@ -126,13 +126,5 @@ export class UpcomingAppointments {
         next: ({ count }) => this.count.set(count),
       });
     });
-  }
-
-  /**
-   * Opens the confirmation of the масове скасування — from the banner, or from the Блокування
-   * dialog, which offers this action too: the card closes that one and opens this one.
-   */
-  ask(): void {
-    this.cancelAll.ask();
   }
 }

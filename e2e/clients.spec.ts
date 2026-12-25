@@ -564,9 +564,6 @@ test.describe('client card', () => {
     await expect(page.getByTestId('card-blocked-banner')).toHaveCount(0);
     await page.getByTestId('block-open').click();
     await expect(page.getByTestId('reason-dialog')).toContainText('Maria Rusu');
-    // Блокування of a Клієнт cancels nothing and never offers to: those visits belong to the
-    // businesses that took them.
-    await expect(page.getByTestId('block-upcoming-cancel')).toHaveCount(0);
     await expect(page.getByTestId('reason-confirm')).toBeDisabled();
 
     await page.getByTestId('reason-input').fill('Repeated no-shows');
@@ -578,6 +575,9 @@ test.describe('client card', () => {
     // 08:00 UTC is 11:00 in Chișinău, and the browser is nine hours behind it.
     await expect(banner).toContainText('11:00');
     await expect(page.getByTestId('field-blockedReason')).toHaveText('Repeated no-shows');
+    // Блокування of a Клієнт cancels nothing, and nothing offers to after it: those visits belong
+    // to the businesses that took them.
+    await expect(page.getByTestId('upcoming-cancel-open')).toHaveCount(0);
     expect(mock.bodies['POST /admin/clients/c1/block']).toEqual([{ reason: 'Repeated no-shows' }]);
 
     await page.getByTestId('block-open').click();

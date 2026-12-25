@@ -1207,7 +1207,6 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'upcoming.none': 'Nu au mai rămas Programări viitoare.',
   'block.upcoming':
     'Programări viitoare: {{count}}. Blocarea nu le anulează — asta se face printr-o acțiune separată, după ea.',
-  'block.upcomingCancel': 'Anulează-le printr-o acțiune separată',
 
   'reviews.scope.hint':
     'Fluxul de recenzii se citește pentru un singur profil: alegeți un Salon sau un Maestru independent. Nu există o listă a tuturor recenziilor platformei.',
