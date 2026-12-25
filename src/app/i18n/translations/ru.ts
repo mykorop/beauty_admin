@@ -222,7 +222,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'salon.tab.appointments': 'Записи',
   'salon.tab.reviews': 'Отзывы',
   'salon.tab.media': 'Фото и сертификаты',
-  'salon.tab.invites': 'Инвайты',
+  'salon.tab.invites': 'Приглашения',
   'salon.tab.history': 'История',
   'salon.tab.activity': 'Активность',
   'salon.field.name': 'Название',
@@ -452,7 +452,8 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'roster.status.INACTIVE': 'Сотрудничество завершено',
   'roster.status.PENDING': 'Ожидает (устаревшее состояние)',
   'roster.empty': 'В Списке мастеров пока никого нет.',
-  'roster.inviteOnly': 'Мастер попадает в Список мастеров, только приняв Инвайт от Салона — добавить его отсюда нельзя.',
+  'roster.inviteOnly':
+    'Мастер попадает в Список мастеров, только приняв Приглашение от Салона — добавить его отсюда нельзя.',
   'invites.column.email': 'Email',
   'invites.column.status': 'Статус',
   'invites.column.createdAt': 'Отправлено',
@@ -464,9 +465,9 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'invites.status.REVOKED': 'Отменено',
   'invites.deliveryFailed': 'Письмо не доставлено',
   'invites.respondedAt': 'Ответ: {{date}}',
-  'invites.empty': 'Инвайтов за последние дни нет.',
+  'invites.empty': 'Приглашений за последние дни нет.',
   'invites.readonly':
-    'Только просмотр: Инвайты отправляет и отзывает Владелец салона. Строки живут 7 дней с момента отправки, затем исчезают.',
+    'Только просмотр: Приглашения отправляет и отзывает Владелец салона. Строки живут 7 дней с момента отправки, затем исчезают.',
   'periodNote.tooLong': 'Показано по {{to}}: период может охватывать не более 92 дней.',
   'periodNote.reversed': 'Показано по {{to}}: конец периода был раньше начала ({{from}}).',
   'periodNote.endLeftOut': 'Конец периода ({{to}}) раньше начала, поэтому он не учтён.',
@@ -539,11 +540,11 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'salonMaster.edit.salonMayWithdraw': 'Отозвать его может Салон в бизнес-приложении.',
   'salonMaster.edit.replacesRequest': 'Новое предложение заменит его просьбу.',
   'salonMaster.edit.statusHint':
-    'Статус линка здесь не меняется: сотрудничество начинается с Инвайта и заканчивается исключением из Списка мастеров.',
+    'Статус линка здесь не меняется: сотрудничество начинается с Приглашения и заканчивается исключением из Списка мастеров.',
   'salonMaster.remove.open': 'Исключить из Списка мастеров',
   'salonMaster.remove.title': 'Исключение из Списка мастеров',
   'salonMaster.remove.message':
-    '{{master}} перестанет быть Мастером салона «{{salon}}» и станет Независимым мастером. Мастер получит уведомление. Вернуться в Список мастеров можно только через новый Инвайт.',
+    '{{master}} перестанет быть Мастером салона «{{salon}}» и станет Независимым мастером. Мастер получит уведомление. Вернуться в Список мастеров можно только через новое Приглашение.',
   'salonMaster.remove.confirm': 'Исключить',
   'salonMaster.remove.hasAppointments':
     'У Мастера есть активные Записи в этом Салоне: {{count}} ({{dates}}). Сначала их нужно отменить.',
@@ -811,8 +812,8 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'activity.route.POST /salon/services': 'Создание услуги Каталога',
   'activity.route.PATCH /salon/services/{serviceId}': 'Изменение услуги Каталога',
   'activity.route.DELETE /salon/services/{serviceId}': 'Деактивация услуги Каталога Салоном',
-  'activity.route.POST /salon/masters/invites': 'Отправка Инвайта Мастеру',
-  'activity.route.DELETE /salon/masters/invites/{inviteId}': 'Отзыв Инвайта Салоном',
+  'activity.route.POST /salon/masters/invites': 'Отправка Приглашения Мастеру',
+  'activity.route.DELETE /salon/masters/invites/{inviteId}': 'Отзыв Приглашения Салоном',
   'activity.route.PATCH /salon/masters/{masterId}': 'Изменение данных Мастера Салоном',
   'activity.route.DELETE /salon/masters/{masterId}':
     'Исключение Мастера из Списка мастеров Салоном',
@@ -892,8 +893,8 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
     'Сохранение Оплаты Записи Независимым мастером',
   'activity.route.DELETE /master/appointments/{appointmentId}/payment':
     'Отмена Оплаты Записи Независимым мастером',
-  'activity.route.POST /master/invites/{inviteId}/accept': 'Принятие Инвайта Мастером',
-  'activity.route.POST /master/invites/{inviteId}/decline': 'Отклонение Инвайта Мастером',
+  'activity.route.POST /master/invites/{inviteId}/accept': 'Принятие Приглашения Мастером',
+  'activity.route.POST /master/invites/{inviteId}/decline': 'Отклонение Приглашения Мастером',
   'activity.route.PATCH /worker/account': 'Изменение своих данных Мастером салона',
   'activity.route.PATCH /worker/account/hours': 'Изменение недельных часов Мастером салона',
   'activity.route.DELETE /worker/account': 'Выход Мастера салона из Списка мастеров',

@@ -173,6 +173,7 @@ describe('translation dictionaries', () => {
         not: /часы подаются/i,
         say: '«действуют» or «можно задать» of Особые часы',
       },
+      { language: 'ru', not: /инвайт/i, say: '«Приглашение» for an Інвайт' },
       // NO_SHOW as the apps call it. In a sentence «Клиент не пришёл» and «Clientul nu s-a
       // prezentat» stay: there it is a plain verb.
       {
