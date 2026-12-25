@@ -1,8 +1,12 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { Tag } from 'primeng/tag';
 import { APPOINTMENT_STATUS_SEVERITY, type AppointmentDetails } from '../../core/api/appointments.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { SCROLL_TO } from '../kept-scroll';
+import { clientCardLink, masterCardLink, profileCardLink } from '../profile-card-link';
 import { shownName } from '../shown-name';
 import { formatVenueDateTime } from '../venue-date';
 import { AppointmentActions } from './appointment-actions';
@@ -16,6 +20,9 @@ import { appointmentStatusLabel, formatPrice } from './appointment-wording';
  * The clock is the Запис's own: the one both sides agreed on when it was made, which is not always
  * the venue's today (a Салон may have moved zones since).
  *
+ * The Клієнт, the Майстер and the Салон are named with a link to their cards. A walk-in has none, and
+ * neither has a venue that is gone, nor a Майстер in it: those names are only read.
+ *
  * The actions the administrator may take over it sit at the foot of the same panel — reading a
  * disputed Запис and deciding what to do about it is one act, not two screens.
  */
@@ -23,14 +30,23 @@ import { appointmentStatusLabel, formatPrice } from './appointment-wording';
   selector: 'app-appointment-details',
   // Comes on the screen together with its row, clear of the headings of the table (`followedMove`).
   host: { class: 'appointment-details-panel scroll-mt-40 scroll-mb-6' },
-  imports: [AppointmentActions, Tag, TranslatePipe],
+  imports: [AppointmentActions, NgTemplateOutlet, RouterLink, Tag, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    <ng-template #named let-profile>
+      @if (profile.link; as link) {
+        <a class="hover:underline" [routerLink]="link" [info]="scrollTo.top">{{ profile.name }}</a>
+      } @else {
+        {{ profile.name }}
+      }
+    </ng-template>
     @if (view(); as view) {
       <div class="grid gap-x-8 gap-y-4 text-sm sm:grid-cols-2">
         <div>
           <p class="text-xs text-muted">{{ 'appointments.details.client' | t }}</p>
-          <p class="font-medium" data-testid="appointment-details-client">{{ view.clientName }}</p>
+          <p class="font-medium" data-testid="appointment-details-client">
+            <ng-container *ngTemplateOutlet="named; context: { $implicit: view.client }" />
+          </p>
           <p class="text-muted" data-testid="appointment-details-phone">{{ view.clientPhone }}</p>
           @if (!view.details.clientId) {
             <p class="text-xs text-muted" data-testid="appointment-details-walk-in">
@@ -48,12 +64,18 @@ import { appointmentStatusLabel, formatPrice } from './appointment-wording';
         </div>
         <div>
           <p class="text-xs text-muted">{{ 'appointments.details.master' | t }}</p>
-          <p class="font-medium" data-testid="appointment-details-master">{{ view.masterName }}</p>
+          <p class="font-medium" data-testid="appointment-details-master">
+            <ng-container *ngTemplateOutlet="named; context: { $implicit: view.master }" />
+          </p>
         </div>
         <div>
           <p class="text-xs text-muted">{{ 'appointments.details.salon' | t }}</p>
           <p class="font-medium" data-testid="appointment-details-salon">
-            {{ view.salonName ?? ('appointments.details.independent' | t) }}
+            @if (view.salon; as salon) {
+              <ng-container *ngTemplateOutlet="named; context: { $implicit: salon }" />
+            } @else {
+              {{ 'appointments.details.independent' | t }}
+            }
           </p>
         </div>
         <div class="sm:col-span-2">
@@ -109,18 +131,32 @@ export class AppointmentDetailsPanel {
 
   private readonly i18n = inject(I18nService);
 
+  /** The details stand deep in a list, and the card they lead to may be the one it is on. */
+  protected readonly scrollTo = SCROLL_TO;
+
   protected readonly view = computed(() => {
     const details = this.details();
     const locale = this.i18n.locale();
     const money = new Intl.NumberFormat(locale);
     const at = (iso: string) => formatVenueDateTime(iso, locale, details.timezone);
+    const { clientId, masterId, salonId } = details;
+    // Without a state the venue has no profile left, so neither its card nor one inside it opens.
+    const unlessGone = (link: string[]) => (details.venueStatus ? link : null);
     return {
       details,
-      clientName: shownName(details.clientName),
+      client: {
+        name: shownName(details.clientName),
+        link: clientId ? clientCardLink(clientId) : null,
+      },
       clientPhone: details.clientPhone || '—',
-      masterName: shownName(details.masterName),
+      master: {
+        name: shownName(details.masterName),
+        link: unlessGone(masterCardLink(masterId, salonId)),
+      },
       // By the id, not the name: a Салон without a name, or one that is gone, is still a Салон.
-      salonName: details.salonId ? shownName(details.salonName) : null,
+      salon: salonId
+        ? { name: shownName(details.salonName), link: unlessGone(profileCardLink('salon', salonId)) }
+        : null,
       timezone: details.timezone,
       start: at(details.startTime),
       end: at(details.endTime),

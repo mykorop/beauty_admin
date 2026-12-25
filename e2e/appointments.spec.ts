@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import {
   apiError,
   apiOk,
@@ -6,6 +7,8 @@ import {
   type MockRoutes,
 } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { MARIA_ROUTES } from './fixtures/client';
+import { pressInPlace, scrollOf, scrollPageTo } from './fixtures/scroll';
 import {
   activeOptionOf,
   choose,
@@ -22,7 +25,8 @@ import {
  * The Записи tab of a Салон, of a Майстер салону and of a Незалежний майстер — one table on three
  * cards. What these specs are about: the window always travels with the request, the rows are
  * printed on the venue's clock, a Запис whose time passed while still «заброньовано» stands out,
- * a row opens into the whole Запис, and nothing here creates one.
+ * a row opens into the whole Запис, and nothing here creates one. The details are the same wherever
+ * a Запис is opened, so the links in them are tried here for the other lists too.
  */
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
@@ -529,6 +533,209 @@ test.describe('appointments in a salon card', () => {
   });
 });
 
+/** Where the name in the open details leads: none for a name that is only read. */
+const linkOf = (page: Page, who: 'client' | 'salon' | 'master') =>
+  page.getByTestId(`appointment-details-${who}`).getByRole('link');
+
+const NOBODY = apiOk({ builtAt: '2026-09-20T10:00:00.000Z', items: [] });
+
+/** The routes of a Салон's card with one Запис on it, and of the card of the Майстер who took it. */
+const withDetails = (
+  overrides: Record<string, unknown> = {},
+  master: Record<string, unknown> = {},
+): MockRoutes =>
+  salonRoutes({
+    [DETAILS]: apiOk(details(overrides)),
+    'GET /admin/salons/s1/masters/m2': apiOk({ ...rosterMaster, ...master }),
+  });
+
+/** A row of a list that spans venues. */
+const atVenue = (overrides: Record<string, unknown> = {}) =>
+  appointment({ venueName: 'Beauty Lab', timezone: 'Europe/Chisinau', ...overrides });
+
+/**
+ * The routes of `withDetails`, and of the card of the Клієнт: that Запис and a cancelled one, or
+ * those of the status asked for.
+ */
+const withClientCard = (overrides: Record<string, unknown> = {}): MockRoutes => ({
+  ...withDetails(overrides),
+  ...MARIA_ROUTES,
+  'GET /admin/clients/c1/appointments': (url) => {
+    const status = url.searchParams.get('status');
+    const items = [atVenue(), atVenue({ appointmentId: 'a2', status: 'CANCELLED' })];
+    return apiOk({
+      items: items.filter((item) => !status || item.status === status),
+      nextCursor: null,
+    });
+  },
+});
+
+/** The pickers of «Записи», with nobody to offer. */
+const NO_PICKS: MockRoutes = {
+  'GET /admin/salons': NOBODY,
+  'GET /admin/masters': NOBODY,
+  'GET /admin/clients': NOBODY,
+};
+
+test.describe('the names in the details of a Запис', () => {
+  const SCREENS: { name: string; path: string; routes: MockRoutes }[] = [
+    { name: 'the card of a Салон', path: '/salons/s1/appointments', routes: withDetails() },
+    {
+      name: 'the card of a Майстер салону',
+      path: '/salons/s1/masters/m2/appointments',
+      routes: withDetails(),
+    },
+    {
+      name: 'the card of a Клієнт',
+      path: '/clients/c1/appointments',
+      routes: withClientCard(),
+    },
+    {
+      name: '«Записи»',
+      path: '/appointments?salonId=s1',
+      routes: {
+        ...withDetails(),
+        ...NO_PICKS,
+        'GET /admin/appointments': apiOk({ items: [atVenue()] }),
+      },
+    },
+  ];
+
+  for (const { name, path, routes } of SCREENS) {
+    test(`lead to the cards of the Клієнт, the Салон and the Майстер: ${name}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await mockBackend(ADMIN, routes);
+      await signIn(page, ADMIN, path);
+      await page.getByTestId('appointment-row').first().click();
+
+      await expect(linkOf(page, 'client')).toHaveAttribute('href', '/clients/c1');
+      await expect(linkOf(page, 'client')).toHaveText('Maria Client');
+      await expect(linkOf(page, 'salon')).toHaveAttribute('href', '/salons/s1');
+      await expect(linkOf(page, 'salon')).toHaveText('Beauty Lab');
+      await expect(linkOf(page, 'master')).toHaveAttribute('href', '/salons/s1/masters/m2');
+      await expect(linkOf(page, 'master')).toHaveText('Ion Popa');
+    });
+  }
+
+  test('are only read where there is no card: of a walk-in, and of a venue that is gone', async ({
+    page,
+    mockBackend,
+  }) => {
+    const DAY = '2026-09-21';
+    const own = { appointmentId: 'a3', masterId: 'm1', masterName: 'Ana Rusu', salonId: null };
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      ...NO_PICKS,
+      'GET /admin/appointments/day': apiOk({
+        run: null,
+        result: {
+          runId: 'r1',
+          date: DAY,
+          builtAt: '2026-09-20T10:00:00.000Z',
+          timeZone: 'Europe/Chisinau',
+          scannedItems: 3,
+          items: [
+            atVenue(),
+            atVenue({ appointmentId: 'a2' }),
+            atVenue({ ...own, venueName: 'Ana Rusu' }),
+          ],
+        },
+      }),
+      [DETAILS]: apiOk(details({ clientId: null })),
+      'GET /admin/appointments/a2': apiOk(
+        details({ appointmentId: 'a2', salonName: null, venueStatus: null }),
+      ),
+      'GET /admin/appointments/a3': apiOk(
+        details({ ...own, salonName: null, venueStatus: null }),
+      ),
+    });
+    await signIn(page, ADMIN, `/appointments?date=${DAY}`);
+    const rows = page.getByTestId('appointment-row');
+    const client = page.getByTestId('appointment-details-client');
+    const venue = page.getByTestId('appointment-details-salon');
+    const master = page.getByTestId('appointment-details-master');
+
+    await rows.nth(0).click();
+    await expect(page.getByTestId('appointment-details-walk-in')).toBeVisible();
+    await expect(client).toHaveText('Maria Client');
+    await expect(linkOf(page, 'client')).toHaveCount(0);
+    await expect(linkOf(page, 'salon')).toHaveCount(1);
+    await expect(linkOf(page, 'master')).toHaveCount(1);
+
+    // Neither card would open, that of a Майстер inside the Салон included.
+    await rows.nth(1).click();
+    await expect(venue).toHaveText('—');
+    await expect(master).toHaveText('Ion Popa');
+    await expect(linkOf(page, 'salon')).toHaveCount(0);
+    await expect(linkOf(page, 'master')).toHaveCount(0);
+    await expect(linkOf(page, 'client')).toHaveCount(1);
+
+    // A Незалежний майстер is the venue himself.
+    await rows.nth(2).click();
+    await expect(venue).toHaveText('Незалежний майстер');
+    await expect(master).toHaveText('Ana Rusu');
+    await expect(linkOf(page, 'master')).toHaveCount(0);
+    await expect(linkOf(page, 'client')).toHaveCount(1);
+  });
+
+  test('open the card of a Видалений Салон too, and Back returns to the filtered list', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      ...withClientCard({ venueStatus: 'deleted' }),
+      'GET /admin/salons/s1': apiOk(
+        salon({ status: 'deleted', deletedAt: '2026-08-01T09:00:00.000Z' }),
+      ),
+      'GET /admin/salons/s1/appointments/upcoming-count': apiOk({ count: 0 }),
+    });
+    await signIn(page, ADMIN, '/clients/c1/appointments?status=BOOKED');
+    await page.getByTestId('appointment-row').click();
+    await linkOf(page, 'salon').click();
+
+    await expect(page.getByTestId('card-title')).toHaveText('Beauty Lab');
+    await expect(page.getByTestId('card-status')).toHaveText('Видалений');
+    await expect(page).toHaveURL(/\/salons\/s1\/profile$/);
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/clients\/c1\/appointments\?status=BOOKED$/);
+    await expect(page.getByTestId('appointment-row-status')).toHaveText(['Заброньовано']);
+  });
+
+  for (const { who, master } of [
+    { who: 'a Майстер who has left the Салон', master: { status: 'INACTIVE' } },
+    { who: 'the Власник-майстер', master: { isOwner: true } },
+  ]) {
+    test(`open the card of ${who} inside it`, async ({ page, mockBackend }) => {
+      await mockBackend(ADMIN, withDetails({}, master));
+      await signIn(page, ADMIN, '/salons/s1/appointments');
+      await page.getByTestId('appointment-row').click();
+      await linkOf(page, 'master').click();
+
+      await expect(page.getByTestId('card-title')).toHaveText('Ion Popa');
+      await expect(page.getByTestId('card-context')).toContainText('Beauty Lab');
+      await expect(page).toHaveURL(/\/salons\/s1\/masters\/m2\/profile$/);
+    });
+  }
+
+  test('open the very card the Запис is read on from its top', async ({ page, mockBackend }) => {
+    await page.setViewportSize({ width: 1440, height: 420 });
+    await mockBackend(ADMIN, withDetails());
+    await signIn(page, ADMIN, '/salons/s1/appointments');
+    await page.getByTestId('appointment-row').click();
+    await expect(linkOf(page, 'salon')).toBeVisible();
+
+    await scrollPageTo(page, 300);
+    await pressInPlace(linkOf(page, 'salon'));
+
+    await expect(page.getByTestId('field-name')).toBeAttached();
+    await expect(page).toHaveURL(/\/salons\/s1\/profile$/);
+    await expect.poll(() => scrollOf(page)).toBe(0);
+  });
+});
+
 test.describe('appointments in a master card', () => {
   test('a Майстер салону reads his Салон’s list, pinned to him', async ({ page, mockBackend }) => {
     const asked: URLSearchParams[] = [];
@@ -568,5 +775,7 @@ test.describe('appointments in a master card', () => {
     await rows.nth(0).click();
 
     await expect(page.getByTestId('appointment-details-salon')).toHaveText('Незалежний майстер');
+    await expect(linkOf(page, 'salon')).toHaveCount(0);
+    await expect(linkOf(page, 'master')).toHaveAttribute('href', '/independent-masters/m1');
   });
 });

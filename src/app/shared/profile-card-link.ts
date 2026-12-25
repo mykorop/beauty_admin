@@ -6,3 +6,6 @@ export function profileCardLink(kind: 'salon' | 'independentMaster', id: string)
 /** The card of a Майстер inside `salonId` — a Власник-майстер's only one — or, without it, his own. */
 export const masterCardLink = (id: string, salonId: string | null): string[] =>
   salonId ? ['/salons', salonId, 'masters', id] : profileCardLink('independentMaster', id);
+
+/** The card of a Клієнт. */
+export const clientCardLink = (id: string): string[] => ['/clients', id];

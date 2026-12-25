@@ -8,15 +8,13 @@ import type {
 import { ENTRY_PARAM } from '../audit/asked-entry';
 import { addCalendarDays } from '../calendar-day';
 import { PLATFORM_TIME_ZONE } from '../platform-clock';
-import { masterCardLink, profileCardLink } from '../profile-card-link';
+import { clientCardLink, masterCardLink, profileCardLink } from '../profile-card-link';
 import { venueDate } from '../venue-date';
 
 /**
  * Where the card of whoever an entry names lives. Shared, like `ActivityEntryDetails`, so the
  * «Активність» tab of a card links an entry as the screen does.
  */
-
-const clientCardLink = (id: string): string[] => ['/clients', id];
 
 /**
  * By role or by profile, named alike. An Адміністратор has no card of his own, nor does the
