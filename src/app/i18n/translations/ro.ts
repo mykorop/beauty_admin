@@ -504,14 +504,22 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'salonMaster.remove.done': 'Maestrul a fost exclus din Lista maeștrilor.',
   'block.open': 'Blochează',
   'block.title': 'Blocarea profilului',
-  'block.message':
-    'Profilul „{{name}}” va dispărea din căutarea clienților și nu va mai primi Programări noi. Programările existente rămân valabile — pot fi anulate printr-o acțiune separată. Proprietarul se va putea autentifica în aplicație și va vedea motivul.',
+  'block.message.salon':
+    'Clienții nu vor găsi Salonul „{{name}}” nici în căutare, nici prin link, nu se vor putea programa la el și nici nu vor putea muta o Programare. Programările existente rămân valabile — pot fi anulate printr-o acțiune separată. Proprietarul, Administratorii și Maeștrii Salonului se vor putea autentifica, vor putea vedea datele și anula Programări, dar nu vor putea crea sau muta Programări și nici modifica profilul (cu excepția Vizibilității și a Prețurilor ascunse), serviciile și Programul de lucru. Proprietarul și Administratorii care au acces la profilul Salonului vor primi o notificare cu motivul, exact așa cum îl scrieți. Maeștrii și Clienții nu sunt anunțați.',
+  'block.message.master':
+    'Clienții nu îl vor găsi pe Maestrul „{{name}}” nici în căutare, nici prin link, nu se vor putea programa la el și nici nu vor putea muta o Programare. Programările existente rămân valabile — pot fi anulate printr-o acțiune separată. Maestrul se va putea autentifica, va putea vedea datele și anula Programări, dar nu va putea crea sau muta Programări și nici modifica profilul (cu excepția Vizibilității, a Prețurilor ascunse și a limbii), serviciile și Programul de lucru. Va primi o notificare cu motivul, exact așa cum îl scrieți. Clienții nu sunt anunțați.',
+  'block.message.client':
+    'Clientul „{{name}}” nu va mai putea crea Programări noi și nici muta cele existente. Programările existente rămân valabile, iar el le va putea anula. Se va putea și autentifica în aplicație. Va primi o notificare cu motivul, exact așa cum îl scrieți. Saloanele și Maeștrii nu sunt anunțați.',
   'block.confirm': 'Blochează',
   'block.done': 'Profilul a fost blocat.',
   'unblock.open': 'Deblochează',
   'unblock.title': 'Deblocarea profilului',
-  'unblock.message':
-    'Profilul „{{name}}” va reveni în căutare și va primi din nou Programări. Proprietarul va primi o notificare cu motivul.',
+  'unblock.message.salon':
+    'Salonul „{{name}}” va putea primi din nou Programări. Dacă va apărea în căutare și dacă Clienții se vor putea programa online depinde de Vizibilitatea lui. Proprietarul și Administratorii care au acces la profilul Salonului vor primi o notificare cu motivul, exact așa cum îl scrieți.',
+  'unblock.message.master':
+    'Maestrul „{{name}}” va putea primi din nou Programări. Dacă va apărea în căutare și dacă Clienții se vor putea programa online depinde de Vizibilitatea lui. Va primi o notificare cu motivul, exact așa cum îl scrieți.',
+  'unblock.message.client':
+    'Clientul „{{name}}” va putea din nou să creeze și să mute Programări. Va primi o notificare cu motivul, exact așa cum îl scrieți.',
   'unblock.confirm': 'Deblochează',
   'unblock.done': 'Profilul a fost deblocat.',
   'error.PROFILE_ALREADY_BLOCKED': 'Profilul este deja blocat. Reîncărcați pagina.',

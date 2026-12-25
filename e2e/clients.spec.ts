@@ -514,6 +514,72 @@ test.describe('client card', () => {
     ]);
   });
 
+  for (const { action, card, says } of [
+    {
+      action: 'block',
+      card: client(),
+      says: {
+        uk: [
+          'Клієнт «Maria Rusu» не зможе створювати нові Записи й переносити наявні.',
+          'Він отримає сповіщення з причиною',
+          'Салони й Майстрів не сповіщають.',
+        ],
+        ru: [
+          'Клиент «Maria Rusu» не сможет создавать новые Записи и переносить существующие.',
+          'Он получит уведомление с причиной',
+          'Салоны и Мастеров не уведомляют.',
+        ],
+        ro: [
+          'Clientul „Maria Rusu” nu va mai putea crea Programări noi și nici muta cele existente.',
+          'Va primi o notificare cu motivul',
+          'Saloanele și Maeștrii nu sunt anunțați.',
+        ],
+      },
+    },
+    {
+      action: 'unblock',
+      card: client({ status: 'blocked', ...BLOCKED }),
+      says: {
+        uk: [
+          'Клієнт «Maria Rusu» знову зможе створювати й переносити Записи.',
+          'Він отримає сповіщення з причиною',
+        ],
+        ru: [
+          'Клиент «Maria Rusu» снова сможет создавать и переносить Записи.',
+          'Он получит уведомление с причиной',
+        ],
+        ro: [
+          'Clientul „Maria Rusu” va putea din nou să creeze și să mute Programări.',
+          'Va primi o notificare cu motivul',
+        ],
+      },
+    },
+  ]) {
+    test(`says what the ${action} of a Клієнт does, and nothing of a business`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/clients/c1': apiOk(card),
+      });
+      await signIn(page, ADMIN, '/clients/c1/profile');
+
+      for (const { code, name, close } of LANGUAGES) {
+        await switchLanguage(page, name);
+        await page.getByTestId('block-open').click();
+        const message = page.getByTestId('reason-message');
+        for (const words of says[code]) {
+          await expect(message).toContainText(words);
+        }
+        // He was never in search, and no Власник stands behind him.
+        await expect(message).not.toContainText(/пошук|поиск|căutare|Власник|Владелец|Proprietar/);
+        await page.getByRole('dialog').getByRole('button', { name: close, exact: true }).click();
+        await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+      }
+    });
+  }
+
   test('keeps the dialog and the typed reason when the backend refuses', async ({ page, mockBackend }) => {
     await mockBackend(ADMIN, {
       'GET /admin/me': ME,

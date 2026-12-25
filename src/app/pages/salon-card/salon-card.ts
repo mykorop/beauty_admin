@@ -128,6 +128,7 @@ export const SALON_CARD: ProfileCardKind<string, Salon, null> = {
     deletedBanner: 'salon.deletedBanner',
     deletedBannerNoDate: 'salon.deletedBannerNoDate',
     blockedBanner: 'salon.blockedBanner',
+    blockMessages: { block: 'block.message.salon', unblock: 'unblock.message.salon' },
   },
 };
 

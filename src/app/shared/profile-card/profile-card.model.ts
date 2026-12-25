@@ -1,7 +1,7 @@
 import type { Signal, Type } from '@angular/core';
 import type { Routes } from '@angular/router';
 import type { Observable } from 'rxjs';
-import type { ProfileReadOptions } from '../../core/api/profile.client';
+import type { BlockDirection, ProfileReadOptions } from '../../core/api/profile.client';
 import type { TranslationKey } from '../../i18n/translations';
 import type { CardScope } from './card-scope';
 
@@ -75,6 +75,12 @@ export type CardTab = {
 };
 
 /**
+ * What the dialog of a Блокування, and of its lifting, says will happen: who can no longer do what,
+ * what stays, and who reads the reason.
+ */
+export type BlockMessages = Record<BlockDirection, TranslationKey>;
+
+/**
  * One kind of profile card: its adapter, its tabs, the way back and the words that are its own. The
  * card itself — header, banners, Блокування, «не знайдено» — is the same for every kind.
  */
@@ -97,6 +103,8 @@ export type ProfileCardKind<I, P extends Versioned, C> = {
     deletedBannerNoDate: TranslationKey;
     /** `null` for a kind that is never blocked. */
     blockedBanner: TranslationKey | null;
+    /** `null` where `blockedBanner` is. */
+    blockMessages: BlockMessages | null;
     /** How «Історія» says nothing happened yet, where the kind words it its own way. */
     historyEmpty?: TranslationKey;
   };

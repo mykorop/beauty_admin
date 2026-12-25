@@ -1,4 +1,5 @@
-import { apiError, apiOk } from './fixtures/api-mock';
+import { listenTo } from './fixtures/announcements';
+import { apiError, apiOk, holdResponse } from './fixtures/api-mock';
 import { ADMIN, expect, LANGUAGES, signIn, switchLanguage, test } from './fixtures/app.fixture';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
@@ -70,6 +71,185 @@ const master = (overrides: Record<string, unknown> = {}) => ({
   createdAt: '2026-01-10T22:30:00.000Z',
   updatedAt: '2026-05-02T11:30:00.000Z',
   ...overrides,
+});
+
+/** What the dialog says of each kind: what is lost or comes back, and who reads the reason. */
+const DIALOGS = [
+  {
+    kind: 'Салон',
+    action: 'block',
+    path: '/salons/s1/profile',
+    api: '/admin/salons/s1',
+    card: salon(),
+    says: {
+      uk: [
+        'Клієнти не знайдуть Салон «Beauty Lab» ні в пошуку, ні за посиланням',
+        'не змінювати профіль (крім Видимості й Прихованих цін), послуги, Години роботи й Робочий графік',
+        'Власник і Адміністратори, яким відкрито профіль Салону, отримають сповіщення з причиною',
+      ],
+      ru: [
+        'Клиенты не найдут Салон «Beauty Lab» ни в поиске, ни по ссылке',
+        'не менять профиль (кроме Видимости и Скрытых цен), услуги, Часы работы и Рабочий график',
+        'Владелец и Администраторы, которым открыт профиль Салона, получат уведомление с причиной',
+      ],
+      ro: [
+        'Clienții nu vor găsi Salonul „Beauty Lab” nici în căutare, nici prin link',
+        'nici modifica profilul (cu excepția Vizibilității și a Prețurilor ascunse), serviciile și Programul de lucru',
+        'Proprietarul și Administratorii care au acces la profilul Salonului vor primi o notificare cu motivul',
+      ],
+    },
+  },
+  {
+    kind: 'Салон',
+    action: 'unblock',
+    path: '/salons/s1/profile',
+    api: '/admin/salons/s1',
+    card: salon({ status: 'blocked', ...BLOCKED }),
+    says: {
+      uk: [
+        'Салон «Beauty Lab» знову зможе приймати Записи. Чи буде він у пошуку',
+        'Власник і Адміністратори, яким відкрито профіль Салону, отримають сповіщення з причиною',
+      ],
+      ru: [
+        'Салон «Beauty Lab» снова сможет принимать Записи. Будет ли он в поиске',
+        'Владелец и Администраторы, которым открыт профиль Салона, получат уведомление с причиной',
+      ],
+      ro: [
+        'Salonul „Beauty Lab” va putea primi din nou Programări. Dacă va apărea în căutare',
+        'Proprietarul și Administratorii care au acces la profilul Salonului vor primi o notificare cu motivul',
+      ],
+    },
+  },
+  {
+    kind: 'Незалежний майстер',
+    action: 'block',
+    path: '/independent-masters/m1/profile',
+    api: '/admin/masters/m1',
+    card: master(),
+    says: {
+      uk: [
+        'Клієнти не знайдуть Майстра «Ion Popa» ні в пошуку, ні за посиланням',
+        'не змінювати профіль (крім Видимості, Прихованих цін і мови), послуги та Робочий графік',
+        'Він отримає сповіщення з причиною',
+      ],
+      ru: [
+        'Клиенты не найдут Мастера «Ion Popa» ни в поиске, ни по ссылке',
+        'не менять профиль (кроме Видимости, Скрытых цен и языка), услуги и Рабочий график',
+        'Он получит уведомление с причиной',
+      ],
+      ro: [
+        'Clienții nu îl vor găsi pe Maestrul „Ion Popa” nici în căutare, nici prin link',
+        'nici modifica profilul (cu excepția Vizibilității, a Prețurilor ascunse și a limbii), serviciile și Programul de lucru',
+        'Va primi o notificare cu motivul',
+      ],
+    },
+  },
+  {
+    kind: 'Незалежний майстер',
+    action: 'unblock',
+    path: '/independent-masters/m1/profile',
+    api: '/admin/masters/m1',
+    card: master({ status: 'blocked', ...BLOCKED }),
+    says: {
+      uk: [
+        'Майстер «Ion Popa» знову зможе приймати Записи. Чи буде він у пошуку',
+        'Він отримає сповіщення з причиною',
+      ],
+      ru: [
+        'Мастер «Ion Popa» снова сможет принимать Записи. Будет ли он в поиске',
+        'Он получит уведомление с причиной',
+      ],
+      ro: [
+        'Maestrul „Ion Popa” va putea primi din nou Programări. Dacă va apărea în căutare',
+        'Va primi o notificare cu motivul',
+      ],
+    },
+  },
+];
+
+test.describe('слова діалогу Блокування', () => {
+  for (const { kind, action, path, api, card, says } of DIALOGS) {
+    test(`says what the ${action} of a ${kind} does and who reads the reason`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        [`GET ${api}`]: apiOk(card),
+        [`GET ${api}/appointments/upcoming-count`]: apiOk({ count: 0 }),
+      });
+      await signIn(page, ADMIN, path);
+
+      for (const { code, name, close } of LANGUAGES) {
+        await switchLanguage(page, name);
+        await page.getByTestId('block-open').click();
+        for (const words of says[code]) {
+          await expect(page.getByTestId('reason-message')).toContainText(words);
+        }
+        await page.getByRole('dialog').getByRole('button', { name: close, exact: true }).click();
+        await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+      }
+    });
+  }
+
+  test('describes the reason field by the dialog’s text, and says the number of Записи that comes after it', async ({
+    page,
+    mockBackend,
+  }) => {
+    const count = holdResponse(apiOk({ count: 5 }));
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salon()),
+      'GET /admin/salons/s1/appointments/upcoming-count': count.respond,
+    });
+    await signIn(page, ADMIN, '/salons/s1/profile');
+    await page.getByTestId('block-open').click();
+    await count.requested;
+
+    const reason = page.getByTestId('reason-input');
+    await expect(reason).toBeFocused();
+    await expect(reason).toHaveAccessibleDescription(
+      /^Клієнти не знайдуть Салон «Beauty Lab» .* Майстрів і Клієнтів не сповіщають\.$/,
+    );
+
+    const heard = await listenTo(page.getByRole('dialog').getByRole('status'));
+    await count.release();
+    const upcoming =
+      'Майбутніх Записів: 5. Блокування їх не скасовує — зробити це можна окремою дією після нього.';
+    await expect.poll(heard).toEqual([upcoming]);
+    await expect(reason).toHaveAccessibleDescription(new RegExp(upcoming));
+  });
+
+  test('leaves the reason and both buttons in reach of its longest text on a phone', async ({
+    page,
+    mockBackend,
+  }) => {
+    await page.addInitScript(() => localStorage.setItem('bookme.admin.language', 'ro'));
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salon()),
+      'GET /admin/salons/s1/appointments/upcoming-count': apiOk({ count: 1284 }),
+    });
+    await signIn(page, ADMIN, '/salons/s1/profile');
+
+    // On the lower screen the dialog's text and the reason scroll; the buttons stay under them.
+    for (const height of [844, 600]) {
+      await page.setViewportSize({ width: 390, height });
+      await page.getByTestId('block-open').click();
+      await expect(page.getByTestId('block-upcoming')).toContainText('Programări viitoare: 1284');
+      const reason = page.getByTestId('reason-input');
+      await reason.scrollIntoViewIfNeeded();
+      for (const part of [reason, page.getByTestId('reason-confirm')]) {
+        // A scroll may stop a part of a pixel short of the field's edge.
+        await expect(part, `at ${height}px`).toBeInViewport({ ratio: 0.98 });
+      }
+      await expect
+        .poll(() => page.getByRole('dialog').evaluate((it) => it.scrollWidth - it.clientWidth))
+        .toBe(0);
+      await page.getByTestId('reason-cancel').click();
+      await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+    }
+  });
 });
 
 test.describe('блокування Салону', () => {

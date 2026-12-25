@@ -168,6 +168,7 @@ export const SALON_MASTER_CARD: ProfileCardKind<SalonMasterIds, SalonMaster, Sal
     deletedBanner: 'salonMaster.salonDeletedBanner',
     deletedBannerNoDate: 'salonMaster.salonDeletedBanner',
     blockedBanner: null,
+    blockMessages: null,
     historyEmpty: 'master.history.empty',
   },
 };

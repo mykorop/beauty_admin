@@ -20,9 +20,9 @@ import { shownName } from '../../shared/shown-name';
  * A Клієнт is no Місце: his scope has Блокування, Записи, Відгуки and «Історія», and nothing else.
  * Блокування is offered for the same reason it is on the other cards — it is about the whole
  * profile — but what it does is narrower, and the dialog says so: the person keeps signing in,
- * keeps their Записи and is only refused a new booking. There is deliberately **no** масове
- * скасування beside it: cancelling a person's visits is a decision for the businesses that took
- * them, not for the platform.
+ * keeps their Записи and is only refused a new booking and the move of one they have. There is
+ * deliberately **no** масове скасування beside it: cancelling a person's visits is a decision for
+ * the businesses that took them, not for the platform.
  *
  * There is no venue clock either: a Клієнт belongs to no place, and his Записи may span several.
  * Everything dated **about him** is the platform's own clock, as on every screen that spans venues;
@@ -103,6 +103,7 @@ export const CLIENT_CARD: ProfileCardKind<string, Client, null> = {
     deletedBanner: 'client.deletedBanner',
     deletedBannerNoDate: 'client.deletedBannerNoDate',
     blockedBanner: 'client.blockedBanner',
+    blockMessages: { block: 'block.message.client', unblock: 'unblock.message.client' },
     historyEmpty: 'client.history.empty',
   },
 };

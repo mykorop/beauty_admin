@@ -69,7 +69,7 @@ let reasonInputSequence = 0;
       (visibleChange)="onVisibilityChange($event)"
     >
       <div class="flex flex-col gap-3 text-sm" data-testid="reason-dialog">
-        <div class="text-ink" data-testid="reason-message"><ng-content /></div>
+        <div class="text-ink" data-testid="reason-message" [id]="messageId"><ng-content /></div>
         <label class="text-muted" [for]="reasonInputId">
           {{ (reasonRequired() ? 'reasonDialog.reason' : 'reasonDialog.reasonOptional') | t }}
         </label>
@@ -83,14 +83,14 @@ let reasonInputSequence = 0;
           [readonly]="busy()"
           [invalid]="tooLong()"
           [attr.aria-invalid]="tooLong()"
-          [attr.aria-describedby]="reasonInputId + '-error'"
+          [attr.aria-describedby]="errorId + ' ' + messageId"
           [attr.aria-required]="reasonRequired()"
         ></textarea>
         @if (tooLong()) {
           <app-field-error
             data-testid="reason-error"
             key="field.error.optionalText"
-            [id]="reasonInputId + '-error'"
+            [id]="errorId"
             [params]="reasonLimits"
           />
         }
@@ -142,6 +142,10 @@ export class ReasonDialog {
   protected readonly keptKeyboard = KEPT_KEYBOARD;
   protected readonly reasonLimits = { max: REASON_MAX_LENGTH };
   protected readonly reasonInputId = `reason-input-${++reasonInputSequence}`;
+  // The dialog opens on the field, past its own text: both ids describe the field, so that a screen
+  // reader reads the text with it — and first what is wrong with the reason, once something is.
+  protected readonly messageId = `${this.reasonInputId}-message`;
+  protected readonly errorId = `${this.reasonInputId}-error`;
   protected readonly reason = reasonControl();
   protected readonly tooLong = markedIn(this.reason);
   private readonly typed = toSignal(this.reason.valueChanges, { initialValue: '' });

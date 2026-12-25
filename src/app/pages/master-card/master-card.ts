@@ -182,6 +182,7 @@ export const MASTER_CARD: ProfileCardKind<string, Master, null> = {
     deletedBanner: 'master.deletedBanner',
     deletedBannerNoDate: 'master.deletedBannerNoDate',
     blockedBanner: 'master.blockedBanner',
+    blockMessages: { block: 'block.message.master', unblock: 'unblock.message.master' },
     historyEmpty: 'master.history.empty',
   },
 };

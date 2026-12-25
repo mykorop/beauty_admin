@@ -84,10 +84,11 @@ const TAB_MATCH: IsActiveMatchOptions = {
         <p-tag severity="info" data-testid="card-owner" [value]="'roster.ownerMaster' | t" />
       }
       <div class="ml-auto flex flex-wrap items-center gap-2">
-        @if (blockable()) {
+        @if (blockable() && kind().copy.blockMessages; as messages) {
           <app-block-action
             [blocked]="!!header.blocked"
             [subject]="header.subject | shownName"
+            [messages]="messages"
             [action]="block"
             [upcomingCount]="upcomingCount()"
             (cancelUpcoming)="offerUpcomingCancel()"

@@ -11,13 +11,17 @@ export async function paste(field: Locator, text: string): Promise<void> {
   await field.page().keyboard.insertText(text);
 }
 
-/** The field is marked, and `text` under it is what a screen reader adds to its name. */
-export async function expectMarked(field: Locator, text: string): Promise<void> {
+/**
+ * The field is marked, and `text` under it is what a screen reader adds to its name. The reason of a
+ * dialog is described by the dialog's words too: a pattern then says how `text` begins.
+ */
+export async function expectMarked(field: Locator, text: string | RegExp): Promise<void> {
   await expect(field).toHaveAttribute('aria-invalid', 'true');
   await expect(field).toHaveAccessibleDescription(text);
 }
 
-export async function expectUnmarked(field: Locator): Promise<void> {
+/** `text` is what describes the field all the same, as a dialog's words do its reason. */
+export async function expectUnmarked(field: Locator, text: string | RegExp = ''): Promise<void> {
   await expect(field).not.toHaveAttribute('aria-invalid', 'true');
-  await expect(field).toHaveAccessibleDescription('');
+  await expect(field).toHaveAccessibleDescription(text);
 }

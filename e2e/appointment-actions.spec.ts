@@ -312,6 +312,8 @@ test.describe('moving a Запис', () => {
     await expect(page.getByTestId('reschedule-day')).toHaveValue(DAY);
     expect(asked.map((params) => params.get('date'))).toEqual([DAY]);
     await expect(page.getByTestId('reschedule-current')).toContainText('09:00');
+    // The focus starts on the day, past that line: a screen reader reads it with the field.
+    await expect(page.getByTestId('reschedule-day')).toHaveAccessibleDescription(/09:00/);
 
     const slots = page.getByTestId('reschedule-slot');
     await expect(slots).toHaveCount(3);

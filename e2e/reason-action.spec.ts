@@ -452,13 +452,14 @@ test.describe('the reason itself', () => {
 
     await paste(reason, 'a'.repeat(501));
     await expect(reason).toHaveValue('a'.repeat(501));
-    await expectMarked(reason, 'Не більше 500 символів.');
+    // First what is wrong, then what the dialog says.
+    await expectMarked(reason, /^Не більше 500 символів\. Клієнти не знайдуть Салон/);
     await expect(reason).toHaveAccessibleName('Причина (обов’язково)');
     await expect(confirm).toBeDisabled();
 
     // As it is sent, without its outer spaces, it fits.
     await paste(reason, `${'a'.repeat(500)}\n`);
-    await expectUnmarked(reason);
+    await expectUnmarked(reason, /^Клієнти не знайдуть Салон/);
     await confirm.click();
     await expect(page.getByTestId('card-status')).toHaveText('Заблокований');
     expect(mock.bodies[BLOCK]).toEqual([{ reason: 'a'.repeat(500) }]);

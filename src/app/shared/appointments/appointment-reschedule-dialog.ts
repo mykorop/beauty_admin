@@ -77,7 +77,7 @@ import { formatVenueDateTime, venueDate, venueToday } from '../venue-date';
       (visibleChange)="onVisibilityChange($event)"
     >
       <div class="flex flex-col gap-4 text-sm" data-testid="reschedule-dialog">
-        <p class="text-ink" data-testid="reschedule-current">
+        <p class="text-ink" id="reschedule-current" data-testid="reschedule-current">
           {{ 'appointments.reschedule.current' | t: { when: currentWhen() } }}
         </p>
 
@@ -87,6 +87,7 @@ import { formatVenueDateTime, venueDate, venueToday } from '../venue-date';
             pInputText
             #dayInput
             type="date"
+            aria-describedby="reschedule-current"
             [disabled]="busy()"
             data-testid="reschedule-day"
             [min]="today()"

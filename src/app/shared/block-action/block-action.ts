@@ -10,6 +10,7 @@ import { ButtonDirective } from 'primeng/button';
 import type { BlockDirection } from '../../core/api/profile.client';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
+import type { BlockMessages } from '../profile-card/profile-card.model';
 import type { ReasonAction } from '../reason-dialog/reason-action';
 import { ReasonDialog } from '../reason-dialog/reason-dialog';
 
@@ -21,28 +22,26 @@ import { ReasonDialog } from '../reason-dialog/reason-dialog';
  * component performs nothing: the card's `action` does, and it closes the dialog on success only, so
  * a refusal leaves the reason exactly as it was typed.
  *
- * Wording is deliberately shared between the Салон and the Незалежний майстер: the sentence names
- * the profile (`subject`) instead of its kind, so there is one set of keys and one description of
- * what a Блокування does.
+ * What the dialog says will happen is the card's to give (`messages`): a Блокування takes different
+ * things from a Салон, a Незалежний майстер and a Клієнт, and different people read its reason. The
+ * button, the title and the confirmation are the same for all three.
  */
 /**
- * The four keys of each direction, spelled out rather than assembled from a prefix: a built key
+ * The three keys of each direction, spelled out rather than assembled from a prefix: a built key
  * would need an assertion into `TranslationKey`, and that is exactly the check the key-parity test
  * rests on — a renamed or mistyped key has to fail the compiler, not the screen.
  */
-type BlockCopy = Record<'open' | 'title' | 'message' | 'confirm', TranslationKey>;
+type BlockCopy = Record<'open' | 'title' | 'confirm', TranslationKey>;
 
 const COPY: Record<BlockDirection, BlockCopy> = {
   block: {
     open: 'block.open',
     title: 'block.title',
-    message: 'block.message',
     confirm: 'block.confirm',
   },
   unblock: {
     open: 'unblock.open',
     title: 'unblock.title',
-    message: 'unblock.message',
     confirm: 'unblock.confirm',
   },
 };
@@ -73,10 +72,16 @@ const COPY: Record<BlockDirection, BlockCopy> = {
       (confirmed)="action().confirm($event)"
     >
       {{ messageKey() | t: { name: subject() } }}
+      <!-- In place before the number comes: a region that comes with its text is often not read. Not
+      the Announcer's, which is outside this aria-modal dialog, where some browsers hide it. -->
+      <div role="status">
+        @if (upcomingStated()) {
+          <span class="mt-2 block font-medium text-warning" data-testid="block-upcoming">
+            {{ 'block.upcoming' | t: { count: upcomingCount() } }}
+          </span>
+        }
+      </div>
       @if (upcomingStated()) {
-        <span class="mt-2 block font-medium text-warning" data-testid="block-upcoming">
-          {{ 'block.upcoming' | t: { count: upcomingCount() } }}
-        </span>
         <button
           pButton
           type="button"
@@ -98,6 +103,8 @@ export class BlockAction {
   readonly blocked = input.required<boolean>();
   /** The profile's own name, as the dialog names it. */
   readonly subject = input.required<string>();
+  /** What the dialog says will happen, in either direction. */
+  readonly messages = input.required<BlockMessages>();
   /**
    * The card's Блокування, or its lifting: the direction is what its dialog was opened on. The
    * profile may change behind an open dialog, and must not turn the decision round.
@@ -141,6 +148,6 @@ export class BlockAction {
 
   protected readonly openLabelKey = computed(() => COPY[this.offered()].open);
   protected readonly titleKey = computed(() => COPY[this.asked()].title);
-  protected readonly messageKey = computed(() => COPY[this.asked()].message);
+  protected readonly messageKey = computed(() => this.messages()[this.asked()]);
   protected readonly confirmLabelKey = computed(() => COPY[this.asked()].confirm);
 }
