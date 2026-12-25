@@ -451,7 +451,8 @@ test.describe('what the admin looks for', () => {
       await picker.click({ timeout: 2_000 });
       // Beside the text: the click is then the option's own, and the option is labelled.
       await option.click({ position: { x: 3, y: 3 }, timeout: 5_000 });
-      await expect(picker).toContainText(PERSON.name, { timeout: 2_000 });
+      // The closed field alone: the open list has the name too.
+      await expect(picker.getByRole('combobox')).toContainText(PERSON.name, { timeout: 2_000 });
     }).toPass();
     await expect(page).toHaveURL(/clientId=c1/);
     await expect.poll(() => ingest.transactions.length).toBeGreaterThan(beforeChoice);

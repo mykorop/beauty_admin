@@ -7,7 +7,7 @@ import {
   type MockResponse,
   type MockRoutes,
 } from './fixtures/api-mock';
-import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { ADMIN, expect, signIn, switchLanguage, test } from './fixtures/app.fixture';
 import { expectMarked } from './fixtures/field';
 import { expectFieldsNameTheirDay, expectSplitDayWarned } from './fixtures/schedule-fields';
 import { scrollOf } from './fixtures/scroll';
@@ -344,8 +344,7 @@ test.describe('salon master working schedule', () => {
     await expect(editRow(page, 0).getByTestId('hours-start')).toHaveValue('08:00');
 
     // The same refusal in another language.
-    await page.getByTestId('language-switcher').click();
-    await page.getByRole('option', { name: 'Română' }).click();
+    await switchLanguage(page, 'Română');
     await expect(page.getByTestId('hours-refusal')).toContainText('iese din Programul de lucru al Salonului');
   });
 
@@ -543,7 +542,7 @@ test.describe('salon master working schedule', () => {
     await page.getByTestId('calendar-next').click();
 
     await expect(page.getByTestId('calendar-month')).not.toHaveText(shown ?? '');
-    expect(windows.length).toBe(2);
+    await expect.poll(() => windows.length).toBe(2);
     expect(windows[1] > windows[0]).toBe(true);
     // Whole weeks, Monday to Sunday.
     const [from, to] = windows[1].split('..');

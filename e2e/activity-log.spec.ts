@@ -1,4 +1,3 @@
-import type { Page } from '@playwright/test';
 import { apiError, apiOk, holdResponse, type MockResponse } from './fixtures/api-mock';
 import { ADMIN, expect, LANGUAGES, signIn, switchLanguage, test } from './fixtures/app.fixture';
 import { choose, expectSteadyFilter } from './fixtures/select';
@@ -52,13 +51,6 @@ const answeringPeriods =
     seen.push(`${searchParams.get('from') ?? ''}..${searchParams.get('to') ?? ''}`);
     return pageOf([entry()]);
   };
-
-/** Switches the interface; the list must be gone before the next switch opens it again. */
-const chooseLanguage = async (page: Page, name: string): Promise<void> => {
-  await page.getByTestId('language-switcher').click();
-  await page.getByRole('option', { name }).click();
-  await expect(page.getByRole('option')).toHaveCount(0);
-};
 
 test.describe('activity log screen', () => {
   // The log runs on the platform's clock, wherever the browser is.
@@ -321,7 +313,7 @@ test.describe('activity log screen', () => {
       'Скасування реєстрації пристрою Клієнта для push',
     ]);
 
-    await chooseLanguage(page, 'Română');
+    await switchLanguage(page, 'Română');
 
     await expect(action).toHaveText([
       'Anularea Programării de către Client',
@@ -330,7 +322,7 @@ test.describe('activity log screen', () => {
     await expect(page.getByTestId('activity-actor').first()).toContainText('Client');
     await expect(page.getByTestId('activity-outcome').first()).toContainText('Succes');
 
-    await chooseLanguage(page, 'Русский');
+    await switchLanguage(page, 'Русский');
 
     await expect(action).toHaveText([
       'Отмена Записи Клиентом',
@@ -407,19 +399,17 @@ test.describe('activity log screen', () => {
     await expect(details.getByTestId('activity-trigger-source')).toContainText('CustomMessage_AdminCreateUser');
     await expect(details.getByTestId('activity-email-domain')).toHaveCount(0);
 
-    await page.getByTestId('activity-filter-service').click();
-    await page.getByRole('option', { name: 'Реєстрація й коди' }).click();
-    await page.getByTestId('activity-filter-route').click();
-    await page.getByRole('option', { name: 'Реєстрація акаунта' }).click();
+    await choose(page.getByTestId('activity-filter-service'), 'Реєстрація й коди');
+    await choose(page.getByTestId('activity-filter-route'), 'Реєстрація акаунта');
     await expect.poll(() => Object.fromEntries(seen.at(-1)!)).toEqual({ service: 'cognito', route: 'auth.sign-up' });
 
-    await chooseLanguage(page, 'Română');
+    await switchLanguage(page, 'Română');
     await expect(action(0)).toContainText('Trimiterea codului pe email');
     await expect(trigger(0)).toHaveText('Resetarea parolei');
     await expect(action(1)).toContainText('Înregistrarea contului');
     await expect(page.getByTestId('activity-filter-service')).toContainText('Înregistrare și coduri');
 
-    await chooseLanguage(page, 'Русский');
+    await switchLanguage(page, 'Русский');
     await expect(action(0)).toContainText('Отправка кода на почту');
     await expect(trigger(0)).toHaveText('Сброс пароля');
     await expect(action(1)).toContainText('Регистрация аккаунта');
@@ -549,14 +539,10 @@ test.describe('activity log screen', () => {
     await page.getByTestId('activity-filter-place').press('Enter');
     await expect.poll(asked).toEqual({ actorId: ACCOUNT_ID, placeId: PLACE_ID });
 
-    await page.getByTestId('activity-filter-role').click();
-    await page.getByRole('option', { name: 'Без входу' }).click();
-    await page.getByTestId('activity-filter-outcome').click();
-    await page.getByRole('option', { name: 'Збій' }).click();
-    await page.getByTestId('activity-filter-service').click();
-    await page.getByRole('option', { name: 'Адмінка' }).click();
-    await page.getByTestId('activity-filter-route').click();
-    await page.getByRole('option', { name: 'Скасування Запису Клієнтом' }).click();
+    await choose(page.getByTestId('activity-filter-role'), 'Без входу');
+    await choose(page.getByTestId('activity-filter-outcome'), 'Збій');
+    await choose(page.getByTestId('activity-filter-service'), 'Адмінка');
+    await choose(page.getByTestId('activity-filter-route'), 'Скасування Запису Клієнтом');
 
     await expect.poll(asked).toEqual({
       actorId: ACCOUNT_ID,
@@ -799,8 +785,7 @@ test.describe('activity log screen', () => {
     await signIn(page, ADMIN, '/activity-log');
     await expect(page.getByTestId('activity-action')).toHaveText('POST /master/brand-new-thing');
 
-    await page.getByTestId('activity-filter-route').click();
-    await page.getByRole('option', { name: 'POST /master/brand-new-thing' }).click();
+    await choose(page.getByTestId('activity-filter-route'), 'POST /master/brand-new-thing');
 
     await expect(page).toHaveURL(/route=POST/);
     await expect.poll(() => Object.fromEntries(seen.at(-1)!)).toEqual({ route: 'POST /master/brand-new-thing' });
@@ -1811,11 +1796,11 @@ test.describe('activity log screen', () => {
     await expect(code.nth(0)).not.toHaveClass(/font-mono/);
     await expect(code.nth(1)).toHaveClass(/font-mono/);
 
-    await chooseLanguage(page, 'Русский');
+    await switchLanguage(page, 'Русский');
     await expect(result.nth(0)).toHaveText('Пропущено');
     await expect(code).toHaveText(['аккаунт удалён', 'UNREGISTERED']);
 
-    await chooseLanguage(page, 'Română');
+    await switchLanguage(page, 'Română');
     await expect(result.nth(0)).toHaveText('Omis');
     await expect(code).toHaveText(['cont șters', 'UNREGISTERED']);
   });

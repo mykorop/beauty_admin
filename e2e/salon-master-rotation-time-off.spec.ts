@@ -756,8 +756,7 @@ test.describe('salon master Відсутності', () => {
     await expect(row(page, 1).getByTestId('time-off-type')).toContainText('12:00 – 15:00');
     await expect(row(page, 1).getByTestId('time-off-row-reason')).toHaveText('—');
 
-    await page.getByTestId('language-switcher').click();
-    await page.getByRole('option', { name: 'Română' }).click();
+    await switchLanguage(page, 'Română');
     await expect(row(page, 0).getByTestId('time-off-type')).toHaveText('Concediu');
   });
 
@@ -784,8 +783,7 @@ test.describe('salon master Відсутності', () => {
     await expect(row(page, 0).getByTestId('time-off-type')).toHaveText('Відпустка');
     await expect(row(page, 1).getByTestId('time-off-type')).toHaveText('Вихідний');
 
-    await page.getByTestId('language-switcher').click();
-    await page.getByRole('option', { name: 'Română' }).click();
+    await switchLanguage(page, 'Română');
     await expect(row(page, 0).getByTestId('time-off-type')).toHaveText('Concediu');
     await expect(row(page, 1).getByTestId('time-off-type')).toHaveText('Zi liberă');
   });

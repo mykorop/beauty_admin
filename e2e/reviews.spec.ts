@@ -247,8 +247,10 @@ test.describe('стрічка модерації відгуків', () => {
     });
     await signIn(page, ADMIN, '/reviews');
 
-    await page.getByTestId('reviews-scope-salon').click();
-    await page.getByRole('option', { name: 'Beauty Lab' }).click();
+    await choose(
+      page.getByTestId('reviews-scope-salon'),
+      'Beauty Lab · Chișinău · s1@bookme.md · +37360000000',
+    );
 
     await expect(page.getByTestId('review-row')).toHaveCount(1);
     // 10:00Z is 13:00 in Chișinău in September — not 03:00, which is what Los Angeles would show.
@@ -337,10 +339,8 @@ test.describe('стрічка модерації відгуків', () => {
 
     await page.getByTestId('reviews-filter-from').fill('2026-09-01');
     await page.getByTestId('reviews-filter-to').fill('2026-09-21');
-    await page.getByTestId('reviews-filter-rating').click();
-    await page.getByRole('option', { name: '1', exact: true }).click();
-    await page.getByTestId('reviews-filter-state').click();
-    await page.getByRole('option', { name: 'Видимий' }).click();
+    await choose(page.getByTestId('reviews-filter-rating'), '1');
+    await choose(page.getByTestId('reviews-filter-state'), 'Видимий');
 
     await expect(page.getByTestId('review-row')).toHaveCount(1);
     await expect(page).toHaveURL(/rating=1/);

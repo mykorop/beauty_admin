@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { apiOk, type MockRoutes } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { choose } from './fixtures/select';
 
 /**
  * A period that is too long or ends before it starts is not shown as it was asked for: one line
@@ -22,16 +23,8 @@ const PROFILE = {
 
 const note = (page: Page) => page.getByTestId('period-note');
 
-/** Picks a status, whatever closes the list meanwhile. */
-const pickStatus = async (page: Page, name: string): Promise<void> => {
-  const status = page.getByTestId('appointments-filter-status');
-  await expect(async () => {
-    await status.click({ timeout: 2_000 });
-    await page.getByRole('option', { name }).click({ timeout: 2_000 });
-    await expect(status).toContainText(name, { timeout: 2_000 });
-  }).toPass();
-  await expect(page.getByRole('listbox')).toBeHidden();
-};
+const pickStatus = (page: Page, name: string): Promise<void> =>
+  choose(page.getByTestId('appointments-filter-status'), name);
 
 test.beforeEach(async ({ page }) => {
   // The end of a reversed period becomes a day counted from today.

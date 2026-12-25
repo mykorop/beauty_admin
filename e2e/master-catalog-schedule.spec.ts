@@ -14,6 +14,7 @@ import {
   expectSplitDayWarned,
   expectTimeOffFieldsNamed,
 } from './fixtures/schedule-fields';
+import { choose } from './fixtures/select';
 
 /**
  * The Каталог послуг and the Робочий графік of a Незалежний майстер — the same editors the Салон
@@ -311,8 +312,7 @@ test.describe('independent master service catalog', () => {
     await expect(page.getByTestId('service-mdl-only')).toBeVisible();
 
     await page.getByTestId('service-name').fill('Beard trim');
-    await page.getByTestId('service-category').click();
-    await page.getByRole('option', { name: 'Барберинг' }).click();
+    await choose(page.getByTestId('service-category'), 'Барберинг');
     await page.getByTestId('service-duration').fill('20');
     await page.getByTestId('service-price').fill('250');
     await page.getByTestId('service-save').click();
@@ -959,6 +959,8 @@ test.describe('independent master working schedule', () => {
   });
 
   test('files a Відсутність no Салон week could refuse', async ({ page, mockBackend }) => {
+    // The day of the Відсутність below has to stay ahead.
+    await page.clock.setFixedTime(new Date('2026-12-25T09:00:00Z'));
     const CREATE = 'POST /admin/masters/m1/time-off';
     const mock = await mockBackend(
       ADMIN,

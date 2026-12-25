@@ -1172,8 +1172,7 @@ test.describe('salon master editing', () => {
     await signIn(page, ADMIN, '/salons/s1/masters/m2/profile');
 
     await page.getByTestId('master-edit').click();
-    await page.getByTestId('edit-specialization').click();
-    await page.getByRole('option', { name: 'Косметолог' }).click();
+    await choose(page.getByTestId('edit-specialization'), 'Косметолог');
     await page.getByTestId('edit-save').click();
 
     await expect(page.getByTestId('field-specialization')).toHaveText('Косметолог');

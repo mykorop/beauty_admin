@@ -394,8 +394,7 @@ test.describe('Записи всієї платформи за день', () => 
     await signIn(page, ADMIN, `/appointments?date=${DAY}`);
     await expect(page.getByTestId('appointment-row')).toHaveCount(2);
 
-    await page.getByTestId('appointments-filter-status').click();
-    await page.getByRole('option', { name: 'Скасовано' }).click();
+    await choose(page.getByTestId('appointments-filter-status'), 'Скасовано');
 
     await expect(page.getByTestId('appointment-row')).toHaveCount(1);
     await expect(page.getByTestId('appointment-row-venue')).toContainText('Ana Rusu');
@@ -615,8 +614,10 @@ test.describe('Записи одного Салону, Майстра чи Кл�
     await signIn(page, ADMIN, '/appointments');
     await expect(page.getByTestId('appointments-day-never')).toBeVisible();
 
-    await page.getByTestId('appointments-scope-salon').click();
-    await page.getByRole('option', { name: 'Beauty Lab' }).click();
+    await choose(
+      page.getByTestId('appointments-scope-salon'),
+      'Beauty Lab · Chișinău · s1@bookme.md · +37360000000',
+    );
 
     await expect(page.getByTestId('appointment-row')).toHaveCount(1);
     // No day to gather once somebody is named: the list is a read of that one's own partition.
@@ -627,8 +628,7 @@ test.describe('Записи одного Салону, Майстра чи Кл�
     expect(Object.fromEntries(asked.at(-1)!)).toEqual({ salonId: 's1', ...window });
 
     // The Майстер picker now offers this Салон's Ростер.
-    await page.getByTestId('appointments-scope-master').click();
-    await page.getByRole('option', { name: 'Ion Popa' }).click();
+    await choose(page.getByTestId('appointments-scope-master'), 'Ion Popa');
 
     await expect(page).toHaveURL(/masterId=m2/);
     await expect.poll(() => asked.at(-1)?.get('masterId')).toBe('m2');

@@ -782,10 +782,12 @@ test.describe('salon profile editing', () => {
     // The next save carries the updatedAt of the reloaded salon.
     await input(page, 'description').fill('Admin’s description');
     await page.getByTestId('edit-save').click();
-    expect(mock.bodies[PATCH]?.[1]).toEqual({
-      updatedAt: '2026-09-21T09:00:00.000Z',
-      description: 'Admin’s description',
-    });
+    await expect
+      .poll(() => mock.bodies[PATCH]?.[1])
+      .toEqual({
+        updatedAt: '2026-09-21T09:00:00.000Z',
+        description: 'Admin’s description',
+      });
   });
 
   test('words any other refusal as a toast and keeps the form open', async ({ page, mockBackend }) => {

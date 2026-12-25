@@ -1,5 +1,5 @@
 import { apiError, apiOk } from './fixtures/api-mock';
-import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { ADMIN, expect, signIn, switchLanguage, test } from './fixtures/app.fixture';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 
@@ -397,8 +397,7 @@ test.describe('salon card', () => {
     await expect(page.getByTestId('card-not-found')).toHaveText('Салон не знайдено.');
     await expect(page.getByTestId('card-tab')).toHaveCount(0);
 
-    await page.getByTestId('language-switcher').click();
-    await page.getByRole('option', { name: 'Română' }).click();
+    await switchLanguage(page, 'Română');
 
     await expect(page.getByTestId('card-not-found')).toHaveText('Salonul nu a fost găsit.');
   });

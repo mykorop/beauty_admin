@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { apiError, apiOk, holdResponse } from './fixtures/api-mock';
 import { ADMIN, expect, LANGUAGES, signIn, switchLanguage, test } from './fixtures/app.fixture';
 import { expectEveryAction, expectOnlyCancellation } from './fixtures/appointment-offers';
+import { choose } from './fixtures/select';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 
@@ -104,22 +105,12 @@ const review = (overrides: Record<string, unknown> = {}) => ({
 
 const rowNames = (page: Page) => page.getByTestId('client-name');
 
-/** Picks an option of a PrimeNG select and waits for its overlay to leave. */
 async function pick(page: Page, selectTestId: string, option: string): Promise<void> {
-  await page.getByTestId(selectTestId).click();
-  await page.getByRole('option', { name: option }).click();
-  await expect(page.getByRole('listbox')).toBeHidden();
+  await choose(page.getByTestId(selectTestId), option);
 }
 
-/** Picks a status of his Записи, again if the list closed under the click before it took. */
 async function pickStatus(page: Page, status: string): Promise<void> {
-  const filter = page.getByTestId('appointments-filter-status');
-  await expect(async () => {
-    await filter.click({ timeout: 2_000 });
-    await page.getByRole('option', { name: status }).click({ timeout: 2_000 });
-    await expect(filter).toContainText(status, { timeout: 2_000 });
-  }).toPass();
-  await expect(page.getByRole('listbox')).toBeHidden();
+  await choose(page.getByTestId('appointments-filter-status'), status);
 }
 
 test.describe('clients list', () => {
@@ -197,9 +188,7 @@ test.describe('clients list', () => {
     await signIn(page, ADMIN, '/clients');
     await expect(rowNames(page)).toHaveCount(3);
 
-    await page.getByTestId('language-switcher').click();
-    await page.getByRole('option', { name: 'Română' }).click();
-    await expect(page.getByRole('listbox')).toBeHidden();
+    await switchLanguage(page, 'Română');
 
     // «Toate» are the states: the same words serve Saloane, Maeștri and Clienți.
     await pick(page, 'clients-status-filter', 'Toate, inclusiv starea „Șters”');

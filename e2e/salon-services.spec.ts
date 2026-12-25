@@ -2,7 +2,7 @@ import { apiError, apiOk, holdResponse, NO_ANSWER } from './fixtures/api-mock';
 import { ADMIN, expect, LANGUAGES, signIn, switchLanguage, test } from './fixtures/app.fixture';
 import { expectMarked, expectUnmarked, paste } from './fixtures/field';
 import { catalogOf, fillNewService, UUID } from './fixtures/new-service';
-import { choose } from './fixtures/select';
+import { choose, closeList, openSelect, optionsOf } from './fixtures/select';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 const SERVICES_PATH = '/admin/salons/s1/services';
@@ -303,13 +303,15 @@ test.describe('salon service catalog', () => {
     await expect(page.getByTestId('service-save')).toBeDisabled();
 
     // The only currency on offer is MDL.
-    await page.getByTestId('service-currency').click();
-    await expect(page.getByRole('option')).toHaveText(['MDL']);
-    await page.keyboard.press('Escape');
+    const currency = page.getByTestId('service-currency');
+    await expect(async () => {
+      await openSelect(currency);
+      await expect(optionsOf(currency)).toHaveText(['MDL'], { timeout: 2_000 });
+    }).toPass();
+    await closeList(currency);
 
     await page.getByTestId('service-name').fill('Beard trim');
-    await page.getByTestId('service-category').click();
-    await page.getByRole('option', { name: 'Барберинг' }).click();
+    await choose(page.getByTestId('service-category'), 'Барберинг');
     await page.getByTestId('service-duration').fill('20');
     await page.getByTestId('service-price').fill('250');
     // A new service has no Копії to warn about.

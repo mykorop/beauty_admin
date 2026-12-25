@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { apiOk } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { choose } from './fixtures/select';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 
@@ -44,11 +45,8 @@ const MASTERS = apiOk({ builtAt: '2026-09-20T10:00:00.000Z', items: ITEMS });
 
 const rowNames = (page: Page) => page.getByTestId('master-name');
 
-/** Picks an option of a PrimeNG select and waits for its overlay to leave. */
 async function pick(page: Page, selectTestId: string, option: string): Promise<void> {
-  await page.getByTestId(selectTestId).click();
-  await page.getByRole('option', { name: option }).click();
-  await expect(page.getByRole('listbox')).toBeHidden();
+  await choose(page.getByTestId(selectTestId), option);
 }
 
 test.describe('independent masters list', () => {

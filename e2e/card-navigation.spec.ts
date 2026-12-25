@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { apiOk, type MockRoutes } from './fixtures/api-mock';
 import { ADMIN, expect, LANGUAGES, signIn, switchLanguage, test } from './fixtures/app.fixture';
+import { choose } from './fixtures/select';
 
 /**
  * The ways out of a card and between its tabs: «До списку …» leads to the list as it was left, and a
@@ -207,15 +208,8 @@ test.describe('the tabs of a card', () => {
     'GET /admin/reviews': NO_REVIEWS,
   };
 
-  /** Chooses in a select until the choice has taken: a select closes when the page under it moves. */
-  const pick = async (page: Page, testId: string, option: string): Promise<void> => {
-    await expect(async () => {
-      await page.getByTestId(testId).click({ timeout: 2_000 });
-      await page.getByRole('option', { name: option, exact: true }).click({ timeout: 2_000 });
-      await expect(page.getByTestId(testId)).toContainText(option, { timeout: 2_000 });
-    }).toPass();
-    await expect(page.getByRole('listbox')).toBeHidden();
-  };
+  const pick = (page: Page, testId: string, option: string): Promise<void> =>
+    choose(page.getByTestId(testId), option);
 
   test('are a navigation of their own name beside the menu, in every language', async ({
     page,

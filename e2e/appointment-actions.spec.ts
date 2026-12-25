@@ -273,7 +273,9 @@ test.describe('closing a visit that happened', () => {
     await expect(page.getByTestId('reason-confirm')).toBeEnabled();
     await page.getByTestId('reason-confirm').click();
 
-    expect(mock.bodies[STATUS]).toEqual([{ status: 'COMPLETED', updatedAt: SEEN }]);
+    await expect
+      .poll(() => mock.bodies[STATUS])
+      .toEqual([{ status: 'COMPLETED', updatedAt: SEEN }]);
     await expect(page.getByTestId('appointment-row-status')).toHaveText('Завершено');
   });
 
@@ -287,7 +289,7 @@ test.describe('closing a visit that happened', () => {
     await page.getByTestId('appointment-action-NO_SHOW').click();
     await page.getByTestId('reason-confirm').click();
 
-    expect(mock.bodies[STATUS]).toEqual([{ status: 'NO_SHOW', updatedAt: SEEN }]);
+    await expect.poll(() => mock.bodies[STATUS]).toEqual([{ status: 'NO_SHOW', updatedAt: SEEN }]);
     await expect(page.getByTestId('appointment-row-status')).toHaveText('Не з’явився');
   });
 
@@ -321,12 +323,7 @@ test.describe('closing a visit that happened', () => {
     await mockBackend(ADMIN, routes());
     await openTheAppointment(page);
 
-    const switcher = page.getByTestId('language-switcher');
-    await expect(async () => {
-      await switcher.click({ timeout: 2_000 });
-      await page.getByRole('option', { name: 'Русский' }).click({ timeout: 2_000 });
-      await expect(switcher).toContainText('Русский', { timeout: 2_000 });
-    }).toPass();
+    await switchLanguage(page, 'Русский');
 
     // Waits for the redraw: «Завершено» is the Ukrainian label too, «Не явился» is only Russian.
     await expect(page.getByTestId('appointment-action-NO_SHOW')).toHaveText('Не явился');
@@ -379,9 +376,11 @@ test.describe('moving a Запис', () => {
     await page.getByTestId('reschedule-reason').fill('Сторони домовились');
     await page.getByTestId('reschedule-confirm').click();
 
-    expect(mock.bodies[RESCHEDULE]).toEqual([
-      { startDateTime: `${DAY}T11:00:00Z`, updatedAt: SEEN, reason: 'Сторони домовились' },
-    ]);
+    await expect
+      .poll(() => mock.bodies[RESCHEDULE])
+      .toEqual([
+        { startDateTime: `${DAY}T11:00:00Z`, updatedAt: SEEN, reason: 'Сторони домовились' },
+      ]);
     await expect(page.getByTestId('reschedule-dialog')).toHaveCount(0);
     await expect(page.getByTestId('appointment-row-when')).toContainText('14:00');
   });
@@ -460,6 +459,8 @@ test.describe('moving a Запис', () => {
 
     await openTheAppointment(page);
     await page.getByTestId('appointment-action-reschedule').click();
+    // Another day drops the question about the last one, also one that has not left yet.
+    await expect.poll(() => asked).toEqual([DAY]);
     await page.getByTestId('reschedule-day').fill(nextDay);
 
     await expect.poll(() => asked).toEqual([DAY, nextDay]);
@@ -469,7 +470,9 @@ test.describe('moving a Запис', () => {
     await page.getByTestId('reschedule-slot').filter({ hasText: '14:00' }).click();
     await page.getByTestId('reschedule-confirm').click();
 
-    expect(mock.bodies[RESCHEDULE]).toEqual([{ startDateTime: `${DAY}T11:00:00Z`, updatedAt: SEEN }]);
+    await expect
+      .poll(() => mock.bodies[RESCHEDULE])
+      .toEqual([{ startDateTime: `${DAY}T11:00:00Z`, updatedAt: SEEN }]);
   });
 
   test('says so in the dialog when the day offers nothing', async ({ page, mockBackend }) => {

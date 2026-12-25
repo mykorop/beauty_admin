@@ -441,8 +441,7 @@ test.describe('salon hours editing', () => {
     await expect(page.getByTestId('hours-confirm')).toBeEnabled();
 
     // The same conflict in another language.
-    await page.getByTestId('language-switcher').click();
-    await page.getByRole('option', { name: 'Română' }).click();
+    await switchLanguage(page, 'Română');
     await expect(conflict).toContainText('în afara orelor de lucru: 3');
     await page.getByTestId('hours-confirm').click();
 

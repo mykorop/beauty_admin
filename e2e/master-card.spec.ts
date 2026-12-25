@@ -4,6 +4,7 @@ import { ADMIN, expect, signIn, switchLanguage, test } from './fixtures/app.fixt
 import { NICOLAEVCA_HINTS } from './fixtures/cities';
 import { expectMarked, expectUnmarked, paste } from './fixtures/field';
 import { loseFiles } from './fixtures/lost-files';
+import { choose, openSelect } from './fixtures/select';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 const PATCH = 'PATCH /admin/masters/m1';
@@ -718,8 +719,7 @@ test.describe('independent master profile editing', () => {
     await signIn(page, ADMIN, '/independent-masters/m1/profile');
 
     await page.getByTestId('profile-edit').click();
-    await input(page, 'specialization').click();
-    await page.getByRole('option', { name: 'Спеціаліст з волосся' }).click();
+    await choose(input(page, 'specialization'), 'Спеціаліст з волосся');
     await input(page, 'reason').fill('Master asked by phone');
     await page.getByTestId('edit-save').click();
 
@@ -742,11 +742,15 @@ test.describe('independent master profile editing', () => {
     await expect(page.getByTestId('field-specialization')).toHaveText('Майстер нігтьового сервісу');
 
     await page.getByTestId('profile-edit').click();
-    await input(page, 'specialization').click();
+    const field = input(page, 'specialization');
+    const offered = (name: string) => field.getByRole('option', { name, exact: true });
     // The list's own value once, and the stored one beside it as it was stored — not a second
     // option of the same wording.
-    await expect(page.getByRole('option', { name: 'Майстер нігтьового сервісу', exact: true })).toHaveCount(1);
-    await expect(page.getByRole('option', { name: 'Nail Specialist', exact: true })).toHaveCount(1);
+    await expect(async () => {
+      await openSelect(field);
+      await expect(offered('Майстер нігтьового сервісу')).toHaveCount(1, { timeout: 2_000 });
+      await expect(offered('Nail Specialist')).toHaveCount(1, { timeout: 2_000 });
+    }).toPass();
   });
 
   test('keeps the account email read-only and refuses an invalid value before sending', async ({
@@ -836,10 +840,12 @@ test.describe('independent master profile editing', () => {
     // The next save carries the updatedAt of the reloaded master.
     await input(page, 'description').fill('Admin’s description');
     await page.getByTestId('edit-save').click();
-    expect(mock.bodies[PATCH]?.[1]).toEqual({
-      updatedAt: '2026-09-21T09:00:00.000Z',
-      description: 'Admin’s description',
-    });
+    await expect
+      .poll(() => mock.bodies[PATCH]?.[1])
+      .toEqual({
+        updatedAt: '2026-09-21T09:00:00.000Z',
+        description: 'Admin’s description',
+      });
   });
 
   test('words any other refusal as a toast and keeps the form open', async ({ page, mockBackend }) => {

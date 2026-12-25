@@ -14,6 +14,7 @@ import {
   signIn,
   submitPassword,
   submitTotp,
+  switchLanguage,
   test,
 } from './fixtures/app.fixture';
 import {
@@ -359,16 +360,14 @@ test.describe('language', () => {
     const salons = page.getByTestId('sidebar').getByRole('link').nth(1);
     await expect(salons).toHaveText('Салони');
 
-    await page.getByTestId('language-switcher').click();
-    await page.getByRole('option', { name: 'Română' }).click();
+    await switchLanguage(page, 'Română');
     await expect(salons).toHaveText('Saloane');
     await expect(page.locator('html')).toHaveAttribute('lang', 'ro');
 
     await page.reload();
     await expect(salons).toHaveText('Saloane');
 
-    await page.getByTestId('language-switcher').click();
-    await page.getByRole('option', { name: 'Русский' }).click();
+    await switchLanguage(page, 'Русский');
     await expect(salons).toHaveText('Салоны');
   });
 });

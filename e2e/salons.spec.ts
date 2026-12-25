@@ -45,14 +45,8 @@ const SALONS = apiOk({ builtAt: '2026-09-20T10:00:00.000Z', items: ITEMS });
 
 const rowNames = (page: Page) => page.getByTestId('salon-name');
 
-/**
- * Picks an option of a PrimeNG select and waits for its overlay to leave. Without the wait the next
- * pick can land on the closing overlay's option — a click that nothing listens to any more.
- */
 async function pick(page: Page, selectTestId: string, option: string): Promise<void> {
-  await page.getByTestId(selectTestId).click();
-  await page.getByRole('option', { name: option }).click();
-  await expect(page.getByRole('listbox')).toBeHidden();
+  await choose(page.getByTestId(selectTestId), option);
 }
 
 /** Stops the clock of the page, installed before: a pause of the search then lasts until it runs on. */

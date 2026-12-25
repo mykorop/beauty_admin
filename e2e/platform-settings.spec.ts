@@ -246,10 +246,9 @@ test.describe('Налаштування платформи: українські
     await expect(page.getByTestId('audit-filter-action')).toContainText(
       'Зміна налаштування «Українські номери»',
     );
-    expect(Object.fromEntries(seen.at(-1)!)).toEqual({
-      targetType: 'platform',
-      action: 'platform.ukrainian_phones.update',
-    });
+    await expect
+      .poll(() => seen.map((params) => Object.fromEntries(params)))
+      .toEqual([{ targetType: 'platform', action: 'platform.ukrainian_phones.update' }]);
 
     const row = page.getByTestId('audit-row');
     await expect(row).toHaveCount(1);

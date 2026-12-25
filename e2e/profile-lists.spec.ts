@@ -1,5 +1,6 @@
 import { apiError, apiOk, holdResponse } from './fixtures/api-mock';
 import { ADMIN, expect, LANGUAGES, signIn, switchLanguage, test } from './fixtures/app.fixture';
+import { choose, openSelect, optionsOf, searchOf } from './fixtures/select';
 
 /**
  * What the tables of Салони, Незалежні майстри and Клієнти are called; what the three say while their
@@ -245,17 +246,15 @@ for (const list of [
       const filter = page.getByTestId(`${list.testId}-city-filter`);
 
       await expect(async () => {
-        await filter.click({ timeout: 2_000 });
-        const typed = page.locator('.p-select-filter');
+        await openSelect(filter);
         // A repeat finds what the last try has typed.
-        await typed.fill('', { timeout: 2_000 });
-        const options = page.getByRole('option');
+        await searchOf(filter).fill('', { timeout: 2_000 });
+        const options = optionsOf(filter);
         await expect(options).toHaveText(['Чернівці', 'Chișinău'], { timeout: 2_000 });
-        await typed.fill('chisinau', { timeout: 2_000 });
+        await searchOf(filter).fill('chisinau', { timeout: 2_000 });
         await expect(options).toHaveText(['Chișinău'], { timeout: 2_000 });
-        await options.click({ timeout: 2_000 });
-        await expect(filter).toContainText('Chișinău', { timeout: 2_000 });
       }).toPass();
+      await choose(filter, 'Chișinău', 'chisinau');
 
       await expect(rows).toHaveCount(2);
       await expect(rows.filter({ hasText: 'Legacy' })).toHaveCount(1);

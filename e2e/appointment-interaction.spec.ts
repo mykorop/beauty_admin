@@ -8,6 +8,7 @@ import {
   type MockRoutes,
 } from './fixtures/api-mock';
 import { ADMIN, expect, goBackTo, signIn, test } from './fixtures/app.fixture';
+import { choose } from './fixtures/select';
 
 /**
  * One Запис open at a time in a list of Записи, and every answer about a Запис landing where it
@@ -614,9 +615,7 @@ async function olderPage(page: Page): Promise<void> {
 
 /** Picks a status in the feed's own filter. */
 async function pickStatus(page: Page, label: string): Promise<void> {
-  await page.getByTestId('appointments-filter-status').click();
-  await page.getByRole('option', { name: label }).click();
-  await expect(page.getByRole('listbox')).toBeHidden();
+  await choose(page.getByTestId('appointments-filter-status'), label);
 }
 
 test.describe('Записи Клієнта', () => {

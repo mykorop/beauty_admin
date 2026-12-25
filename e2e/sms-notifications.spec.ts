@@ -170,7 +170,7 @@ test.describe('SMS-сповіщення клієнтам Салону', () => {
     await page.getByTestId('reason-confirm').click();
 
     await expect(checkbox(page)).toBeChecked();
-    expect(mock.bodies[PUT]).toEqual([{ enabled: true }]);
+    await expect.poll(() => mock.bodies[PUT]).toEqual([{ enabled: true }]);
   });
 
   test('is disabled on a Видалений Салон', async ({ page, mockBackend }) => {

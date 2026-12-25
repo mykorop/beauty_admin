@@ -457,6 +457,8 @@ test.describe('попередження «N майбутніх Записів»'
     await page.getByTestId('reason-input').fill('Салон заблоковано');
     await page.getByTestId('reason-confirm').click();
 
+    // The refusal has come: what follows would hold before it too.
+    await expect(page.locator('.p-toast-message')).toContainText('Не знайдено.');
     await expect(page.getByTestId('reason-dialog')).toBeVisible();
     await expect(page.getByTestId('reason-input')).toHaveValue('Салон заблоковано');
     await expect(page.getByTestId('reason-confirm')).toBeEnabled();
@@ -758,7 +760,7 @@ test.describe('діалог Блокування', () => {
     await expect(page.getByTestId('card-upcoming-count')).toContainText('Майбутніх Записів: 4.');
     await page.getByTestId('upcoming-cancel-open').click();
     await expect(page.getByTestId('reason-message')).toContainText('зараз їх 4');
-    expect(mock.bodies[SALON_COUNT]).toHaveLength(4);
+    await expect.poll(() => mock.bodies[SALON_COUNT]).toHaveLength(4);
   });
 
   test('says that the number could not be read, blocks without it, and asks for it again', async ({
@@ -828,12 +830,14 @@ test.describe('діалог Блокування', () => {
     page,
     mockBackend,
   }) => {
+    const none = holdResponse(apiOk({ count: 0 }));
     const mock = await mockBackend(ADMIN, {
       'GET /admin/me': ME,
       'GET /admin/salons/s1': apiOk(salon({ status: 'blocked', ...BLOCKED })),
-      [SALON_COUNT]: apiOk({ count: 0 }),
+      [SALON_COUNT]: () => none.respond(),
     });
     await signIn(page, ADMIN, '/salons/s1/profile');
+    await none.release();
 
     // Nothing ahead: no banner, and no line inside the dialog that lifts the Блокування either.
     await expect(page.getByTestId('card-upcoming-banner')).toHaveCount(0);

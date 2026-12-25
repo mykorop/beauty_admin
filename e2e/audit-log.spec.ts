@@ -1,6 +1,6 @@
 import { apiOk } from './fixtures/api-mock';
 import { ADMIN, expect, LANGUAGES, signIn, test } from './fixtures/app.fixture';
-import { expectSteadyFilter } from './fixtures/select';
+import { choose, expectSteadyFilter } from './fixtures/select';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 const AUDIT = 'GET /admin/audit';
@@ -69,11 +69,8 @@ test.describe('audit log screen', () => {
 
     await page.getByTestId('audit-filter-from').fill('2026-09-01');
     await page.getByTestId('audit-filter-to').fill('2026-09-21');
-    await page.getByTestId('audit-filter-target-type').click();
-    await page.getByRole('option', { name: 'Салон' }).click();
-    await page.getByTestId('audit-filter-action').click();
-    // Exact: «Зміна профілю Майстра» is another action of the same list.
-    await page.getByRole('option', { name: 'Зміна профілю', exact: true }).click();
+    await choose(page.getByTestId('audit-filter-target-type'), 'Салон');
+    await choose(page.getByTestId('audit-filter-action'), 'Зміна профілю');
 
     await expect(page.getByTestId('audit-row')).toHaveCount(1);
     await expect(page).toHaveURL(/from=2026-09-01/);

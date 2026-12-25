@@ -164,8 +164,7 @@ test.describe('dashboard', () => {
     await signIn(page, ADMIN);
     await expect(page.getByTestId('tile-salons-total')).toContainText('4');
 
-    await page.getByTestId('language-switcher').click();
-    await page.getByRole('option', { name: 'Română' }).click();
+    await switchLanguage(page, 'Română');
 
     await expect(page.getByTestId('tile-salons-active')).toContainText('Active');
     await expect(page.getByTestId('tile-salons-blocked')).toContainText('Blocate');
