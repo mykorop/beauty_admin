@@ -81,6 +81,8 @@
 @if (shows('to')) {
   <app-period-note [note]="periodNote()" />
 }
+<!-- What the host has to say of the whole list, such as whose clock it is on. -->
+<ng-content />
 
 @if (rows(); as rows) {
   <div

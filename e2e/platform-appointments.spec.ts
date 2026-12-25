@@ -623,6 +623,68 @@ test.describe('Записи одного Салону, Майстра чи Кл�
     await expect(loading).toHaveCount(0);
   });
 
+  for (const { whom, scope } of [
+    { whom: 'a Салон', scope: 'salonId=s1' },
+    { whom: 'a Майстер', scope: 'masterId=m9' },
+    { whom: 'a Клієнт', scope: 'clientId=c1' },
+  ]) {
+    test(`say on whose clock the days of the period run, with ${whom} chosen`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const asked: URLSearchParams[] = [];
+      await mockBackend(
+        ADMIN,
+        routes({
+          'GET /admin/salons/s1/masters': ROSTER,
+          [DAY_STATE]: dayState({ run: null, result: null }),
+          [LIST]: (url) => {
+            asked.push(url.searchParams);
+            // 01:00 of the 24th in Chișinău, and still the 23rd where the Запис was made.
+            return apiOk({
+              items: [
+                appointment({
+                  startTime: '2026-12-23T23:00:00Z',
+                  endTime: '2026-12-23T23:45:00Z',
+                  timezone: 'America/New_York',
+                }),
+              ],
+            });
+          },
+        }),
+      );
+      const day = { from: '2026-12-24', to: '2026-12-24' };
+      await signIn(page, ADMIN, `/appointments?${scope}&from=${day.from}&to=${day.to}`);
+
+      await expect(page.getByTestId('appointment-row-when')).toHaveText('23 груд. 2026 р., 18:00');
+      await expect(page.getByTestId('appointment-row-timezone')).toHaveText('America/New_York');
+      expect(asked.map((params) => Object.fromEntries(params))).toEqual([
+        { ...Object.fromEntries(new URLSearchParams(scope)), ...day },
+      ]);
+
+      const clock = page.getByTestId('appointments-period-clock');
+      await expect(clock).toHaveText(
+        'Дні періоду — за часом Кишинева, а час Запису — за годинником його закладу.',
+      );
+      const language = page.getByTestId('language-switcher');
+      await choose(language, 'Русский');
+      await expect(clock).toHaveText(
+        'Дни периода — по времени Кишинёва, а время Записи — по часам её заведения.',
+      );
+      await choose(language, 'Română');
+      await expect(clock).toHaveText(
+        'Zilele perioadei sunt după ora Chișinăului, iar ora programării este după ceasul Locului.',
+      );
+
+      // Nobody chosen: a day of the platform, whose own hint names the clock.
+      await page.getByTestId('sidebar').getByRole('link', { name: 'Programări' }).click();
+      await expect(page.getByTestId('appointments-day')).toContainText(
+        'Ziua — după ora Chișinăului',
+      );
+      await expect(clock).toHaveCount(0);
+    });
+  }
+
   test('open a Запис with the actions over it — a cancellation asks for its reason, and the row redraws', async ({
     page,
     mockBackend,

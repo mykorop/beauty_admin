@@ -77,6 +77,9 @@
   }
 </div>
 <app-period-note [note]="periodNote()" />
+<p class="mb-4 text-sm text-muted" data-testid="platform-clock-note">
+  {{ 'clock.platformNote' | t }}
+</p>
 
 @if (log.items(); as entries) {
   <div

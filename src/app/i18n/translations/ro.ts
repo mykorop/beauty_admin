@@ -397,6 +397,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
     'Începutul perioadei ({{from}}) este după sfârșit, de aceea a fost ignorat.',
   'periodNote.bothLeftOut':
     'Sfârșitul perioadei ({{to}}) este înaintea începutului ({{from}}), de aceea ambele date au fost ignorate.',
+  'clock.platformNote': 'Data și ora sunt după ora Chișinăului.',
   'appointments.filter.from': 'De la data',
   'appointments.filter.to': 'Până la data',
   'appointments.filter.status': 'Status',
@@ -1227,6 +1228,8 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'audit.action.client.unblock': 'Deblocarea Clientului',
   'platformAppointments.hint':
     'Alegeți un Salon, un Maestru sau un Client pentru a vedea programările lor pe o perioadă. Fără ele — toate programările platformei dintr-o zi.',
+  'platformAppointments.periodClock':
+    'Zilele perioadei sunt după ora Chișinăului, iar ora programării este după ceasul Locului.',
   'platformAppointments.scope.salon': 'Salon',
   'platformAppointments.scope.salonPlaceholder': 'Orice Salon',
   'platformAppointments.scope.master': 'Maestru',

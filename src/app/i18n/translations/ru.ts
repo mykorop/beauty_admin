@@ -393,6 +393,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'periodNote.startLeftOut': 'Начало периода ({{from}}) позже конца, поэтому оно не учтено.',
   'periodNote.bothLeftOut':
     'Конец периода ({{to}}) раньше начала ({{from}}), поэтому обе даты не учтены.',
+  'clock.platformNote': 'Дата и время — по времени Кишинёва.',
   'appointments.filter.from': 'С даты',
   'appointments.filter.to': 'По дату',
   'appointments.filter.status': 'Статус',
@@ -1188,6 +1189,8 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'audit.action.client.unblock': 'Снятие Блокировки Клиента',
   'platformAppointments.hint':
     'Выберите Салон, Мастера или Клиента, чтобы увидеть их Записи за период. Без них — все Записи платформы за один день.',
+  'platformAppointments.periodClock':
+    'Дни периода — по времени Кишинёва, а время Записи — по часам её заведения.',
   'platformAppointments.scope.salon': 'Салон',
   'platformAppointments.scope.salonPlaceholder': 'Любой Салон',
   'platformAppointments.scope.master': 'Мастер',

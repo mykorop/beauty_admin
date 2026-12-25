@@ -106,6 +106,10 @@
   <app-period-note [note]="periodNote()" />
 
   @if (scoped()) {
+    <!-- The days are the platform's and each row is on its own clock; the day view has its own hint. -->
+    <p class="mb-4 max-w-3xl text-sm text-muted" data-testid="appointments-period-clock">
+      {{ 'platformAppointments.periodClock' | t }}
+    </p>
     @if (items(); as items) {
       <app-platform-appointments-table [appointments]="items" />
     } @else if (failed()) {

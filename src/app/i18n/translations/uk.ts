@@ -392,6 +392,7 @@ export const UK_TRANSLATIONS = {
     'Початок періоду ({{from}}) пізніше за кінець, тому його не враховано.',
   'periodNote.bothLeftOut':
     'Кінець періоду ({{to}}) раніше за початок ({{from}}), тому обидві дати не враховано.',
+  'clock.platformNote': 'Дати й час — за часом Кишинева.',
   'appointments.filter.from': 'З дати',
   'appointments.filter.to': 'По дату',
   'appointments.filter.status': 'Статус',
@@ -1186,6 +1187,8 @@ export const UK_TRANSLATIONS = {
   'audit.action.client.unblock': 'Зняття Блокування Клієнта',
   'platformAppointments.hint':
     'Оберіть Салон, Майстра чи Клієнта, щоб побачити їхні Записи за період. Без них — усі Записи платформи за один день.',
+  'platformAppointments.periodClock':
+    'Дні періоду — за часом Кишинева, а час Запису — за годинником його закладу.',
   'platformAppointments.scope.salon': 'Салон',
   'platformAppointments.scope.salonPlaceholder': 'Будь-який Салон',
   'platformAppointments.scope.master': 'Майстер',

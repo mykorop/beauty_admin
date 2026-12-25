@@ -34,7 +34,11 @@
 </div>
 
 @if (chosen(); as chosen) {
-  <app-reviews [feed]="chosen" [timezone]="platformTimeZone" />
+  <app-reviews [feed]="chosen" [timezone]="platformTimeZone">
+    <p class="mb-4 text-sm text-muted" data-testid="platform-clock-note">
+      {{ 'clock.platformNote' | t }}
+    </p>
+  </app-reviews>
 } @else {
   <p class="content-state text-muted" data-testid="reviews-scope-empty">{{ 'reviews.scope.empty' | t }}</p>
 }
