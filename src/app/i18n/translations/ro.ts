@@ -1281,12 +1281,14 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'reviews.hide.message.independentMaster':
     'Recenzia Clientului „{{client}}” va dispărea din toate fluxurile clienților, iar ratingul Maestrului va fi recalculat fără ea. Clientul nu va putea lăsa o recenzie nouă pentru aceeași Programare. Maestrul va primi o notificare cu motivul, exact așa cum îl scrieți. Clientul nu este anunțat.',
   'reviews.hide.confirm': 'Ascunde',
+  'reviews.hide.already': 'Recenzia este deja ascunsă.',
   'reviews.unhide.title': 'Readu recenzia',
   'reviews.unhide.message':
     'Recenzia Clientului „{{client}}” va reveni în fluxurile clienților, iar ratingul Salonului și al Maestrului va fi recalculat împreună cu ea.',
   'reviews.unhide.message.independentMaster':
     'Recenzia Clientului „{{client}}” va reveni în fluxurile clienților, iar ratingul Maestrului va fi recalculat împreună cu ea.',
   'reviews.unhide.confirm': 'Readu',
+  'reviews.unhide.already': 'Recenzia a fost deja readusă.',
   'reviews.auditField': 'Recenzie',
   'reviews.field.hiddenAt': 'Ascunsă la',
   'reviews.field.hiddenReason': 'Motivul ascunderii',

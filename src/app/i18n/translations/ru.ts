@@ -1242,12 +1242,14 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'reviews.hide.message.independentMaster':
     'Отзыв Клиента «{{client}}» исчезнет из всех клиентских лент, а рейтинг Мастера будет пересчитан без него. Клиент не сможет оставить новый отзыв на ту же Запись. Мастер получит уведомление с причиной — ровно так, как вы её напишете. Клиента не уведомляют.',
   'reviews.hide.confirm': 'Скрыть',
+  'reviews.hide.already': 'Отзыв уже скрыт.',
   'reviews.unhide.title': 'Вернуть отзыв',
   'reviews.unhide.message':
     'Отзыв Клиента «{{client}}» вернётся в клиентские ленты, а рейтинг Салона и Мастера будет пересчитан вместе с ним.',
   'reviews.unhide.message.independentMaster':
     'Отзыв Клиента «{{client}}» вернётся в клиентские ленты, а рейтинг Мастера будет пересчитан вместе с ним.',
   'reviews.unhide.confirm': 'Вернуть',
+  'reviews.unhide.already': 'Отзыв уже возвращён.',
   'reviews.auditField': 'Отзыв',
   'reviews.field.hiddenAt': 'Скрыт в',
   'reviews.field.hiddenReason': 'Причина скрытия',

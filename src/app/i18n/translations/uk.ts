@@ -1238,12 +1238,14 @@ export const UK_TRANSLATIONS = {
   'reviews.hide.message.independentMaster':
     'Відгук Клієнта «{{client}}» зникне з усіх клієнтських стрічок, а рейтинг Майстра буде перераховано без нього. Клієнт не зможе залишити новий відгук на той самий Запис. Майстер отримає сповіщення з причиною — саме так, як ви її напишете. Клієнта не сповіщають.',
   'reviews.hide.confirm': 'Приховати',
+  'reviews.hide.already': 'Відгук уже приховано.',
   'reviews.unhide.title': 'Повернути відгук',
   'reviews.unhide.message':
     'Відгук Клієнта «{{client}}» повернеться в клієнтські стрічки, а рейтинг Салону й Майстра буде перераховано разом із ним.',
   'reviews.unhide.message.independentMaster':
     'Відгук Клієнта «{{client}}» повернеться в клієнтські стрічки, а рейтинг Майстра буде перераховано разом із ним.',
   'reviews.unhide.confirm': 'Повернути',
+  'reviews.unhide.already': 'Відгук уже повернуто.',
   'reviews.auditField': 'Відгук',
   'reviews.field.hiddenAt': 'Приховано о',
   'reviews.field.hiddenReason': 'Причина приховання',

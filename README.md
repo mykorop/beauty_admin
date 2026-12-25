@@ -136,9 +136,10 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
 - A new backend `error.code` gets an `error.<CODE>` entry in all three dictionaries, and its line in
   the list of `translations.spec.ts`, which asks for those entries; without an entry the code itself
   is shown. A caller that words a code itself passes it in `SILENT_ERROR_CODES`; a read nobody waits
-  for passes `'all'` there. An answer without the envelope, from API Gateway itself, gets the code
-  `HTTP_<status>` if the browser may read it (CORS; otherwise `NETWORK_ERROR`) and it is not a 401:
-  every 5xx of those reads as `INTERNAL_SERVER_ERROR`, and a 429 has its own entry.
+  for, or one whose caller words any failure, passes `'all'` there. An answer without the envelope,
+  from API Gateway itself, gets the code `HTTP_<status>` if the browser may read it (CORS; otherwise
+  `NETWORK_ERROR`) and it is not a 401: every 5xx of those reads as `INTERNAL_SERVER_ERROR`, and a 429
+  has its own entry.
 - An action that moves the profile's `updatedAt`, or a value its card shows, and does not answer with
   the whole profile (a deleted photo, a hidden review, a Майстер taken off the Ростер) calls
   `refresh()` of the loaded card (`src/app/shared/profile-card/`), which reads the profile again in

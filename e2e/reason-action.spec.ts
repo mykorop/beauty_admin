@@ -353,8 +353,8 @@ const CASES: ReasonActionCase[] = [
     reason: 'Помилково приховано',
     landed: (page) => expect(page.getByTestId('review-state')).toHaveText('Видимий'),
     refusal: {
-      answer: apiError(409, 'REVIEW_NOT_HIDDEN'),
-      worded: 'Відгук не приховано. Оновіть сторінку.',
+      answer: apiError(409, 'REVIEW_MODERATION_RETRY_LATER'),
+      worded: 'Рейтинг змінювався під час дії, тож нічого не записано. Спробуйте ще раз.',
       untouched: (page) => expect(page.getByTestId('review-state')).toHaveText('Прихований'),
     },
   },

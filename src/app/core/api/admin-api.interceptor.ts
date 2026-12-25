@@ -21,8 +21,8 @@ import { REFUSAL_LIFE_MS, ToldRefusals } from './told-refusals';
 
 /**
  * Error codes the caller words itself, so the interceptor must not also raise a toast for them;
- * `'all'` for a read nobody waits for, whose failure nobody is told. The `ApiError` is thrown either
- * way.
+ * `'all'` for a read nobody waits for, whose failure nobody is told, or one whose caller has its own
+ * words for any failure. The `ApiError` is thrown either way.
  */
 export const SILENT_ERROR_CODES = new HttpContextToken<readonly string[] | 'all'>(() => []);
 

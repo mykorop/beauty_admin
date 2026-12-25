@@ -549,6 +549,40 @@ test.describe('client card', () => {
     expect(mock.bodies['POST /admin/reviews/r1/hide']).toEqual([{ reason: 'Abusive' }]);
   });
 
+  test('a відгук of his hidden in another tab shows that tab’s reason, and one returned there is visible', async ({
+    page,
+    mockBackend,
+  }) => {
+    const hidden = { hiddenAt: '2026-09-22T08:00:00.000Z', hiddenReason: 'Spam' };
+    let now = review();
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/clients/c1': apiOk(client()),
+      'GET /admin/clients/c1/reviews': apiOk({ items: [now], nextCursor: null }),
+      // His own feed is read by pages alone: one review is found in the feed of its Майстер.
+      'GET /admin/reviews': () => apiOk({ items: [now], nextCursor: null }),
+      'POST /admin/reviews/r1/hide': apiError(409, 'REVIEW_ALREADY_HIDDEN'),
+      'POST /admin/reviews/r1/unhide': apiError(409, 'REVIEW_NOT_HIDDEN'),
+    });
+    await signIn(page, ADMIN, '/clients/c1/reviews');
+    const state = page.getByTestId('review-state');
+    await expect(state).toHaveText('Видимий');
+
+    now = review(hidden);
+    await page.getByTestId('review-hide').click();
+    await page.getByTestId('reason-input').fill('Abusive');
+    await page.getByTestId('reason-confirm').click();
+    await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+    await expect(state).toHaveText('Прихований');
+    await expect(page.getByTestId('review-hidden-reason')).toHaveText('Причина: Spam');
+
+    now = review();
+    await page.getByTestId('review-unhide').click();
+    await page.getByTestId('reason-confirm').click();
+    await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+    await expect(state).toHaveText('Видимий');
+  });
+
   test('blocks with a reason and lifts it again, without offering a mass cancellation', async ({
     page,
     mockBackend,

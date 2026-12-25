@@ -36,6 +36,10 @@ const review = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+const HIDDEN = { hiddenAt: '2026-09-22T09:00:00.000Z', hiddenReason: 'Образи' };
+
+const toasts = (page: Page) => page.locator('.p-toast-message');
+
 /** What stands over the rating filter: a visit to a Салон is scored twice. */
 const RATING_OF = {
   uk: { salon: 'Оцінка Салону', master: 'Оцінка Майстра' },
@@ -49,6 +53,40 @@ const NONE_FILTERED = {
   uk: 'Відгуків за цими фільтрами немає.',
   ru: 'Отзывов по этим фильтрам нет.',
   ro: 'Nu există recenzii pentru aceste filtre.',
+};
+
+/** `GET /admin/reviews` that heeds the dates alone: of the rows as they are now, those in `[from, to)`. */
+const listed =
+  (rows: () => ReturnType<typeof review>[]) =>
+  ({ searchParams }: URL) => {
+    const from = searchParams.get('from') ?? '';
+    const to = searchParams.get('to') ?? '9999';
+    return apiOk({
+      items: rows().filter(({ createdAt }) => createdAt >= from && createdAt < to),
+      nextCursor: null,
+    });
+  };
+
+/** What the panel says of a repeat, and how the row reads after it. */
+const REPEATED = {
+  uk: {
+    alreadyHidden: 'Відгук уже приховано.',
+    alreadyReturned: 'Відгук уже повернуто.',
+    state: { visible: 'Видимий', hidden: 'Прихований' },
+    reason: 'Причина: Спам',
+  },
+  ru: {
+    alreadyHidden: 'Отзыв уже скрыт.',
+    alreadyReturned: 'Отзыв уже возвращён.',
+    state: { visible: 'Видимый', hidden: 'Скрытый' },
+    reason: 'Причина: Спам',
+  },
+  ro: {
+    alreadyHidden: 'Recenzia este deja ascunsă.',
+    alreadyReturned: 'Recenzia a fost deja readusă.',
+    state: { visible: 'Vizibilă', hidden: 'Ascunsă' },
+    reason: 'Motiv: Спам',
+  },
 };
 
 const SALONS = apiOk({
@@ -412,7 +450,6 @@ test.describe('стрічка модерації відгуків', () => {
     page,
     mockBackend,
   }) => {
-    const HIDDEN = { hiddenAt: '2026-09-22T09:00:00.000Z', hiddenReason: 'Образи' };
     const refused = holdResponse(apiError(503, 'SERVICE_UNAVAILABLE'));
     let firstReads = 0;
     await mockBackend(ADMIN, {
@@ -459,12 +496,12 @@ test.describe('стрічка модерації відгуків', () => {
   });
 
   test('keeps the dialog open with the reason as typed when the backend refuses', async ({ page, mockBackend }) => {
-    await mockBackend(ADMIN, {
+    const mock = await mockBackend(ADMIN, {
       'GET /admin/me': ME,
       'GET /admin/salons': SALONS,
       'GET /admin/masters': MASTERS,
       [REVIEWS]: apiOk({ items: [review()], nextCursor: null }),
-      'POST /admin/reviews/r1/hide': apiError(409, 'REVIEW_ALREADY_HIDDEN'),
+      'POST /admin/reviews/r1/hide': apiError(409, 'REVIEW_MODERATION_RETRY_LATER'),
     });
     await signIn(page, ADMIN, '/reviews?salonId=s1');
 
@@ -474,9 +511,188 @@ test.describe('стрічка модерації відгуків', () => {
 
     await expect(page.getByTestId('reason-dialog')).toBeVisible();
     await expect(page.getByTestId('reason-input')).toHaveValue('Образи');
-    await expect(page.getByText('Відгук уже приховано. Оновіть сторінку.')).toBeVisible();
+    await expect(toasts(page)).toContainText('Рейтинг змінювався під час дії');
+    await expect(page.getByTestId('reason-confirm')).toBeEnabled();
     await expect(page.getByTestId('review-state')).toHaveText('Видимий');
+    // A second try may succeed as it is, so nothing is read before it.
+    await expect.poll(() => mock.bodies[REVIEWS]).toHaveLength(1);
   });
+
+  for (const { code, name } of LANGUAGES) {
+    test(`says that another tab has already hidden or returned the review, and shows it as it is: ${name}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const older = { reviewId: 'r2', createdAt: '2026-09-20T10:00:00.000Z' };
+      let now = [review(), review({ ...older, ...HIDDEN })];
+      const mock = await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/salons': SALONS,
+        'GET /admin/masters': MASTERS,
+        [REVIEWS]: listed(() => now),
+        'POST /admin/reviews/r1/hide': apiError(409, 'REVIEW_ALREADY_HIDDEN'),
+        'POST /admin/reviews/r2/unhide': apiError(409, 'REVIEW_NOT_HIDDEN'),
+      });
+      await page.addInitScript(
+        (language) => localStorage.setItem('bookme.admin.language', language),
+        code,
+      );
+      const { state, reason, alreadyHidden, alreadyReturned } = REPEATED[code];
+      await signIn(page, ADMIN, '/reviews?salonId=s1');
+      const states = page.getByTestId('review-state');
+      await expect(states).toHaveText([state.visible, state.hidden]);
+      now = [review({ ...HIDDEN, hiddenReason: 'Спам' }), review(older)];
+
+      await page.getByTestId('review-hide').click();
+      await page.getByTestId('reason-input').fill('Образи');
+      await page.getByTestId('reason-confirm').click();
+
+      await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+      await expect(toasts(page)).toHaveText([alreadyHidden]);
+      await expect(states).toHaveText([state.hidden, state.hidden]);
+      // Why it is hidden is the other tab's reason, not the one typed here.
+      await expect(page.getByTestId('review-hidden-reason').first()).toHaveText(reason);
+
+      await page.getByTestId('review-unhide').last().click();
+      await page.getByTestId('reason-confirm').click();
+
+      await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+      await expect(toasts(page).filter({ hasText: alreadyReturned })).toHaveCount(1);
+      await expect(states).toHaveText([state.hidden, state.visible]);
+      await expect(page.getByTestId('review-hidden-reason')).toHaveCount(1);
+      await expect.poll(() => mock.bodies['POST /admin/reviews/r1/hide']).toHaveLength(1);
+      await expect.poll(() => mock.bodies['POST /admin/reviews/r2/unhide']).toHaveLength(1);
+    });
+  }
+
+  test('a review returned in another tab stays in the filtered list, with the pages loaded so far', async ({
+    page,
+    mockBackend,
+  }) => {
+    const older = { reviewId: 'r2', createdAt: '2026-09-20T10:00:00.000Z' };
+    let returned = false;
+    const asked: string[] = [];
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons': SALONS,
+      'GET /admin/masters': MASTERS,
+      [REVIEWS]: (url) => {
+        asked.push(url.search);
+        if (url.searchParams.get('state') !== 'hidden') {
+          return listed(() => [review(HIDDEN), review(older)])(url);
+        }
+        if (url.searchParams.has('cursor')) {
+          return apiOk({ items: [review({ ...older, ...HIDDEN })], nextCursor: null });
+        }
+        return apiOk({ items: [review(HIDDEN)], nextCursor: returned ? null : 'older' });
+      },
+      'POST /admin/reviews/r2/unhide': () => {
+        returned = true;
+        return apiError(409, 'REVIEW_NOT_HIDDEN');
+      },
+    });
+    await signIn(page, ADMIN, '/reviews?salonId=s1&state=hidden');
+    const states = page.getByTestId('review-state');
+    await page.getByTestId('reviews-more').click();
+    await expect(states).toHaveText(['Прихований', 'Прихований']);
+
+    await page.getByTestId('review-unhide').last().click();
+    await page.getByTestId('reason-confirm').click();
+
+    await expect(states).toHaveText(['Прихований', 'Видимий']);
+    // That one review alone was read again, not the list.
+    await expect
+      .poll(() => asked)
+      .toEqual([
+        '?salonId=s1&state=hidden',
+        '?salonId=s1&state=hidden&cursor=older',
+        '?masterId=m1&from=2026-09-20T10:00:00.000Z&to=2026-09-20T10:00:00.001Z',
+      ]);
+
+    await page.getByTestId('reviews-refresh').getByRole('button').click();
+    await expect(states).toHaveText(['Прихований']);
+  });
+
+  test('the dialog of a repeat stays busy, and nothing is told, until the review has been read anew', async ({
+    page,
+    mockBackend,
+  }) => {
+    const reviews = holdAfterFirst((_, call) =>
+      apiOk({ items: [review(call === 0 ? HIDDEN : {})], nextCursor: null }),
+    );
+    const mock = await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons': SALONS,
+      'GET /admin/masters': MASTERS,
+      [REVIEWS]: reviews.respond,
+      'POST /admin/reviews/r1/unhide': apiError(409, 'REVIEW_NOT_HIDDEN'),
+    });
+    await signIn(page, ADMIN, '/reviews?salonId=s1');
+
+    await page.getByTestId('review-unhide').click();
+    await page.getByTestId('reason-confirm').click();
+    await expect.poll(() => reviews.held.length).toBe(1);
+
+    await expect(page.getByTestId('reason-confirm')).toBeDisabled();
+    await expect(page.getByTestId('reason-cancel')).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('reason-dialog')).toBeVisible();
+    await expect(toasts(page)).toHaveCount(0);
+
+    await reviews.held[0].release();
+
+    await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+    await expect(toasts(page)).toHaveText(['Відгук уже повернуто.']);
+    await expect(page.getByTestId('review-hide')).toBeEnabled();
+    await expect.poll(() => mock.bodies['POST /admin/reviews/r1/unhide']).toHaveLength(1);
+  });
+
+  for (const { read, row, again } of [
+    { read: 'fails', row: {}, again: apiError(500, 'INTERNAL_SERVER_ERROR') },
+    // Another review of the same Майстер, left in the same millisecond.
+    {
+      read: 'does not hold the review',
+      row: {},
+      again: apiOk({ items: [review({ reviewId: 'r2' })], nextCursor: null }),
+    },
+    // Hidden once more since, or an index of the table that lags behind.
+    {
+      read: 'shows the review still hidden',
+      row: {},
+      again: apiOk({ items: [review(HIDDEN)], nextCursor: null }),
+    },
+    { read: 'cannot be asked for, with a damaged date', row: { createdAt: '' }, again: null },
+  ]) {
+    test(`a repeat stays refused, with the reason as typed, when the read after it ${read}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      let reads = 0;
+      const list = apiOk({ items: [review({ ...HIDDEN, ...row })], nextCursor: null });
+      const mock = await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/salons': SALONS,
+        'GET /admin/masters': MASTERS,
+        [REVIEWS]: () => (reads++ === 0 ? list : again!),
+        'POST /admin/reviews/r1/unhide': apiError(409, 'REVIEW_NOT_HIDDEN'),
+      });
+      await signIn(page, ADMIN, '/reviews?salonId=s1');
+
+      await page.getByTestId('review-unhide').click();
+      await page.getByTestId('reason-input').fill('Помилково приховано');
+      await page.getByTestId('reason-confirm').click();
+
+      await expect(page.getByTestId('reason-confirm')).toBeEnabled();
+      // Told once, whatever the read itself was refused with.
+      await expect(toasts(page)).toHaveCount(1);
+      await expect(toasts(page)).toContainText('Відгук не приховано. Оновіть сторінку.');
+      await expect(page.getByTestId('reason-dialog')).toBeVisible();
+      await expect(page.getByTestId('reason-input')).toHaveValue('Помилково приховано');
+      await expect(page.getByTestId('review-state')).toHaveText('Прихований');
+      await expect.poll(() => mock.bodies['POST /admin/reviews/r1/unhide']).toHaveLength(1);
+      await expect.poll(() => mock.bodies[REVIEWS]).toHaveLength(again ? 2 : 1);
+    });
+  }
 
   test('returns a hidden review, and the reason is optional there', async ({ page, mockBackend }) => {
     const mock = await mockBackend(ADMIN, {
@@ -1167,6 +1383,38 @@ test.describe('вкладка «Відгуки» картки', () => {
     await rows.last().getByRole('link', { name: 'Former Studio' }).click();
     await expect(page).toHaveURL(/\/salons\/s7\/profile$/);
     await expect(page.getByTestId('card-title')).toHaveText('Former Studio');
+  });
+
+  test('a review hidden in another tab shows that tab’s reason, and «Профіль» the «Рейтинг» it left', async ({
+    page,
+    mockBackend,
+  }) => {
+    let hidden = false;
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': () => apiOk(salonCard({ rating: hidden ? 4.9 : 3.1 })),
+      [REVIEWS]: listed(() => [review(hidden ? { ...HIDDEN, hiddenReason: 'Спам' } : {})]),
+      'POST /admin/reviews/r1/hide': () => {
+        hidden = true;
+        return apiError(409, 'REVIEW_ALREADY_HIDDEN');
+      },
+    });
+    await signIn(page, ADMIN, '/salons/s1/profile');
+    const rating = page.getByTestId('field-rating');
+    const openTab = (label: string) =>
+      page.getByTestId('card-tab').filter({ hasText: label }).click();
+    await expect(rating).toContainText('3,1');
+
+    await openTab('Відгуки');
+    await page.getByTestId('review-hide').click();
+    await page.getByTestId('reason-input').fill('Образи');
+    await page.getByTestId('reason-confirm').click();
+
+    await expect(page.getByTestId('review-state')).toHaveText('Прихований');
+    await expect(page.getByTestId('review-hidden-reason')).toHaveText('Причина: Спам');
+    await expect(toasts(page)).toHaveText(['Відгук уже приховано.']);
+    await openTab('Профіль');
+    await expect(rating).toContainText('4,9');
   });
 
   /** One card of each kind that shows a «Рейтинг». */

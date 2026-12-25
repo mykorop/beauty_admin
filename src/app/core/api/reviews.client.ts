@@ -1,6 +1,7 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import type { Observable } from 'rxjs';
+import { map, type Observable } from 'rxjs';
+import { SILENT_ERROR_CODES } from './admin-api.interceptor';
 import { adminApiUrl } from './admin-api-url';
 
 /** Видимий or прихований — the two states of a відгук, and the two values of the state filter. */
@@ -60,6 +61,18 @@ export type ReviewsQuery = ReviewsScope & {
 };
 
 /**
+ * A repeat is refused: the відгук is already as the action would leave it. `hide` and `unhide` leave
+ * these to the caller, which reads the відгук anew before it words them.
+ */
+export const REVIEW_REPEAT_CODES: readonly string[] = [
+  'REVIEW_ALREADY_HIDDEN',
+  'REVIEW_NOT_HIDDEN',
+];
+
+const repeatUnsaid = (): HttpContext =>
+  new HttpContext().set(SILENT_ERROR_CODES, REVIEW_REPEAT_CODES);
+
+/**
  * Відгуки as the panel reads and moderates them. There is deliberately nothing here that **edits**
  * one: the platform takes a review off the shop window and never rewrites what a Клієнт said, and
  * the backend has no endpoint for it either.
@@ -82,11 +95,30 @@ export class ReviewsClient {
   }
 
   /**
+   * One відгук as it is now; `undefined` when it is not found. It has no address of its own, so it
+   * is looked for among those its Майстер got in the millisecond it was left. A refused read is not
+   * told: the caller words the refusal that made it ask.
+   */
+  readAnew({ reviewId, masterId, createdAt }: Review): Observable<Review | undefined> {
+    const to = new Date(Date.parse(createdAt) + 1).toISOString();
+    return this.http
+      .get<ReviewsPage>(adminApiUrl('/admin/reviews'), {
+        params: { masterId, from: createdAt, to },
+        context: new HttpContext().set(SILENT_ERROR_CODES, 'all'),
+      })
+      .pipe(map(({ items }) => items.find((review) => review.reviewId === reviewId)));
+  }
+
+  /**
    * Приховати with a mandatory reason. Answers with the review, so the row that asked redraws from
    * the answer rather than from what it hoped the action did.
    */
   hide(reviewId: string, reason: string): Observable<Review> {
-    return this.http.post<Review>(adminApiUrl(`/admin/reviews/${encodeURIComponent(reviewId)}/hide`), { reason });
+    return this.http.post<Review>(
+      adminApiUrl(`/admin/reviews/${encodeURIComponent(reviewId)}/hide`),
+      { reason },
+      { context: repeatUnsaid() },
+    );
   }
 
   /** Its lighter twin: returning a review may say why, but need not. */
@@ -94,6 +126,7 @@ export class ReviewsClient {
     return this.http.post<Review>(
       adminApiUrl(`/admin/reviews/${encodeURIComponent(reviewId)}/unhide`),
       reason ? { reason } : {},
+      { context: repeatUnsaid() },
     );
   }
 }
