@@ -540,6 +540,9 @@ export const UK_TRANSLATIONS = {
   'salonMaster.remove.message':
     '{{master}} перестане бути Майстром салону «{{salon}}» і стане Незалежним майстром. Майстер отримає сповіщення. Повернутись до Списку майстрів можна лише через новий Інвайт.',
   'salonMaster.remove.confirm': 'Вилучити',
+  'salonMaster.remove.hasAppointments':
+    'У Майстра є активні Записи в цьому Салоні: {{count}} ({{dates}}). Спершу їх треба скасувати.',
+  'salonMaster.remove.openAppointments': 'Відкрити ці Записи',
   'salonMaster.remove.done': 'Майстра вилучено зі Списку майстрів.',
   'block.open': 'Заблокувати',
   'block.title': 'Блокування профілю',

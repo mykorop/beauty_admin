@@ -67,7 +67,7 @@ function readWindow(
 const maxEnd = (from: string, fallbackTo: string): string => (fallbackTo >= from ? fallbackTo : from);
 
 /** A window at or past the cap is trimmed to its last answerable day, not refused. */
-const clampEnd = (from: string, to: string): string =>
+export const clampEnd = (from: string, to: string): string =>
   calendarDaysBetween(from, to) >= MAX_APPOINTMENT_WINDOW_DAYS
     ? addCalendarDays(from, MAX_APPOINTMENT_WINDOW_DAYS - 1)
     : to;

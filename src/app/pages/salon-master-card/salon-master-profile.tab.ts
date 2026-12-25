@@ -9,6 +9,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { ButtonDirective } from 'primeng/button';
+import { tap } from 'rxjs';
+import type { ApiError } from '../../core/api/api-error';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
@@ -18,12 +20,15 @@ import { ClientVisibilityFields } from '../../shared/client-visibility/client-vi
 import { EditFocus } from '../../shared/edit-focus';
 import { formatPercent } from '../../shared/percent';
 import { PersonAvatar } from '../../shared/person-avatar';
+import { listLevel } from '../../shared/profile-card/card-lifetime';
 import { cardDates, loadedCard } from '../../shared/profile-card/loaded-card';
 import { formatRating } from '../../shared/rating';
 import { reasonAction } from '../../shared/reason-dialog/reason-action';
 import { ReasonDialog } from '../../shared/reason-dialog/reason-dialog';
 import { ShownNamePipe } from '../../shared/shown-name';
 import { specializationLabel } from '../../shared/specialization';
+import { isOverActiveAppointments } from './active-appointments';
+import { ActiveAppointmentsView } from './active-appointments.view';
 import { waitingProposal } from './commission-proposal';
 import { CommissionProposalLine } from './commission-proposal.line';
 import { commissionWithdrawal } from './commission-withdrawal';
@@ -40,6 +45,7 @@ import { SalonMasterForm } from './salon-master.form';
 @Component({
   selector: 'app-salon-master-profile-tab',
   imports: [
+    ActiveAppointmentsView,
     ButtonDirective,
     ClientVisibilityFields,
     CommissionProposalLine,
@@ -71,7 +77,7 @@ import { SalonMasterForm } from './salon-master.form';
             data-testid="master-remove"
             [outlined]="true"
             [label]="'salonMaster.remove.open' | t"
-            (click)="removal.ask()"
+            (click)="askRemoval()"
           ></button>
         }
         @if (scope().writable) {
@@ -99,6 +105,14 @@ import { SalonMasterForm } from './salon-master.form';
           'salonMaster.remove.message'
             | t: { master: (master.masterName | shownName), salon: (salon().name | shownName) }
         }}
+        @if (appointmentsRefusal(); as refusal) {
+          <app-active-appointments
+            class="mt-3"
+            [refusal]="refusal"
+            [salonId]="salon().salonId"
+            [masterId]="master.masterId"
+          />
+        }
       </app-reason-dialog>
       <dl class="profile-fields">
         <dt class="text-muted">{{ 'master.field.name' | t }}</dt>
@@ -174,16 +188,46 @@ export class SalonMasterProfileTab {
   protected readonly scope = this.card.scope;
   protected readonly editing = signal(false);
 
+  private readonly level = listLevel();
+  /**
+   * The last removal was refused over active Записи, and the dialog says so. Kept as the dialog
+   * closes, so that nothing goes from it as it fades out; the next opening starts without it.
+   */
+  protected readonly appointmentsRefusal = this.level.state<ApiError | null>(null);
+
   /**
    * Вилучення з Ростеру. The link stays on the Ростер as an ended one, so the card stays open on it
    * with the status the answer brings, and reads the rest again: the link has another `updatedAt`.
+   *
+   * A refusal over active Записи is worded here, since the client leaves it unsaid: in the dialog,
+   * or as any other refusal once this tab, and the dialog with it, has been left.
    */
   protected readonly removal = reasonAction({
-    run: (reason, _subject, sent) =>
-      this.card.change(
-        this.masters.remove(this.salon().salonId, this.profile().masterId, reason, sent.context()),
-        (master, { status }) => ({ ...master, status }),
-      ),
+    run: (reason, _subject, sent) => {
+      const { salonId } = this.salon();
+      const { masterId } = this.profile();
+      const tabIsOpen = this.level.thisOpening();
+      this.appointmentsRefusal.set(null);
+      return this.card
+        .change(
+          this.masters.remove(salonId, masterId, reason, sent.context()),
+          (master, { status }) => ({ ...master, status }),
+        )
+        .pipe(
+          tap({
+            error: (error: unknown) => {
+              if (!isOverActiveAppointments(error)) {
+                return;
+              }
+              if (tabIsOpen()) {
+                this.appointmentsRefusal.set(error);
+              } else {
+                sent.refuse(error.code);
+              }
+            },
+          }),
+        );
+    },
     about: () => this.card.subject(),
     accept: () => this.card.refresh(),
     toast: 'salonMaster.remove.done',
@@ -227,5 +271,10 @@ export class SalonMasterProfileTab {
         untracked(this.proposalLine)?.handOverFocus();
       }
     });
+  }
+
+  protected askRemoval(): void {
+    this.appointmentsRefusal.set(null);
+    this.removal.ask();
   }
 }

@@ -1,6 +1,13 @@
 import type { Page } from '@playwright/test';
-import { apiError, apiOk, holdResponse, type MockRoutes } from './fixtures/api-mock';
+import {
+  apiError,
+  apiOk,
+  holdResponse,
+  type MockResponse,
+  type MockRoutes,
+} from './fixtures/api-mock';
 import { ADMIN, expect, LANGUAGES, signIn, switchLanguage, test } from './fixtures/app.fixture';
+import { holdFade } from './fixtures/dialog-fade';
 import { mockPictures } from './fixtures/pictures';
 import { choose } from './fixtures/select';
 
@@ -210,6 +217,31 @@ const COMMISSION_WAITS = {
     withdrawn: 'Propunerea a fost retrasă. Se aplică 20\u00a0%.',
     notWithdrawn:
       'Retragerea nu a reușit: la propunere s-a răspuns deja, a fost retrasă sau înlocuită ori s-au schimbat datele Maestrului.',
+  },
+} as const;
+
+/** A removal refused over active Записи: their number and days, and the link to them. */
+const ACTIVE_APPOINTMENTS = {
+  uk: {
+    refused: (count: string, days: string) =>
+      `У Майстра є активні Записи в цьому Салоні: ${count} (${days}). Спершу їх треба скасувати.`,
+    march: '10 бер. 2027 р.',
+    link: 'Відкрити ці Записи',
+    booked: 'Заброньовано',
+  },
+  ru: {
+    refused: (count: string, days: string) =>
+      `У Мастера есть активные Записи в этом Салоне: ${count} (${days}). Сначала их нужно отменить.`,
+    march: '10 мар. 2027 г.',
+    link: 'Открыть эти Записи',
+    booked: 'Забронировано',
+  },
+  ro: {
+    refused: (count: string, days: string) =>
+      `Maestrul are Programări active în acest Salon: ${count} (${days}). Mai întâi trebuie anulate.`,
+    march: '10 mar. 2027',
+    link: 'Deschide aceste Programări',
+    booked: 'Rezervată',
   },
 } as const;
 
@@ -1486,25 +1518,227 @@ test.describe('removal from the Ростер', () => {
     });
   }
 
-  test('keeps the dialog and the reason when the backend refuses', async ({
-    page,
-    mockBackend,
-  }) => {
-    await mockBackend(ADMIN, {
+  test.describe('refused over active Записи', () => {
+    const REMOVAL = `DELETE ${MASTER_PATH}`;
+    const MARCH_10 = '2027-03-10T08:00:00Z';
+
+    /** The refusal over Записи that start at `starts`. */
+    const refusedOver = (starts: readonly string[]): MockResponse =>
+      apiError(409, 'MASTER_HAS_ACTIVE_APPOINTMENTS', 'Cannot terminate collaboration', {
+        appointmentCount: starts.length,
+        appointments: starts.map((startAtUtc, index) => ({
+          appointmentId: `a${index}`,
+          masterId: 'm2',
+          startAtUtc,
+          durationMinutes: 45,
+          clientName: 'Maria Client',
+          serviceNames: ['Стрижка'],
+          serviceIds: ['svc1'],
+        })),
+        timezone: 'Europe/Chisinau',
+      });
+
+    /** The day of `iso` in Chișinău, `YYYY-MM-DD`. */
+    const dayOf = (iso: string): string =>
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Chisinau' }).format(new Date(iso));
+
+    /** His card, and «Записи» that answer with those of the period; `asked` keeps each request. */
+    const cardWith = (
+      starts: readonly string[],
+      asked: Record<string, string>[] = [],
+    ): MockRoutes => ({
       'GET /admin/me': ME,
       'GET /admin/salons/s1': apiOk(salon()),
-      [`GET ${MASTER_PATH}`]: apiOk(master()),
-      [`DELETE ${MASTER_PATH}`]: apiError(409, 'MASTER_HAS_ACTIVE_APPOINTMENTS'),
+      ...removable(),
+      [REMOVAL]: refusedOver(starts),
+      'GET /admin/salons/s1/appointments': (url) => {
+        const query = Object.fromEntries(url.searchParams);
+        asked.push(query);
+        return apiOk({
+          timezone: 'Europe/Chisinau',
+          items: starts
+            .filter((start) => dayOf(start) >= query['from'] && dayOf(start) <= query['to'])
+            .map((startTime, index) => ({
+              appointmentId: `a${index}`,
+              startTime,
+              endTime: new Date(Date.parse(startTime) + 45 * 60_000).toISOString(),
+              status: 'BOOKED',
+              clientName: 'Maria Client',
+              masterId: 'm2',
+              masterName: 'Ion Popa',
+              salonId: 's1',
+              serviceNames: ['Стрижка'],
+              totalPrice: 350,
+              currency: 'MDL',
+              isManual: false,
+            })),
+        });
+      },
     });
-    await signIn(page, ADMIN, '/salons/s1/masters/m2/profile');
 
-    await page.getByTestId('master-remove').click();
-    await page.getByTestId('reason-input').fill('Owner unreachable');
-    await page.getByTestId('reason-confirm').click();
+    const remove = async (page: Page): Promise<void> => {
+      await page.getByTestId('master-remove').click();
+      await page.getByTestId('reason-input').fill('Owner unreachable');
+      await page.getByTestId('reason-confirm').click();
+    };
 
-    await expect(page.getByText('У Майстра є активні Записи в цьому Салоні')).toBeVisible();
-    await expect(page.getByTestId('reason-input')).toHaveValue('Owner unreachable');
-    await expect(page.getByTestId('card-status')).toHaveText('Активний');
+    /** The refusal as the dialog tells it, announced to a screen reader as a toast is. */
+    const told = (page: Page) => page.getByTestId('reason-dialog').getByRole('alert');
+
+    for (const { code, name } of LANGUAGES) {
+      test(`says how many there are and on which day, and leads to them, in ${name}`, async ({
+        page,
+        mockBackend,
+      }) => {
+        const { refused, march, link, booked } = ACTIVE_APPOINTMENTS[code];
+        const asked: Record<string, string>[] = [];
+        await mockBackend(ADMIN, cardWith([MARCH_10], asked));
+        await page.addInitScript(
+          (language) => localStorage.setItem('bookme.admin.language', language),
+          code,
+        );
+        await signIn(page, ADMIN, '/salons/s1/masters/m2/profile');
+        await remove(page);
+
+        await expect(told(page)).toHaveText(`${refused('1', march)} ${link}`);
+        await expect(page.locator('.p-toast-message')).toHaveCount(0);
+        await expect(page.getByTestId('reason-input')).toHaveValue('Owner unreachable');
+        await expect(page.getByTestId('reason-confirm')).toBeEnabled();
+
+        await told(page).getByRole('link', { name: link }).click();
+        await expect(page.getByTestId('appointment-row-when')).toContainText(march);
+        await expect(page.getByTestId('appointments-filter-status')).toContainText(booked);
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await expect
+          .poll(() => asked)
+          .toEqual([{ from: '2027-03-10', to: '2027-03-10', status: 'BOOKED', masterId: 'm2' }]);
+      });
+    }
+
+    test('names each day once and five at most, and leads to as many days as «Записи» can show', async ({
+      page,
+      mockBackend,
+    }) => {
+      const { refused, link } = ACTIVE_APPOINTMENTS.uk;
+      const asked: Record<string, string>[] = [];
+      const january = ['11', '11', '12', '13', '14', '15'].map(
+        (day, index) => `2027-01-${day}T${10 + index}:00:00Z`,
+      );
+      await mockBackend(ADMIN, cardWith([...january, '2027-06-01T08:00:00Z'], asked));
+      await signIn(page, ADMIN, '/salons/s1/masters/m2/profile');
+      await remove(page);
+
+      const days = ['11', '12', '13', '14', '15'].map((day) => `${day} січ. 2027 р.`);
+      await expect(told(page)).toContainText(refused('7', `${days.join(', ')}, …`));
+
+      await told(page).getByRole('link', { name: link }).click();
+      await expect(page.getByTestId('appointment-row')).toHaveCount(6);
+      // As the link says it, with nothing corrected on the way.
+      await expect(page).toHaveURL(/\/appointments\?from=2027-01-11&to=2027-04-12&status=BOOKED$/);
+      await expect(page.getByTestId('period-note')).toHaveText('');
+      await expect.poll(() => asked.length).toBe(1);
+    });
+
+    test('without `details`, as an older admin-api answers, it reads as before and leads to his «Записи»', async ({
+      page,
+      mockBackend,
+    }) => {
+      await mockBackend(ADMIN, {
+        ...cardWith([]),
+        [REMOVAL]: apiError(409, 'MASTER_HAS_ACTIVE_APPOINTMENTS'),
+      });
+      await signIn(page, ADMIN, '/salons/s1/masters/m2/profile');
+      await remove(page);
+
+      const { link } = ACTIVE_APPOINTMENTS.uk;
+      await expect(told(page)).toHaveText(
+        `У Майстра є активні Записи в цьому Салоні — спершу їх треба скасувати. ${link}`,
+      );
+      await expect(told(page).getByRole('link', { name: link })).toHaveAttribute(
+        'href',
+        '/salons/s1/masters/m2/appointments',
+      );
+      await expect(page.getByTestId('reason-input')).toHaveValue('Owner unreachable');
+      await expect(page.getByTestId('card-status')).toHaveText('Активний');
+    });
+
+    test('the link opened in a new tab keeps the dialog, which removes him once no Запис is in the way', async ({
+      page,
+      context,
+      mockBackend,
+    }) => {
+      const routes = cardWith([MARCH_10]);
+      const mock = await mockBackend(ADMIN, routes);
+      await signIn(page, ADMIN, '/salons/s1/masters/m2/profile');
+      await remove(page);
+
+      const opened = context.waitForEvent('page');
+      await told(page)
+        .getByRole('link')
+        .click({ modifiers: ['ControlOrMeta'] });
+      const beside = await opened;
+      await expect(beside.getByTestId('appointment-row')).toHaveCount(1);
+      await beside.close();
+      await expect(page.getByTestId('reason-input')).toHaveValue('Owner unreachable');
+
+      const removed = holdResponse(apiOk({ removed: true, masterId: 'm2', status: 'INACTIVE' }));
+      routes[REMOVAL] = removed.respond;
+      routes[`GET ${MASTER_PATH}`] = apiOk(master({ status: 'INACTIVE', updatedAt: REMOVED_AT }));
+      await page.getByTestId('reason-confirm').click();
+      await removed.requested;
+      await expect(told(page)).toHaveCount(0);
+      await expect(page.getByTestId('reason-dialog')).toBeVisible();
+      await removed.release();
+
+      await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+      await expect(page.getByTestId('card-status')).toHaveText('Співпрацю завершено');
+      await expect
+        .poll(() => mock.bodies[REMOVAL])
+        .toEqual([{ reason: 'Owner unreachable' }, { reason: 'Owner unreachable' }]);
+    });
+
+    test('goes with its dialog, not before it, and the next opening is without it', async ({
+      page,
+      mockBackend,
+    }) => {
+      await mockBackend(ADMIN, cardWith([MARCH_10]));
+      await signIn(page, ADMIN, '/salons/s1/masters/m2/profile');
+      await remove(page);
+      await expect(told(page)).toBeVisible();
+
+      const fade = await holdFade(page);
+      await page.getByTestId('reason-cancel').click();
+      await fade.begun();
+      await expect(told(page)).toContainText('10 бер. 2027 р.');
+      await fade.end();
+      await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+
+      await page.getByTestId('master-remove').click();
+      await expect(page.getByTestId('reason-input')).toHaveValue('');
+      await expect(told(page)).toHaveCount(0);
+    });
+
+    for (const timezoneId of ['America/Los_Angeles', 'Pacific/Kiritimati']) {
+      test.describe(`in a browser in ${timezoneId}`, () => {
+        test.use({ timezoneId });
+
+        test('the day is the one of the Салон, for a Запис just after midnight too', async ({
+          page,
+          mockBackend,
+        }) => {
+          const { refused, march, link } = ACTIVE_APPOINTMENTS.uk;
+          // 00:30 on the 10th in Chișinău.
+          await mockBackend(ADMIN, cardWith(['2027-03-09T22:30:00Z']));
+          await signIn(page, ADMIN, '/salons/s1/masters/m2/profile');
+          await remove(page);
+
+          await expect(told(page)).toContainText(refused('1', march));
+          await told(page).getByRole('link', { name: link }).click();
+          await expect(page.getByTestId('appointment-row-when')).toContainText(march);
+          await expect(page).toHaveURL(/from=2027-03-10&to=2027-03-10/);
+        });
+      });
+    }
   });
 
   for (const [who, path, body] of [

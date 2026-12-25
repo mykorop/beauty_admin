@@ -1249,4 +1249,54 @@ test.describe('дія з причиною, answered after the card moved on', ()
     await expect(page.getByTestId('card-status')).toHaveText(status);
     await expect(page.getByTestId('master-remove')).toBeVisible();
   });
+
+  // The dialog of a removal tells this refusal itself; without the dialog it is a toast like any other.
+  for (const { where, path, title, told } of [
+    {
+      where: 'on the card of another Майстер',
+      path: '/salons/s1/masters/m3/profile',
+      title: 'Olga Rusu',
+      told: 'Помилка Ion Popa У Майстра є активні Записи в цьому Салоні — спершу їх треба скасувати.',
+    },
+    {
+      where: 'on another tab of his card',
+      path: '/salons/s1/masters/m2/history',
+      title: 'Ion Popa',
+      told: 'Помилка У Майстра є активні Записи в цьому Салоні — спершу їх треба скасувати.',
+    },
+  ]) {
+    test(`a removal refused over active Записи is told once ${where}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const lateRefusal = holdResponse(
+        apiError(409, 'MASTER_HAS_ACTIVE_APPOINTMENTS', 'Cannot terminate collaboration', {
+          appointmentCount: 1,
+          appointments: [{ appointmentId: 'a1', startAtUtc: `${DAY}T06:00:00Z` }],
+          timezone: 'Europe/Chisinau',
+        }),
+      );
+      await mockBackend(ADMIN, {
+        ...salonCardRoutes(),
+        'GET /admin/salons/s1/masters/m2': apiOk(salonMaster()),
+        'GET /admin/salons/s1/masters/m3': apiOk(
+          salonMaster({ masterId: 'm3', masterName: 'Olga Rusu' }),
+        ),
+        'GET /admin/audit': NO_ENTRIES,
+        'DELETE /admin/salons/s1/masters/m2': lateRefusal.respond,
+      });
+      await signIn(page, ADMIN, '/salons/s1/masters/m2/profile');
+      await page.getByTestId('master-remove').click();
+      await confirmWith(page, 'Салон просив телефоном');
+      await lateRefusal.requested;
+
+      await goBackTo(page, path);
+      await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+      await expect(page.getByTestId('card-title')).toHaveText(title);
+      await lateRefusal.release();
+
+      await expect(toasts(page)).toHaveText([told]);
+      await expect(page.getByTestId('active-appointments-link')).toHaveCount(0);
+    });
+  }
 });

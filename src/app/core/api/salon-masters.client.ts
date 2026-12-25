@@ -1,7 +1,9 @@
-import { HttpClient, type HttpContext } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import type { Observable } from 'rxjs';
+import { SILENT_ERROR_CODES } from './admin-api.interceptor';
 import { adminApiUrl, salonPath } from './admin-api-url';
+import { MASTER_HAS_ACTIVE_APPOINTMENTS_CODE } from './api-error';
 import { profileReadContext, type ProfileReadOptions } from './profile.client';
 
 /** Mirror of the platform's fixed list of specializations; changing it is not the panel's job. */
@@ -128,17 +130,21 @@ export class SalonMastersClient {
 
   /**
    * Вилучення з Ростеру — a heavy action, so the reason is mandatory. Works in a Видалений salon
-   * too. There is nothing to read back but the ended link's status.
+   * too. There is nothing to read back but the ended link's status. A refusal over active Записи is
+   * left to the caller, whose dialog names them.
    */
   remove(
     salonId: string,
     masterId: string,
     reason: string,
-    context?: HttpContext,
+    context = new HttpContext(),
   ): Observable<{ status: SalonMasterStatus }> {
     return this.http.delete<{ status: SalonMasterStatus }>(
       salonUrl(salonId, `masters/${encodeURIComponent(masterId)}`),
-      { body: { reason }, context },
+      {
+        body: { reason },
+        context: context.set(SILENT_ERROR_CODES, [MASTER_HAS_ACTIVE_APPOINTMENTS_CODE]),
+      },
     );
   }
 

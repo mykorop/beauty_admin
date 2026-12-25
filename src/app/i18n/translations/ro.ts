@@ -548,6 +548,9 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'salonMaster.remove.message':
     '{{master}} nu va mai fi Maestru al salonului „{{salon}}” și va deveni Maestru independent. Maestrul va primi o notificare. Revenirea în Lista maeștrilor este posibilă doar printr-o nouă Invitație.',
   'salonMaster.remove.confirm': 'Exclude',
+  'salonMaster.remove.hasAppointments':
+    'Maestrul are Programări active în acest Salon: {{count}} ({{dates}}). Mai întâi trebuie anulate.',
+  'salonMaster.remove.openAppointments': 'Deschide aceste Programări',
   'salonMaster.remove.done': 'Maestrul a fost exclus din Lista maeștrilor.',
   'block.open': 'Blochează',
   'block.title': 'Blocarea profilului',

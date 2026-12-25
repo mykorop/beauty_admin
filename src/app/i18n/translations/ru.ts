@@ -543,6 +543,9 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'salonMaster.remove.message':
     '{{master}} перестанет быть Мастером салона «{{salon}}» и станет Независимым мастером. Мастер получит уведомление. Вернуться в Список мастеров можно только через новый Инвайт.',
   'salonMaster.remove.confirm': 'Исключить',
+  'salonMaster.remove.hasAppointments':
+    'У Мастера есть активные Записи в этом Салоне: {{count}} ({{dates}}). Сначала их нужно отменить.',
+  'salonMaster.remove.openAppointments': 'Открыть эти Записи',
   'salonMaster.remove.done': 'Мастер исключён из Списка мастеров.',
   'block.open': 'Заблокировать',
   'block.title': 'Блокировка профиля',

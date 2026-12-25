@@ -31,6 +31,12 @@ export const COMMISSION_PROPOSAL_CHANGED_CODE = 'COMMISSION_PROPOSAL_CHANGED';
 
 export const VALIDATION_ERROR_CODE = 'VALIDATION_ERROR';
 
+/**
+ * A Майстер салону cannot be taken off the Ростер while he has active Записи in that Салон; `details`
+ * counts them and lists the soonest, and they are to be cancelled first.
+ */
+export const MASTER_HAS_ACTIVE_APPOINTMENTS_CODE = 'MASTER_HAS_ACTIVE_APPOINTMENTS';
+
 /** New Години роботи would leave a Майстер салону working outside them; `details.masters` names them. */
 export const ROSTER_HOURS_OUTSIDE_SALON_HOURS_CODE = 'ROSTER_HOURS_OUTSIDE_SALON_HOURS';
 
