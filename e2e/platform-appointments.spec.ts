@@ -816,14 +816,9 @@ test.describe('Записи одного Салону, Майстра чи Кл�
     mockBackend,
   }) => {
     // One Клієнт's Записи span venues, so no scope of the list can say what may be changed.
-    const atDeletedSalon = appointment({
-      startTime: `${AHEAD}T06:00:00Z`,
-      endTime: `${AHEAD}T06:45:00Z`,
-    });
+    const atDeletedSalon = appointment();
     const atBlockedMaster = appointment({
       appointmentId: 'a2',
-      startTime: `${AHEAD}T09:00:00Z`,
-      endTime: `${AHEAD}T10:00:00Z`,
       masterId: 'm9',
       masterName: 'Ana Rusu',
       salonId: null,

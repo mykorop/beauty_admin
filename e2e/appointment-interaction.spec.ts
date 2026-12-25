@@ -38,6 +38,7 @@ import { choose } from './fixtures/select';
  */
 
 test.use({ timezoneId: 'America/Los_Angeles' });
+test.beforeEach(({ page }) => page.clock.setFixedTime(new Date(NOW)));
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 const SALON_TAB = '/salons/s1/appointments';
@@ -49,8 +50,9 @@ const STATUS_A1 = 'PATCH /admin/appointments/a1';
 const SLOTS_A1 = 'GET /admin/appointments/a1/available-slots';
 const MOVE_A1 = 'PATCH /admin/appointments/a1/reschedule';
 
-/** Two days ahead: the day is stable while a spec runs, and «у минулому» decides nothing. */
-const DAY = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+const DAY = '2026-09-25';
+/** 09:20 in Chișinău: the visit of Maria is running, so it can be closed; the others are ahead. */
+const NOW = `${DAY}T06:20:00Z`;
 /** The clock the card showed — the one every action sends back. */
 const SEEN = '2026-09-20T10:00:00.000Z';
 

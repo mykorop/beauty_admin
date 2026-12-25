@@ -30,6 +30,7 @@ import { formatVenueDateTime } from '../venue-date';
 import { AppointmentInteraction } from './appointment-interaction';
 import { AppointmentRescheduleDialog } from './appointment-reschedule-dialog';
 import { clientNoticeKey } from './appointment-wording';
+import { watchBegun } from './visit-begun';
 
 /**
  * What the Адміністратор платформи may do to one Запис: скасувати it with a reason, close it as
@@ -39,6 +40,11 @@ import { clientNoticeKey } from './appointment-wording';
  * transition, and a button that is always there but always refuses is worse than no button. A
  * closed Запис shows the line that says so instead, because "why can I not cancel this" is the
  * question a disabled row raises.
+ *
+ * «Завершено» and «не з'явився» say what became of a visit, so they come with its booked start
+ * (`watchBegun`), and a line says so till then: one still ahead is cancelled, which frees the hour.
+ * The line is the backend's own refusal of the two before the start, which can still come where the
+ * browser's clock is ahead.
  *
  * Over a Видалений Місце скасування alone stands: it is the one exception the backend makes there,
  * so that the Клієнт is not left before a closed door, and it refuses everything else. Whether the
@@ -134,6 +140,11 @@ const OFFERS: StatusOffer[] = [
           ></button>
         }
       </div>
+      @if (awaitsStart()) {
+        <p class="mt-2 text-xs text-muted" data-testid="appointment-actions-not-begun">
+          {{ 'error.APPOINTMENT_NOT_EDITABLE' | t }}
+        </p>
+      }
 
       @if (statusChange.asked(); as offer) {
         <app-reason-dialog
@@ -186,8 +197,14 @@ export class AppointmentActions {
     return venue === 'active' || venue === 'blocked';
   });
 
+  private readonly begun = watchBegun(this.details);
+  /** «Завершено» and «не з'явився» are still to come. */
+  protected readonly awaitsStart = computed(() => this.writable() && !this.begun());
+
   protected readonly offers = computed(() =>
-    this.writable() ? OFFERS : OFFERS.filter((offer) => offer.status === 'CANCELLED'),
+    this.writable() && this.begun()
+      ? OFFERS
+      : OFFERS.filter((offer) => offer.status === 'CANCELLED'),
   );
   private readonly rescheduleDialog = viewChild(AppointmentRescheduleDialog);
   protected readonly rescheduling = signal(false);
@@ -235,7 +252,8 @@ export class AppointmentActions {
   protected readonly actionable = computed(() => this.details().status === 'BOOKED');
 
   constructor() {
-    // A Запис read anew may no longer offer what a dialog is open for: its Місце is Видалений now.
+    // A Запис read anew may no longer offer what a dialog is open for: its Місце is Видалений now, or
+    // its visit has been moved ahead.
     effect(() => {
       const asked = this.statusChange.asked();
       if (asked && !this.offers().includes(asked) && !this.statusChange.busy()) {

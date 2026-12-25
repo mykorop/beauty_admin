@@ -1228,6 +1228,8 @@ export const UK_TRANSLATIONS = {
   'error.APPOINTMENT_ALREADY_CANCELLED': 'Запис уже скасовано.',
   'error.APPOINTMENT_CHANGED': 'Запис тим часом змінився. Тепер показано його теперішній стан.',
   'error.APPOINTMENT_NOT_CANCELLABLE': 'Скасувати можна лише заброньований Запис.',
+  'error.APPOINTMENT_NOT_EDITABLE':
+    'Позначити «Завершено» чи «Не з’явився» можна після початку візиту.',
   'error.APPOINTMENT_NOT_RESCHEDULABLE': 'Перенести можна лише заброньований Запис.',
   'error.APPOINTMENT_STATUS_TRANSITION_NOT_ALLOWED': 'Запис уже закритий — змінити його статус не можна.',
   'error.APPOINTMENT_IN_THE_PAST': 'Перенести Запис у минуле не можна.',

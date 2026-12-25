@@ -1234,6 +1234,8 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'error.APPOINTMENT_CHANGED':
     'Запись тем временем изменилась. Теперь показано её текущее состояние.',
   'error.APPOINTMENT_NOT_CANCELLABLE': 'Отменить можно только забронированную Запись.',
+  'error.APPOINTMENT_NOT_EDITABLE':
+    'Отметить «Завершено» или «Не явился» можно после начала визита.',
   'error.APPOINTMENT_NOT_RESCHEDULABLE': 'Перенести можно только забронированную Запись.',
   'error.APPOINTMENT_STATUS_TRANSITION_NOT_ALLOWED': 'Запись уже закрыта — изменить её статус нельзя.',
   'error.APPOINTMENT_IN_THE_PAST': 'Перенести Запись в прошлое нельзя.',

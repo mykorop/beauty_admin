@@ -1275,6 +1275,8 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'error.APPOINTMENT_CHANGED':
     'Programarea s-a schimbat între timp. Acum este afișată starea ei actuală.',
   'error.APPOINTMENT_NOT_CANCELLABLE': 'Se poate anula doar o Programare rezervată.',
+  'error.APPOINTMENT_NOT_EDITABLE':
+    'Vizita poate fi marcată „Finalizată” sau „Neprezentare” după ce începe.',
   'error.APPOINTMENT_NOT_RESCHEDULABLE': 'Se poate reprograma doar o Programare rezervată.',
   'error.APPOINTMENT_STATUS_TRANSITION_NOT_ALLOWED': 'Programarea este deja închisă — statusul nu mai poate fi schimbat.',
   'error.APPOINTMENT_IN_THE_PAST': 'O Programare nu poate fi mutată în trecut.',

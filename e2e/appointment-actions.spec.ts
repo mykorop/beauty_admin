@@ -16,7 +16,12 @@ import {
   switchLanguage,
   test,
 } from './fixtures/app.fixture';
-import { expectOnlyCancellation } from './fixtures/appointment-offers';
+import {
+  expectEveryAction,
+  expectNotBegun,
+  expectOnlyCancellation,
+  NOT_BEGUN,
+} from './fixtures/appointment-offers';
 import { MARIA_ROUTES } from './fixtures/client';
 import {
   calendarOf,
@@ -41,11 +46,16 @@ import { choose } from './fixtures/select';
  */
 
 /**
- * A day of Chișinău's summer time, which every hour below is written for (UTC+3); the browser's
- * clock is pinned to it. Dated from the real clock, the Запис would fall in winter (UTC+2) half the
- * year and show 08:00 for 09:00.
+ * The day of the Запис, of Chișinău's summer time, which every hour below is written for (UTC+3); the
+ * browser's clock is pinned to it. Dated from the real clock, the Запис would fall in winter (UTC+2)
+ * half the year and show 08:00 for 09:00.
  */
-const NOW = '2026-09-23T09:00:00Z';
+const DAY = '2026-09-25';
+/** 09:00 in Chișinău (UTC+3) — and the previous evening where the browser sits. */
+const START = `${DAY}T06:00:00Z`;
+const END = `${DAY}T06:45:00Z`;
+/** The visit is running, so every action stands over it, and 14:00 is still ahead. */
+const NOW = `${DAY}T06:20:00Z`;
 
 test.use({ timezoneId: 'America/Los_Angeles' });
 test.beforeEach(async ({ page }) => {
@@ -58,12 +68,6 @@ const DETAILS = 'GET /admin/appointments/a1';
 const STATUS = 'PATCH /admin/appointments/a1';
 const RESCHEDULE = 'PATCH /admin/appointments/a1/reschedule';
 const SLOTS = 'GET /admin/appointments/a1/available-slots';
-
-/** Two days after `NOW`, so «у минулому» never decides a spec. */
-const DAY = '2026-09-25';
-/** 09:00 in Chișinău (UTC+3) — and the previous evening where the browser sits. */
-const START = `${DAY}T06:00:00Z`;
-const END = `${DAY}T06:45:00Z`;
 
 const salon = {
   salonId: 's1',
@@ -858,7 +862,7 @@ test.describe('an hour that has gone since the grid was read', () => {
   });
 });
 
-/** Today in Chișinău on the clock of these specs. */
+/** Today in Chișinău for the specs of the day: two days before that of the Запис. */
 const TODAY = '2026-09-23';
 /** The last day `TODAY` can be booked up to, which only the backend knows. */
 const LAST_DAY = '2027-09-23';
@@ -880,6 +884,8 @@ const daySlots = (...slotOptions: ReturnType<typeof hourOf>[]) =>
   apiOk({ timezone: 'Europe/Chisinau', slotOptions });
 
 test.describe('the day of a move', () => {
+  test.beforeEach(({ page }) => page.clock.setFixedTime(new Date(`${TODAY}T09:00:00Z`)));
+
   for (const { language, passed, tooFar } of [
     {
       language: 'Українська',
@@ -1410,6 +1416,136 @@ const LISTS: { name: string; path: string; routesOf: (rows: unknown[]) => MockRo
     }),
   },
 ];
+
+test.describe('a visit that has not begun', () => {
+  /** The evening before it, in Chișinău. */
+  const BEFORE = '2026-09-24T18:00:00Z';
+
+  for (const { name, path, routesOf } of LISTS) {
+    test(`cannot be closed yet, and the panel says from when it can: ${name}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await page.clock.setFixedTime(new Date(BEFORE));
+      const { rows, answers } = several(1);
+      await mockBackend(ADMIN, routes({ ...routesOf(rows), ...answers }));
+      await signIn(page, ADMIN, path);
+      await page.getByTestId('appointment-row').click();
+      await expect(page.getByTestId('appointment-actions')).toBeVisible();
+
+      for (const { code, name: language } of LANGUAGES) {
+        await switchLanguage(page, language);
+        await expectNotBegun(page, code);
+      }
+    });
+  }
+
+  test('says nothing of it over a Видалений Салон, where it is only ever cancelled', async ({
+    page,
+    mockBackend,
+  }) => {
+    await page.clock.setFixedTime(new Date(BEFORE));
+    await mockBackend(ADMIN, routes({ [DETAILS]: apiOk(details({ venueStatus: 'deleted' })) }));
+    await openTheAppointment(page);
+
+    await expectOnlyCancellation(page);
+  });
+
+  test('can be closed as soon as it begins, with its details and a dialog open over it', async ({
+    page,
+    mockBackend,
+  }) => {
+    // The page's clock stands, so the panel looks at it every half a second: all that is left.
+    await page.clock.setFixedTime(new Date(Date.parse(START) - 500));
+    const mock = await mockBackend(
+      ADMIN,
+      routes({ [STATUS]: apiOk(details({ status: 'NO_SHOW' })) }),
+    );
+    await openTheAppointment(page);
+    await expectNotBegun(page);
+    await page.getByTestId('appointment-action-CANCELLED').click();
+    await page.getByTestId('reason-input').fill('Салон не відповідає');
+
+    await page.clock.setFixedTime(new Date(START));
+
+    await expectEveryAction(page);
+    await expect(page.getByTestId('reason-input')).toHaveValue('Салон не відповідає');
+    await page.getByTestId('reason-cancel').click();
+    await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+    await page.getByTestId('appointment-action-NO_SHOW').click();
+    await page.getByTestId('reason-confirm').click();
+    await expect(page.getByTestId('appointment-row-status')).toHaveText('Не з’явився');
+    expect(mock.bodies[STATUS]).toEqual([{ status: 'NO_SHOW', updatedAt: SEEN }]);
+    expect(mock.bodies[DETAILS], 'the Запис is not read again for it').toHaveLength(1);
+  });
+
+  for (const { when, now } of [
+    { when: 'at its very start', now: START },
+    { when: 'while it runs', now: NOW },
+    { when: 'three days after its end', now: '2026-09-28T06:45:00Z' },
+  ]) {
+    test(`is one no more ${when}: every action stands`, async ({ page, mockBackend }) => {
+      await page.clock.setFixedTime(new Date(now));
+      await mockBackend(ADMIN, routes());
+      await openTheAppointment(page);
+
+      await expectEveryAction(page);
+    });
+  }
+
+  for (const { code, name } of LANGUAGES) {
+    test(`is told by the same sentence if the backend refuses to close it: ${name}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await page.addInitScript(
+        (language) => localStorage.setItem('bookme.admin.language', language),
+        code,
+      );
+      // The clock of this browser is ahead of the backend's.
+      const mock = await mockBackend(
+        ADMIN,
+        routes({
+          [STATUS]: apiError(
+            409,
+            'APPOINTMENT_NOT_EDITABLE',
+            'This appointment cannot be changed this way',
+            { reason: 'NOT_STARTED' },
+          ),
+        }),
+      );
+      await openTheAppointment(page);
+      await confirmAction(page, 'COMPLETED');
+
+      const mistake = { uk: 'Помилка', ru: 'Ошибка', ro: 'Eroare' }[code];
+      await expect(toasts(page)).toHaveText([`${mistake} ${NOT_BEGUN[code]}`]);
+      await expect(page.getByTestId('reason-confirm')).toBeEnabled();
+      await expect(page.getByTestId('reason-input')).toHaveValue('Салон не відповідає');
+      expect(mock.bodies[DETAILS], 'nothing has changed that could be read anew').toHaveLength(1);
+    });
+  }
+
+  test('once another has moved it ahead, is no longer offered to be closed, nor in the dialog', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(
+      ADMIN,
+      routes({
+        [DETAILS]: inTurn(apiOk(details()), apiOk(details(MOVED_ELSEWHERE))),
+        [STATUS]: apiError(409, 'EDIT_CONFLICT'),
+      }),
+    );
+    await openTheAppointment(page);
+    await expectEveryAction(page);
+    await confirmAction(page, 'COMPLETED');
+
+    await expect(toasts(page)).toHaveText([`Помилка ${SHOWN_NOW}`]);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expectNotBegun(page);
+    await expect(page.locator('app-appointment-actions')).toBeFocused();
+  });
+});
 
 test.describe('the focus once the action has taken its button away', () => {
   for (const { name, path, routesOf } of LISTS) {

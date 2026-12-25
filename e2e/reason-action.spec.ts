@@ -161,8 +161,8 @@ const salonMaster = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-/** Two days ahead, so no Запис is in the past while a spec runs. */
-const DAY = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+/** Two days ago, so every visit has begun and can be closed too. */
+const DAY = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
 
 const appointment = (overrides: Record<string, unknown> = {}) => ({
   appointmentId: 'a1',
