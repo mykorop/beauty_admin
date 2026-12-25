@@ -1,6 +1,7 @@
 import type { Locator } from '@playwright/test';
 import { apiError, apiOk } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { expectMarked, expectUnmarked } from './fixtures/field';
 import { choose, heightOf, openSelect, optionNames, optionsOf, searchOf } from './fixtures/select';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
@@ -304,6 +305,34 @@ test.describe('salon master service copies', () => {
     // Every Каталог service is now held.
     await expect(page.getByTestId('copy-new')).toBeDisabled();
     await expect(page.getByTestId('copy-new-none')).toBeVisible();
+  });
+
+  test('a press on a new Копія without a service marks the list, and sends nothing', async ({
+    page,
+    mockBackend,
+  }) => {
+    const mock = await mockBackend(ADMIN, base([copy()], [catalogService(), BEARD]));
+    await signIn(page, ADMIN, TAB);
+    await page.getByTestId('copy-new').click();
+    const service = page.getByTestId('copy-service').getByRole('combobox');
+
+    await page.getByTestId('copy-price').fill('300');
+    await expectUnmarked(service);
+    await page.getByTestId('copy-save').click();
+
+    await expectMarked(service, 'Оберіть значення зі списку.');
+    await expectMarked(
+      page.getByTestId('copy-duration'),
+      'Ціле число без крапки й коми, від 1 до 720.',
+    );
+    await expect(service).toBeFocused();
+    expect(mock.bodies[`POST ${COPIES_PATH}`]).toBeUndefined();
+
+    // Choosing one fills in the rest.
+    await choose(page.getByTestId('copy-service'), BEARD_OPTION, undefined, 'Beard trim');
+    await expectUnmarked(service);
+    await expectUnmarked(page.getByTestId('copy-duration'));
+    await expect(page.getByTestId('copy-save')).toBeEnabled();
   });
 
   test('tells two services of one name apart when a Копія is added', async ({

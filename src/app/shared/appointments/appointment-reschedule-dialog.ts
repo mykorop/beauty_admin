@@ -14,7 +14,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { ReactiveFormsModule } from '@angular/forms';
 import { ButtonDirective } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
 import { InputText } from 'primeng/inputtext';
@@ -27,7 +27,10 @@ import {
 } from '../../core/api/appointments.client';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { I18nService } from '../../i18n/i18n.service';
-import { REASON_MAX_LENGTH } from '../reason-dialog/reason-dialog';
+import { FieldError } from '../field-error';
+import { REASON_MAX_LENGTH } from '../field-limits';
+import { reasonControl } from '../field-rules';
+import { markedIn } from '../marked-field';
 import { formatVenueDateTime, venueDate, venueToday } from '../venue-date';
 
 /**
@@ -43,7 +46,15 @@ import { formatVenueDateTime, venueDate, venueToday } from '../venue-date';
  */
 @Component({
   selector: 'app-appointment-reschedule-dialog',
-  imports: [ButtonDirective, Dialog, InputText, ReactiveFormsModule, Textarea, TranslatePipe],
+  imports: [
+    ButtonDirective,
+    Dialog,
+    FieldError,
+    InputText,
+    ReactiveFormsModule,
+    Textarea,
+    TranslatePipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(keydown.escape)': 'onEscape($event)' },
   template: `
@@ -114,18 +125,31 @@ import { formatVenueDateTime, venueDate, venueToday } from '../venue-date';
           </p>
         }
 
-        <label class="flex flex-col gap-1 text-muted" for="reschedule-reason">
-          {{ 'reasonDialog.reasonOptional' | t }}
-          <textarea
-            pTextarea
-            #reasonInput
-            id="reschedule-reason"
-            data-testid="reschedule-reason"
-            rows="3"
-            [maxlength]="maxLength"
-            [formControl]="reason"
-          ></textarea>
-        </label>
+        <div>
+          <label class="flex flex-col gap-1 text-muted" for="reschedule-reason">
+            {{ 'reasonDialog.reasonOptional' | t }}
+            <textarea
+              pTextarea
+              #reasonInput
+              id="reschedule-reason"
+              data-testid="reschedule-reason"
+              rows="3"
+              aria-describedby="reschedule-reason-error"
+              [formControl]="reason"
+              [readonly]="busy()"
+              [invalid]="reasonMarked()"
+              [attr.aria-invalid]="reasonMarked()"
+            ></textarea>
+          </label>
+          @if (reasonMarked()) {
+            <app-field-error
+              class="mt-1"
+              id="reschedule-reason-error"
+              key="field.error.optionalText"
+              [params]="reasonLimits"
+            />
+          }
+        </div>
       </div>
 
       <ng-template #footer>
@@ -144,7 +168,7 @@ import { formatVenueDateTime, venueDate, venueToday } from '../venue-date';
           type="button"
           data-testid="reschedule-confirm"
           [label]="'appointments.reschedule.confirm' | t"
-          [disabled]="!picked() || busy()"
+          [disabled]="!picked() || reasonMarked() || busy()"
           [loading]="busy()"
           (click)="confirm()"
         ></button>
@@ -170,8 +194,9 @@ export class AppointmentRescheduleDialog {
   private readonly destroyRef = inject(DestroyRef);
   private readonly i18n = inject(I18nService);
 
-  protected readonly maxLength = REASON_MAX_LENGTH;
-  protected readonly reason = new FormControl('', { nonNullable: true });
+  protected readonly reasonLimits = { max: REASON_MAX_LENGTH };
+  protected readonly reason = reasonControl();
+  protected readonly reasonMarked = markedIn(this.reason);
 
   protected readonly today = computed(() => venueToday(this.details().timezone));
   protected readonly day = signal('');
@@ -260,7 +285,7 @@ export class AppointmentRescheduleDialog {
 
   protected confirm(): void {
     const startDateTime = this.picked();
-    if (!startDateTime || this.busy()) {
+    if (!startDateTime || this.reasonMarked() || this.busy()) {
       return;
     }
     const reason = this.reason.value.trim();

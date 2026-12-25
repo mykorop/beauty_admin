@@ -1,0 +1,55 @@
+import { FormControl, type ValidatorFn } from '@angular/forms';
+import {
+  brandColor,
+  cityCode,
+  optionalText,
+  phoneNumber,
+  postalCode,
+  requiredText,
+} from './field-rules';
+
+const takes = (rule: ValidatorFn, value: string): boolean => new FormControl(value, rule).valid;
+
+describe('the rules of a typed field', () => {
+  it('counts nothing but spaces as an empty required text', () => {
+    expect(takes(requiredText(60), '')).toBeFalse();
+    expect(takes(requiredText(60), ' \u00a0\t ')).toBeFalse();
+    expect(takes(requiredText(60), ' Ana ')).toBeTrue();
+  });
+
+  it('measures a text as it is sent, without its outer spaces', () => {
+    const longest = 'a'.repeat(60);
+
+    for (const rule of [requiredText(60), optionalText(60)]) {
+      expect(takes(rule, `  ${longest}  `)).toBeTrue();
+      expect(takes(rule, `${longest}a`)).toBeFalse();
+    }
+  });
+
+  it('lets an optional text be empty', () => {
+    expect(takes(optionalText(500), '')).toBeTrue();
+    expect(takes(optionalText(500), '   ')).toBeTrue();
+  });
+
+  const coded: [string, ValidatorFn, string[], string[]][] = [
+    ['a city code', cityCode, ['0100000', ' 0100000 '], ['', '123', '01000000', '01OOOOO']],
+    ['a postal code', postalCode, ['MD-2012', 'MD-2012\n'], ['', '2012', 'md-2012', 'MD-20123']],
+    [
+      'a phone',
+      phoneNumber,
+      ['+373 60 123 456', '(373) 60-123-456', ' +37360123456 '],
+      ['', '060123456', 'abc'],
+    ],
+    ['a colour', brandColor, ['#aa3366', ' #AA3366 ', '', '  '], ['red', '#a36', '#aa33667']],
+  ];
+  for (const [what, rule, right, wrong] of coded) {
+    it(`takes ${what} with the spaces it was pasted with, and nothing else`, () => {
+      for (const value of right) {
+        expect(takes(rule, value)).withContext(`«${value}»`).toBeTrue();
+      }
+      for (const value of wrong) {
+        expect(takes(rule, value)).withContext(`«${value}»`).toBeFalse();
+      }
+    });
+  }
+});

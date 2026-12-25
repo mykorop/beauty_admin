@@ -130,6 +130,12 @@ describe('daysOutsideBounds', () => {
     expect(daysOutsideBounds(weekOf({ 2: day(true) }), BOUNDS)).toEqual([2]);
   });
 
+  it('says nothing of a day while one of its hours is missing, not even of one the bounds are closed on', () => {
+    const week = weekOf({ 0: day(true, ''), 1: day(true, '09:00', '') });
+
+    expect(daysOutsideBounds(week, BOUNDS)).toEqual([]);
+  });
+
   it('holds nothing to bounds that are not there', () => {
     expect(daysOutsideBounds(weekOf({ 0: day(true) }), null)).toEqual([]);
     expect(daysOutsideBounds(weekOf({ 0: day(true) }), [])).toEqual([]);

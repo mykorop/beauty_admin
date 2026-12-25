@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { apiError, apiOk } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, switchLanguage, test } from './fixtures/app.fixture';
+import { expectMarked, expectUnmarked, paste } from './fixtures/field';
 import { loseFiles } from './fixtures/lost-files';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
@@ -459,6 +460,88 @@ test.describe('independent master profile editing', () => {
       await input(page, field).fill(stored);
       await expect(page.getByTestId('edit-save')).toBeDisabled();
     }
+  });
+
+  test('stops a name longer than 60 characters or of spaces alone, and cuts neither', async ({
+    page,
+    mockBackend,
+  }) => {
+    const longest = 'a'.repeat(60);
+    const mock = await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/masters/m1': apiOk(master()),
+      [PATCH]: apiOk(master({ name: longest })),
+    });
+    await signIn(page, ADMIN, '/independent-masters/m1/profile');
+    await page.getByTestId('profile-edit').click();
+    const name = page.getByTestId('edit-name');
+
+    for (const typed of [`${longest}b`, '   ']) {
+      await paste(name, typed);
+      await expect(name).toHaveValue(typed);
+      await expectMarked(name, 'Обов’язкове поле, до 60 символів.');
+      await expect(page.getByTestId('edit-save')).toBeDisabled();
+    }
+
+    await paste(name, longest);
+    await expectUnmarked(name);
+    await page.getByTestId('edit-save').click();
+    await expect(page.getByTestId('field-name')).toHaveText(longest);
+    expect(mock.bodies[PATCH]).toEqual([{ updatedAt: SEEN_UPDATED_AT, name: longest }]);
+  });
+
+  test('saves a buffer over a stored name too long for today, no phone and no specialization', async ({
+    page,
+    mockBackend,
+  }) => {
+    const old = { name: 'a'.repeat(70), phone: '', specialization: '' };
+    const mock = await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/masters/m1': apiOk(master(old)),
+      [PATCH]: apiOk(master({ ...old, bufferMinutes: 15 })),
+    });
+    await signIn(page, ADMIN, '/independent-masters/m1/profile');
+    await page.getByTestId('profile-edit').click();
+
+    await page.getByTestId('edit-bufferMinutes').fill('15');
+    for (const field of ['edit-name', 'edit-phone']) {
+      await expectUnmarked(page.getByTestId(field));
+    }
+    await expectUnmarked(page.getByTestId('edit-specialization').getByRole('combobox'));
+    await page.getByTestId('edit-save').click();
+
+    await expect(page.getByTestId('field-buffer')).toContainText('15');
+    expect(mock.bodies[PATCH]).toEqual([{ updatedAt: SEEN_UPDATED_AT, bufferMinutes: 15 }]);
+  });
+
+  test('says under a marked field what it takes, and checks an address as a whole', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/masters/m1': apiOk(master({ addressStreet: '' })),
+    });
+    await signIn(page, ADMIN, '/independent-masters/m1/profile');
+    await page.getByTestId('profile-edit').click();
+    const field = (name: string) => page.getByTestId(`edit-${name}`);
+
+    await field('addressZipCode').fill('2012');
+    await field('phone').fill('abc');
+    await field('brandColor').fill('red');
+    await field('description').fill('a'.repeat(2001));
+
+    for (const [name, text] of [
+      ['addressStreet', 'Обов’язкове поле, до 200 символів.'],
+      ['addressZipCode', 'Індекс у вигляді MD-2012.'],
+      ['phone', 'Вкажіть повний номер, наприклад +373 60 123 456.'],
+      ['brandColor', 'Колір у вигляді #aa3366 або порожньо.'],
+      ['description', 'Не більше 2000 символів.'],
+    ]) {
+      await expectMarked(field(name), text);
+    }
+    await expectUnmarked(field('addressCityCode'));
+    await expect(page.getByTestId('edit-save')).toBeDisabled();
   });
 
   test('sends a changed specialization and the optional reason', async ({ page, mockBackend }) => {

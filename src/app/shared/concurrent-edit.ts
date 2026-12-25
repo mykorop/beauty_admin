@@ -1,21 +1,30 @@
-import { computed, inject, type Signal } from '@angular/core';
+import {
+  afterNextRender,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  type Signal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { type AbstractControl, FormControl, FormResetEvent, Validators } from '@angular/forms';
+import { type AbstractControl, type FormControl, FormResetEvent } from '@angular/forms';
 import { MessageService } from 'primeng/api';
 import { filter, map, type Observable } from 'rxjs';
 import { refusalMessage } from '../core/api/admin-api.interceptor';
 import { ApiError, EDIT_CONFLICT_CODE } from '../core/api/api-error';
 import { I18nService } from '../i18n/i18n.service';
 import { type DoneToast, doneToasts, SAVED_TOAST } from './done-toast';
+import { reasonControl } from './field-rules';
+import { focusFirstMarked, markedIn } from './marked-field';
 import { actionLevel } from './profile-card/card-lifetime';
-import { REASON_MAX_LENGTH } from './reason-dialog/reason-dialog';
 
 const NOT_FOUND_CODE = 'NOT_FOUND';
 
 export type ConcurrentEditSource<V, F, P extends object> = {
   /**
-   * The form `current` is typed into: what it holds, and whether that is valid, decide a save. It is
-   * filled by a reset, when it opens and in `fill`: that is how what it was filled with is known.
+   * The form `current` is typed into: what it holds, and whether a field of it is marked
+   * (`isMarked`), decide a save. It is filled by a reset, when it opens and in `fill`: that is how
+   * what it was filled with is known.
    */
   form: AbstractControl<unknown, F>;
   /**
@@ -54,16 +63,21 @@ export type ConcurrentEditSource<V, F, P extends object> = {
 export type ConcurrentEdit<P> = {
   /** The optional reason typed beside the form; sent trimmed, or not at all. */
   readonly reason: FormControl<string>;
+  /** The reason is longer than the Журнал takes. */
+  readonly reasonMarked: Signal<boolean>;
   /** What a save would send: the changes against `current` — `null` on a new one, sent whole. */
   readonly changes: Signal<P | null>;
-  /** A save or a reload is on its way. */
+  /** A save or a reload is on its way. The fields take nothing meanwhile: it would be lost. */
   readonly busy: Signal<boolean>;
   /**
    * Someone saved in between: a save was refused, or `current` holds another value of a field than
    * the form was filled with. The form offers a reload, and saves nothing while this stands.
    */
   readonly conflict: Signal<boolean>;
-  /** Changed, valid, nothing on its way, no conflict. */
+  /**
+   * Nothing on its way, no conflict, and: an existing record is changed and no field is marked; a
+   * new one has something typed, right or wrong — `save` then says what is missing.
+   */
   readonly canSave: Signal<boolean>;
   save(): void;
   /** Drops what was typed and opens the form on what was saved meanwhile. */
@@ -81,6 +95,9 @@ export type ConcurrentEdit<P> = {
  * record. Any other refusal leaves everything as typed; the interceptor has already worded it. A
  * save that lands is told, and the form is done with it.
  *
+ * On a new record a press over a wrong or an empty field sends nothing: it marks every such field
+ * and moves the focus to the first.
+ *
  * When `current` is replaced under the open form, the fresh `updatedAt` would let the old values of
  * the form through. So it is compared with what the form was filled with, field by field of the
  * form: while none has moved, the edit goes on under the fresh `updatedAt`; once one has, it is the
@@ -97,16 +114,17 @@ export function concurrentEdit<V, F, P extends object>(
   const tell = doneToasts();
   const messages = inject(MessageService);
   const i18n = inject(I18nService);
+  const injector = inject(Injector);
+  const host = inject<ElementRef<HTMLElement>>(ElementRef, { optional: true });
   const busy = level.state(false);
   /** A save lost the race; only a reload gets over it. */
   const refused = level.state(false);
-  const reason = new FormControl('', {
-    nonNullable: true,
-    validators: [Validators.maxLength(REASON_MAX_LENGTH)],
-  });
+  const reason = reasonControl();
+  const reasonMarked = markedIn(reason);
+  const reasonTyped = toSignal(reason.valueChanges);
 
   const typed = toSignal(source.form.valueChanges, { initialValue: source.form.getRawValue() });
-  const status = toSignal(source.form.statusChanges, { initialValue: source.form.status });
+  const fieldMarked = markedIn(source.form);
   const changes = computed(() => {
     typed();
     const current = source.current();
@@ -128,13 +146,15 @@ export function concurrentEdit<V, F, P extends object>(
   });
   const conflict = computed(() => refused() || overtaken());
   const canSave = computed(() => {
+    if (busy() || conflict()) {
+      return false;
+    }
+    // Of a new record `changes` says nothing new as it is typed, and the form is no signal.
+    typed();
     const changed = changes();
-    return (
-      !busy() &&
-      !conflict() &&
-      status() === 'VALID' &&
-      (changed === null || Object.keys(changed).length > 0)
-    );
+    return changed === null
+      ? source.form.dirty || !!reasonTyped()
+      : Object.keys(changed).length > 0 && !fieldMarked() && !reasonMarked();
   });
 
   /** Nothing is left to edit — found by a save, which the interceptor has worded, or by a reload. */
@@ -145,14 +165,26 @@ export function concurrentEdit<V, F, P extends object>(
     source.gone?.(current);
   };
 
+  /** Tells what keeps a new record from being sent. */
+  const markAll = (): void => {
+    source.form.markAllAsDirty();
+    // Once the marks are drawn: that is what the first one is found by.
+    afterNextRender(() => host && focusFirstMarked(host.nativeElement), { injector });
+  };
+
   return {
     reason,
+    reasonMarked,
     changes,
     busy: busy.asReadonly(),
     conflict,
     canSave,
     save: () => {
-      if (!canSave() || reason.invalid) {
+      if (!canSave()) {
+        return;
+      }
+      if (source.current() === null && (source.form.invalid || reason.invalid)) {
+        markAll();
         return;
       }
       const sent = source.form.getRawValue();

@@ -61,6 +61,9 @@
     background: var(--bm-raised);
     color: var(--bm-accent);
   }
+  .rotation-choice:has([aria-invalid='true']) {
+    border-color: var(--bm-danger);
+  }
   .time-off-table {
     min-width: 48rem;
   }

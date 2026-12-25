@@ -1,5 +1,6 @@
 import { apiError, apiOk } from './fixtures/api-mock';
-import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { ADMIN, expect, signIn, switchLanguage, test } from './fixtures/app.fixture';
+import { expectMarked, expectUnmarked, paste } from './fixtures/field';
 import { choose } from './fixtures/select';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
@@ -221,6 +222,88 @@ test.describe('salon service catalog', () => {
         currency: 'MDL',
         isActive: true,
       },
+    ]);
+  });
+
+  test('a press on a new service that misses its category marks what is missing, and sends nothing', async ({
+    page,
+    mockBackend,
+  }) => {
+    const mock = await mockBackend(ADMIN, {
+      ...base([]),
+      [`POST ${SERVICES_PATH}`]: {
+        status: 201,
+        body: apiOk(service({ masterCopyCount: 0, masterCopies: [] })).body,
+      },
+    });
+    await signIn(page, ADMIN, '/salons/s1/services');
+    await page.getByTestId('service-new').click();
+    const save = page.getByTestId('service-save');
+    const category = page.getByTestId('service-category').getByRole('combobox');
+    const duration = page.getByTestId('service-duration');
+    const price = page.getByTestId('service-price');
+    await expect(save).toBeDisabled();
+
+    await page.getByTestId('service-name').fill('Haircut');
+    await price.fill('500');
+    // Nothing is said of a field nobody came to yet.
+    await expectUnmarked(category);
+    await save.click();
+
+    await expectMarked(category, 'Оберіть значення зі списку.');
+    await expectMarked(duration, 'Ціле число без крапки й коми, від 1 до 720.');
+    await expectUnmarked(price);
+    await expect(category).toBeFocused();
+    for (const [language, text] of [
+      ['Русский', 'Выберите значение из списка.'],
+      ['Română', 'Alegeți o valoare din listă.'],
+      ['Українська', 'Оберіть значення зі списку.'],
+    ]) {
+      await switchLanguage(page, language);
+      await expectMarked(category, text);
+    }
+
+    await choose(page.getByTestId('service-category'), 'Стрижки');
+    await expectUnmarked(category);
+    await duration.fill('30');
+    await save.click();
+    await expect(page.getByTestId('service-row')).toHaveCount(1);
+    // One request, of the second press.
+    expect(mock.bodies[`POST ${SERVICES_PATH}`]).toEqual([
+      expect.objectContaining({ name: 'Haircut', category: 'haircut', durationMinutes: 30 }),
+    ]);
+  });
+
+  test('stops a name longer than 100 characters or of spaces alone and a long description, and cuts none', async ({
+    page,
+    mockBackend,
+  }) => {
+    const longest = 'a'.repeat(100);
+    const mock = await mockBackend(ADMIN, {
+      ...base([service()]),
+      [`PATCH ${SERVICES_PATH}/svc1`]: apiOk(service({ name: longest })),
+    });
+    await signIn(page, ADMIN, '/salons/s1/services');
+    await page.getByTestId('service-edit').click();
+    const save = page.getByTestId('service-save');
+
+    for (const [field, typed, text] of [
+      ['service-name', `${longest}b`, 'Обов’язкове поле, до 100 символів.'],
+      ['service-name', '   ', 'Обов’язкове поле, до 100 символів.'],
+      ['service-description', 'a'.repeat(2001), 'Не більше 2000 символів.'],
+    ]) {
+      await paste(page.getByTestId(field), typed);
+      await expect(page.getByTestId(field)).toHaveValue(typed);
+      await expectMarked(page.getByTestId(field), text);
+      await expect(save).toBeDisabled();
+    }
+
+    await paste(page.getByTestId('service-name'), longest);
+    await paste(page.getByTestId('service-description'), 'Wash and cut');
+    await save.click();
+    await expect(page.getByTestId('service-row-name')).toHaveText(longest);
+    expect(mock.bodies[`PATCH ${SERVICES_PATH}/svc1`]).toEqual([
+      { updatedAt: '2026-06-01T00:00:00.000Z', name: longest },
     ]);
   });
 

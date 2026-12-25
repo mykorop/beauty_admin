@@ -1,3 +1,4 @@
+import * as limits from '../shared/field-limits';
 import { DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES } from './language.model';
 import { TRANSLATIONS } from './translations';
 
@@ -92,13 +93,28 @@ describe('translation dictionaries', () => {
     // «12 din 40» (12 of 40), «de la 1 la 720» and «10 min»: a preposition and an abbreviation take
     // no «de».
     const needNoDe = ['din', 'la', 'min'];
+    // Written with «de», which every length the panel limits a text to takes.
+    const lengths = ['field.error.requiredText', 'field.error.optionalText'];
     const ungrammatical = Object.entries(dictionaries['ro'])
+      .filter(([key]) => !lengths.includes(key))
       .filter(([, value]) =>
         [...value.matchAll(wordAfterNumber)].some(([, word]) => !needNoDe.includes(word)),
       )
       .map(([key]) => key);
 
     expect(ungrammatical).toEqual([]);
+  });
+
+  it('ro says «de caractere», so every length a text is limited to ends in 00 or 20–99', () => {
+    const withoutDe = Object.entries(limits).filter(
+      ([name, limit]) =>
+        name.endsWith('_MAX_LENGTH') &&
+        typeof limit === 'number' &&
+        limit % 100 > 0 &&
+        limit % 100 < 20,
+    );
+
+    expect(withoutDe).toEqual([]);
   });
 
   it('no wording lets a parameter and its short unit part at the end of a line', () => {

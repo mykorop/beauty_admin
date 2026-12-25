@@ -1,7 +1,13 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { I18nService, LANGUAGE_STORAGE_KEY } from '../../i18n/i18n.service';
-import { buildRotation, toRotationForm } from './rotation';
+import {
+  buildRotation,
+  type RotationField,
+  type RotationFormValue,
+  rotationIssues,
+  toRotationForm,
+} from './rotation';
 import { formatCalendarDate } from './time-off';
 
 describe('Ротація form', () => {
@@ -40,19 +46,31 @@ describe('Ротація form', () => {
   });
 
   // The domain's own rules: a cycle of 2–14 days with a day worked and a day off.
-  const valid = { anchorDate: '2026-10-01', cycleLength: 4, working: [true, true, false, false] };
-  [
-    ['no date', { ...valid, anchorDate: '' }],
-    ['a cycle of one day', { ...valid, cycleLength: 1 }],
-    ['a cycle over a fortnight', { ...valid, cycleLength: 15 }],
-    ['a fractional cycle', { ...valid, cycleLength: 2.5 }],
-    ['a length that is no number yet', { ...valid, cycleLength: null }],
-    ['no working day', { ...valid, working: [false, false, false, false] }],
-    ['every day worked', { ...valid, working: [true, true, true, true] }],
-  ].forEach(([label, value]) => {
-    it(`builds nothing from ${label as string}`, () => {
-      expect(buildRotation(value as typeof valid)).toBeNull();
+  const valid: RotationFormValue = {
+    anchorDate: '2026-10-01',
+    cycleLength: 4,
+    working: [true, true, false, false],
+  };
+  const broken: [string, Partial<RotationFormValue>, RotationField[]][] = [
+    ['no date', { anchorDate: '' }, ['anchorDate']],
+    ['a cycle of one day', { cycleLength: 1 }, ['cycleLength']],
+    ['a cycle over a fortnight', { cycleLength: 15 }, ['cycleLength']],
+    ['a fractional cycle', { cycleLength: 2.5 }, ['cycleLength']],
+    ['a length that is no number yet', { cycleLength: null }, ['cycleLength']],
+    ['no working day', { working: [false, false, false, false] }, ['working']],
+    ['every day worked', { working: [true, true, true, true] }, ['working']],
+    ['every day worked of a cycle made shorter', { cycleLength: 2 }, ['working']],
+    ['neither a date nor a day off', { anchorDate: '', working: [] }, ['anchorDate', 'working']],
+  ];
+  broken.forEach(([label, change, fields]) => {
+    it(`builds nothing from ${label}, and names the field`, () => {
+      expect(buildRotation({ ...valid, ...change })).toBeNull();
+      expect(rotationIssues({ ...valid, ...change })).toEqual(fields);
     });
+  });
+
+  it('finds nothing wrong with a cycle it builds', () => {
+    expect(rotationIssues(valid)).toEqual([]);
   });
 });
 

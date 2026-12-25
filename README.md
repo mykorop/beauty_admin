@@ -179,8 +179,16 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
   is read from its first row, as another page of a list, passes `info: SCROLL_TO.top`.
 - A number is typed into `appNumberField` (`src/app/shared/number-field.ts`), `whole` or `decimal`,
   never into the browser's own number input: that one reads a comma and a point by the language of
-  the browser and turns «7,5» into 75. The limits are the form's validators, and `<app-field-error>`
-  says them under a marked field.
+  the browser and turns «7,5» into 75.
+- A field that keeps a form from being saved is marked and says why under it (`<app-field-error>`),
+  and all three follow one rule, `isMarked` (`src/app/shared/marked-field.ts`): typed into, and wrong.
+  So a stored value nobody touched never holds «Зберегти» back. What is always sent whole, a week, a
+  Ротація or a Відсутність, is marked wherever it is wrong. The limits stand in
+  `src/app/shared/field-limits.ts`, for the validator and the text alike, never in the attributes
+  `min`, `max` or `maxlength`: that one cuts a pasted text without a word. The mark is
+  `aria-invalid`, and `aria-describedby` names the text, which stands outside the `<label>`.
+- While a form is being sent its fields take nothing and keep the focus: `[readonly]`, and on a
+  checkbox or a radio `[appHeldChoice]` (`src/app/shared/held-choice.ts`). They are not disabled.
 - No component unit tests (see the spec): logic gets a Karma spec, screens get a Playwright spec.
 - The admin account and its TOTP are set up by hand — this panel can only answer a TOTP challenge,
   not enrol a device. From `bookme-backend`: `bash tools/create-admin.sh` (what it does and why:

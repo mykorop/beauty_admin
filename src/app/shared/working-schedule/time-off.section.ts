@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MessageService } from 'primeng/api';
 import { ButtonDirective } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
@@ -20,9 +20,15 @@ import {
   BOOKING_DATE_TOO_FAR_CODE,
   MASTER_HOURS_OUTSIDE_SALON_HOURS_CODE,
 } from '../../core/api/api-error';
-import type { TimeOffGroup, TimeOffRequest } from '../../core/api/master-schedule.model';
+import type { DayHours, TimeOffGroup, TimeOffRequest } from '../../core/api/master-schedule.model';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import type { TranslationKey } from '../../i18n/translations';
+import { FieldError } from '../field-error';
+import { REASON_MAX_LENGTH, TIME_OFF_REASON_MAX_LENGTH } from '../field-limits';
+import { reasonControl } from '../field-rules';
+import { HeldChoice } from '../held-choice';
+import { markedIn } from '../marked-field';
 import { appointmentsConflict } from './appointments-conflict';
 import { AppointmentsConflictView } from './appointments-conflict.view';
 import { wordHoursRefusals } from './hours-refusal-wording';
@@ -39,6 +45,12 @@ import {
 } from './time-off';
 import { formatSlots } from './week-hours';
 
+/** The issues of the window still worked; every other one is of the dates. */
+const WINDOW_ISSUES: readonly TranslationKey[] = [
+  'timeOff.issue.window',
+  'timeOff.issue.shortWindow',
+];
+
 /** One Відсутність to file, and the optional Журнал reason — not the one the Майстер's apps show. */
 export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
 
@@ -54,6 +66,8 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
     ReactiveFormsModule,
     AppointmentsConflictView,
     ButtonDirective,
+    FieldError,
+    HeldChoice,
     InputText,
     Message,
     TranslatePipe,
@@ -76,26 +90,50 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
                   class="schedule-choice"
                   formControlName="type"
                   [value]="type.value"
+                  [appHeldChoice]="busy()"
                   [attr.data-testid]="'time-off-type-' + type.value"
                 />
                 {{ type.key | t }}
               </label>
             }
           </div>
-          <div class="flex flex-wrap gap-6">
-            <label class="flex flex-col gap-1 text-muted">
-              {{ 'timeOff.from' | t }}
-              <input
-                pInputText
-                type="date"
-                data-testid="time-off-from"
-                formControlName="fromDate"
+          <div>
+            <div class="flex flex-wrap gap-6">
+              <label class="flex flex-col gap-1 text-muted">
+                {{ 'timeOff.from' | t }}
+                <input
+                  pInputText
+                  type="date"
+                  data-testid="time-off-from"
+                  formControlName="fromDate"
+                  aria-describedby="time-off-dates-error"
+                  [readonly]="busy()"
+                  [invalid]="dateMarked('fromDate')"
+                  [attr.aria-invalid]="dateMarked('fromDate')"
+                />
+              </label>
+              <label class="flex flex-col gap-1 text-muted">
+                {{ 'timeOff.to' | t }}
+                <input
+                  pInputText
+                  type="date"
+                  data-testid="time-off-to"
+                  formControlName="toDate"
+                  aria-describedby="time-off-dates-error"
+                  [readonly]="busy()"
+                  [invalid]="dateMarked('toDate')"
+                  [attr.aria-invalid]="dateMarked('toDate')"
+                />
+              </label>
+            </div>
+            @if (datesIssue(); as issue) {
+              <app-field-error
+                class="mt-1"
+                id="time-off-dates-error"
+                data-testid="time-off-issue"
+                [key]="issue"
               />
-            </label>
-            <label class="flex flex-col gap-1 text-muted">
-              {{ 'timeOff.to' | t }}
-              <input pInputText type="date" data-testid="time-off-to" formControlName="toDate" />
-            </label>
+            }
           </div>
           @if (form.controls.type.value === 'CUSTOM_HOURS') {
             <div>
@@ -107,6 +145,10 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
                   data-testid="time-off-start"
                   formControlName="start"
                   [attr.aria-label]="'hours.edit.from' | t"
+                  aria-describedby="time-off-window-error"
+                  [readonly]="busy()"
+                  [invalid]="windowIssue() !== null"
+                  [attr.aria-invalid]="windowIssue() !== null"
                 />
                 <span aria-hidden="true">–</span>
                 <input
@@ -115,20 +157,45 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
                   data-testid="time-off-end"
                   formControlName="end"
                   [attr.aria-label]="'hours.edit.to' | t"
+                  aria-describedby="time-off-window-error"
+                  [readonly]="busy()"
+                  [invalid]="windowIssue() !== null"
+                  [attr.aria-invalid]="windowIssue() !== null"
                 />
               </div>
+              @if (windowIssue(); as issue) {
+                <app-field-error
+                  class="mt-1"
+                  id="time-off-window-error"
+                  data-testid="time-off-issue"
+                  [key]="issue"
+                />
+              }
               <p class="mt-2 text-xs text-muted">{{ 'timeOff.window.hint' | t }}</p>
             </div>
           }
-          <label class="flex flex-col gap-1 text-muted">
-            {{ 'timeOff.reason' | t }}
-            <input
-              pInputText
-              data-testid="time-off-reason"
-              maxlength="200"
-              formControlName="reason"
-            />
-          </label>
+          <div>
+            <label class="flex flex-col gap-1 text-muted">
+              {{ 'timeOff.reason' | t }}
+              <input
+                pInputText
+                data-testid="time-off-reason"
+                formControlName="reason"
+                aria-describedby="time-off-reason-error"
+                [readonly]="busy()"
+                [invalid]="reasonMarked()"
+                [attr.aria-invalid]="reasonMarked()"
+              />
+            </label>
+            @if (reasonMarked()) {
+              <app-field-error
+                class="mt-1"
+                id="time-off-reason-error"
+                key="field.error.optionalText"
+                [params]="limits.reason"
+              />
+            }
+          </div>
         </div>
 
         <label class="mt-4 block text-muted" for="time-off-audit-reason">{{
@@ -139,13 +206,21 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
           id="time-off-audit-reason"
           class="mt-1 w-full"
           data-testid="time-off-audit-reason"
-          maxlength="500"
           formControlName="auditReason"
+          aria-describedby="time-off-audit-reason-error"
+          [readonly]="busy()"
+          [invalid]="auditReasonMarked()"
+          [attr.aria-invalid]="auditReasonMarked()"
         />
-
-        @if (issue(); as issue) {
-          <p class="mt-3 text-xs text-warning" data-testid="time-off-issue">{{ issue | t }}</p>
+        @if (auditReasonMarked()) {
+          <app-field-error
+            class="mt-1"
+            id="time-off-audit-reason-error"
+            key="field.error.optionalText"
+            [params]="limits.auditReason"
+          />
         }
+
         @if (conflict(); as conflict) {
           <app-appointments-conflict
             class="mt-4"
@@ -158,6 +233,7 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
             confirmLabel="timeOff.conflict.confirm"
             [conflict]="conflict"
             [busy]="busy()"
+            [held]="!canSave()"
             (confirm)="submit(true)"
           />
         }
@@ -252,11 +328,21 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
                     pInputText
                     class="mr-2 w-56"
                     data-testid="time-off-remove-reason"
-                    maxlength="500"
+                    aria-describedby="time-off-remove-reason-error"
                     [attr.aria-label]="'salon.edit.reason' | t"
                     [placeholder]="'salon.edit.reason' | t"
                     [formControl]="removeReason"
+                    [readonly]="busy()"
+                    [invalid]="removeReasonMarked()"
+                    [attr.aria-invalid]="removeReasonMarked()"
                   />
+                  @if (removeReasonMarked()) {
+                    <app-field-error
+                      id="time-off-remove-reason-error"
+                      key="field.error.optionalText"
+                      [params]="limits.auditReason"
+                    />
+                  }
                   <button
                     pButton
                     type="button"
@@ -264,6 +350,7 @@ export type TimeOffCreateRequest = { timeOff: TimeOffRequest; reason?: string };
                     severity="danger"
                     data-testid="time-off-remove-confirm"
                     [label]="'timeOff.remove' | t"
+                    [disabled]="removeReasonMarked()"
                     [loading]="busy()"
                     (click)="drop(row.groupId)"
                   ></button>
@@ -309,6 +396,8 @@ export class TimeOffSection {
   readonly groups = input.required<TimeOffGroup[]>();
   /** Today on the venue's clock: a Відсутність may start before it, but not end there. */
   readonly todayDate = input.required<string>();
+  /** The stored week of the Майстер: особливі години need a day he works. */
+  readonly weeklyHours = input.required<DayHours[]>();
   readonly writable = input(true);
   readonly create = input.required<(request: TimeOffCreateRequest) => Observable<unknown>>();
   readonly remove =
@@ -333,16 +422,21 @@ export class TimeOffSection {
     toDate: new FormControl('', { nonNullable: true }),
     start: new FormControl('09:00', { nonNullable: true }),
     end: new FormControl('13:00', { nonNullable: true }),
-    reason: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(200)] }),
-    auditReason: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.maxLength(500)],
-    }),
+    reason: reasonControl(TIME_OFF_REASON_MAX_LENGTH),
+    auditReason: reasonControl(),
   });
   private readonly value = toSignal(this.form.valueChanges, { initialValue: null });
 
   /** The optional Журнал reason of a removal; blank on every asking. */
-  protected readonly removeReason = new FormControl('', { nonNullable: true });
+  protected readonly removeReason = reasonControl();
+
+  protected readonly limits = {
+    reason: { max: TIME_OFF_REASON_MAX_LENGTH },
+    auditReason: { max: REASON_MAX_LENGTH },
+  };
+  protected readonly reasonMarked = markedIn(this.form.controls.reason);
+  protected readonly auditReasonMarked = markedIn(this.form.controls.auditReason);
+  protected readonly removeReasonMarked = markedIn(this.removeReason);
 
   protected readonly adding = signal(false);
   protected readonly removing = signal<string | null>(null);
@@ -363,21 +457,29 @@ export class TimeOffSection {
     }));
   });
 
-  /** Nothing is named until both dates are in: an empty form is not a mistake yet. */
-  protected readonly issue = computed(() => {
+  private readonly issue = computed(() => {
     this.value();
-    const value = this.form.getRawValue();
-    return value.fromDate && value.toDate ? timeOffIssue(value, this.todayDate()) : null;
+    return timeOffIssue(this.form.getRawValue(), this.todayDate(), this.weeklyHours());
   });
 
-  protected readonly canSave = computed(() => {
+  /** Nothing is told until a date is in: an empty form is not a mistake yet. */
+  private readonly toldIssue = computed(() => {
+    // One missing date and two are the same issue, so its signal alone says nothing of the first.
     this.value();
-    return (
-      !this.busy() &&
-      this.form.valid &&
-      timeOffIssue(this.form.getRawValue(), this.todayDate()) === null
-    );
+    const issue = this.issue();
+    const { fromDate, toDate } = this.form.getRawValue();
+    return fromDate || toDate ? issue : null;
   });
+  protected readonly windowIssue = computed(() => {
+    const issue = this.toldIssue();
+    return issue && WINDOW_ISSUES.includes(issue) ? issue : null;
+  });
+  protected readonly datesIssue = computed(() => (this.windowIssue() ? null : this.toldIssue()));
+
+  protected readonly canSave = computed(
+    () =>
+      !this.busy() && this.issue() === null && !this.reasonMarked() && !this.auditReasonMarked(),
+  );
 
   protected readonly conflict = computed(() => appointmentsConflict(this.refused()));
 
@@ -403,6 +505,12 @@ export class TimeOffSection {
     merge(...Object.values(absence).map((control) => control.valueChanges)).subscribe(() =>
       this.refused.set(null),
     );
+  }
+
+  /** With one of the dates missing, only that one is marked. */
+  protected dateMarked(date: 'fromDate' | 'toDate'): boolean {
+    const issue = this.datesIssue();
+    return issue !== null && (issue !== 'timeOff.issue.dates' || !this.form.controls[date].value);
   }
 
   protected open(): void {
@@ -455,7 +563,7 @@ export class TimeOffSection {
   }
 
   protected drop(groupId: string): void {
-    if (this.busy()) {
+    if (this.busy() || this.removeReasonMarked()) {
       return;
     }
     this.busy.set(true);

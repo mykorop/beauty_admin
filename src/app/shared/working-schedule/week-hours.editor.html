@@ -19,6 +19,7 @@
               class="schedule-choice"
               data-testid="hours-open"
               formControlName="isOpen"
+              [appHeldChoice]="busy()"
             />
             {{
               (week.at(row.dayOfWeek).controls.isOpen.value ? 'hours.edit.dayOpen' : 'hours.closed')
@@ -32,7 +33,10 @@
               data-testid="hours-start"
               formControlName="start"
               [attr.aria-label]="'hours.edit.from' | t"
+              [attr.aria-describedby]="'hours-error-' + row.dayOfWeek"
+              [readonly]="busy()"
               [invalid]="week.at(row.dayOfWeek).controls.start.invalid"
+              [attr.aria-invalid]="week.at(row.dayOfWeek).controls.start.invalid"
             />
             <span aria-hidden="true">–</span>
             <input
@@ -41,10 +45,21 @@
               data-testid="hours-end"
               formControlName="end"
               [attr.aria-label]="'hours.edit.to' | t"
+              [attr.aria-describedby]="'hours-error-' + row.dayOfWeek"
+              [readonly]="busy()"
               [invalid]="week.at(row.dayOfWeek).controls.end.invalid"
+              [attr.aria-invalid]="week.at(row.dayOfWeek).controls.end.invalid"
             />
           }
         </div>
+        @if (missesHour(week.at(row.dayOfWeek))) {
+          <app-field-error
+            class="mt-1"
+            data-testid="hours-error"
+            key="hours.edit.missingHour"
+            [id]="'hours-error-' + row.dayOfWeek"
+          />
+        }
         @if (row.bounds) {
           <p
             class="mt-1 text-xs"
@@ -73,9 +88,20 @@
     id="hours-reason"
     class="mt-1 w-full"
     data-testid="hours-reason"
-    maxlength="500"
     formControlName="reason"
+    aria-describedby="hours-reason-error"
+    [readonly]="busy()"
+    [invalid]="reasonMarked()"
+    [attr.aria-invalid]="reasonMarked()"
   />
+  @if (reasonMarked()) {
+    <app-field-error
+      class="mt-1"
+      id="hours-reason-error"
+      key="field.error.optionalText"
+      [params]="reasonLimits"
+    />
+  }
 
   @if (conflict(); as conflict) {
     <app-appointments-conflict
@@ -85,6 +111,7 @@
       confirmLabel="scheduleChange.conflict.confirm"
       [conflict]="conflict"
       [busy]="busy()"
+      [held]="!canSave()"
       (confirm)="submit(true)"
     />
   }

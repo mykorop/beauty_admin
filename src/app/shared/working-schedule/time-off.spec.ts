@@ -37,8 +37,14 @@ describe('Відсутність form', () => {
     });
   });
 
+  const day = (dayOfWeek: number, isOpen: boolean) => ({ dayOfWeek, isOpen, slots: [] });
+  /** Mon–Fri. */
+  const WEEK = [0, 1, 2, 3, 4, 5, 6].map((dayOfWeek) => day(dayOfWeek, dayOfWeek % 6 !== 0));
+  const issue = (value: TimeOffFormValue, todayDate = '2026-10-01') =>
+    timeOffIssue(value, todayDate, WEEK);
+
   it('finds nothing wrong with a range that started before today but has not ended', () => {
-    expect(timeOffIssue(form({ fromDate: '2026-10-01' }), '2026-10-13')).toBeNull();
+    expect(issue(form({ fromDate: '2026-10-01' }), '2026-10-13')).toBeNull();
   });
 
   (
@@ -53,22 +59,41 @@ describe('Відсутність form', () => {
         'timeOff.issue.window',
       ],
     ] as const
-  ).forEach(([label, value, issue]) => {
+  ).forEach(([label, value, key]) => {
     it(`names ${label}`, () => {
       expect(
-        timeOffIssue(value, label === 'a range that already ended' ? '2026-10-20' : '2026-10-01'),
-      ).toBe(issue);
+        issue(value, label === 'a range that already ended' ? '2026-10-20' : '2026-10-01'),
+      ).toBe(key);
     });
   });
 
   it('accepts exactly 90 days', () => {
-    expect(
-      timeOffIssue(form({ fromDate: '2026-10-01', toDate: '2026-12-29' }), '2026-10-01'),
-    ).toBeNull();
+    expect(issue(form({ fromDate: '2026-10-01', toDate: '2026-12-29' }))).toBeNull();
+  });
+
+  it('wants особливі години of an hour at least', () => {
+    const custom = { type: 'CUSTOM_HOURS', start: '14:00' } as const;
+
+    expect(issue(form({ ...custom, end: '14:59' }))).toBe('timeOff.issue.shortWindow');
+    expect(issue(form({ ...custom, end: '15:00' }))).toBeNull();
+  });
+
+  it('wants особливі години to hold a day worked by the week, and lets a day off fall on any', () => {
+    // 2026-10-17 is a Saturday.
+    const weekend = { fromDate: '2026-10-17', toDate: '2026-10-18' };
+    const fromFriday = { ...weekend, fromDate: '2026-10-16' };
+
+    expect(issue(form({ type: 'CUSTOM_HOURS', ...weekend }))).toBe('timeOff.issue.noWorkedDay');
+    expect(issue(form({ type: 'CUSTOM_HOURS', ...fromFriday }))).toBeNull();
+    expect(issue(form(weekend))).toBeNull();
+    // Any range of a week or more holds it, and nothing does in a week never set.
+    const month = form({ type: 'CUSTOM_HOURS', toDate: '2026-11-12' });
+    expect(timeOffIssue(month, '2026-10-01', [day(0, true)])).toBeNull();
+    expect(timeOffIssue(month, '2026-10-01', [])).toBe('timeOff.issue.noWorkedDay');
   });
 
   it('ignores the window of a whole-day Відсутність', () => {
-    expect(timeOffIssue(form({ end: '09:00' }), '2026-10-01')).toBeNull();
+    expect(issue(form({ end: '09:00' }))).toBeNull();
   });
 });
 

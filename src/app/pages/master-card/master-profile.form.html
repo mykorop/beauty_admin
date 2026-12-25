@@ -11,9 +11,19 @@
     id="edit-name"
     data-testid="edit-name"
     formControlName="name"
+    aria-describedby="edit-name-error"
+    [readonly]="edit.busy()"
     [invalid]="invalid('name')"
     [attr.aria-invalid]="invalid('name')"
   />
+  @if (invalid('name')) {
+    <app-field-error
+      class="field-hint"
+      id="edit-name-error"
+      key="field.error.requiredText"
+      [params]="limits.name"
+    />
+  }
 
   <label class="pt-2 text-muted" for="edit-description">{{ 'salon.field.description' | t }}</label>
   <textarea
@@ -22,9 +32,19 @@
     data-testid="edit-description"
     rows="4"
     formControlName="description"
+    aria-describedby="edit-description-error"
+    [readonly]="edit.busy()"
     [invalid]="invalid('description')"
     [attr.aria-invalid]="invalid('description')"
   ></textarea>
+  @if (invalid('description')) {
+    <app-field-error
+      class="field-hint"
+      id="edit-description-error"
+      key="field.error.optionalText"
+      [params]="limits.description"
+    />
+  }
 
   <label class="pt-2 text-muted" for="edit-specialization">{{
     'master.field.specialization' | t
@@ -37,7 +57,18 @@
     optionValue="value"
     [ariaLabel]="'master.field.specialization' | t"
     [options]="specializationOptions()"
+    [readonly]="edit.busy()"
+    [invalid]="invalid('specialization')"
+    [pt]="{
+      label: {
+        'aria-describedby': 'edit-specialization-error',
+        'aria-invalid': invalid('specialization'),
+      },
+    }"
   />
+  @if (invalid('specialization')) {
+    <app-field-error class="field-hint" id="edit-specialization-error" key="field.error.choice" />
+  }
 
   <label class="pt-2 text-muted" for="edit-addressStreet">{{
     'salon.field.addressStreet' | t
@@ -47,9 +78,19 @@
     id="edit-addressStreet"
     data-testid="edit-addressStreet"
     formControlName="addressStreet"
+    aria-describedby="edit-addressStreet-error"
+    [readonly]="edit.busy()"
     [invalid]="invalid('addressStreet')"
     [attr.aria-invalid]="invalid('addressStreet')"
   />
+  @if (invalid('addressStreet')) {
+    <app-field-error
+      class="field-hint"
+      id="edit-addressStreet-error"
+      key="field.error.requiredText"
+      [params]="limits.addressStreet"
+    />
+  }
 
   <label class="pt-2 text-muted" for="edit-addressHouseNumber">{{
     'salon.field.addressHouseNumber' | t
@@ -59,9 +100,19 @@
     id="edit-addressHouseNumber"
     data-testid="edit-addressHouseNumber"
     formControlName="addressHouseNumber"
+    aria-describedby="edit-addressHouseNumber-error"
+    [readonly]="edit.busy()"
     [invalid]="invalid('addressHouseNumber')"
     [attr.aria-invalid]="invalid('addressHouseNumber')"
   />
+  @if (invalid('addressHouseNumber')) {
+    <app-field-error
+      class="field-hint"
+      id="edit-addressHouseNumber-error"
+      key="field.error.requiredText"
+      [params]="limits.addressHouseNumber"
+    />
+  }
 
   <label class="pt-2 text-muted" for="edit-addressCityCode">{{
     'salon.field.addressCityCode' | t
@@ -74,9 +125,14 @@
       data-testid="edit-addressCityCode"
       inputmode="numeric"
       formControlName="addressCityCode"
+      aria-describedby="edit-addressCityCode-error"
+      [readonly]="edit.busy()"
       [invalid]="invalid('addressCityCode')"
       [attr.aria-invalid]="invalid('addressCityCode')"
     />
+    @if (invalid('addressCityCode')) {
+      <app-field-error class="mt-1" id="edit-addressCityCode-error" key="field.error.cityCode" />
+    }
     <p class="mt-1 text-xs text-muted">
       {{ 'salon.edit.cityCodeHint' | t: { city: master.addressCity || '—' } }}
     </p>
@@ -91,9 +147,18 @@
     data-testid="edit-addressZipCode"
     placeholder="MD-2012"
     formControlName="addressZipCode"
+    aria-describedby="edit-addressZipCode-error"
+    [readonly]="edit.busy()"
     [invalid]="invalid('addressZipCode')"
     [attr.aria-invalid]="invalid('addressZipCode')"
   />
+  @if (invalid('addressZipCode')) {
+    <app-field-error
+      class="field-hint"
+      id="edit-addressZipCode-error"
+      key="field.error.postalCode"
+    />
+  }
 
   <label class="pt-2 text-muted" for="edit-phone">{{ 'master.field.phone' | t }}</label>
   <div>
@@ -104,9 +169,14 @@
       data-testid="edit-phone"
       type="tel"
       formControlName="phone"
+      aria-describedby="edit-phone-error"
+      [readonly]="edit.busy()"
       [invalid]="invalid('phone')"
       [attr.aria-invalid]="invalid('phone')"
     />
+    @if (invalid('phone')) {
+      <app-field-error class="mt-1" id="edit-phone-error" key="field.error.phone" />
+    }
     <p class="mt-1 text-xs text-muted">{{ 'salon.edit.phoneHint' | t }}</p>
   </div>
 
@@ -131,6 +201,7 @@
     appNumberField="whole"
     formControlName="bufferMinutes"
     aria-describedby="edit-bufferMinutes-error"
+    [readonly]="edit.busy()"
     [invalid]="invalid('bufferMinutes')"
     [attr.aria-invalid]="invalid('bufferMinutes')"
   />
@@ -139,7 +210,7 @@
       class="field-hint"
       id="edit-bufferMinutes-error"
       key="field.error.wholeNumber"
-      [params]="bufferLimits"
+      [params]="limits.bufferMinutes"
     />
   }
 
@@ -153,6 +224,7 @@
     appNumberField="whole"
     formControlName="bookingForwardDays"
     aria-describedby="edit-bookingForwardDays-error"
+    [readonly]="edit.busy()"
     [invalid]="invalid('bookingForwardDays')"
     [attr.aria-invalid]="invalid('bookingForwardDays')"
   />
@@ -161,7 +233,7 @@
       class="field-hint"
       id="edit-bookingForwardDays-error"
       key="field.error.wholeNumber"
-      [params]="horizonLimits"
+      [params]="limits.bookingForwardDays"
     />
   }
 
@@ -174,9 +246,14 @@
       data-testid="edit-brandColor"
       placeholder="#aa3366"
       formControlName="brandColor"
+      aria-describedby="edit-brandColor-error"
+      [readonly]="edit.busy()"
       [invalid]="invalid('brandColor')"
       [attr.aria-invalid]="invalid('brandColor')"
     />
+    @if (invalid('brandColor')) {
+      <app-field-error class="mt-1" id="edit-brandColor-error" key="field.error.brandColor" />
+    }
     <p class="mt-1 text-xs text-muted">{{ 'salon.edit.brandColorHint' | t }}</p>
   </div>
 
@@ -185,9 +262,20 @@
     pInputText
     id="edit-reason"
     data-testid="edit-reason"
-    maxlength="500"
+    aria-describedby="edit-reason-error"
     [formControl]="edit.reason"
+    [readonly]="edit.busy()"
+    [invalid]="edit.reasonMarked()"
+    [attr.aria-invalid]="edit.reasonMarked()"
   />
+  @if (edit.reasonMarked()) {
+    <app-field-error
+      class="field-hint"
+      id="edit-reason-error"
+      key="field.error.optionalText"
+      [params]="limits.reason"
+    />
+  }
 
   @if (edit.conflict()) {
     <p-message

@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { apiError, apiOk, type MockResponse, type MockRoutes } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, switchLanguage, test } from './fixtures/app.fixture';
+import { expectMarked } from './fixtures/field';
 
 /**
  * The Каталог послуг and the Робочий графік of a Незалежний майстер — the same editors the Салон
@@ -433,6 +434,31 @@ test.describe('independent master working schedule', () => {
     expect(mock.bodies[PUT_HOURS]).toEqual([
       { masterHours: saved, reason: 'Master asked by phone' },
     ]);
+  });
+
+  test('says which hour a day misses, and lets the day be closed without it', async ({
+    page,
+    mockBackend,
+  }) => {
+    const saved = [closed(0), closed(1), ...MASTER_WEEK.slice(2)];
+    const mock = await mockBackend(ADMIN, scheduleRoutes({ [PUT_HOURS]: apiOk({ days: saved }) }));
+    await signIn(page, ADMIN, '/independent-masters/m1/schedule');
+    await page.getByTestId('hours-edit').click();
+    const monday = editRow(page, 0);
+    const save = page.getByTestId('hours-save');
+
+    await monday.getByTestId('hours-start').fill('');
+    await expectMarked(monday.getByTestId('hours-start'), 'Вкажіть початок і кінець.');
+    await monday.getByTestId('hours-open').uncheck();
+    await expect(save).toBeEnabled();
+    await monday.getByTestId('hours-open').check();
+    await expectMarked(monday.getByTestId('hours-start'), 'Вкажіть початок і кінець.');
+    await expect(save).toBeDisabled();
+
+    await monday.getByTestId('hours-open').uncheck();
+    await save.click();
+    await expect(weekRow(page, 0).getByTestId('schedule-day-master')).toContainText('Не працює');
+    expect(mock.bodies[PUT_HOURS]).toEqual([{ masterHours: saved }]);
   });
 
   test('saves over the Записи his new week leaves standing only the week they were named for', async ({

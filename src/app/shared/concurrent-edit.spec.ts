@@ -1,10 +1,11 @@
 import { provideZonelessChangeDetection, signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { FormControl, FormGroup } from '@angular/forms';
+import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { MessageService } from 'primeng/api';
 import { of, throwError } from 'rxjs';
 import { ApiError, EDIT_CONFLICT_CODE } from '../core/api/api-error';
 import { type ConcurrentEdit, concurrentEdit } from './concurrent-edit';
+import { isMarked } from './marked-field';
 
 type Place = { name: string; bufferMinutes: number; rating: number; updatedAt: string };
 type Typed = { name: string; bufferMinutes: number | null };
@@ -17,6 +18,110 @@ const changesOf = (place: Place, { name, bufferMinutes }: Typed): Patch => ({
   ...((bufferMinutes ?? place.bufferMinutes) === place.bufferMinutes
     ? {}
     : { bufferMinutes: bufferMinutes ?? undefined }),
+});
+
+/** Types into a field as an administrator does: a value set by the form itself is not typed. */
+const type = <T>(control: FormControl<T>, value: T): void => {
+  control.markAsDirty();
+  control.setValue(value);
+};
+
+describe('concurrentEdit, over a value the form would refuse', () => {
+  const LONG = 'A name stored before there was a limit';
+  let current: WritableSignal<Place | null>;
+  let form: FormGroup<{ name: FormControl<string>; bufferMinutes: FormControl<number | null> }>;
+  let edit: ConcurrentEdit<Patch>;
+  let sent: { changes: Patch | null; reason?: string }[];
+
+  const open = (place: Place | null): void => {
+    current = signal(place);
+    sent = [];
+    form = new FormGroup({
+      name: new FormControl('', {
+        nonNullable: true,
+        validators: [Validators.required, Validators.maxLength(20)],
+      }),
+      bufferMinutes: new FormControl<number | null>(null, [Validators.required]),
+    });
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: MessageService, useValue: jasmine.createSpyObj('MessageService', ['add']) },
+      ],
+    });
+    edit = TestBed.runInInjectionContext(() =>
+      concurrentEdit<Place, Typed, Patch>({
+        form,
+        current,
+        changes: changesOf,
+        save: (changes, reason) => {
+          sent.push({ changes, reason });
+          return of(OPENED);
+        },
+        reload: () => of(OPENED),
+        fill: () => undefined,
+        saved: () => undefined,
+      }),
+    );
+    form.reset({ name: place?.name ?? '', bufferMinutes: place?.bufferMinutes ?? null });
+  };
+
+  it('saves another field over a stored one nobody touched, and does not send that one', () => {
+    open({ ...OPENED, name: LONG });
+    expect(form.invalid).toBeTrue();
+
+    type(form.controls.bufferMinutes, 25);
+
+    expect(edit.canSave()).toBeTrue();
+    edit.save();
+    expect(sent).toEqual([{ changes: { bufferMinutes: 25 }, reason: undefined }]);
+  });
+
+  it('is held back once that one is typed over with another wrong value, until it is right', () => {
+    open({ ...OPENED, name: LONG });
+    type(form.controls.bufferMinutes, 25);
+
+    type(form.controls.name, `${LONG}!`);
+    expect(edit.canSave()).toBeFalse();
+    type(form.controls.name, '');
+    expect(edit.canSave()).toBeFalse();
+    edit.save();
+    expect(sent).toEqual([]);
+
+    type(form.controls.name, 'Hair Lab');
+    expect(edit.canSave()).toBeTrue();
+  });
+
+  it('is held back by a reason longer than the Журнал takes', () => {
+    open(OPENED);
+    type(form.controls.bufferMinutes, 25);
+
+    type(edit.reason, 'a'.repeat(501));
+    expect(edit.reasonMarked()).toBeTrue();
+    expect(edit.canSave()).toBeFalse();
+
+    type(edit.reason, ` ${'a'.repeat(500)} `);
+    expect(edit.reasonMarked()).toBeFalse();
+    edit.save();
+    expect(sent).toEqual([{ changes: { bufferMinutes: 25 }, reason: 'a'.repeat(500) }]);
+  });
+
+  it('opens for a new record once anything is typed, and a press marks what is missing instead of sending', () => {
+    open(null);
+    expect(edit.canSave()).toBeFalse();
+
+    type(form.controls.bufferMinutes, 25);
+    expect(edit.canSave()).toBeTrue();
+    edit.save();
+
+    expect(sent).toEqual([]);
+    expect(isMarked(form.controls.name)).toBeTrue();
+    expect(edit.canSave()).toBeTrue();
+
+    type(form.controls.name, 'Hair Lab');
+    edit.save();
+    expect(sent).toEqual([{ changes: null, reason: undefined }]);
+  });
 });
 
 describe('concurrentEdit, when the record is replaced under the open form', () => {

@@ -8,6 +8,7 @@ import {
   type MockRoutes,
 } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { expectMarked } from './fixtures/field';
 import { scrollOf } from './fixtures/scroll';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
@@ -224,6 +225,36 @@ test.describe('salon master working schedule', () => {
     await expect(weekRow(page, 0).getByTestId('schedule-day-master')).toContainText('11:00 – 17:00');
     await expect(weekRow(page, 5).getByTestId('schedule-day-outside')).toHaveCount(0);
     await expect(cell(page, 7).getByTestId('calendar-day-hours')).toHaveText('11:00 – 17:00');
+  });
+
+  test('says which hour a day misses instead of measuring it, and lets the day be closed without it', async ({
+    page,
+    mockBackend,
+  }) => {
+    const saved = [closed(0), closed(1), ...MASTER_WEEK.slice(2, 6), closed(6)];
+    const mock = await mockBackend(ADMIN, routes({ [PUT]: apiOk({ days: saved }) }));
+    await signIn(page, ADMIN, TAB);
+    await page.getByTestId('hours-edit').click();
+    const save = page.getByTestId('hours-save');
+
+    // Monday inside the hours of the Салон, Saturday on a day it is closed.
+    for (const index of [0, 5]) {
+      const day = editRow(page, index);
+      await day.getByTestId('hours-end').fill('');
+      await expectMarked(day.getByTestId('hours-end'), 'Вкажіть початок і кінець.');
+      await expect(day.getByTestId('hours-outside')).toHaveCount(0);
+      await expect(save).toBeDisabled();
+      await day.getByTestId('hours-open').uncheck();
+      await expect(save).toBeEnabled();
+    }
+    await editRow(page, 0).getByTestId('hours-open').check();
+    await expectMarked(editRow(page, 0).getByTestId('hours-end'), 'Вкажіть початок і кінець.');
+    await expect(save).toBeDisabled();
+
+    await editRow(page, 0).getByTestId('hours-open').uncheck();
+    await save.click();
+    await expect(page.getByTestId('hours-form')).toHaveCount(0);
+    expect(mock.bodies[PUT]).toEqual([{ masterHours: saved }]);
   });
 
   test('words the domain’s refusal of hours outside the Години роботи, and keeps the form as typed', async ({

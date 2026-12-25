@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { apiError, apiOk, type MockRoutes } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { expectMarked, expectUnmarked, paste } from './fixtures/field';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 const PUT = 'PUT /admin/salons/s1/hours';
@@ -113,6 +114,36 @@ test.describe('salon hours editing', () => {
     expect((mock.bodies[PUT][0] as { salonHours: unknown[] }).salonHours[2]).toEqual(closed(2));
   });
 
+  test('says under a day which hour it misses, and lets the day be closed without it', async ({
+    page,
+    mockBackend,
+  }) => {
+    const stored = [0, 1, 2, 3, 4, 5, 6].map((day) => (day === 2 ? STORED.days[2] : closed(day)));
+    const mock = await mockBackend(ADMIN, routes(apiOk({ days: stored })));
+    await signIn(page, ADMIN, '/salons/s1/hours');
+    await page.getByTestId('hours-edit').click();
+    const start = row(page, 0).getByTestId('hours-start');
+    const save = page.getByTestId('hours-save');
+
+    await start.fill('');
+    await expectMarked(start, 'Вкажіть початок і кінець.');
+    await expect(start).toHaveAccessibleName('Відкриття');
+    await expect(save).toBeDisabled();
+
+    // Closed, the day goes without hours, so none can be missing.
+    await row(page, 0).getByTestId('hours-open').uncheck();
+    await expect(page.getByTestId('hours-error')).toHaveCount(0);
+    await expect(save).toBeEnabled();
+    await row(page, 0).getByTestId('hours-open').check();
+    await expectMarked(start, 'Вкажіть початок і кінець.');
+    await expect(save).toBeDisabled();
+
+    await row(page, 0).getByTestId('hours-open').uncheck();
+    await save.click();
+    await expect(page.getByTestId('hours-day').nth(0)).toContainText('Зачинено');
+    expect(mock.bodies[PUT]).toEqual([{ salonHours: stored }]);
+  });
+
   test('words a refused week by the domain rule it broke, and keeps the form as typed', async ({
     page,
     mockBackend,
@@ -217,6 +248,16 @@ test.describe('salon hours editing', () => {
     await expect(page.getByTestId('hours-refusal')).toHaveCount(0);
     await expect(page.locator('.p-toast-message')).toHaveCount(0);
     await expect(row(page, 0).getByTestId('hours-end')).toHaveValue('14:00');
+
+    // Over a reason too long for the Журнал nothing is confirmed either, and it says why.
+    const reason = page.getByTestId('hours-reason');
+    await paste(reason, 'a'.repeat(501));
+    await expectMarked(reason, 'Не більше 500 символів.');
+    await expect(page.getByTestId('hours-save')).toBeDisabled();
+    await expect(page.getByTestId('hours-confirm')).toBeDisabled();
+    await reason.fill('');
+    await expectUnmarked(reason);
+    await expect(page.getByTestId('hours-confirm')).toBeEnabled();
 
     // The same conflict in another language.
     await page.getByTestId('language-switcher').click();

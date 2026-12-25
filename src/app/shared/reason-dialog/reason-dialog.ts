@@ -13,14 +13,17 @@ import {
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { ReactiveFormsModule } from '@angular/forms';
 import { ButtonDirective } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
 import { Textarea } from 'primeng/textarea';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
+import { FieldError } from '../field-error';
+import { REASON_MAX_LENGTH } from '../field-limits';
+import { reasonControl } from '../field-rules';
+import { markedIn } from '../marked-field';
 
-export const REASON_MAX_LENGTH = 500;
 // A dialog opened from another dialog returns to the original page action.
 const dialogOpeners = new WeakMap<Element, HTMLElement>();
 let reasonInputSequence = 0;
@@ -38,11 +41,12 @@ let reasonInputSequence = 0;
  *
  * The dialog does not perform the action, so it can ask for a reason without one. `reasonAction`
  * performs it: it keeps `busy` true meanwhile and closes the dialog (`visible`) on success; on a
- * refusal it stays open with the reason as typed.
+ * refusal it stays open with the reason as typed. While `busy` the reason is read-only, not
+ * disabled: the dialog keeps the focus on it.
  */
 @Component({
   selector: 'app-reason-dialog',
-  imports: [ReactiveFormsModule, ButtonDirective, Dialog, Textarea, TranslatePipe],
+  imports: [ReactiveFormsModule, ButtonDirective, Dialog, FieldError, Textarea, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(keydown.escape)': 'onEscape($event)' },
   template: `
@@ -73,10 +77,21 @@ let reasonInputSequence = 0;
           [id]="reasonInputId"
           data-testid="reason-input"
           rows="4"
-          [maxlength]="maxLength"
           [formControl]="reason"
+          [readonly]="busy()"
+          [invalid]="tooLong()"
+          [attr.aria-invalid]="tooLong()"
+          [attr.aria-describedby]="reasonInputId + '-error'"
           [attr.aria-required]="reasonRequired()"
         ></textarea>
+        @if (tooLong()) {
+          <app-field-error
+            data-testid="reason-error"
+            key="field.error.optionalText"
+            [id]="reasonInputId + '-error'"
+            [params]="reasonLimits"
+          />
+        }
       </div>
       <ng-template #footer>
         <button
@@ -122,12 +137,14 @@ export class ReasonDialog {
   /** The trimmed reason; empty only when this dialog does not require one. */
   readonly confirmed = output<string>();
 
-  protected readonly maxLength = REASON_MAX_LENGTH;
+  protected readonly reasonLimits = { max: REASON_MAX_LENGTH };
   protected readonly reasonInputId = `reason-input-${++reasonInputSequence}`;
-  protected readonly reason = new FormControl('', { nonNullable: true });
+  protected readonly reason = reasonControl();
+  protected readonly tooLong = markedIn(this.reason);
   private readonly typed = toSignal(this.reason.valueChanges, { initialValue: '' });
   protected readonly canConfirm = computed(
-    () => !this.busy() && (!this.reasonRequired() || this.typed().trim().length > 0),
+    () =>
+      !this.busy() && !this.tooLong() && (!this.reasonRequired() || this.typed().trim().length > 0),
   );
 
   constructor() {

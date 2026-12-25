@@ -116,6 +116,7 @@ import { WeekHoursEditor, type WeekHoursSaveRequest } from './week-hours.editor'
       <app-time-off-section
         [groups]="schedule.timeOff"
         [todayDate]="schedule.todayDate"
+        [weeklyHours]="schedule.weeklyHours"
         [writable]="writable()"
         [create]="createTimeOff"
         [remove]="removeTimeOff"

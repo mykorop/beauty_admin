@@ -9,6 +9,9 @@ import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { concurrentEdit } from '../../shared/concurrent-edit';
 import { FieldError } from '../../shared/field-error';
+import { COMMISSION_PERCENT, REASON_MAX_LENGTH } from '../../shared/field-limits';
+import { numberWithin } from '../../shared/field-rules';
+import { isMarked } from '../../shared/marked-field';
 import { NumberField } from '../../shared/number-field';
 import { loadedCard } from '../../shared/profile-card/loaded-card';
 import { specializationOptions } from '../../shared/specialization';
@@ -52,7 +55,22 @@ import { SALON_MASTER_CARD } from './salon-master-card';
         optionValue="value"
         [ariaLabel]="'master.field.specialization' | t"
         [options]="specializationOptions()"
+        [readonly]="edit.busy()"
+        [invalid]="invalid('specialization')"
+        [pt]="{
+          label: {
+            'aria-describedby': 'edit-specialization-error',
+            'aria-invalid': invalid('specialization'),
+          },
+        }"
       />
+      @if (invalid('specialization')) {
+        <app-field-error
+          class="field-hint"
+          id="edit-specialization-error"
+          key="field.error.choice"
+        />
+      }
 
       <label class="pt-2 text-muted" for="edit-commissionPercent">{{
         'master.field.commissionPercent' | t
@@ -64,6 +82,7 @@ import { SALON_MASTER_CARD } from './salon-master-card';
         appNumberField="decimal"
         formControlName="commissionPercent"
         aria-describedby="edit-commissionPercent-error"
+        [readonly]="edit.busy()"
         [invalid]="invalid('commissionPercent')"
         [attr.aria-invalid]="invalid('commissionPercent')"
       />
@@ -80,9 +99,20 @@ import { SALON_MASTER_CARD } from './salon-master-card';
         pInputText
         id="edit-reason"
         data-testid="edit-reason"
-        maxlength="500"
+        aria-describedby="edit-reason-error"
         [formControl]="edit.reason"
+        [readonly]="edit.busy()"
+        [invalid]="edit.reasonMarked()"
+        [attr.aria-invalid]="edit.reasonMarked()"
       />
+      @if (edit.reasonMarked()) {
+        <app-field-error
+          class="field-hint"
+          id="edit-reason-error"
+          key="field.error.optionalText"
+          [params]="limits.reason"
+        />
+      }
 
       <p class="field-wide text-xs text-muted">{{ 'salonMaster.edit.statusHint' | t }}</p>
 
@@ -140,14 +170,11 @@ export class SalonMasterForm {
   readonly closed = output<void>();
 
   protected readonly profile = this.card.profile;
+  protected readonly limits = { reason: { max: REASON_MAX_LENGTH } };
 
   protected readonly form = new FormGroup({
     specialization: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    commissionPercent: new FormControl<number | null>(null, [
-      Validators.required,
-      Validators.min(0),
-      Validators.max(100),
-    ]),
+    commissionPercent: new FormControl<number | null>(null, numberWithin(COMMISSION_PERCENT)),
   });
 
   /** The platform's list, and a stored value outside it as stored (`specializationOptions`). */
@@ -171,8 +198,7 @@ export class SalonMasterForm {
   }
 
   protected invalid(control: keyof typeof this.form.controls): boolean {
-    const field = this.form.controls[control];
-    return field.invalid && field.dirty;
+    return isMarked(this.form.controls[control]);
   }
 
   private resetTo(master: SalonMaster): void {

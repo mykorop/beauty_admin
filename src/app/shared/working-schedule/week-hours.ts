@@ -71,7 +71,7 @@ export function buildHoursWeek(
   });
 }
 
-const toMinutes = (time: string): number => {
+export const toMinutes = (time: string): number => {
   const [hours, minutes] = time.split(':').map(Number);
   return hours * 60 + minutes;
 };
@@ -80,13 +80,14 @@ const toMinutes = (time: string): number => {
  * The working days of the edited week that do not fit inside `bounds` — for a Майстер салону, the
  * Години роботи of his Салон — by `dayOfWeek`. Only a hint next to the day: the domain stays the
  * judge, and reads bounds that were never stored as holding nothing, as it does (`domain.md` §1d).
+ * A day that still misses one of its hours has no window to compare.
  */
 export function daysOutsideBounds(week: readonly DayFormValue[], bounds: readonly DayHours[] | null): number[] {
   if (!bounds?.length) {
     return [];
   }
   return week.flatMap((day, dayOfWeek) => {
-    if (!day.isOpen) {
+    if (!day.isOpen || !day.start || !day.end) {
       return [];
     }
     const bound = bounds.find((candidate) => candidate.dayOfWeek === dayOfWeek);

@@ -9,13 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import {
-  FormControl,
-  FormGroup,
-  ReactiveFormsModule,
-  type ValidatorFn,
-  Validators,
-} from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ButtonDirective } from 'primeng/button';
 import { Checkbox } from 'primeng/checkbox';
 import { InputText } from 'primeng/inputtext';
@@ -33,6 +27,14 @@ import { chosenLabel } from '../../shared/chosen-label';
 import { concurrentEdit } from '../../shared/concurrent-edit';
 import { SAVED_TOAST } from '../../shared/done-toast';
 import { FieldError } from '../../shared/field-error';
+import {
+  REASON_MAX_LENGTH,
+  SERVICE_DURATION_MINUTES,
+  SERVICE_PRICE,
+} from '../../shared/field-limits';
+import { numberWithin } from '../../shared/field-rules';
+import { HeldChoice } from '../../shared/held-choice';
+import { isMarked } from '../../shared/marked-field';
 import { NumberField } from '../../shared/number-field';
 import { serviceOptions } from './master-service-options';
 import {
@@ -42,15 +44,6 @@ import {
   toMasterServiceFormValue,
   toNewMasterService,
 } from './master-service-patch';
-
-/** Minutes a service may take. */
-const DURATION = { min: 1, max: 720 };
-
-const numberValidators = (min: number, max: number): ValidatorFn[] => [
-  Validators.required,
-  Validators.min(min),
-  Validators.max(max),
-];
 
 /**
  * One Копія майстра: a new one, taken from the Каталог послуг and starting from its ціна and
@@ -65,6 +58,7 @@ const numberValidators = (min: number, max: number): ValidatorFn[] => [
     ButtonDirective,
     Checkbox,
     FieldError,
+    HeldChoice,
     InputText,
     Message,
     NumberField,
@@ -104,6 +98,14 @@ const numberValidators = (min: number, max: number): ValidatorFn[] => [
           [options]="serviceOptions()"
           [placeholder]="'copies.field.servicePlaceholder' | t"
           [tooltip]="chosenLabel()"
+          [readonly]="edit.busy()"
+          [invalid]="invalid('serviceId')"
+          [pt]="{
+            label: {
+              'aria-describedby': 'copy-service-error',
+              'aria-invalid': invalid('serviceId'),
+            },
+          }"
           (onChange)="startFromCatalog($event.value)"
         >
           <ng-template #selectedItem let-option>
@@ -118,6 +120,9 @@ const numberValidators = (min: number, max: number): ValidatorFn[] => [
             </span>
           </ng-template>
         </p-select>
+        @if (invalid('serviceId')) {
+          <app-field-error class="field-hint" id="copy-service-error" key="field.error.choice" />
+        }
       }
 
       <label class="pt-2 text-muted" for="copy-duration">{{
@@ -132,6 +137,7 @@ const numberValidators = (min: number, max: number): ValidatorFn[] => [
           appNumberField="whole"
           formControlName="durationMinutes"
           aria-describedby="copy-duration-error"
+          [readonly]="edit.busy()"
           [invalid]="invalid('durationMinutes')"
           [attr.aria-invalid]="invalid('durationMinutes')"
         />
@@ -140,7 +146,7 @@ const numberValidators = (min: number, max: number): ValidatorFn[] => [
             class="mt-1"
             id="copy-duration-error"
             key="field.error.wholeNumber"
-            [params]="durationLimits"
+            [params]="limits.durationMinutes"
           />
         }
         @if (catalogValues(); as catalog) {
@@ -162,6 +168,7 @@ const numberValidators = (min: number, max: number): ValidatorFn[] => [
             appNumberField="whole"
             formControlName="price"
             aria-describedby="copy-price-error"
+            [readonly]="edit.busy()"
             [invalid]="invalid('price')"
             [attr.aria-invalid]="invalid('price')"
           />
@@ -188,6 +195,7 @@ const numberValidators = (min: number, max: number): ValidatorFn[] => [
           data-testid="copy-active"
           formControlName="isActive"
           [binary]="true"
+          [appHeldChoice]="edit.busy()"
         />
       }
 
@@ -196,9 +204,20 @@ const numberValidators = (min: number, max: number): ValidatorFn[] => [
         pInputText
         id="copy-reason"
         data-testid="copy-reason"
-        maxlength="500"
+        aria-describedby="copy-reason-error"
         [formControl]="edit.reason"
+        [readonly]="edit.busy()"
+        [invalid]="edit.reasonMarked()"
+        [attr.aria-invalid]="edit.reasonMarked()"
       />
+      @if (edit.reasonMarked()) {
+        <app-field-error
+          class="field-hint"
+          id="copy-reason-error"
+          key="field.error.optionalText"
+          [params]="limits.reason"
+        />
+      }
 
       <p class="field-wide text-xs text-muted" data-testid="copy-client-note">
         {{ 'copies.form.clientNote' | t }}
@@ -268,18 +287,18 @@ export class MasterServiceForm implements OnInit {
   /** The Копія was removed meanwhile — found by a save or a conflict reload: the id of what is gone. */
   readonly gone = output<string>();
 
-  protected readonly durationLimits = DURATION;
+  protected readonly limits = {
+    durationMinutes: SERVICE_DURATION_MINUTES,
+    reason: { max: REASON_MAX_LENGTH },
+  };
 
   /** What the form is open on: the input, until a conflict reload brings a fresher one. */
   protected readonly current = signal<MasterService | null>(null);
 
   protected readonly form = new FormGroup({
     serviceId: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    durationMinutes: new FormControl<number | null>(
-      null,
-      numberValidators(DURATION.min, DURATION.max),
-    ),
-    price: new FormControl<number | null>(null, numberValidators(0, Number.MAX_SAFE_INTEGER)),
+    durationMinutes: new FormControl<number | null>(null, numberWithin(SERVICE_DURATION_MINUTES)),
+    price: new FormControl<number | null>(null, numberWithin(SERVICE_PRICE)),
     isActive: new FormControl(true, { nonNullable: true }),
   });
 
@@ -350,8 +369,7 @@ export class MasterServiceForm implements OnInit {
   }
 
   protected invalid(control: keyof typeof this.form.controls): boolean {
-    const field = this.form.controls[control];
-    return field.invalid && field.dirty;
+    return isMarked(this.form.controls[control]);
   }
 
   /** Choosing a service fills in what the Каталог holds; the administrator types over it. */

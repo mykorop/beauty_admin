@@ -1,13 +1,13 @@
 import type { ApiError } from '../../core/api/api-error';
 import type {
+  DayHours,
   TimeOffGroup,
   TimeOffRequest,
   TimeOffType,
 } from '../../core/api/master-schedule.model';
 import type { TranslationKey } from '../../i18n/translations';
-
-/** The domain's ceiling of one Відсутність, in dates covered (`MAX_TIME_OFF_DAYS`). */
-export const MAX_TIME_OFF_DAYS = 90;
+import { MAX_TIME_OFF_DAYS, MIN_WORKING_SLOT_MINUTES } from '../field-limits';
+import { toMinutes } from './week-hours';
 
 /**
  * What the form offers: only choices that differ in effect. A `BLOCKED` closes whole days exactly
@@ -53,11 +53,44 @@ export type TimeOffFormValue = {
 const DAY_MS = 86_400_000;
 const toUtc = (date: string): number => Date.parse(`${date}T00:00:00Z`);
 
+/** Whether a date of the range falls on a weekday the Майстер works, by his week alone. */
+function holdsWorkedDay(
+  { fromDate, toDate }: TimeOffFormValue,
+  weeklyHours: readonly DayHours[],
+): boolean {
+  const worked = new Set(weeklyHours.flatMap((day) => (day.isOpen ? [day.dayOfWeek] : [])));
+  const from = toUtc(fromDate);
+  const days = (toUtc(toDate) - from) / DAY_MS + 1;
+  return Array.from({ length: Math.min(days, 7) }, (_, day) => from + day * DAY_MS).some((date) =>
+    worked.has(new Date(date).getUTCDay()),
+  );
+}
+
+/** Особливі години only shorten a day: there has to be one he works, and an hour left of it. */
+function customHoursIssue(
+  value: TimeOffFormValue,
+  weeklyHours: readonly DayHours[],
+): TranslationKey | null {
+  if (!holdsWorkedDay(value, weeklyHours)) {
+    return 'timeOff.issue.noWorkedDay';
+  }
+  if (!value.start || !value.end || value.start >= value.end) {
+    return 'timeOff.issue.window';
+  }
+  return toMinutes(value.end) - toMinutes(value.start) < MIN_WORKING_SLOT_MINUTES
+    ? 'timeOff.issue.shortWindow'
+    : null;
+}
+
 /**
- * What the domain would refuse on sight of the body alone, worded before the request is sent.
- * `todayDate` is the venue's: a range may start in the past, but not end there.
+ * What the domain would refuse, worded before the request is sent. `todayDate` is the venue's: a
+ * range may start in the past, but not end there. `weeklyHours` is the stored week of the Майстер.
  */
-export function timeOffIssue(value: TimeOffFormValue, todayDate: string): TranslationKey | null {
+export function timeOffIssue(
+  value: TimeOffFormValue,
+  todayDate: string,
+  weeklyHours: readonly DayHours[],
+): TranslationKey | null {
   if (!value.fromDate || !value.toDate) {
     return 'timeOff.issue.dates';
   }
@@ -70,8 +103,8 @@ export function timeOffIssue(value: TimeOffFormValue, todayDate: string): Transl
   if ((toUtc(value.toDate) - toUtc(value.fromDate)) / DAY_MS + 1 > MAX_TIME_OFF_DAYS) {
     return 'timeOff.issue.tooLong';
   }
-  if (value.type === 'CUSTOM_HOURS' && (!value.start || !value.end || value.start >= value.end)) {
-    return 'timeOff.issue.window';
+  if (value.type === 'CUSTOM_HOURS') {
+    return customHoursIssue(value, weeklyHours);
   }
   return null;
 }

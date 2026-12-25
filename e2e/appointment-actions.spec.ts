@@ -1,5 +1,12 @@
-import { apiError, apiOk, type MockResponse, type MockRoutes } from './fixtures/api-mock';
+import {
+  apiError,
+  apiOk,
+  holdResponse,
+  type MockResponse,
+  type MockRoutes,
+} from './fixtures/api-mock';
 import { ADMIN, expect, LANGUAGES, signIn, switchLanguage, test } from './fixtures/app.fixture';
+import { expectMarked, expectUnmarked, paste } from './fixtures/field';
 
 /**
  * Дії над Записом from the card the Запис is read on: скасування with a mandatory reason, closing
@@ -322,6 +329,46 @@ test.describe('moving a Запис', () => {
     ]);
     await expect(page.getByTestId('reschedule-dialog')).toHaveCount(0);
     await expect(page.getByTestId('appointment-row-when')).toContainText('14:00');
+  });
+
+  test('does not cut a reason too long for the Журнал, and takes no other while it is being sent', async ({
+    page,
+    mockBackend,
+  }) => {
+    const refusal = holdResponse(apiError(409, 'SLOT_UNAVAILABLE'));
+    const mock = await mockBackend(
+      ADMIN,
+      routes({ [SLOTS]: slotsPage, [RESCHEDULE]: refusal.respond }),
+    );
+    await openTheAppointment(page);
+    await page.getByTestId('appointment-action-reschedule').click();
+    await page.getByTestId('reschedule-slot').filter({ hasText: '14:00' }).click();
+    const reason = page.getByTestId('reschedule-reason');
+    const confirm = page.getByTestId('reschedule-confirm');
+    await expect(confirm).toBeEnabled();
+
+    await paste(reason, 'a'.repeat(501));
+    await expect(reason).toHaveValue('a'.repeat(501));
+    await expectMarked(reason, 'Не більше 500 символів.');
+    await expect(reason).toHaveAccessibleName('Причина (необов’язково)');
+    await expect(confirm).toBeDisabled();
+
+    await paste(reason, 'Сторони домовились');
+    await expectUnmarked(reason);
+    await confirm.click();
+    await refusal.requested;
+    await expect(reason).not.toBeEditable();
+    await reason.focus();
+    await page.keyboard.insertText('!');
+    await expect(reason).toHaveValue('Сторони домовились');
+    await expect(reason).toBeFocused();
+
+    await refusal.release();
+    await expect(page.getByText('Цей слот уже зайнятий. Оберіть інший.')).toBeVisible();
+    await expect(reason).toBeEditable();
+    expect(mock.bodies[RESCHEDULE]).toEqual([
+      { startDateTime: `${DAY}T11:00:00Z`, updatedAt: SEEN, reason: 'Сторони домовились' },
+    ]);
   });
 
   test('names the «×» of the dialog in the language of the panel', async ({

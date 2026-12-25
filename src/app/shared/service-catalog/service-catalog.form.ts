@@ -8,13 +8,7 @@ import {
   output,
   signal,
 } from '@angular/core';
-import {
-  FormControl,
-  FormGroup,
-  ReactiveFormsModule,
-  type ValidatorFn,
-  Validators,
-} from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ButtonDirective } from 'primeng/button';
 import { Checkbox } from 'primeng/checkbox';
 import { InputText } from 'primeng/inputtext';
@@ -27,6 +21,16 @@ import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { concurrentEdit } from '../concurrent-edit';
 import { FieldError } from '../field-error';
+import {
+  BUSINESS_DESCRIPTION_MAX_LENGTH,
+  REASON_MAX_LENGTH,
+  SERVICE_DURATION_MINUTES,
+  SERVICE_NAME_MAX_LENGTH,
+  SERVICE_PRICE,
+} from '../field-limits';
+import { numberWithin, optionalText, requiredText } from '../field-rules';
+import { HeldChoice } from '../held-choice';
+import { isMarked } from '../marked-field';
 import { NumberField } from '../number-field';
 import { cardScope } from '../profile-card/loaded-card';
 import { serviceCategoryLabel } from '../service-category';
@@ -38,15 +42,6 @@ import {
   toCatalogServiceFormValue,
 } from './service-catalog-patch';
 import type { CatalogService } from './service-catalog.model';
-
-/** Minutes a service may take. */
-const DURATION = { min: 1, max: 720 };
-
-const numberValidators = (min: number, max: number): ValidatorFn[] => [
-  Validators.required,
-  Validators.min(min),
-  Validators.max(max),
-];
 
 /** A stored value outside the platform's list stays selectable, so the form opens valid. */
 const withStored = (values: readonly string[], stored: string | undefined): readonly string[] =>
@@ -68,6 +63,7 @@ const withStored = (values: readonly string[], stored: string | undefined): read
     ButtonDirective,
     Checkbox,
     FieldError,
+    HeldChoice,
     InputText,
     Message,
     NumberField,
@@ -92,11 +88,20 @@ const withStored = (values: readonly string[], stored: string | undefined): read
         pInputText
         id="service-name"
         data-testid="service-name"
-        maxlength="200"
         formControlName="name"
+        aria-describedby="service-name-error"
+        [readonly]="edit.busy()"
         [invalid]="invalid('name')"
         [attr.aria-invalid]="invalid('name')"
       />
+      @if (invalid('name')) {
+        <app-field-error
+          class="field-hint"
+          id="service-name-error"
+          key="field.error.requiredText"
+          [params]="limits.name"
+        />
+      }
 
       <label class="pt-2 text-muted" for="service-description">{{
         'services.field.description' | t
@@ -106,9 +111,20 @@ const withStored = (values: readonly string[], stored: string | undefined): read
         id="service-description"
         data-testid="service-description"
         rows="3"
-        maxlength="2000"
         formControlName="description"
+        aria-describedby="service-description-error"
+        [readonly]="edit.busy()"
+        [invalid]="invalid('description')"
+        [attr.aria-invalid]="invalid('description')"
       ></textarea>
+      @if (invalid('description')) {
+        <app-field-error
+          class="field-hint"
+          id="service-description-error"
+          key="field.error.optionalText"
+          [params]="limits.description"
+        />
+      }
 
       <label class="pt-2 text-muted" for="service-category">{{
         'services.field.category' | t
@@ -125,7 +141,18 @@ const withStored = (values: readonly string[], stored: string | undefined): read
         [ariaFilterLabel]="'list.search' | t: { field: ('services.field.category' | t) }"
         [options]="categoryOptions()"
         [placeholder]="'services.field.categoryPlaceholder' | t"
+        [readonly]="edit.busy()"
+        [invalid]="invalid('category')"
+        [pt]="{
+          label: {
+            'aria-describedby': 'service-category-error',
+            'aria-invalid': invalid('category'),
+          },
+        }"
       />
+      @if (invalid('category')) {
+        <app-field-error class="field-hint" id="service-category-error" key="field.error.choice" />
+      }
 
       <label class="pt-2 text-muted" for="service-duration">{{
         'services.field.durationMinutes' | t
@@ -137,6 +164,7 @@ const withStored = (values: readonly string[], stored: string | undefined): read
         appNumberField="whole"
         formControlName="durationMinutes"
         aria-describedby="service-duration-error"
+        [readonly]="edit.busy()"
         [invalid]="invalid('durationMinutes')"
         [attr.aria-invalid]="invalid('durationMinutes')"
       />
@@ -145,7 +173,7 @@ const withStored = (values: readonly string[], stored: string | undefined): read
           class="field-hint"
           id="service-duration-error"
           key="field.error.wholeNumber"
-          [params]="durationLimits"
+          [params]="limits.durationMinutes"
         />
       }
 
@@ -159,6 +187,7 @@ const withStored = (values: readonly string[], stored: string | undefined): read
           appNumberField="whole"
           formControlName="price"
           aria-describedby="service-price-error"
+          [readonly]="edit.busy()"
           [invalid]="invalid('price')"
           [attr.aria-invalid]="invalid('price')"
         />
@@ -167,6 +196,7 @@ const withStored = (values: readonly string[], stored: string | undefined): read
           data-testid="service-currency"
           formControlName="currency"
           [options]="currencyOptions()"
+          [readonly]="edit.busy()"
           [ariaLabel]="'services.field.currency' | t"
         />
       </div>
@@ -191,6 +221,7 @@ const withStored = (values: readonly string[], stored: string | undefined): read
         data-testid="service-active"
         formControlName="isActive"
         [binary]="true"
+        [appHeldChoice]="edit.busy()"
       />
 
       <label class="pt-2 text-muted" for="service-reason">{{ 'salon.edit.reason' | t }}</label>
@@ -198,9 +229,20 @@ const withStored = (values: readonly string[], stored: string | undefined): read
         pInputText
         id="service-reason"
         data-testid="service-reason"
-        maxlength="500"
+        aria-describedby="service-reason-error"
         [formControl]="edit.reason"
+        [readonly]="edit.busy()"
+        [invalid]="edit.reasonMarked()"
+        [attr.aria-invalid]="edit.reasonMarked()"
       />
+      @if (edit.reasonMarked()) {
+        <app-field-error
+          class="field-hint"
+          id="service-reason-error"
+          key="field.error.optionalText"
+          [params]="limits.reason"
+        />
+      }
 
       @if (warnsAboutCopies()) {
         <p-message
@@ -273,7 +315,12 @@ export class ServiceCatalogForm implements OnInit {
   /** What a conflict reload brought: the table's too, even if the form is cancelled after it. */
   readonly reloaded = output<CatalogService>();
 
-  protected readonly durationLimits = DURATION;
+  protected readonly limits = {
+    name: { max: SERVICE_NAME_MAX_LENGTH },
+    description: { max: BUSINESS_DESCRIPTION_MAX_LENGTH },
+    durationMinutes: SERVICE_DURATION_MINUTES,
+    reason: { max: REASON_MAX_LENGTH },
+  };
 
   /** What the form is open on: the input, until a conflict reload brings a fresher one. */
   protected readonly current = signal<CatalogService | null>(null);
@@ -281,18 +328,15 @@ export class ServiceCatalogForm implements OnInit {
   protected readonly form = new FormGroup({
     name: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required, Validators.maxLength(200)],
+      validators: [requiredText(SERVICE_NAME_MAX_LENGTH)],
     }),
     description: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.maxLength(2000)],
+      validators: [optionalText(BUSINESS_DESCRIPTION_MAX_LENGTH)],
     }),
     category: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    durationMinutes: new FormControl<number | null>(
-      null,
-      numberValidators(DURATION.min, DURATION.max),
-    ),
-    price: new FormControl<number | null>(null, numberValidators(0, Number.MAX_SAFE_INTEGER)),
+    durationMinutes: new FormControl<number | null>(null, numberWithin(SERVICE_DURATION_MINUTES)),
+    price: new FormControl<number | null>(null, numberWithin(SERVICE_PRICE)),
     currency: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     isActive: new FormControl(true, { nonNullable: true }),
   });
@@ -342,8 +386,7 @@ export class ServiceCatalogForm implements OnInit {
   }
 
   protected invalid(control: keyof typeof this.form.controls): boolean {
-    const field = this.form.controls[control];
-    return field.invalid && field.dirty;
+    return isMarked(this.form.controls[control]);
   }
 
   private resetTo(service: CatalogService | null): void {

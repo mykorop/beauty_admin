@@ -20,6 +20,11 @@ import type { DayHours } from '../../core/api/master-schedule.model';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
+import { FieldError } from '../field-error';
+import { REASON_MAX_LENGTH } from '../field-limits';
+import { reasonControl } from '../field-rules';
+import { HeldChoice } from '../held-choice';
+import { markedIn } from '../marked-field';
 import { WEEK_ORDER, weekdayName } from '../weekday';
 import { appointmentsConflict } from './appointments-conflict';
 import { AppointmentsConflictView } from './appointments-conflict.view';
@@ -49,6 +54,8 @@ const dayGroup = (day: DayFormValue) =>
     end: new FormControl(day.end, { nonNullable: true, validators: [Validators.required] }),
   });
 
+type DayGroup = ReturnType<typeof dayGroup>;
+
 /**
  * Editing a stored week — the Години роботи of a Салон or the тижневі години of a Майстер: each day
  * open or closed, with one window. Always sends the whole week, through the `save` it was handed:
@@ -65,6 +72,8 @@ const dayGroup = (day: DayFormValue) =>
     ReactiveFormsModule,
     AppointmentsConflictView,
     ButtonDirective,
+    FieldError,
+    HeldChoice,
     InputText,
     Message,
     TranslatePipe,
@@ -89,11 +98,10 @@ export class WeekHoursEditor implements OnInit {
   readonly closed = output<void>();
 
   /** Indexed by `dayOfWeek`; the template walks it Monday first. */
-  protected readonly week = new FormArray<ReturnType<typeof dayGroup>>([]);
-  protected readonly reason = new FormControl('', {
-    nonNullable: true,
-    validators: [Validators.maxLength(500)],
-  });
+  protected readonly week = new FormArray<DayGroup>([]);
+  protected readonly reason = reasonControl();
+  protected readonly reasonLimits = { max: REASON_MAX_LENGTH };
+  protected readonly reasonMarked = markedIn(this.reason);
   protected readonly form = new FormGroup({ week: this.week, reason: this.reason });
   protected readonly busy = signal(false);
   private readonly refused = signal<unknown>(null);
@@ -117,7 +125,7 @@ export class WeekHoursEditor implements OnInit {
 
   private readonly days = computed(() => {
     this.value();
-    if (!this.week.valid) {
+    if (this.week.controls.some((day) => this.missesHour(day))) {
       return null;
     }
     const touched = new Set(this.week.controls.flatMap((day, dayOfWeek) => (day.dirty ? [dayOfWeek] : [])));
@@ -130,7 +138,9 @@ export class WeekHoursEditor implements OnInit {
     return new Set(daysOutsideBounds(this.week.getRawValue(), this.bounds()));
   });
 
-  protected readonly canSave = computed(() => !this.busy() && this.days() !== null);
+  protected readonly canSave = computed(
+    () => !this.busy() && this.days() !== null && !this.reasonMarked(),
+  );
 
   protected readonly conflict = computed(() => appointmentsConflict(this.refused()));
 
@@ -156,6 +166,14 @@ export class WeekHoursEditor implements OnInit {
     }
   }
 
+  /**
+   * A closed day goes with no hours, so whatever stands in its fields holds nothing back; opened
+   * again, it shows them as they were left.
+   */
+  protected missesHour(day: DayGroup): boolean {
+    return day.controls.isOpen.value && day.invalid;
+  }
+
   /** A touched split day is one window from here on — the hint goes and so do the stored windows. */
   protected touched(dayOfWeek: number): boolean {
     this.value();
@@ -175,7 +193,7 @@ export class WeekHoursEditor implements OnInit {
   /** `confirmed` — the administrator has seen the Записи the week leaves standing. */
   protected submit(confirmed = false): void {
     const days = this.days();
-    if (!days || !this.canSave() || this.reason.invalid) {
+    if (!days || !this.canSave()) {
       return;
     }
     this.busy.set(true);

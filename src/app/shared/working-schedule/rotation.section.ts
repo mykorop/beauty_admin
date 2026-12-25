@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MessageService } from 'primeng/api';
 import { ButtonDirective } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
@@ -17,10 +17,14 @@ import type { SchedulePattern } from '../../core/api/master-schedule.model';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { FieldError } from '../field-error';
+import { MAX_CYCLE_LENGTH, MIN_CYCLE_LENGTH, REASON_MAX_LENGTH } from '../field-limits';
+import { reasonControl } from '../field-rules';
+import { HeldChoice } from '../held-choice';
+import { markedIn } from '../marked-field';
 import { NumberField } from '../number-field';
 import { appointmentsConflict } from './appointments-conflict';
 import { AppointmentsConflictView } from './appointments-conflict.view';
-import { buildRotation, MAX_CYCLE_LENGTH, MIN_CYCLE_LENGTH, toRotationForm } from './rotation';
+import { buildRotation, type RotationField, rotationIssues, toRotationForm } from './rotation';
 import { formatCalendarDate } from './time-off';
 
 /**
@@ -47,6 +51,7 @@ export type RotationSaveRequest = {
     AppointmentsConflictView,
     ButtonDirective,
     FieldError,
+    HeldChoice,
     InputText,
     NumberField,
     TranslatePipe,
@@ -62,15 +67,28 @@ export type RotationSaveRequest = {
       >
         <div class="flex flex-col gap-4 rounded-lg border border-divider bg-panel px-6 py-4">
           <div class="flex flex-wrap gap-6">
-            <label class="flex flex-col gap-1 text-muted">
-              {{ 'rotation.anchorDate' | t }}
-              <input
-                pInputText
-                type="date"
-                data-testid="rotation-anchor"
-                formControlName="anchorDate"
-              />
-            </label>
+            <div>
+              <label class="flex flex-col gap-1 text-muted">
+                {{ 'rotation.anchorDate' | t }}
+                <input
+                  pInputText
+                  type="date"
+                  data-testid="rotation-anchor"
+                  formControlName="anchorDate"
+                  aria-describedby="rotation-anchor-error"
+                  [readonly]="busy()"
+                  [invalid]="wrong('anchorDate')"
+                  [attr.aria-invalid]="wrong('anchorDate')"
+                />
+              </label>
+              @if (wrong('anchorDate')) {
+                <app-field-error
+                  class="mt-1 max-w-56"
+                  id="rotation-anchor-error"
+                  key="rotation.issue"
+                />
+              }
+            </div>
             <div>
               <label class="flex flex-col gap-1 text-muted">
                 {{ 'rotation.cycleLength' | t }}
@@ -81,11 +99,12 @@ export type RotationSaveRequest = {
                   data-testid="rotation-length"
                   formControlName="cycleLength"
                   aria-describedby="rotation-length-error"
-                  [invalid]="lengthInvalid()"
-                  [attr.aria-invalid]="lengthInvalid()"
+                  [readonly]="busy()"
+                  [invalid]="wrong('cycleLength')"
+                  [attr.aria-invalid]="wrong('cycleLength')"
                 />
               </label>
-              @if (lengthInvalid()) {
+              @if (wrong('cycleLength')) {
                 <app-field-error
                   class="mt-1"
                   id="rotation-length-error"
@@ -107,6 +126,9 @@ export type RotationSaveRequest = {
                     type="checkbox"
                     class="schedule-choice"
                     data-testid="rotation-day"
+                    aria-describedby="rotation-days-error"
+                    [attr.aria-invalid]="wrong('working')"
+                    [appHeldChoice]="busy()"
                     [checked]="day.worked"
                     (change)="toggle(day.offset)"
                   />
@@ -114,6 +136,9 @@ export type RotationSaveRequest = {
                 </label>
               }
             </div>
+            @if (wrong('working')) {
+              <app-field-error class="mt-1" id="rotation-days-error" key="rotation.issue" />
+            }
             <p class="mt-2 text-xs text-muted">{{ 'rotation.hint' | t }}</p>
           </div>
         </div>
@@ -126,9 +151,20 @@ export type RotationSaveRequest = {
           id="rotation-reason"
           class="mt-1 w-full"
           data-testid="rotation-reason"
-          maxlength="500"
           formControlName="reason"
+          aria-describedby="rotation-reason-error"
+          [readonly]="busy()"
+          [invalid]="reasonMarked()"
+          [attr.aria-invalid]="reasonMarked()"
         />
+        @if (reasonMarked()) {
+          <app-field-error
+            class="mt-1"
+            id="rotation-reason-error"
+            key="field.error.optionalText"
+            [params]="reasonLimits"
+          />
+        }
 
         @if (conflict(); as conflict) {
           <app-appointments-conflict
@@ -138,6 +174,7 @@ export type RotationSaveRequest = {
             confirmLabel="scheduleChange.conflict.confirm"
             [conflict]="conflict"
             [busy]="busy()"
+            [held]="!canSave()"
             (confirm)="submit(true)"
           />
         }
@@ -159,7 +196,7 @@ export type RotationSaveRequest = {
               data-testid="rotation-remove"
               [outlined]="true"
               [label]="'rotation.remove' | t"
-              [disabled]="busy()"
+              [disabled]="busy() || reasonMarked()"
               (click)="store(null)"
             ></button>
           }
@@ -213,16 +250,14 @@ export class RotationSection {
   readonly saved = output<SchedulePattern | null>();
 
   protected readonly lengthLimits = { min: MIN_CYCLE_LENGTH, max: MAX_CYCLE_LENGTH };
+  protected readonly reasonLimits = { max: REASON_MAX_LENGTH };
 
   protected readonly form = new FormGroup({
-    anchorDate: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    cycleLength: new FormControl<number | null>(MIN_CYCLE_LENGTH, [
-      Validators.required,
-      Validators.min(MIN_CYCLE_LENGTH),
-      Validators.max(MAX_CYCLE_LENGTH),
-    ]),
-    reason: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(500)] }),
+    anchorDate: new FormControl('', { nonNullable: true }),
+    cycleLength: new FormControl<number | null>(MIN_CYCLE_LENGTH),
+    reason: reasonControl(),
   });
+  protected readonly reasonMarked = markedIn(this.form.controls.reason);
   /** Longer than any cycle, so a day marked stays marked while the length is being retyped. */
   private readonly working = signal<boolean[]>([]);
   private readonly value = toSignal(this.form.valueChanges, { initialValue: null });
@@ -238,13 +273,17 @@ export class RotationSection {
     return Array.from({ length }, (_, offset) => ({ offset, worked: working[offset] ?? false }));
   });
 
-  private readonly built = computed(() => {
+  private readonly typed = computed(() => {
     this.value();
     const { anchorDate, cycleLength } = this.form.getRawValue();
-    return buildRotation({ anchorDate, cycleLength, working: this.working() });
+    return { anchorDate, cycleLength, working: this.working() };
   });
+  private readonly built = computed(() => buildRotation(this.typed()));
+  private readonly issues = computed(() => rotationIssues(this.typed()));
 
-  protected readonly canSave = computed(() => !this.busy() && this.built() !== null);
+  protected readonly canSave = computed(
+    () => !this.busy() && this.built() !== null && !this.reasonMarked(),
+  );
 
   protected readonly conflict = computed(() => appointmentsConflict(this.refused()));
 
@@ -274,9 +313,9 @@ export class RotationSection {
     }
   }
 
-  protected lengthInvalid(): boolean {
-    const { cycleLength } = this.form.controls;
-    return cycleLength.invalid && cycleLength.dirty;
+  /** Touched or not: the cycle is always sent whole. */
+  protected wrong(field: RotationField): boolean {
+    return this.issues().includes(field);
   }
 
   protected open(): void {
@@ -308,7 +347,7 @@ export class RotationSection {
   }
 
   protected store(pattern: SchedulePattern | null, confirmed = false): void {
-    if (this.busy() || this.form.controls.reason.invalid) {
+    if (this.busy() || this.reasonMarked()) {
       return;
     }
     this.busy.set(true);

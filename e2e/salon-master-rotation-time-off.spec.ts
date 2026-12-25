@@ -8,6 +8,7 @@ import {
   type MockRoutes,
 } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, switchLanguage, test } from './fixtures/app.fixture';
+import { expectMarked, expectUnmarked, paste } from './fixtures/field';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 const SCHEDULE = 'GET /admin/salons/s1/masters/m2/schedule';
@@ -224,6 +225,52 @@ test.describe('salon master Ротація', () => {
     await expect(page.getByTestId('rotation-save')).toBeEnabled();
   });
 
+  test('says what a cycle misses under the date or the days, and stores nothing of it', async ({
+    page,
+    mockBackend,
+  }) => {
+    const { day, routes } = backend();
+    await mockBackend(ADMIN, routes());
+    await signIn(page, ADMIN, TAB);
+    await page.getByTestId('rotation-edit').click();
+    const anchor = page.getByTestId('rotation-anchor');
+    const save = page.getByTestId('rotation-save');
+    const says = 'Вкажіть дату й позначте хоча б один робочий і один вихідний день.';
+    await expectUnmarked(anchor);
+    await expectUnmarked(rotationDay(page, 0));
+
+    await anchor.fill('');
+    await expectMarked(anchor, says);
+    await expect(anchor).toHaveAccessibleName('Дата відліку');
+    await expectUnmarked(rotationDay(page, 0));
+    await expect(save).toBeDisabled();
+    await anchor.fill(day(7));
+    await expectUnmarked(anchor);
+
+    // No day worked, then no day off.
+    await rotationDay(page, 0).uncheck();
+    await rotationDay(page, 1).uncheck();
+    await expectMarked(rotationDay(page, 0), says);
+    await expect(save).toBeDisabled();
+    for (const index of [0, 1, 2, 3]) {
+      await rotationDay(page, index).check();
+    }
+    for (const [language, text] of [
+      ['Русский', 'Укажите дату и отметьте хотя бы один рабочий и один выходной день.'],
+      ['Română', 'Indicați data și marcați cel puțin o zi lucrătoare și una liberă.'],
+      ['Українська', says],
+    ]) {
+      await switchLanguage(page, language);
+      await expectMarked(rotationDay(page, 3), text);
+    }
+    await expectUnmarked(anchor);
+    await expect(save).toBeDisabled();
+
+    await rotationDay(page, 3).uncheck();
+    await expectUnmarked(rotationDay(page, 0));
+    await expect(save).toBeEnabled();
+  });
+
   test('changes a stored Ротація and removes it with `pattern: null`', async ({ page, mockBackend }) => {
     const { routes } = backend({
       pattern: (day) => ({ anchorDate: day(7), cycleLength: 4, workingOffsets: [0, 1] }),
@@ -341,6 +388,10 @@ test.describe('salon master Ротація', () => {
 
     // The reason is no part of the cycle the Записи were named for: the question stays while it is
     // typed, and is answered with it.
+    await paste(reason, 'a'.repeat(501));
+    await expectMarked(reason, 'Не більше 500 символів.');
+    await expect(page.getByTestId('rotation-save')).toBeDisabled();
+    await expect(page.getByTestId('rotation-confirm')).toBeDisabled();
     await reason.fill('Master asked by phone');
     await page.getByTestId('rotation-confirm').click();
 
@@ -489,6 +540,150 @@ test.describe('salon master Відсутності', () => {
     await expect(cell(page, 11)).toHaveAttribute('data-status', 'OPEN');
   });
 
+  test('says which date is missing once the other one is in, and nothing of an empty form', async ({
+    page,
+    mockBackend,
+  }) => {
+    const { day, routes } = backend();
+    await mockBackend(ADMIN, routes());
+    await signIn(page, ADMIN, TAB);
+    await page.getByTestId('time-off-add').click();
+    const from = page.getByTestId('time-off-from');
+    const to = page.getByTestId('time-off-to');
+    await expect(from).toBeVisible();
+    await expect(page.getByTestId('time-off-issue')).toHaveCount(0);
+
+    for (const [filled, empty] of [
+      [from, to],
+      [to, from],
+    ]) {
+      await filled.fill(day(8));
+      await expectMarked(empty, 'Вкажіть обидві дати.');
+      await expect(filled).not.toHaveAttribute('aria-invalid', 'true');
+      await expect(page.getByTestId('time-off-save')).toBeDisabled();
+      await filled.fill('');
+      await expect(page.getByTestId('time-off-issue')).toHaveCount(0);
+    }
+  });
+
+  test('says that особливі години take an hour at least, and files a window of one', async ({
+    page,
+    mockBackend,
+  }) => {
+    const { day, routes } = backend();
+    const mock = await mockBackend(
+      ADMIN,
+      routes({
+        [TIME_OFF]: (_url, body) => {
+          const { timeOff } = body as { timeOff: Record<string, unknown> };
+          return { status: 201, body: apiOk({ groupId: 'g9', createdAt: '', ...timeOff }).body };
+        },
+      }),
+    );
+    await signIn(page, ADMIN, TAB);
+    await page.getByTestId('time-off-add').click();
+    await page.getByTestId('time-off-type-CUSTOM_HOURS').check();
+    await page.getByTestId('time-off-from').fill(day(8));
+    await page.getByTestId('time-off-to').fill(day(8));
+    await page.getByTestId('time-off-start').fill('14:00');
+    await page.getByTestId('time-off-end').fill('14:30');
+
+    for (const [language, text] of [
+      ['Русский', 'Окно должно длиться не менее 60 минут.'],
+      ['Română', 'Intervalul trebuie să dureze cel puțin 60 de minute.'],
+      ['Українська', 'Вікно має тривати щонайменше 60 хвилин.'],
+    ]) {
+      await switchLanguage(page, language);
+      await expectMarked(page.getByTestId('time-off-end'), text);
+    }
+    await expectUnmarked(page.getByTestId('time-off-to'));
+    await expect(page.getByTestId('time-off-save')).toBeDisabled();
+
+    await page.getByTestId('time-off-end').fill('15:00');
+    await page.getByTestId('time-off-save').click();
+    await expect(page.getByTestId('time-off-form')).toHaveCount(0);
+    expect(mock.bodies[TIME_OFF]).toEqual([
+      {
+        timeOff: {
+          type: 'CUSTOM_HOURS',
+          fromDate: day(8),
+          toDate: day(8),
+          slots: [{ start: '14:00', end: '15:00' }],
+        },
+      },
+    ]);
+  });
+
+  test('says that особливі години need a day the Майстер works, and files a day off on any', async ({
+    page,
+    mockBackend,
+  }) => {
+    const { day, routes } = backend();
+    const mock = await mockBackend(
+      ADMIN,
+      routes({
+        [TIME_OFF]: (_url, body) => {
+          const { timeOff } = body as { timeOff: Record<string, unknown> };
+          return {
+            status: 201,
+            body: apiOk({ groupId: 'g9', slots: [], createdAt: '', ...timeOff }).body,
+          };
+        },
+      }),
+    );
+    await signIn(page, ADMIN, TAB);
+    const from = page.getByTestId('time-off-from');
+    const to = page.getByTestId('time-off-to');
+    const save = page.getByTestId('time-off-save');
+
+    await page.getByTestId('time-off-add').click();
+    await page.getByTestId('time-off-type-CUSTOM_HOURS').check();
+    const [friday, saturday, sunday] = [11, 12, 13].map(day);
+    await from.fill(saturday);
+    await to.fill(sunday);
+    for (const [language, text] of [
+      [
+        'Русский',
+        'Мастер не работает по недельным часам ни в один из выбранных дней. Особые часы можно задать только на рабочие дни недели.',
+      ],
+      [
+        'Română',
+        'Maestrul nu lucrează conform orelor săptămânale în niciuna dintre zilele alese. Orele speciale se pot adăuga doar pentru zilele lucrătoare din săptămână.',
+      ],
+      [
+        'Українська',
+        'Майстер не працює за тижнем у жоден із вибраних днів. Особливі години подаються лише на робочі дні тижня.',
+      ],
+    ]) {
+      await switchLanguage(page, language);
+      await expectMarked(from, text);
+      await expectMarked(to, text);
+    }
+    await expect(save).toBeDisabled();
+
+    await from.fill(friday);
+    await expectUnmarked(from);
+    await save.click();
+    await expect(page.getByTestId('time-off-form')).toHaveCount(0);
+
+    await page.getByTestId('time-off-add').click();
+    await from.fill(saturday);
+    await to.fill(sunday);
+    await save.click();
+    await expect(page.getByTestId('time-off-form')).toHaveCount(0);
+    expect(mock.bodies[TIME_OFF]).toEqual([
+      {
+        timeOff: {
+          type: 'CUSTOM_HOURS',
+          fromDate: friday,
+          toDate: sunday,
+          slots: [{ start: '09:00', end: '13:00' }],
+        },
+      },
+      { timeOff: { type: 'DAY_OFF', fromDate: saturday, toDate: sunday } },
+    ]);
+  });
+
   test('shows the month a Відсутність was filed in when it is not the one on screen', async ({
     page,
     mockBackend,
@@ -560,6 +755,10 @@ test.describe('salon master Відсутності', () => {
 
     // Neither reason changes the days the Записи were named for: the question stays while they are
     // typed, and is answered with both.
+    await paste(auditReason, 'a'.repeat(501));
+    await expectMarked(auditReason, 'Не більше 500 символів.');
+    await expect(page.getByTestId('time-off-save')).toBeDisabled();
+    await expect(page.getByTestId('time-off-confirm')).toBeDisabled();
     await page.getByTestId('time-off-reason').fill('Training');
     await auditReason.fill('Owner asked by phone');
     await page.getByTestId('time-off-confirm').click();
@@ -651,6 +850,40 @@ test.describe('salon master Відсутності', () => {
         allowExistingAppointments: true,
       },
     });
+  });
+
+  test('asks over the Записи about the type that was sent: another cannot be chosen before the answer', async ({
+    page,
+    mockBackend,
+  }) => {
+    const { day, routes } = backend();
+    const refusal = holdResponse(
+      apiError(409, 'TIME_OFF_HAS_APPOINTMENTS', 'Booked appointments in range', {
+        dates: ['2026-10-12'],
+        appointmentCount: 1,
+        appointments: [],
+      }),
+    );
+    await mockBackend(ADMIN, routes({ [TIME_OFF]: refusal.respond }));
+    await signIn(page, ADMIN, TAB);
+    const save = page.getByTestId('time-off-save');
+    const customHours = page.getByTestId('time-off-type-CUSTOM_HOURS');
+
+    await page.getByTestId('time-off-add').click();
+    await page.getByTestId('time-off-from').fill(day(8));
+    await page.getByTestId('time-off-to').fill(day(8));
+    await customHours.check();
+    await save.click();
+    await refusal.requested;
+    await expect(save).toBeDisabled();
+    await page.getByTestId('time-off-type-DAY_OFF').click();
+    await expect(customHours).toBeChecked();
+
+    await refusal.release();
+    await expect(page.getByTestId('time-off-conflict')).toContainText(
+      'Поза цим вікном уже є активні Записи: 1 (12 жовт. 2026 р.).',
+    );
+    await expect(customHours).toBeChecked();
   });
 
   test('asks about the Записи anew once the dates, the type or the hours they were named for have changed', async ({
@@ -813,6 +1046,14 @@ test.describe('salon master Відсутності', () => {
       'Дата надто далека: можна щонайбільше на рік уперед.',
     );
     await expect(page.locator('.p-toast-message')).toHaveCount(0);
+
+    // Dates the form refuses by itself: its sentence takes the place of the answer's.
+    await expect(page.getByTestId('time-off-issue')).toHaveCount(0);
+    await page.getByTestId('time-off-to').fill('2027-12-19');
+    await expect(page.getByTestId('time-off-issue')).toHaveText(
+      'Початок періоду має бути не пізніше за кінець.',
+    );
+    await expect(page.getByTestId('time-off-refusal')).toHaveCount(0);
   });
 
   test('removes the whole group after a confirmation', async ({ page, mockBackend }) => {
@@ -879,6 +1120,45 @@ test.describe('salon master Відсутності', () => {
     await held[0].release();
     await expect(month).toContainText('січень 2027');
     await expect(page.getByTestId('time-off-row')).toHaveCount(1);
+  });
+
+  test('cuts neither the reason of a Відсутність nor that of its removal, and sends no longer one', async ({
+    page,
+    mockBackend,
+  }) => {
+    const { day, routes } = backend({ timeOff: true });
+    const REMOVE = 'DELETE /admin/salons/s1/masters/m2/time-off/g1';
+    const mock = await mockBackend(
+      ADMIN,
+      routes({ [REMOVE]: apiError(500, 'INTERNAL_SERVER_ERROR') }),
+    );
+    await signIn(page, ADMIN, TAB);
+
+    await page.getByTestId('time-off-add').click();
+    await page.getByTestId('time-off-from').fill(day(8));
+    await page.getByTestId('time-off-to').fill(day(8));
+    const reason = page.getByTestId('time-off-reason');
+    await paste(reason, 'a'.repeat(201));
+    await expect(reason).toHaveValue('a'.repeat(201));
+    await expectMarked(reason, 'Не більше 200 символів.');
+    await expect(reason).toHaveAccessibleName(
+      'Причина Відсутності — її бачать Майстер і Салон (необов’язково)',
+    );
+    await expect(page.getByTestId('time-off-save')).toBeDisabled();
+    await paste(reason, 'a'.repeat(200));
+    await expectUnmarked(reason);
+    await expect(page.getByTestId('time-off-save')).toBeEnabled();
+
+    await row(page, 0).getByTestId('time-off-remove').click();
+    const removeReason = row(page, 0).getByTestId('time-off-remove-reason');
+    const confirm = row(page, 0).getByTestId('time-off-remove-confirm');
+    await paste(removeReason, 'a'.repeat(501));
+    await expect(removeReason).toHaveValue('a'.repeat(501));
+    await expectMarked(removeReason, 'Не більше 500 символів.');
+    await expect(confirm).toBeDisabled();
+    await paste(removeReason, 'a'.repeat(500));
+    await confirm.click();
+    await expect.poll(() => mock.bodies[REMOVE]).toEqual([{ reason: 'a'.repeat(500) }]);
   });
 
   test('still lists, draws and removes a Заблокований проміжок filed before the form stopped offering it', async ({

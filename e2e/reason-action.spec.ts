@@ -7,6 +7,7 @@ import {
   type MockRoutes,
 } from './fixtures/api-mock';
 import { ADMIN, expect, goBackTo, signIn, test } from './fixtures/app.fixture';
+import { expectMarked, expectUnmarked, paste } from './fixtures/field';
 
 /**
  * Every «дія з причиною» behaves the same, whatever it acts on: while it is on its way nothing can
@@ -396,6 +397,7 @@ test.describe('дія з причиною', () => {
       await expect(page.getByTestId('reason-cancel')).toBeDisabled();
       await page.keyboard.press('Escape');
       await expect(page.getByTestId('reason-dialog')).toBeVisible();
+      await expect(page.getByTestId('reason-input')).not.toBeEditable();
       await expect(page.getByTestId('reason-input')).toHaveValue(action.reason);
 
       await held.release();
@@ -430,6 +432,63 @@ test.describe('дія з причиною', () => {
       });
     }
   }
+});
+
+test.describe('the reason itself', () => {
+  const BLOCK = 'POST /admin/salons/s1/block';
+
+  test('is not cut when it is longer than the Журнал takes, but marked and held back', async ({
+    page,
+    mockBackend,
+  }) => {
+    const mock = await mockBackend(ADMIN, {
+      ...salonCardRoutes(),
+      [BLOCK]: apiOk(salon(BLOCKED)),
+    });
+    await signIn(page, ADMIN, '/salons/s1/profile');
+    await page.getByTestId('block-open').click();
+    const reason = page.getByTestId('reason-input');
+    const confirm = page.getByTestId('reason-confirm');
+
+    await paste(reason, 'a'.repeat(501));
+    await expect(reason).toHaveValue('a'.repeat(501));
+    await expectMarked(reason, 'Не більше 500 символів.');
+    await expect(reason).toHaveAccessibleName('Причина (обов’язково)');
+    await expect(confirm).toBeDisabled();
+
+    // As it is sent, without its outer spaces, it fits.
+    await paste(reason, `${'a'.repeat(500)}\n`);
+    await expectUnmarked(reason);
+    await confirm.click();
+    await expect(page.getByTestId('card-status')).toHaveText('Заблокований');
+    expect(mock.bodies[BLOCK]).toEqual([{ reason: 'a'.repeat(500) }]);
+  });
+
+  test('keeps the focus and takes nothing while it is being sent, and can be mended once refused', async ({
+    page,
+    mockBackend,
+  }) => {
+    const refusal = holdResponse(apiError(500, 'INTERNAL_SERVER_ERROR'));
+    await mockBackend(ADMIN, { ...salonCardRoutes(), [BLOCK]: refusal.respond });
+    await signIn(page, ADMIN, '/salons/s1/profile');
+    await page.getByTestId('block-open').click();
+    const reason = page.getByTestId('reason-input');
+    await reason.fill('Spam');
+    await page.getByTestId('reason-confirm').click();
+    await refusal.requested;
+
+    await expect(reason).not.toBeEditable();
+    await reason.focus();
+    await page.keyboard.insertText(' and more');
+    await expect(reason).toHaveValue('Spam');
+    await expect(reason).toBeFocused();
+
+    await refusal.release();
+    await expect(reason).toBeEditable();
+    await expect(reason).toBeFocused();
+    await page.keyboard.insertText(' and more');
+    await expect(reason).toHaveValue('Spam and more');
+  });
 });
 
 test.describe('дія з причиною, answered after the card moved on', () => {

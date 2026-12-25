@@ -1,5 +1,6 @@
 import { apiError, apiOk } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, switchLanguage, test } from './fixtures/app.fixture';
+import { expectMarked, expectUnmarked, paste } from './fixtures/field';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 const PATCH = 'PATCH /admin/salons/s1/profile';
@@ -154,6 +155,181 @@ test.describe('salon profile editing', () => {
       await input(page, field).fill(stored);
       await expect(page.getByTestId('edit-save')).toBeDisabled();
     }
+  });
+
+  test('says under every marked field what it takes, in the language of the panel', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, { 'GET /admin/me': ME, 'GET /admin/salons/s1': apiOk(salon()) });
+    await signIn(page, ADMIN, '/salons/s1/profile');
+    await page.getByTestId('profile-edit').click();
+
+    const wrong = {
+      name: '',
+      description: 'a'.repeat(2001),
+      addressStreet: 'a'.repeat(201),
+      addressHouseNumber: 'a'.repeat(31),
+      addressCityCode: '123',
+      addressZipCode: '2012',
+      phone: 'abc',
+      bufferMinutes: '121',
+      bookingForwardDays: '366',
+      brandColor: 'red',
+    };
+    for (const [field, typed] of Object.entries(wrong)) {
+      await expectUnmarked(input(page, field));
+      await input(page, field).fill(typed);
+    }
+
+    for (const [language, texts] of [
+      [
+        'Українська',
+        {
+          name: 'Обов’язкове поле, до 80 символів.',
+          description: 'Не більше 2000 символів.',
+          addressStreet: 'Обов’язкове поле, до 200 символів.',
+          addressHouseNumber: 'Обов’язкове поле, до 30 символів.',
+          addressCityCode: 'Сім цифр коду CUATM, наприклад 0100000.',
+          addressZipCode: 'Індекс у вигляді MD-2012.',
+          phone: 'Вкажіть повний номер, наприклад +373 60 123 456.',
+          bufferMinutes: 'Ціле число без крапки й коми, від 0 до 120.',
+          bookingForwardDays: 'Ціле число без крапки й коми, від 0 до 365.',
+          brandColor: 'Колір у вигляді #aa3366 або порожньо.',
+        },
+      ],
+      [
+        'Русский',
+        {
+          name: 'Обязательное поле, до 80 символов.',
+          description: 'Не более 2000 символов.',
+          addressStreet: 'Обязательное поле, до 200 символов.',
+          addressHouseNumber: 'Обязательное поле, до 30 символов.',
+          addressCityCode: 'Семь цифр кода CUATM, например 0100000.',
+          addressZipCode: 'Индекс в виде MD-2012.',
+          phone: 'Укажите полный номер, например +373 60 123 456.',
+          bufferMinutes: 'Целое число без точки и запятой, от 0 до 120.',
+          bookingForwardDays: 'Целое число без точки и запятой, от 0 до 365.',
+          brandColor: 'Цвет в виде #aa3366 или пусто.',
+        },
+      ],
+      [
+        'Română',
+        {
+          name: 'Câmp obligatoriu, cel mult 80 de caractere.',
+          description: 'Cel mult 2000 de caractere.',
+          addressStreet: 'Câmp obligatoriu, cel mult 200 de caractere.',
+          addressHouseNumber: 'Câmp obligatoriu, cel mult 30 de caractere.',
+          addressCityCode: 'Șapte cifre din codul CUATM, de exemplu 0100000.',
+          addressZipCode: 'Codul poștal în forma MD-2012.',
+          phone: 'Indicați numărul complet, de exemplu +373 60 123 456.',
+          bufferMinutes: 'Un număr întreg, fără punct sau virgulă, de la 0 la 120.',
+          bookingForwardDays: 'Un număr întreg, fără punct sau virgulă, de la 0 la 365.',
+          brandColor: 'Culoarea în forma #aa3366 sau gol.',
+        },
+      ],
+    ] as const) {
+      await switchLanguage(page, language);
+      for (const [field, text] of Object.entries(texts)) {
+        await expectMarked(input(page, field), text);
+      }
+    }
+    await expect(page.getByTestId('edit-save')).toBeDisabled();
+
+    await switchLanguage(page, 'Українська');
+    await expect(input(page, 'name')).toHaveAccessibleName('Назва');
+    await expect(input(page, 'addressCityCode')).toHaveAccessibleName(
+      'Код населеного пункту (CUATM)',
+    );
+  });
+
+  test('stops a name longer than 80 characters or of spaces alone, and cuts neither', async ({
+    page,
+    mockBackend,
+  }) => {
+    const longest = 'a'.repeat(80);
+    const mock = await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salon()),
+      [PATCH]: apiOk(salon({ name: longest })),
+    });
+    await signIn(page, ADMIN, '/salons/s1/profile');
+    await page.getByTestId('profile-edit').click();
+    const name = input(page, 'name');
+
+    for (const typed of [`${longest}b`, '   ']) {
+      await paste(name, typed);
+      await expect(name).toHaveValue(typed);
+      await expectMarked(name, 'Обов’язкове поле, до 80 символів.');
+      await expect(page.getByTestId('edit-save')).toBeDisabled();
+    }
+
+    await paste(name, ` ${longest} `);
+    await expectUnmarked(name);
+    await page.getByTestId('edit-save').click();
+    await expect(page.getByTestId('field-name')).toHaveText(longest);
+    expect(mock.bodies[PATCH]).toEqual([{ updatedAt: SEEN_UPDATED_AT, name: longest }]);
+  });
+
+  test('saves a buffer over a stored name too long for today and a missing phone, and sends neither', async ({
+    page,
+    mockBackend,
+  }) => {
+    const old = { name: 'a'.repeat(120), phone: '' };
+    const mock = await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salon(old)),
+      [PATCH]: apiOk(salon({ ...old, bufferMinutes: 15 })),
+    });
+    await signIn(page, ADMIN, '/salons/s1/profile');
+    await page.getByTestId('profile-edit').click();
+
+    await input(page, 'bufferMinutes').fill('15');
+    await expectUnmarked(input(page, 'name'));
+    await expectUnmarked(input(page, 'phone'));
+    await expect(page.getByTestId('edit-save')).toBeEnabled();
+
+    // Typed over, it is judged like any other.
+    await input(page, 'name').fill('a'.repeat(119));
+    await expectMarked(input(page, 'name'), 'Обов’язкове поле, до 80 символів.');
+    await expect(page.getByTestId('edit-save')).toBeDisabled();
+
+    await page.getByTestId('edit-cancel').click();
+    await page.getByTestId('profile-edit').click();
+    await input(page, 'bufferMinutes').fill('15');
+    await page.getByTestId('edit-save').click();
+    await expect(page.getByTestId('field-buffer')).toContainText('15');
+    expect(mock.bodies[PATCH]).toEqual([{ updatedAt: SEEN_UPDATED_AT, bufferMinutes: 15 }]);
+  });
+
+  test('a new city marks the street that was never stored, for the address is saved as a whole', async ({
+    page,
+    mockBackend,
+  }) => {
+    const mock = await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salon({ addressStreet: '' })),
+      [PATCH]: apiOk(salon({ addressCityCode: '0300000', addressCity: 'Bălți' })),
+    });
+    await signIn(page, ADMIN, '/salons/s1/profile');
+    await page.getByTestId('profile-edit').click();
+
+    await input(page, 'bufferMinutes').fill('15');
+    await expectUnmarked(input(page, 'addressStreet'));
+    await input(page, 'bufferMinutes').fill('10');
+    // Pasted with a space, which is not a mistake.
+    await input(page, 'addressCityCode').fill('0300000 ');
+
+    await expectUnmarked(input(page, 'addressCityCode'));
+    await expectMarked(input(page, 'addressStreet'), 'Обов’язкове поле, до 200 символів.');
+    await expect(page.getByTestId('edit-save')).toBeDisabled();
+
+    await input(page, 'addressStreet').fill('Strada Pușkin');
+    await page.getByTestId('edit-save').click();
+    await expect(page.getByTestId('profile-form')).toHaveCount(0);
+    expect(mock.bodies[PATCH]).toEqual([
+      { updatedAt: SEEN_UPDATED_AT, addressStreet: 'Strada Pușkin', addressCityCode: '0300000' },
+    ]);
   });
 
   test('says whose sign-in address the email is, and that the phone is the salon’s contact number', async ({

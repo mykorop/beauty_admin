@@ -30,6 +30,7 @@ import { formatCalendarDate } from './time-off';
           severity="warn"
           [attr.data-testid]="testId() + '-confirm'"
           [label]="confirmLabel() | t"
+          [disabled]="held()"
           [loading]="busy()"
           (click)="confirm.emit()"
         ></button>
@@ -45,6 +46,8 @@ export class AppointmentsConflictView {
   readonly message = input.required<TranslationKey>();
   readonly confirmLabel = input.required<TranslationKey>();
   readonly busy = input(false);
+  /** The host would not send the change now: a field of its form is marked. */
+  readonly held = input(false);
   /** `<testId>-conflict` on the sentence, `<testId>-confirm` on the button. */
   readonly testId = input.required<string>();
 
