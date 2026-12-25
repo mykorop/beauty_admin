@@ -79,6 +79,59 @@ const SALON_CARD_ROUTES = {
   }),
 };
 
+const EMPTY_FEED = { items: [], nextCursor: null };
+
+/**
+ * The tabs both of his cards have: the old address of each, filters included, what the card inside
+ * the Салон then reads, and what it asks for.
+ */
+const TABS_OF_BOTH_CARDS = [
+  {
+    address: 'schedule',
+    read: 'GET /admin/salons/s1/masters/m1/schedule',
+    answer: {
+      weeklyHours: [],
+      schedulePattern: null,
+      timeOff: [],
+      appointments: [],
+      todayDate: '2026-09-21',
+      timezone: 'Europe/Chisinau',
+    },
+    asked: {},
+  },
+  {
+    address: 'appointments?from=2026-09-01&to=2026-09-07&status=NO_SHOW',
+    read: 'GET /admin/salons/s1/appointments',
+    answer: { timezone: 'Europe/Chisinau', items: [] },
+    asked: { masterId: 'm1', from: '2026-09-01', to: '2026-09-07', status: 'NO_SHOW' },
+  },
+  {
+    address: 'reviews?from=2026-09-01&to=2026-09-07&rating=2',
+    read: 'GET /admin/reviews',
+    answer: EMPTY_FEED,
+    // Midnights in Chișinău, the end exclusive.
+    asked: {
+      salonId: 's1',
+      masterId: 'm1',
+      from: '2026-08-31T21:00:00.000Z',
+      to: '2026-09-07T21:00:00.000Z',
+      rating: '2',
+    },
+  },
+  {
+    address: 'history',
+    read: 'GET /admin/audit',
+    answer: EMPTY_FEED,
+    asked: { target: 'master:m1' },
+  },
+  {
+    address: 'activity',
+    read: 'GET /admin/activity',
+    answer: EMPTY_FEED,
+    asked: { actorId: 'm1' },
+  },
+];
+
 const auditEntry = (overrides: Record<string, unknown> = {}) => ({
   auditId: 'a1',
   adminId: 'e2e-user-sub',
@@ -196,6 +249,51 @@ test.describe('independent master card', () => {
 
     await expect(page.getByTestId('field-formerSalon')).toContainText('Видалений');
   });
+
+  for (const { address, read, answer, asked } of TABS_OF_BOTH_CARDS) {
+    test(`the old address of a tab of a Майстер салону opens it on his card inside the Ростер: ${address}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const seen: Record<string, string>[] = [];
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/masters/m1': apiOk(onRoster),
+        ...SALON_CARD_ROUTES,
+        // The hours of the Салон, which the tab «Робочий графік» reads beside his own.
+        'GET /admin/salons/s1/hours': apiOk({ days: [] }),
+        [read]: (url) => {
+          seen.push(Object.fromEntries(url.searchParams));
+          return apiOk(answer);
+        },
+      });
+
+      await signIn(page, ADMIN, `/independent-masters/m1/${address}`);
+
+      await expect(page).toHaveURL(`/salons/s1/masters/m1/${address}`);
+      await expect(page.getByTestId('card-context')).toContainText('Beauty Lab');
+      await expect.poll(() => seen.at(-1)).toMatchObject(asked);
+    });
+  }
+
+  // «Копії послуг» there have the path `services` too, but the old address named his own Каталог.
+  for (const address of ['services', 'media', 'services?from=2026-09-01']) {
+    test(`the old address of a tab his card inside the Ростер does not have opens «Профіль»: ${address}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/masters/m1': apiOk(onRoster),
+        ...SALON_CARD_ROUTES,
+      });
+
+      await signIn(page, ADMIN, `/independent-masters/m1/${address}`);
+
+      await expect(page).toHaveURL('/salons/s1/masters/m1/profile');
+      await expect(page.getByTestId('card-context')).toContainText('Beauty Lab');
+    });
+  }
 
   test('a Майстер салону opened by this address lands in his card inside the Ростер', async ({
     page,

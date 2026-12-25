@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { Router } from '@angular/router';
+import { type Params, PRIMARY_OUTLET, Router } from '@angular/router';
 import { from, ignoreElements, map, type Observable, of, switchMap } from 'rxjs';
 import { masterPath } from '../../core/api/admin-api-url';
 import { type Master, MastersClient } from '../../core/api/masters.client';
@@ -14,12 +14,18 @@ import {
 import { profileHeader } from '../../shared/profile-status';
 
 /**
+ * The tabs that his card inside a Салон has as well. «Каталог послуг» is not one of them: there,
+ * `services` are his Копії of the Салон's Каталог, not a Каталог of his own.
+ */
+const TABS_IN_SALON = ['profile', 'schedule', 'appointments', 'reviews', 'history', 'activity'];
+
+/**
  * How a Незалежний майстер's card reads and describes him.
  *
  * A Майстер салону reached by this address is not shown here at all — his card is the one inside
- * his Ростер, and a read that finds him on one sends the reader straight there. That is also why
- * Блокування is offered here: only a Незалежний майстер is his own listing, and only his own
- * listing can leave search.
+ * his Ростер, and a read that finds him on one sends the reader straight there, to the same tab if
+ * that card has it. That is also why Блокування is offered here: only a Незалежний майстер is his
+ * own listing, and only his own listing can leave search.
  */
 @Injectable({ providedIn: 'root' })
 export class MasterCardAdapter implements CardAdapter<string, Master, null> {
@@ -97,9 +103,21 @@ export class MasterCardAdapter implements CardAdapter<string, Master, null> {
 
   /** Answers nothing, and fails when that card does not open: this one then stops loading. */
   private openInSalon(salonId: string, masterId: string): Observable<never> {
+    const { tab, queryParams } = this.tabInSalon();
     return from(
-      this.router.navigate(['/salons', salonId, 'masters', masterId], { replaceUrl: true }),
+      this.router.navigate(['/salons', salonId, 'masters', masterId, tab], {
+        replaceUrl: true,
+        queryParams,
+      }),
     ).pipe(ignoreElements());
+  }
+
+  /** The tab in the address, with its filters; «Профіль» for one that card does not have. */
+  private tabInSalon(): { tab: string; queryParams: Params } {
+    const { root, queryParams } = this.router.parseUrl(this.router.url);
+    // `/independent-masters/<id>/<tab>`
+    const tab = root.children[PRIMARY_OUTLET]?.segments[2]?.path;
+    return TABS_IN_SALON.includes(tab) ? { tab, queryParams } : { tab: 'profile', queryParams: {} };
   }
 }
 
