@@ -110,6 +110,10 @@
       <app-platform-appointments-table [appointments]="items" />
     } @else if (failed()) {
       <p class="text-muted" data-testid="appointments-failed">{{ 'card.failed' | t }}</p>
+    } @else {
+      <p class="content-state text-muted" role="status" data-testid="appointments-loading">
+        {{ 'common.loading' | t }}
+      </p>
     }
   } @else if (filters.date; as date) {
     <app-appointments-day [date]="date" [status]="filters.status" />

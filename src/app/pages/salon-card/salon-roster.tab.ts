@@ -122,6 +122,10 @@ import { SALON_CARD } from './salon-card';
       </p>
     } @else if (failed()) {
       <p class="text-muted" data-testid="roster-failed">{{ 'card.failed' | t }}</p>
+    } @else {
+      <p class="content-state text-muted" role="status" data-testid="roster-loading">
+        {{ 'common.loading' | t }}
+      </p>
     }
   `,
 })

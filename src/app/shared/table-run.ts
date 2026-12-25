@@ -40,6 +40,8 @@ export class TableRunFollower<State extends TableRunState> {
   readonly state = signal<State | null>(null);
   /** The last read of the state was refused; the interceptor has already worded why. */
   private readonly readFailed = signal(false);
+  /** The first answer is still out: nothing is known of a run yet, so none is started. */
+  readonly loading = computed(() => this.state() === null && !this.readFailed());
   /** The state could not be read at all. */
   readonly loadFailed = computed(() => this.readFailed() && this.state() === null);
   /** Polling stopped on a refusal; `state` is what was read before it. */

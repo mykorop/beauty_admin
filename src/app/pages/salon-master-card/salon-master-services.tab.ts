@@ -201,6 +201,10 @@ import { SALON_MASTER_CARD } from './salon-master-card';
       </p>
     } @else if (failed()) {
       <p class="text-muted" data-testid="copies-failed">{{ 'card.failed' | t }}</p>
+    } @else {
+      <p class="content-state text-muted" role="status" data-testid="copies-loading">
+        {{ 'common.loading' | t }}
+      </p>
     }
   `,
 })

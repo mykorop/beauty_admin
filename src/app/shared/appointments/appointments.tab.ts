@@ -218,6 +218,10 @@ type AppointmentsFilterMaster = { masterId: string; masterName: string };
         </p>
       } @else if (failed()) {
         <p class="text-muted" data-testid="appointments-failed">{{ 'card.failed' | t }}</p>
+      } @else {
+        <p class="content-state text-muted" role="status" data-testid="appointments-loading">
+          {{ 'common.loading' | t }}
+        </p>
       }
     }
   `,

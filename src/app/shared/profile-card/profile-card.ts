@@ -16,9 +16,9 @@ import type { ProfileCardKind, Versioned } from './profile-card.model';
 
 /**
  * A profile card, of whichever kind: opens on the profile its ids name, and opens anew on every
- * other id the router hands it. While the profile is read it shows nothing; then either the loaded
- * card (`LoadedProfileCard`) or why there is none — a profile that is not there, or a read that
- * failed, which the interceptor has already worded as a toast.
+ * other id the router hands it. While the profile is read it says so; then either the loaded card
+ * (`LoadedProfileCard`) or why there is none — a profile that is not there, or a read that failed,
+ * which the interceptor has already worded as a toast.
  *
  * A Видалений profile opens like any other, under a banner that says it is read-only.
  */
@@ -38,6 +38,10 @@ import type { ProfileCardKind, Versioned } from './profile-card.model';
         <p class="text-muted" data-testid="card-not-found">{{ kind().copy.notFound | t }}</p>
       } @else if (store.failure() === 'failed') {
         <p class="text-muted" data-testid="card-failed">{{ 'card.failed' | t }}</p>
+      } @else {
+        <p class="text-muted" role="status" data-testid="card-loading">
+          {{ 'common.loading' | t }}
+        </p>
       }
     }
   `,

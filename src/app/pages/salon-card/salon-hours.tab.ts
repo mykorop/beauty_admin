@@ -54,6 +54,10 @@ import { WeekHoursEditor, type WeekHoursSaveRequest } from '../../shared/working
       </table></div>
     } @else if (failed()) {
       <p class="text-muted" data-testid="hours-failed">{{ 'card.failed' | t }}</p>
+    } @else {
+      <p class="content-state text-muted" role="status" data-testid="hours-loading">
+        {{ 'common.loading' | t }}
+      </p>
     }
   `,
 })

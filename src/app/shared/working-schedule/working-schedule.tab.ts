@@ -121,6 +121,10 @@ import { WeekHoursEditor, type WeekHoursSaveRequest } from './week-hours.editor'
       />
     } @else if (failed()) {
       <p class="text-muted" data-testid="schedule-failed">{{ 'card.failed' | t }}</p>
+    } @else {
+      <p class="content-state text-muted" role="status" data-testid="schedule-loading">
+        {{ 'common.loading' | t }}
+      </p>
     }
   `,
 })

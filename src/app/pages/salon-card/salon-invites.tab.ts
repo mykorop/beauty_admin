@@ -97,6 +97,10 @@ import { SALON_CARD } from './salon-card';
       }
     } @else if (invites.failed()) {
       <p class="text-muted" data-testid="invites-failed">{{ 'card.failed' | t }}</p>
+    } @else {
+      <p class="content-state text-muted" role="status" data-testid="invites-loading">
+        {{ 'common.loading' | t }}
+      </p>
     }
   `,
 })

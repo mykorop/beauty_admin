@@ -189,6 +189,10 @@ type ToggleOutcome = {
       </p>
     } @else if (failed()) {
       <p class="text-muted" data-testid="services-failed">{{ 'card.failed' | t }}</p>
+    } @else {
+      <p class="content-state text-muted" role="status" data-testid="services-loading">
+        {{ 'common.loading' | t }}
+      </p>
     }
   `,
 })

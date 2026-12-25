@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { apiError, apiOk } from './fixtures/api-mock';
+import { apiError, apiOk, holdResponse } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
 import { expectEveryAction, expectOnlyCancellation } from './fixtures/appointment-offers';
 
@@ -326,6 +326,35 @@ test.describe('client card', () => {
     await expect(filter).toContainText('Не з’явився');
     await expect(statuses).toHaveText(['Не з’явився']);
     expect(asked).toEqual(['CANCELLED', 'CANCELLED', 'NO_SHOW', 'NO_SHOW']);
+  });
+
+  test('says his Записи are loading until the answer comes, for another status as well', async ({
+    page,
+    mockBackend,
+  }) => {
+    const opening = holdResponse(apiOk({ items: [appointment()], nextCursor: null }));
+    const filtered = holdResponse(apiError(500, 'INTERNAL_SERVER_ERROR'));
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/clients/c1': apiOk(client()),
+      'GET /admin/clients/c1/appointments': (url) =>
+        (url.searchParams.has('status') ? filtered : opening).respond(),
+    });
+    const loading = page.getByTestId('appointments-loading');
+
+    await signIn(page, ADMIN, '/clients/c1/appointments');
+    await opening.requested;
+    await expect(loading).toHaveText('Завантаження…');
+    await opening.release();
+    await expect(page.getByTestId('appointment-row')).toHaveCount(1);
+    await expect(loading).toHaveCount(0);
+
+    await pickStatus(page, 'Скасовано');
+    await filtered.requested;
+    await expect(loading).toHaveText('Завантаження…');
+    await filtered.release();
+    await expect(page.getByTestId('appointments-failed')).toBeVisible();
+    await expect(loading).toHaveCount(0);
   });
 
   test('reads a ?status= that names no status as no filter, and drops a cleared one', async ({

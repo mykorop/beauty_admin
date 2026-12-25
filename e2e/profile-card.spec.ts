@@ -1,12 +1,19 @@
 import type { Page } from '@playwright/test';
-import { apiOk, holdResponse, type MockResponse, type MockRoutes } from './fixtures/api-mock';
+import {
+  apiError,
+  apiOk,
+  holdResponse,
+  type MockResponse,
+  type MockRoutes,
+} from './fixtures/api-mock';
 import { ADMIN, expect, goBackTo, signIn, test } from './fixtures/app.fixture';
 import { expectOnlyCancellation } from './fixtures/appointment-offers';
 
 /**
  * What every profile card does whatever its kind: it opens on the profile its address names, opens
  * anew on the next one the router hands it, and never lets the read of an earlier opening land on
- * the one shown now. And one rule every tab of it keeps: a Видалений profile — or a Майстер салону
+ * the one shown now. Until a profile, or what a tab reads, is there, its place says it is loading.
+ * And one rule every tab keeps: a Видалений profile — or a Майстер салону
  * whose Салон is Видалений — is only read, on every tab that could otherwise change something, but
  * for the exceptions the backend makes there, such as cancelling a Запис or taking a Майстер off the
  * Ростер.
@@ -242,6 +249,7 @@ type Kind = {
   name: string;
   /** The first profile's address; its read is the one held. */
   first: string;
+  firstTitle: string;
   /** The profile the card has moved on to. */
   next: string;
   nextTitle: string;
@@ -259,6 +267,7 @@ const KINDS: Kind[] = [
   {
     name: 'Салон',
     first: '/salons/s1/profile',
+    firstTitle: 'Beauty Lab',
     next: '/salons/s2/profile',
     nextTitle: 'Nail Studio',
     heldRead: 'GET /admin/salons/s1',
@@ -274,6 +283,7 @@ const KINDS: Kind[] = [
   {
     name: 'Незалежний майстер',
     first: '/independent-masters/m1/profile',
+    firstTitle: 'Ion Popa',
     next: '/independent-masters/m2/profile',
     nextTitle: 'Olga Rusu',
     heldRead: 'GET /admin/masters/m1',
@@ -289,6 +299,7 @@ const KINDS: Kind[] = [
   {
     name: 'Майстер салону',
     first: '/salons/s1/masters/m1/profile',
+    firstTitle: 'Ion Popa',
     next: '/salons/s1/masters/m2/profile',
     nextTitle: 'Olga Rusu',
     heldRead: 'GET /admin/salons/s1/masters/m1',
@@ -307,6 +318,7 @@ const KINDS: Kind[] = [
   {
     name: 'Клієнт',
     first: '/clients/c1/profile',
+    firstTitle: 'Maria Rusu',
     next: '/clients/c2/profile',
     nextTitle: 'Ion Popa',
     heldRead: 'GET /admin/clients/c1',
@@ -353,6 +365,164 @@ test.describe('кожна картка профілю', () => {
       await expect(page).toHaveURL(new RegExp(`${kind.next}$`));
       await expect(page.getByTestId('card-title')).toHaveText(kind.nextTitle);
       await expect(page.getByTestId(kind.field.testId)).toHaveText(kind.field.text);
+    });
+
+    test(`${kind.name}: says it is loading until the profile is there, over another card as well`, async ({
+      page,
+      mockBackend,
+    }) => {
+      let read = holdResponse(apiOk(FIRST_PROFILE[kind.heldRead]));
+      await mockBackend(ADMIN, { 'GET /admin/me': ME, ...kind.routes(() => read.respond()) });
+      const loading = page.getByTestId('card-loading');
+      const title = page.getByTestId('card-title');
+
+      await signIn(page, ADMIN, kind.first);
+      await read.requested;
+      await expect(loading).toHaveText('Завантаження…');
+      await read.release();
+      await expect(title).toHaveText(kind.firstTitle);
+      await expect(loading).toHaveCount(0);
+
+      await goBackTo(page, kind.next);
+      await expect(title).toHaveText(kind.nextTitle);
+
+      read = holdResponse(apiError(500, 'INTERNAL_SERVER_ERROR'));
+      await goBackTo(page, kind.first);
+      await read.requested;
+      await expect(loading).toHaveText('Завантаження…');
+      await expect(title).toHaveCount(0);
+      await read.release();
+      await expect(page.getByTestId('card-failed')).toBeVisible();
+      await expect(loading).toHaveCount(0);
+    });
+  }
+});
+
+type LoadingTab = {
+  card: string;
+  /** The card's own address; its tabs hang below it. */
+  address: string;
+  path: string;
+  /** The read the tab waits for, and its answer. */
+  read: string;
+  answer: MockResponse | ((url: URL) => MockResponse);
+  /** What names the tab's loading and failure texts. */
+  prefix: string;
+  /** What the tab shows once it is answered. */
+  arrived: string;
+};
+
+const LOADING_TABS: LoadingTab[] = [
+  {
+    card: 'Салон',
+    address: '/salons/s1',
+    path: 'hours',
+    read: 'GET /admin/salons/s1/hours',
+    answer: apiOk({ days: WEEK }),
+    prefix: 'hours',
+    arrived: 'hours-day',
+  },
+  {
+    card: 'Салон',
+    address: '/salons/s1',
+    path: 'roster',
+    read: 'GET /admin/salons/s1/masters',
+    answer: apiOk({ items: [salonMaster()] }),
+    prefix: 'roster',
+    arrived: 'roster-row',
+  },
+  {
+    card: 'Салон',
+    address: '/salons/s1',
+    path: 'invites',
+    read: 'GET /admin/salons/s1/invites',
+    answer: apiOk({ items: [], nextCursor: null }),
+    prefix: 'invites',
+    arrived: 'invites-empty',
+  },
+  {
+    card: 'Салон',
+    address: '/salons/s1',
+    path: 'services',
+    read: 'GET /admin/salons/s1/services',
+    answer: apiOk({ items: [service()] }),
+    prefix: 'services',
+    arrived: 'service-row',
+  },
+  {
+    card: 'Незалежний майстер',
+    address: '/independent-masters/m1',
+    path: 'schedule',
+    read: 'GET /admin/masters/m1/schedule',
+    answer: schedule,
+    prefix: 'schedule',
+    arrived: 'schedule-day',
+  },
+  {
+    card: 'Незалежний майстер',
+    address: '/independent-masters/m1',
+    path: 'services',
+    read: 'GET /admin/masters/m1/services',
+    answer: apiOk({ items: [service()] }),
+    prefix: 'services',
+    arrived: 'service-row',
+  },
+  {
+    card: 'Майстер салону',
+    address: '/salons/s1/masters/m1',
+    path: 'services',
+    read: 'GET /admin/salons/s1/masters/m1/services',
+    answer: apiOk({ items: [copy()] }),
+    prefix: 'copies',
+    arrived: 'copy-row',
+  },
+];
+
+test.describe('вкладка картки, поки її читають', () => {
+  for (const { card, address, path, read, answer, prefix, arrived } of LOADING_TABS) {
+    test(`${card}, ${path}: says it is loading, then what came or that nothing did`, async ({
+      page,
+      mockBackend,
+    }) => {
+      let respond: (url: URL) => Promise<MockResponse>;
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/salons/s1': apiOk(salon()),
+        'GET /admin/masters/m1': apiOk(master()),
+        'GET /admin/salons/s1/masters/m1': apiOk(salonMaster()),
+        'GET /admin/salons/s1/services': apiOk({ items: [service()] }),
+        'GET /admin/dictionaries': DICTIONARIES,
+        [read]: (url) => respond(url),
+      });
+      const loading = page.getByTestId(`${prefix}-loading`);
+      const failed = page.getByTestId(`${prefix}-failed`);
+      await signIn(page, ADMIN, `${address}/profile`);
+      await expect(page.getByTestId('card-title')).toBeVisible();
+
+      const refused = holdResponse(apiError(500, 'INTERNAL_SERVER_ERROR'));
+      respond = refused.respond;
+      await tab(page, path).click();
+      await refused.requested;
+      await expect(loading).toHaveText('Завантаження…');
+      await expect(failed).toHaveCount(0);
+      await refused.release();
+      await expect(failed).toBeVisible();
+      await expect(loading).toHaveCount(0);
+
+      await tab(page, 'profile').click();
+      await expect(failed).toHaveCount(0);
+      let release!: () => void;
+      const released = new Promise<void>((resolve) => (release = resolve));
+      respond = async (url) => {
+        await released;
+        return typeof answer === 'function' ? answer(url) : answer;
+      };
+      await tab(page, path).click();
+      await expect(loading).toHaveText('Завантаження…');
+      release();
+      await expect(page.getByTestId(arrived).first()).toBeVisible();
+      await expect(loading).toHaveCount(0);
+      await expect(failed).toHaveCount(0);
     });
   }
 });

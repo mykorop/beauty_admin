@@ -200,6 +200,33 @@ test.describe('Детальна статистика', () => {
     await expect(page.getByTestId('detailed-stats-result')).toHaveCount(0);
   });
 
+  test('says it is loading until its first answer, and counts nothing before it', async ({
+    page,
+    mockBackend,
+  }) => {
+    const stored = holdResponse(detailed({ run: run({ status: 'succeeded' }), result: result() }));
+    const mock = await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/stats/basic': EMPTY_STATS,
+      'GET /admin/stats/detailed': stored.respond,
+      'POST /admin/stats/detailed': { status: 202, ...apiOk(run()) },
+    });
+    const loading = page.getByTestId('detailed-stats-loading');
+    const countButton = page.getByTestId('detailed-stats-run').locator('button');
+
+    await signIn(page, ADMIN);
+    await stored.requested;
+    await expect(loading).toHaveText('Завантаження…');
+    await expect(countButton).toBeDisabled();
+    await countButton.click({ force: true });
+
+    await stored.release();
+    await expect(page.getByTestId('detailed-stats-result')).toBeVisible();
+    await expect(loading).toHaveCount(0);
+    await expect(countButton).toBeEnabled();
+    expect(mock.bodies['POST /admin/stats/detailed']).toBeUndefined();
+  });
+
   test('«Порахувати» starts a run, follows it to its end and draws the result', async ({
     page,
     mockBackend,
@@ -472,6 +499,8 @@ test.describe('Детальна статистика', () => {
     });
     await signIn(page, ADMIN);
     await expect(page.getByTestId('detailed-stats-load-failed')).toBeVisible();
+    await expect(page.getByTestId('detailed-stats-loading')).toHaveCount(0);
+    await expect(page.getByTestId('detailed-stats-run').locator('button')).toBeEnabled();
 
     answer = detailed({ run: run({ status: 'succeeded' }), result: result() });
     await page.getByTestId('detailed-stats-check-again').click();

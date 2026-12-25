@@ -1,5 +1,12 @@
-import { apiOk, type MockResponse, type MockRoutes } from './fixtures/api-mock';
+import {
+  apiError,
+  apiOk,
+  holdResponse,
+  type MockResponse,
+  type MockRoutes,
+} from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { choose } from './fixtures/select';
 
 /**
  * The Записи tab of a Салон, of a Майстер салону and of a Незалежний майстер — one table on three
@@ -253,6 +260,37 @@ test.describe('appointments in a salon card', () => {
       'CANCELLED',
       'm2',
     ]);
+  });
+
+  test('says it is loading until the answer comes, for a new filter as well', async ({
+    page,
+    mockBackend,
+  }) => {
+    const opening = holdResponse(listOf([appointment()]));
+    const filtered = holdResponse(apiError(500, 'INTERNAL_SERVER_ERROR'));
+    await mockBackend(
+      ADMIN,
+      salonRoutes({
+        [SALON_LIST]: (url) => (url.searchParams.has('status') ? filtered : opening).respond(),
+      }),
+    );
+    const loading = page.getByTestId('appointments-loading');
+    const rows = page.getByTestId('appointment-row');
+
+    await signIn(page, ADMIN, '/salons/s1/appointments');
+    await opening.requested;
+    await expect(loading).toHaveText('Завантаження…');
+    await opening.release();
+    await expect(rows).toHaveCount(1);
+    await expect(loading).toHaveCount(0);
+
+    await choose(page.getByTestId('appointments-filter-status'), 'Скасовано');
+    await filtered.requested;
+    await expect(loading).toHaveText('Завантаження…');
+    await expect(rows).toHaveCount(0);
+    await filtered.release();
+    await expect(page.getByTestId('appointments-failed')).toBeVisible();
+    await expect(loading).toHaveCount(0);
   });
 
   test('writes the window it is showing into the address, trimming one too wide to answer', async ({

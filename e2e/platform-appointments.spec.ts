@@ -1,5 +1,11 @@
 import type { Locator } from '@playwright/test';
-import { apiError, apiOk, type MockResponse, type MockRoutes } from './fixtures/api-mock';
+import {
+  apiError,
+  apiOk,
+  holdResponse,
+  type MockResponse,
+  type MockRoutes,
+} from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
 import { expectEveryAction, expectOnlyCancellation } from './fixtures/appointment-offers';
 import {
@@ -445,6 +451,48 @@ test.describe('Записи всієї платформи за день', () => 
     await expect(page.getByTestId('appointments-day-load-failed')).toHaveCount(0);
     expect(mock.bodies[DAY_START]).toBeUndefined();
   });
+
+  test('say each day is loading until its first answer, and gather nothing before it', async ({
+    page,
+    mockBackend,
+  }) => {
+    const stored = holdResponse(
+      dayState({ run: run({ status: 'succeeded' }), result: gathered([appointment()]) }),
+    );
+    const next = holdResponse(apiError(500, 'INTERNAL_SERVER_ERROR'));
+    const mock = await mockBackend(
+      ADMIN,
+      routes({
+        [DAY_STATE]: (url) => (url.searchParams.get('date') === DAY ? stored : next).respond(),
+        [DAY_START]: { status: 202, ...apiOk(run()) },
+      }),
+    );
+    const loading = page.getByTestId('appointments-day-loading');
+    const gatherButton = page.getByTestId('appointments-day-run').locator('button');
+
+    await signIn(page, ADMIN, `/appointments?date=${DAY}`);
+    await stored.requested;
+    await expect(loading).toHaveText('Завантаження…');
+    await expect(gatherButton).toBeDisabled();
+    await gatherButton.click({ force: true });
+
+    await stored.release();
+    await expect(page.getByTestId('appointment-row')).toHaveCount(1);
+    await expect(loading).toHaveCount(0);
+    await expect(gatherButton).toBeEnabled();
+
+    await page.getByTestId('appointments-filter-date').fill(shiftDay(DAY, 1));
+    await next.requested;
+    await expect(loading).toHaveText('Завантаження…');
+    await expect(gatherButton).toBeDisabled();
+
+    // The day could not be read: it says so, and it can be gathered all the same.
+    await next.release();
+    await expect(page.getByTestId('appointments-day-load-failed')).toBeVisible();
+    await expect(loading).toHaveCount(0);
+    await expect(gatherButton).toBeEnabled();
+    expect(mock.bodies[DAY_START]).toBeUndefined();
+  });
 });
 
 test.describe('Записи одного Салону, Майстра чи Клієнта', () => {
@@ -547,6 +595,32 @@ test.describe('Записи одного Салону, Майстра чи Кл�
     await expect(page.getByTestId('appointments-filter-status')).toContainText('Скасовано');
     await expect(page.getByTestId('appointments-filter-from')).toHaveValue('2026-09-01');
     await expect(page.getByTestId('appointments-filter-to')).toHaveValue('2026-09-30');
+  });
+
+  test('say the list is loading until its answer comes', async ({ page, mockBackend }) => {
+    const opening = holdResponse(apiOk({ items: [independent] }));
+    const filtered = holdResponse(apiError(500, 'INTERNAL_SERVER_ERROR'));
+    await mockBackend(
+      ADMIN,
+      routes({
+        [LIST]: (url) => (url.searchParams.has('status') ? filtered : opening).respond(),
+      }),
+    );
+    const loading = page.getByTestId('appointments-loading');
+
+    await signIn(page, ADMIN, '/appointments?clientId=c1');
+    await opening.requested;
+    await expect(loading).toHaveText('Завантаження…');
+    await opening.release();
+    await expect(page.getByTestId('appointment-row')).toHaveCount(1);
+    await expect(loading).toHaveCount(0);
+
+    await choose(page.getByTestId('appointments-filter-status'), 'Скасовано');
+    await filtered.requested;
+    await expect(loading).toHaveText('Завантаження…');
+    await filtered.release();
+    await expect(page.getByTestId('appointments-failed')).toBeVisible();
+    await expect(loading).toHaveCount(0);
   });
 
   test('open a Запис with the actions over it — a cancellation asks for its reason, and the row redraws', async ({

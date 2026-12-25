@@ -178,6 +178,10 @@ const statusOf = (params: ParamMap): AppointmentStatus | null =>
       }
     } @else if (appointments.failed()) {
       <p class="text-muted" data-testid="appointments-failed">{{ 'card.failed' | t }}</p>
+    } @else {
+      <p class="content-state text-muted" role="status" data-testid="appointments-loading">
+        {{ 'common.loading' | t }}
+      </p>
     }
   `,
 })

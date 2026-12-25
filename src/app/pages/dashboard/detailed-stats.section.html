@@ -12,6 +12,7 @@
       icon="pi pi-chart-bar"
       size="small"
       [label]="'stats.detailed.run' | t"
+      [disabled]="runs.loading()"
       [loading]="runs.busy()"
       (onClick)="runs.start()"
     />
@@ -35,6 +36,10 @@
     [runs]="runs"
     [focusAfter]="title"
   />
+
+  @if (runs.loading()) {
+    <p class="text-muted" data-testid="detailed-stats-loading">{{ 'common.loading' | t }}</p>
+  }
 
   @if (neverRun()) {
     <p class="max-w-2xl text-muted" data-testid="detailed-stats-never">

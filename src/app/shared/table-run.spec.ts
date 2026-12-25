@@ -73,6 +73,25 @@ describe('TableRunFollower', () => {
 
   afterEach(() => jasmine.clock().uninstall());
 
+  it('is loading until its first read is answered or refused, and again after the next load', () => {
+    // Before the first load too: the screen is drawn without an answer already.
+    expect(runs.loading()).toBeTrue();
+    runs.load();
+    expect(runs.loading()).toBeTrue();
+    refuse();
+    expect(runs.loading()).toBeFalse();
+
+    // A check has a message of its own on screen.
+    runs.checkAgain();
+    jasmine.clock().tick(0);
+    expect(runs.loading()).toBeFalse();
+
+    runs.load();
+    expect(runs.loading()).toBeTrue();
+    answer({ run: null, result: null });
+    expect(runs.loading()).toBeFalse();
+  });
+
   /** A run found under way on landing, whose first poll is refused. */
   const failPoll = () => {
     runs.load();

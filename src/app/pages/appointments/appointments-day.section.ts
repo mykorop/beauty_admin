@@ -64,6 +64,7 @@ import { PlatformAppointmentsTable } from './platform-appointments.table';
           [label]="
             (result() ? 'platformAppointments.day.rerun' : 'platformAppointments.day.run') | t
           "
+          [disabled]="runs.loading()"
           [loading]="runs.busy()"
           (onClick)="runs.start()"
         />
@@ -91,6 +92,12 @@ import { PlatformAppointmentsTable } from './platform-appointments.table';
         [runs]="runs"
         [focusAfter]="section"
       />
+
+      @if (runs.loading()) {
+        <p class="text-muted" data-testid="appointments-day-loading">
+          {{ 'common.loading' | t }}
+        </p>
+      }
 
       @if (neverGathered()) {
         <p class="text-muted" data-testid="appointments-day-never">
