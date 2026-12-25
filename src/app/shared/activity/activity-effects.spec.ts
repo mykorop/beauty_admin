@@ -114,7 +114,11 @@ describe('effectLinesOf', () => {
         action: 'Блокування Салону',
         target: 'Салон',
         targetId: 's-1',
-        link: { to: 'history', path: ['/salons', 's-1', 'history'], queryParams: null },
+        link: {
+          to: 'history',
+          path: ['/salons', 's-1', 'history'],
+          queryParams: { entry: 'a-1' },
+        },
         linkLabel: 'Відкрити «Історію»',
       },
     ]);

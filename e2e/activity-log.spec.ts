@@ -1017,7 +1017,7 @@ test.describe('activity log screen', () => {
     await expect(effects.nth(0)).toContainText('Блокування Салону');
     const history = effects.nth(0).getByTestId('activity-effect-history');
     await expect(history).toHaveText('Відкрити «Історію»');
-    await expect(history).toHaveAttribute('href', '/salons/salon-1/history');
+    await expect(history).toHaveAttribute('href', '/salons/salon-1/history?entry=audit-1');
     await expect(details.getByTestId('activity-effects-omitted')).toHaveCount(0);
 
     // A Майстер салону's is on his card inside the Салон.
@@ -1025,7 +1025,10 @@ test.describe('activity log screen', () => {
     await toggle(2).click();
     await expect(effects).toHaveCount(1);
     await expect(history).toHaveText('Відкрити «Історію»');
-    await expect(history).toHaveAttribute('href', '/salons/salon-1/masters/iryna/history');
+    await expect(history).toHaveAttribute(
+      'href',
+      '/salons/salon-1/masters/iryna/history?entry=audit-2',
+    );
 
     // The platform's settings have no card: the row is found in the Журнал дій instead.
     await toggle(2).click();
@@ -1033,7 +1036,7 @@ test.describe('activity log screen', () => {
     await expect(history).toHaveText('Відкрити в Журналі дій');
     await history.click();
     await expect(page).toHaveURL(
-      /\/audit-log\?from=2026-09-22&to=2026-09-23&targetType=platform&action=platform\.ukrainian_phones\.update$/,
+      /\/audit-log\?from=2026-09-22&to=2026-09-23&targetType=platform&action=platform\.ukrainian_phones\.update&entry=audit-3$/,
     );
 
     await page.goBack();

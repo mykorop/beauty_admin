@@ -145,6 +145,14 @@
   .audit-history-card header > * {
     min-width: 0;
   }
+  /* The entry the address asks for: framed, so that it does not hang on colour alone. */
+  .audit-history-card[aria-current='true'],
+  .audit-table > tbody > tr[aria-current='true'] {
+    outline: 2px solid var(--bm-accent);
+    outline-offset: -2px;
+    /* In the table, clear of the headings that stay in sight (table-headings.css). */
+    scroll-margin-top: 5rem;
+  }
   .audit-changes-scroll {
     max-width: 100%;
     overflow-x: auto;

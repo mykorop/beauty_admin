@@ -14,6 +14,7 @@ import {
 } from '../../core/api/audit.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { askedEntry } from '../../shared/audit/asked-entry';
 import { AuditEntryDetails } from '../../shared/audit/audit-entry-details';
 import { chosenLabel } from '../../shared/chosen-label';
 import { feed } from '../../shared/feed';
@@ -47,7 +48,8 @@ const TARGET_CARD_ROUTE: Partial<Record<string, (entry: AuditEntry) => string[] 
 /**
  * «Журнал дій»: every change the Адміністратор платформи made across the platform, newest first.
  * The address owns the filters, so a copied link reopens the same view; the backend does the
- * filtering and hands the log over a page at a time.
+ * filtering and hands the log over a page at a time. An entry the address asks for is opened and
+ * marked (`askedEntry`); another filter leaves it out of the address.
  */
 @Component({
   selector: 'app-audit-log-page',
@@ -91,6 +93,9 @@ export class AuditLogPage {
     read: (query, cursor) => this.client.list(query, cursor),
   });
   private readonly expanded = this.log.listState<ReadonlySet<string>>(new Set());
+  protected readonly isAsked = askedEntry(this.log, ({ auditId }) =>
+    this.expanded.update((expanded) => new Set(expanded).add(auditId)),
+  );
 
   protected readonly targetTypeOptions = computed(() =>
     AUDIT_TARGET_TYPES.map((value) => ({ value, label: this.i18n.t(`audit.targetType.${value}`) })),

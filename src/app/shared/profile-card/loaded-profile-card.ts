@@ -23,6 +23,7 @@ import { Tag } from 'primeng/tag';
 import { filter } from 'rxjs';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { UpcomingAppointments } from '../appointments/upcoming-appointments';
+import { ENTRY_PARAM } from '../audit/asked-entry';
 import { BlockAction } from '../block-action/block-action';
 import { reasonAction } from '../reason-dialog/reason-action';
 import { CardStore } from './card-store';
@@ -201,6 +202,7 @@ export class LoadedProfileCard {
   /**
    * The filters each tab was left with, by its path, so that its link opens it that way again. They
    * live in the address, which names one tab at a time, and are kept for this opening of the card.
+   * The entry an address asks for is no filter: «Історія» opened by its tab marks nothing.
    */
   protected readonly tabParams = signal<Record<string, Params>>({});
   protected readonly tabMatch = TAB_MATCH;
@@ -219,7 +221,8 @@ export class LoadedProfileCard {
     const tab = this.route.snapshot.firstChild;
     const path = tab?.routeConfig?.path;
     if (path) {
-      this.tabParams.update((kept) => ({ ...kept, [path]: tab.queryParams }));
+      const params = { ...tab.queryParams, [ENTRY_PARAM]: null };
+      this.tabParams.update((kept) => ({ ...kept, [path]: params }));
     }
   }
 

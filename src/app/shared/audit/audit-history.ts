@@ -6,6 +6,7 @@ import { TranslatePipe } from '../../i18n/translate.pipe';
 import { feed } from '../feed';
 import { LOADED_CARD } from '../profile-card/loaded-card';
 import { formatVenueDateTime } from '../venue-date';
+import { askedEntry } from './asked-entry';
 import { AuditEntryDetails } from './audit-entry-details';
 
 /**
@@ -16,6 +17,9 @@ import { AuditEntryDetails } from './audit-entry-details';
  * must not word it differently. The card's scope says whose rows to ask for and on whose clock to
  * date them; its kind, how an empty one reads. The rows follow the profile, not the place it was
  * changed in: a Майстер салону's include another Салон's, and those of a Незалежний майстер.
+ *
+ * An address may ask for one of them, which is then shown and marked (`askedEntry`); opened by its
+ * tab, the «Історія» marks none.
  */
 @Component({
   selector: 'app-audit-history',
@@ -26,7 +30,11 @@ import { AuditEntryDetails } from './audit-entry-details';
     @if (history.items(); as entries) {
       <div class="flex max-w-4xl flex-col gap-3">
         @for (entry of entries; track entry.auditId) {
-          <article class="audit-history-card rounded-lg border border-divider bg-panel p-4 text-sm" data-testid="history-entry">
+          <article
+            class="audit-history-card rounded-lg border border-divider bg-panel p-4 text-sm"
+            data-testid="history-entry"
+            [attr.aria-current]="isAsked(entry) ? 'true' : null"
+          >
             <header class="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <h2 class="font-semibold">{{ actionLabel(entry.action) }}</h2>
               <span class="text-muted">{{ venueDate(entry.createdAt) }}</span>
@@ -73,6 +81,7 @@ export class AuditHistory {
     query: () => this.audit,
     read: ({ type, id }, cursor) => this.client.forTarget(type, id, cursor),
   });
+  protected readonly isAsked = askedEntry(this.history);
 
   /** The profile's own clock: every moment of a card is dated on it, never on the browser's. */
   protected venueDate(iso: string): string {

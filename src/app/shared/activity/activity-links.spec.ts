@@ -109,31 +109,31 @@ describe('auditRowLink', () => {
   /** 00:30 on 22 September in Chișinău — still the 21st in UTC. */
   const AT = '2026-09-21T21:30:00.000Z';
 
-  it('leads to the «Історія» of the card the row is about: a Салон, a Незалежний майстер, a Клієнт', () => {
+  it('leads to the row in the «Історія» of the card it is about: a Салон, a Незалежний майстер, a Клієнт', () => {
     expect(auditRowLink(audit({ type: 'salon', id: 's-1' }, 's-1', 'salon.profile.update'), AT)).toEqual({
       to: 'history',
       path: ['/salons', 's-1', 'history'],
-      queryParams: null,
+      queryParams: { entry: 'audit-1' },
     });
     expect(auditRowLink(audit({ type: 'master', id: 'm-1' }, null, 'master.block'), AT)).toEqual({
       to: 'history',
       path: ['/independent-masters', 'm-1', 'history'],
-      queryParams: null,
+      queryParams: { entry: 'audit-1' },
     });
     expect(auditRowLink(audit({ type: 'client', id: 'c-1' }, null, 'client.block'), AT)).toEqual({
       to: 'history',
       path: ['/clients', 'c-1', 'history'],
-      queryParams: null,
+      queryParams: { entry: 'audit-1' },
     });
   });
 
-  it('leads to the «Історія» of a Майстер салону on his card inside the Салон he was changed in', () => {
+  it('leads to the row in the «Історія» of a Майстер салону, on his card inside the Салон he was changed in', () => {
     expect(
       auditRowLink(audit({ type: 'master', id: 'm-1' }, 's-1', 'salon.master.update'), AT),
     ).toEqual({
       to: 'history',
       path: ['/salons', 's-1', 'masters', 'm-1', 'history'],
-      queryParams: null,
+      queryParams: { entry: 'audit-1' },
     });
   });
 
@@ -152,6 +152,7 @@ describe('auditRowLink', () => {
         to: '2026-09-23',
         targetType: 'platform',
         action: 'platform.ukrainian_phones.update',
+        entry: 'audit-1',
       },
     });
   });

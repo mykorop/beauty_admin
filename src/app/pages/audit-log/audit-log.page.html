@@ -103,6 +103,7 @@
           <tr
             class="cursor-pointer border-t border-divider hover:bg-raised"
             data-testid="audit-row"
+            [attr.aria-current]="isAsked(entry) ? 'true' : null"
             (click)="toggle(entry, $event)"
           >
             <td class="px-3 py-2">

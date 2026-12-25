@@ -5,6 +5,7 @@ import type {
   ActivityPlace,
   ActivityRecipient,
 } from '../../core/api/activity.client';
+import { ENTRY_PARAM } from '../audit/asked-entry';
 import { addCalendarDays } from '../calendar-day';
 import { PLATFORM_TIME_ZONE } from '../platform-clock';
 import { profileCardLink } from '../profile-card-link';
@@ -38,12 +39,13 @@ export const recipientCardLink = (recipient: ActivityRecipient): string[] | null
 
 /**
  * Where a Журнал дій row is read: the «Історія» of its card (`history`), or the Журнал дій itself,
- * narrowed to it (`audit-log`) — the screen's `path` and the filters it opens on (`null` — none).
+ * narrowed to it (`audit-log`) — the screen's `path`, and what its address asks for: the row
+ * itself, and the filters the Журнал дій opens on.
  */
 export type AuditRowLink = {
   to: 'history' | 'audit-log';
   path: string[];
-  queryParams: Record<string, string> | null;
+  queryParams: Record<string, string>;
 };
 
 /** The card whose «Історія» lists a Журнал дій row, by the row's target. */
@@ -60,12 +62,16 @@ const HISTORY_CARD: Partial<Record<string, (id: string, salonId: string | null) 
  * the card it is about — a Салон's, a Майстер's of either kind, a Клієнт's. The platform's settings
  * have no card: the row is then found in the Журнал дій, by its day on the platform's clock — the
  * day the request came in `createdAt`, or the next, should it have crossed midnight — its target
- * and its action.
+ * and its action. Either screen shows that very row and marks it (`askedEntry`).
  */
 export function auditRowLink(effect: ActivityAuditEffect, createdAt: string): AuditRowLink {
   const card = HISTORY_CARD[effect.target.type]?.(effect.target.id, effect.salonId);
   if (card) {
-    return { to: 'history', path: [...card, 'history'], queryParams: null };
+    return {
+      to: 'history',
+      path: [...card, 'history'],
+      queryParams: { [ENTRY_PARAM]: effect.auditId },
+    };
   }
   const day = venueDate(createdAt, PLATFORM_TIME_ZONE) ?? createdAt.slice(0, 10);
   return {
@@ -76,6 +82,7 @@ export function auditRowLink(effect: ActivityAuditEffect, createdAt: string): Au
       to: addCalendarDays(day, 1),
       targetType: effect.target.type,
       action: effect.action,
+      [ENTRY_PARAM]: effect.auditId,
     },
   };
 }
