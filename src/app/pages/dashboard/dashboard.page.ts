@@ -8,6 +8,7 @@ import { StatsClient, type BasicStats } from '../../core/api/stats.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { formatBuiltAt } from '../../shared/built-at';
+import { countFormat } from '../../shared/count';
 import { ShownDashboard } from '../../shared/profile-table/shown-dashboard';
 import { dashboardGroups } from './dashboard-tiles';
 import { DetailedStatsSection } from './detailed-stats.section';
@@ -43,6 +44,9 @@ export class DashboardPage {
     const stats = this.stats();
     return stats ? dashboardGroups(stats) : [];
   });
+
+  /** Writes the figure of a tile as the figures of the Детальна статистика below are written. */
+  protected readonly formatCount = computed(() => countFormat(this.i18n.locale()));
 
   protected readonly builtAt = computed(() => formatBuiltAt(this.stats()?.builtAt, this.i18n.locale()));
 

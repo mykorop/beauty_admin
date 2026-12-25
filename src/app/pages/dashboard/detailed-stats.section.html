@@ -115,7 +115,7 @@
       }
       @if (view.growthUndated > 0) {
         <p class="mb-2 text-xs text-muted">
-          {{ 'stats.growth.undated' | t: { count: view.growthUndated } }}
+          {{ 'stats.growth.undated' | t: { count: view.formatCount(view.growthUndated) } }}
         </p>
       }
 
@@ -154,7 +154,10 @@
         <p class="mt-2 text-xs text-muted">{{ 'stats.appointments.pastBookedHint' | t }}</p>
         @if (view.appointmentsUndated > 0) {
           <p class="mt-1 text-xs text-muted">
-            {{ 'stats.appointments.undated' | t: { count: view.appointmentsUndated } }}
+            {{
+              'stats.appointments.undated'
+                | t: { count: view.formatCount(view.appointmentsUndated) }
+            }}
           </p>
         }
       </div>
@@ -192,7 +195,7 @@
         </p>
         @if (view.unconverted > 0) {
           <p class="mt-1 text-xs text-muted">
-            {{ 'stats.value.unconverted' | t: { count: view.unconverted } }}
+            {{ 'stats.value.unconverted' | t: { count: view.formatCount(view.unconverted) } }}
           </p>
         }
       </div>

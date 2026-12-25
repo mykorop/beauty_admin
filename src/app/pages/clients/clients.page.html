@@ -45,7 +45,7 @@
   />
   @if (loaded()) {
     <span class="text-sm text-muted" data-testid="clients-total">{{
-      'list.total' | t: { count: view().total }
+      'list.total' | t: { count: total() }
     }}</span>
   }
 </div>

@@ -337,8 +337,9 @@ body {
   a.metric-tile::after {
     content: '↗';
     position: absolute;
-    top: 0.5rem;
-    right: 0.625rem;
+    /* Above the digits: at 1280 px «1 539» reaches under the arrow. */
+    top: 0.125rem;
+    right: 0.5rem;
     color: var(--bm-accent);
   }
   a.metric-tile:hover {

@@ -15,6 +15,7 @@ import {
   NO_DETAILED_STATS,
   expect,
   signIn,
+  switchLanguage,
   test,
 } from './fixtures/app.fixture';
 
@@ -629,6 +630,51 @@ test.describe('Детальна статистика', () => {
       await expect(line).toHaveCount(0);
     });
   }
+
+  test('the notes on what the charts leave out write thousands as the figures above them do', async ({
+    page,
+    mockBackend,
+  }) => {
+    const { growth, appointments, value } = result();
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/stats/basic': EMPTY_STATS,
+      'GET /admin/stats/detailed': detailed({
+        run: run({ status: 'succeeded' }),
+        result: result({
+          growth: {
+            ...growth,
+            daily: [{ day: '2026-09-23', salons: 0, masters: 0, clients: 1252 }],
+            undated: 1539,
+          },
+          appointments: { ...appointments, undated: 2803 },
+          value: { ...value, unconverted: 12345 },
+        }),
+      }),
+    });
+    await signIn(page, ADMIN);
+    const figure = page.getByTestId('growth-total-clients');
+    const note = (text: string) =>
+      page.getByTestId('detailed-stats-result').getByRole('paragraph').filter({ hasText: text });
+
+    // Regular expressions: a string would take U+00A0 for the space a line may end at.
+    await expect(figure).toHaveText(/^\+1\u00a0252$/);
+    await expect(note('Профілів без дати реєстрації')).toHaveText(/: 1\u00a0539\s*$/);
+    await expect(note('Записів без дати')).toHaveText(/: 2\u00a0803\s*$/);
+    await expect(note('не вдалося перевести в MDL')).toHaveText(/: 12\u00a0345\s*$/);
+
+    await switchLanguage(page, 'Română');
+    await expect(figure).toHaveText('+1.252');
+    await expect(note('Profiluri fără dată de înregistrare')).toHaveText(/: 1\.539\s*$/);
+    await expect(note('Programări fără dată')).toHaveText(/: 2\.803\s*$/);
+    await expect(note('nu a putut fi convertit în MDL')).toHaveText(/: 12\.345\s*$/);
+
+    await switchLanguage(page, 'Русский');
+    await expect(figure).toHaveText(/^\+1\u00a0252$/);
+    await expect(note('Профилей без даты регистрации')).toHaveText(/: 1\u00a0539\s*$/);
+    await expect(note('Записей без даты')).toHaveText(/: 2\u00a0803\s*$/);
+    await expect(note('не удалось перевести в MDL')).toHaveText(/: 12\u00a0345\s*$/);
+  });
 
   test('hovering a day of the Записи chart lists every state of it', async ({
     page,

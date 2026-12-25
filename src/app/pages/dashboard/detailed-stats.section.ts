@@ -21,6 +21,7 @@ import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
 import { formatBuiltAt } from '../../shared/built-at';
 import { calendarDayAsUtcDate } from '../../shared/calendar-day';
+import { countFormat } from '../../shared/count';
 import { PLATFORM_TIME_ZONE } from '../../shared/platform-clock';
 import { profileCardLink } from '../../shared/profile-card-link';
 import { formatRating } from '../../shared/rating';
@@ -171,7 +172,6 @@ export class DetailedStatsSection {
   /** Everything the formatters of this section depend on is the language, so they follow it. */
   private readonly formats = computed(() => {
     const locale = this.i18n.locale();
-    const count = new Intl.NumberFormat(locale);
     const money = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
     const compact = new Intl.NumberFormat(locale, {
       notation: 'compact',
@@ -199,7 +199,7 @@ export class DetailedStatsSection {
     const rating = (value: number | null, reviews: number) =>
       value === null ? '—' : formatRating(locale, value, reviews);
     return {
-      count: (value: number) => count.format(value),
+      count: countFormat(locale),
       compact: (value: number) => compact.format(value),
       percent: (value: number) => percent.format(value),
       mdl: (value: number) => this.i18n.t('stats.value.amount', { amount: money.format(value) }),

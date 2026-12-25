@@ -1,5 +1,12 @@
 import { apiError, apiOk, holdResponse } from './fixtures/api-mock';
-import { ADMIN, NO_DETAILED_STATS, expect, signIn, test } from './fixtures/app.fixture';
+import {
+  ADMIN,
+  NO_DETAILED_STATS,
+  expect,
+  signIn,
+  switchLanguage,
+  test,
+} from './fixtures/app.fixture';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 
@@ -164,6 +171,40 @@ test.describe('dashboard', () => {
     await expect(page.getByTestId('tile-salons-blocked')).toContainText('Blocate');
     await expect(page.getByTestId('tile-salons-deleted')).toContainText('Șterse');
     await expect(page.getByTestId('tile-clients-blocked')).toContainText('Blocați');
+  });
+
+  test('a figure of thousands is written by the language, also after a switch', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/stats/basic': apiOk({
+        builtAt: '2026-09-20T10:00:00.000Z',
+        salons: counts(4, 2, 1, 1),
+        independentMasters: counts(3, 3, 0, 0),
+        // The one group whose tiles are no links.
+        salonMasters: counts(12345, 12343, 1, 1),
+        clients: counts(1803, 1539, 264, 0),
+      }),
+      'GET /admin/stats/detailed': NO_DETAILED_STATS,
+    });
+    await signIn(page, ADMIN);
+    const figure = (tile: string) => page.getByTestId(`tile-${tile}`).locator('.metric-count');
+
+    // A regular expression: a string would take U+00A0 for the space a line may end at.
+    await expect(figure('clients-total')).toHaveText(/^1\u00a0803$/);
+    await expect(figure('clients-active')).toHaveText(/^1\u00a0539$/);
+    await expect(figure('clients-blocked')).toHaveText(/^264$/);
+    await expect(figure('salonMasters-total')).toHaveText(/^12\u00a0345$/);
+
+    await switchLanguage(page, 'Română');
+    await expect(figure('clients-total')).toHaveText('1.803');
+    await expect(figure('salonMasters-total')).toHaveText('12.345');
+
+    await switchLanguage(page, 'Русский');
+    await expect(figure('clients-total')).toHaveText(/^1\u00a0803$/);
+    await expect(figure('salonMasters-total')).toHaveText(/^12\u00a0345$/);
   });
 
   test('a tile opens its list filtered to exactly what it counted', async ({ page, mockBackend }) => {

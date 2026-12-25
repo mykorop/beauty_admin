@@ -5,6 +5,7 @@ import type { TableLazyLoadEvent } from 'primeng/table';
 import { map, type Observable, type Subscription } from 'rxjs';
 import { I18nService } from '../../i18n/i18n.service';
 import { formatBuiltAt } from '../built-at';
+import { countFormat } from '../count';
 import { SCROLL_TO } from '../kept-scroll';
 import { ListAddress } from './list-address';
 import {
@@ -89,6 +90,9 @@ export abstract class ProfileTablePage<Row extends ProfileRow, Sort extends keyo
   );
   protected readonly first = computed(() => (this.view().page - 1) * this.state().size);
   protected readonly sortOrder = computed(() => (this.state().dir === 'asc' ? 1 : -1));
+
+  /** How many rows the search and the filters leave, written for «Знайдено: …». */
+  protected readonly total = computed(() => countFormat(this.i18n.locale())(this.view().total));
 
   protected readonly builtAt = computed(() => formatBuiltAt(this.list()?.builtAt, this.i18n.locale()));
 

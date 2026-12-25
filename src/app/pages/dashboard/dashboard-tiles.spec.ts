@@ -1,5 +1,7 @@
 import type { BasicStats } from '../../core/api/stats.client';
+import { LANGUAGE_LOCALES } from '../../i18n/language.model';
 import { TRANSLATIONS } from '../../i18n/translations';
+import { countFormat } from '../../shared/count';
 import { applyProfileTableState, type ProfileStatusFilter } from '../../shared/profile-table/profile-table-state';
 import { DEFAULT_TABLE_STATE } from '../salons/salons-table-state';
 import { dashboardGroups, STATS_COUNTERS, type StatsGroupKey } from './dashboard-tiles';
@@ -68,6 +70,14 @@ describe('dashboard tiles', () => {
     for (const key of ['independentMasters', 'salonMasters', 'clients'] as const) {
       expect(inRomanian(key)).withContext(key).toEqual(['Total', 'Activi', 'Blocați', 'Șterși']);
     }
+  });
+
+  it('holds a figure over 999 as a number, which each language then writes its own way', () => {
+    const { count } = tileOf('clients', 'total');
+
+    expect(count).toBe(1204);
+    expect(countFormat(LANGUAGE_LOCALES.ru)(count)).toBe('1\u00a0204');
+    expect(countFormat(LANGUAGE_LOCALES.ro)(count)).toBe('1.204');
   });
 
   /**

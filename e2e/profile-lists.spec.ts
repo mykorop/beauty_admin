@@ -1,11 +1,12 @@
 import { apiError, apiOk, holdResponse } from './fixtures/api-mock';
-import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { ADMIN, expect, signIn, switchLanguage, test } from './fixtures/app.fixture';
 
 /**
  * What Салони, Незалежні майстри and Клієнти say while their list has not arrived, and once a
- * refused «Оновити» has left them the list they had; and that each finds a person however his phone
- * and name are written. The three are one table (`ProfileTablePage`), each with a template of its
- * own, so every case runs on all three; «Місто» on two, because a Клієнт has none.
+ * refused «Оновити» has left them the list they had; that a total of thousands is written by the
+ * language; and that each finds a person however his phone and name are written. The three are one
+ * table (`ProfileTablePage`), each with a template of its own, so every case runs on all three;
+ * «Місто» on two, because a Клієнт has none.
  */
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
@@ -72,6 +73,30 @@ for (const list of [
 
       await page.getByTestId(`${list.testId}-refresh`).click();
       await expect(total).toHaveText('Знайдено: 2');
+    });
+
+    test('writes a total of thousands by the language, also after a switch', async ({
+      page,
+      mockBackend,
+    }) => {
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        [list.call]: apiOk({
+          builtAt: '2026-09-20T10:00:00.000Z',
+          items: Array.from({ length: 1539 }, (_, index) => profile(`p${index}`, `Name ${index}`)),
+        }),
+      });
+      await signIn(page, ADMIN, list.path);
+      const total = page.getByTestId(`${list.testId}-total`);
+
+      // A regular expression: a string would take U+00A0 for the space a line may end at.
+      await expect(total).toHaveText(/^Знайдено: 1\u00a0539$/);
+
+      await switchLanguage(page, 'Română');
+      await expect(total).toHaveText('Găsite: 1.539');
+
+      await switchLanguage(page, 'Русский');
+      await expect(total).toHaveText(/^Найдено: 1\u00a0539$/);
     });
 
     test('stays searchable after a refused «Оновити»: a search without a match says so', async ({
