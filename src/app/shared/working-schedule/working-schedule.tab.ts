@@ -74,7 +74,7 @@ import { WeekHoursEditor, type WeekHoursSaveRequest } from './week-hours.editor'
               <tr class="border-b border-divider last:border-0" data-testid="schedule-day">
                 <th class="w-40 px-6 py-3 font-medium first-letter:uppercase">{{ day.name }}</th>
                 <td class="px-6 py-3" data-testid="schedule-day-master" [class.text-muted]="!day.master">
-                  {{ day.master ?? ('schedule.week.dayOff' | t) }}
+                  {{ day.master ?? ((weekSet() ? 'schedule.week.dayOff' : 'hours.notSet') | t) }}
                   @if (day.outside) {
                     <span class="ml-2 text-xs text-warning" data-testid="schedule-day-outside">
                       {{ 'hours.edit.outsideBounds' | t }}
@@ -156,6 +156,8 @@ export class WorkingScheduleTab {
   protected readonly bounded = computed(() => this.bounds() !== null);
   /** Bounds that were never stored bound nothing — «не задано», not «зачинено». */
   protected readonly boundsSet = computed(() => (this.bounds()?.length ?? 0) > 0);
+  /** The same for his own week: nobody chose the days of one that was never stored. */
+  protected readonly weekSet = computed(() => (this.schedule()?.weeklyHours.length ?? 0) > 0);
 
   protected readonly week = computed(() => {
     const locale = this.i18n.locale();

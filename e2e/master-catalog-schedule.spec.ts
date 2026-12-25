@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { apiError, apiOk, type MockResponse, type MockRoutes } from './fixtures/api-mock';
-import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { ADMIN, expect, signIn, switchLanguage, test } from './fixtures/app.fixture';
 
 /**
  * The Каталог послуг and the Робочий графік of a Незалежний майстер — the same editors the Салон
@@ -352,6 +352,52 @@ test.describe('independent master working schedule', () => {
     // The Салон column, the «sticks out» flag and the read that would fetch the bounds are absent.
     await expect(page.getByTestId('schedule-day-salon')).toHaveCount(0);
     await expect(page.getByTestId('schedule-day-outside')).toHaveCount(0);
+  });
+
+  test('says «Не задано» of a week that was never stored, until the first one is saved', async ({
+    page,
+    mockBackend,
+  }) => {
+    const saved = [closed(0), open(1), ...[2, 3, 4, 5, 6].map(closed)];
+    const mock = await mockBackend(
+      ADMIN,
+      scheduleRoutes({
+        [SCHEDULE]: (url: URL) => schedule(url, []),
+        [PUT_HOURS]: apiOk({ days: saved }),
+      }),
+    );
+    await signIn(page, ADMIN, '/independent-masters/m1/schedule');
+
+    const days = page.getByTestId('schedule-day-master');
+    await expect(days).toHaveText(Array(7).fill('Не задано'));
+    await switchLanguage(page, 'Română');
+    await expect(days).toHaveText(Array(7).fill('Nesetat'));
+    await switchLanguage(page, 'Русский');
+    await expect(days).toHaveText(Array(7).fill('Не задано'));
+
+    await page.getByTestId('hours-edit').click();
+    await editRow(page, 0).getByTestId('hours-open').check();
+    await page.getByTestId('hours-save').click();
+
+    // The other six were sent as closed: days off now, and no longer days nobody has set.
+    await expect(days).toHaveText(['09:00 – 18:00', ...Array(6).fill('Не работает')]);
+    await expect.poll(() => mock.bodies[PUT_HOURS]).toEqual([{ masterHours: saved }]);
+  });
+
+  test('reads a day missing from a week that has others as a day off', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(
+      ADMIN,
+      scheduleRoutes({ [SCHEDULE]: (url: URL) => schedule(url, [open(1), closed(2)]) }),
+    );
+    await signIn(page, ADMIN, '/independent-masters/m1/schedule');
+
+    await expect(page.getByTestId('schedule-day-master')).toHaveText([
+      '09:00 – 18:00',
+      ...Array(6).fill('Не працює'),
+    ]);
   });
 
   test('sends the whole week with the reason, and the calendar follows the saved week', async ({

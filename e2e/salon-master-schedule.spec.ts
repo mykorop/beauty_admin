@@ -181,6 +181,22 @@ test.describe('salon master working schedule', () => {
     await expect(weekRow(page, 6).getByTestId('schedule-day-master')).toContainText('Не працює');
   });
 
+  test('says «Не задано» of a week that was never stored, next to the Години роботи of his salon', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, routes({ [SCHEDULE]: (url: URL) => schedule(url, []) }));
+    await signIn(page, ADMIN, TAB);
+
+    await expect(page.getByTestId('schedule-day-master')).toHaveText(Array(7).fill('Не задано'));
+    await expect(page.getByTestId('schedule-day-salon')).toHaveText([
+      ...Array(5).fill('09:00 – 18:00'),
+      'Зачинено',
+      'Зачинено',
+    ]);
+    await expect(page.getByTestId('schedule-day-outside')).toHaveCount(0);
+  });
+
   test('sends the whole week with the reason, and the calendar follows the saved week', async ({
     page,
     mockBackend,
