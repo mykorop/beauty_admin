@@ -5,7 +5,7 @@ import type { CardScope } from '../../shared/profile-card/card-scope';
 import type { ProfileStatus } from '../../shared/profile-status';
 import { adminApiUrl, salonPath } from './admin-api-url';
 import { CHANGES_NOTHING, SILENT_ERROR_CODES } from './admin-api.interceptor';
-import { PROFILE_NOT_BLOCKED_CODE } from './api-error';
+import { EDIT_CONFLICT_CODE, PROFILE_NOT_BLOCKED_CODE } from './api-error';
 import type { TableRun } from './table-run.model';
 
 /** The four states of a Запис, as the business apps write them. */
@@ -181,6 +181,32 @@ export type AppointmentQuery = {
   masterId?: string;
 };
 
+/**
+ * Refusals of an action over a Запис that say it, or its Місце, is no longer as the panel shows it:
+ * changed, closed or gone since it was read.
+ */
+export const APPOINTMENT_STALE_CODES: readonly string[] = [
+  EDIT_CONFLICT_CODE,
+  'APPOINTMENT_ALREADY_CANCELLED',
+  'APPOINTMENT_NOT_CANCELLABLE',
+  'APPOINTMENT_STATUS_TRANSITION_NOT_ALLOWED',
+  'APPOINTMENT_NOT_RESCHEDULABLE',
+  'SALON_DELETED',
+  'MASTER_DELETED',
+  'NOT_FOUND',
+];
+
+/** Refusals of a перенесення that say the hours it was picked from are out of date. */
+export const HOURS_STALE_CODES: readonly string[] = [
+  'SLOT_UNAVAILABLE',
+  'OUTSIDE_WORKING_HOURS',
+  'APPOINTMENT_IN_THE_PAST',
+];
+
+/** `EDIT_CONFLICT` is left to the caller, which reads the Запис anew before it words it. */
+const conflictUnsaid = (context = new HttpContext()): HttpContext =>
+  context.set(SILENT_ERROR_CODES, [EDIT_CONFLICT_CODE]);
+
 const params = (query: AppointmentQuery): Record<string, string> => ({
   from: query.from,
   to: query.to,
@@ -254,6 +280,17 @@ export class AppointmentsClient {
   }
 
   /**
+   * The same read after a refused action. Its own failure is not told: the refusal that made the
+   * caller ask is.
+   */
+  readAnew(appointmentId: string): Observable<AppointmentDetails> {
+    return this.http.get<AppointmentDetails>(
+      adminApiUrl(`/admin/appointments/${encodeURIComponent(appointmentId)}`),
+      { context: new HttpContext().set(SILENT_ERROR_CODES, 'all') },
+    );
+  }
+
+  /**
    * Скасовано / завершено / не з'явився. Answers with the whole Запис, so the row that asked can
    * redraw from the answer rather than from what it hoped the action did.
    */
@@ -265,7 +302,7 @@ export class AppointmentsClient {
     return this.http.patch<AppointmentDetails>(
       adminApiUrl(`/admin/appointments/${encodeURIComponent(appointmentId)}`),
       change,
-      { context },
+      { context: conflictUnsaid(context) },
     );
   }
 
@@ -278,7 +315,7 @@ export class AppointmentsClient {
     return this.http.patch<AppointmentDetails>(
       adminApiUrl(`/admin/appointments/${encodeURIComponent(appointmentId)}/reschedule`),
       request,
-      { context },
+      { context: conflictUnsaid(context) },
     );
   }
 

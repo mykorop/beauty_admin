@@ -10,6 +10,7 @@ import {
   model,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -18,7 +19,7 @@ import { ButtonDirective } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
 import { InputText } from 'primeng/inputtext';
 import { Textarea } from 'primeng/textarea';
-import { catchError, EMPTY, Subject, switchMap, tap } from 'rxjs';
+import { catchError, map, of, Subject, switchMap } from 'rxjs';
 import {
   AppointmentsClient,
   type AppointmentDetails,
@@ -43,7 +44,10 @@ import { formatVenueDateTime, venueDate, venueToday } from '../venue-date';
  * pick 14:00" is the question the dialog exists to answer, and an empty row answers nothing.
  *
  * The dialog does not perform the move. The caller does, keeps `busy` true meanwhile and closes it
- * (`visible`) on success, so a refusal leaves the picked slot exactly where it was.
+ * (`visible`) on success, or once the Запис can no longer be moved; any other refusal leaves the
+ * day and the reason as they were. One that says the hours are out of date has that day read once
+ * more (`readDayAgain`), as has a Запис that comes changed into the open dialog: the picked slot
+ * stays picked only if it is still free.
  */
 @Component({
   selector: 'app-appointment-reschedule-dialog',
@@ -106,7 +110,7 @@ import { formatVenueDateTime, venueDate, venueToday } from '../venue-date';
                   data-testid="reschedule-slot"
                   [attr.data-status]="slot.status"
                   [attr.aria-pressed]="picked() === slot.startAtUtc"
-                  [disabled]="slot.status !== 'available' || busy()"
+                  [disabled]="slot.status !== 'available' || rereading() || busy()"
                   (click)="picked.set(slot.startAtUtc)"
                 >
                   {{ slot.localTime }}
@@ -171,7 +175,7 @@ import { formatVenueDateTime, venueDate, venueToday } from '../venue-date';
           type="button"
           data-testid="reschedule-confirm"
           [label]="'appointments.reschedule.confirm' | t"
-          [disabled]="!picked() || reasonMarked() || busy()"
+          [disabled]="!picked() || reasonMarked() || rereading() || busy()"
           [loading]="busy()"
           (click)="confirm()"
         ></button>
@@ -205,6 +209,8 @@ export class AppointmentRescheduleDialog {
   protected readonly picked = signal<string | null>(null);
   protected readonly slots = signal<AvailableSlot[] | null>(null);
   protected readonly failed = signal(false);
+  /** The hours in sight are being read again: they stay until the answer, but cannot be used. */
+  protected readonly rereading = signal(false);
 
   // The reader's own language, on the venue's clock — as every other dated line in the panel.
   protected readonly currentWhen = computed(() =>
@@ -219,33 +225,48 @@ export class AppointmentRescheduleDialog {
       if (this.visible() && this.busy()) this.reasonInput()?.nativeElement.focus();
     });
     // Every opening starts from the day the Запис is on now — the commonest move is within it —
-    // and forgets whatever the last opening had picked or typed.
+    // and forgets whatever the last opening had picked or typed. Only the opening does: a Запис
+    // that changes under the open dialog keeps the day and the reason.
     effect(() => {
       if (this.visible()) {
-        this.returned.remember();
-        this.reason.reset();
-        this.picked.set(null);
-        this.pickDay(this.startDay());
+        untracked(() => {
+          this.returned.remember();
+          this.reason.reset();
+          this.pickDay(this.startDay());
+        });
       }
+    });
+    // Whatever has changed the Запис may have changed the hours too.
+    effect(() => {
+      this.details();
+      untracked(() => {
+        if (this.visible()) this.readDayAgain();
+      });
     });
 
     // One day at a time: asking for another drops the answer to the last one, so a slow reply
     // cannot land under a grid that has since moved on.
     this.asked
       .pipe(
-        tap(() => {
-          this.slots.set(null);
-          this.failed.set(false);
-        }),
         switchMap((date) =>
-          this.client
-            .availableSlots(this.details().appointmentId, date)
+          this.client.availableSlots(this.details().appointmentId, date).pipe(
+            map(({ slotOptions }) => slotOptions),
             // Worded by the dialog, not by a toast: the reader is looking straight at the grid.
-            .pipe(catchError(() => (this.failed.set(true), EMPTY))),
+            catchError(() => of(null)),
+          ),
         ),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((page) => this.slots.set(page.slotOptions));
+      .subscribe((slots) => {
+        this.slots.set(slots);
+        this.failed.set(slots === null);
+        this.rereading.set(false);
+        this.picked.update((picked) =>
+          slots?.some(({ startAtUtc, status }) => startAtUtc === picked && status === 'available')
+            ? picked
+            : null,
+        );
+      });
   }
 
   protected focusDay(): void {
@@ -277,12 +298,21 @@ export class AppointmentRescheduleDialog {
     const day = date || this.startDay();
     this.day.set(day);
     this.picked.set(null);
+    this.slots.set(null);
+    this.failed.set(false);
+    this.rereading.set(false);
     this.asked.next(day);
+  }
+
+  /** Reads the hours of the day in sight once more, for what they show may no longer be so. */
+  readDayAgain(): void {
+    this.rereading.set(true);
+    this.asked.next(this.day());
   }
 
   protected confirm(): void {
     const startDateTime = this.picked();
-    if (!startDateTime || this.reasonMarked() || this.busy()) {
+    if (!startDateTime || this.reasonMarked() || this.rereading() || this.busy()) {
       return;
     }
     const reason = this.reason.value.trim();

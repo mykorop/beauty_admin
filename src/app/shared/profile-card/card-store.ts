@@ -1,8 +1,9 @@
 import type { HttpContext } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
-import { catchError, defaultIfEmpty, EMPTY, map, type Observable, tap, throwError } from 'rxjs';
+import { catchError, defaultIfEmpty, EMPTY, map, type Observable, tap } from 'rxjs';
 import { ApiError, EDIT_CONFLICT_CODE } from '../../core/api/api-error';
 import { type BlockDirection, ProfileClient } from '../../core/api/profile.client';
+import { readAnewOn } from '../read-anew';
 import type { SentAction } from '../sent-action';
 import { type CardFailure, cardFailure, CardLifetime } from './card-lifetime';
 import type {
@@ -178,11 +179,7 @@ export class CardStore {
 
     return request.pipe(
       map((answer): ActionEnd<T> => ({ overtaken: false, answer })),
-      catchError((error: unknown) =>
-        error instanceof ApiError && codes.includes(error.code)
-          ? readAnew(error)
-          : throwError(() => error),
-      ),
+      readAnewOn(codes, readAnew),
     );
   }
 

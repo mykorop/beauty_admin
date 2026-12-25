@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ButtonDirective } from 'primeng/button';
 import { catchError, map, type Observable, Subject, throwError } from 'rxjs';
-import { ApiError } from '../../core/api/api-error';
+import type { ApiError } from '../../core/api/api-error';
 import { type Certificate, MediaClient, type ProfileMedia } from '../../core/api/media.client';
 import { I18nService, type TranslationParams } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
@@ -13,6 +13,7 @@ import { reasonAction } from '../reason-dialog/reason-action';
 import { ReasonDialog } from '../reason-dialog/reason-dialog';
 import { listLevel } from '../profile-card/card-lifetime';
 import { LOADED_CARD } from '../profile-card/loaded-card';
+import { readAnewOn } from '../read-anew';
 import type { SentAction } from '../sent-action';
 import { formatVenueDate } from '../venue-date';
 
@@ -99,11 +100,7 @@ export class MediaTab {
     run: (reason, ask: MediaAsk, sent) =>
       ask.destroy(reason, sent).pipe(
         map((media): RemovalOutcome => ({ media, alreadyGone: false })),
-        catchError((error: unknown) =>
-          error instanceof ApiError && error.code === 'NOT_FOUND'
-            ? this.checkGone(ask, error, sent)
-            : throwError(() => error),
-        ),
+        readAnewOn(['NOT_FOUND'], (refusal) => this.checkGone(ask, refusal, sent)),
       ),
     about: () => this.card.subject(),
     accept: ({ media }, { movesProfile }) => {

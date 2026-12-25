@@ -7,7 +7,7 @@ import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { Tag } from 'primeng/tag';
 import { catchError, defer, map, type Observable, throwError } from 'rxjs';
-import { ApiError } from '../../core/api/api-error';
+import type { ApiError } from '../../core/api/api-error';
 import {
   REVIEW_REPEAT_CODES,
   REVIEW_STATES,
@@ -24,6 +24,7 @@ import { FilterDay } from '../filter-day';
 import { FocusAddedRow } from '../focus-added-row';
 import { readPeriodNote } from '../period';
 import { PeriodNoteLine } from '../period-note';
+import { readAnewOn } from '../read-anew';
 import { reasonAction } from '../reason-dialog/reason-action';
 import { ReasonDialog } from '../reason-dialog/reason-dialog';
 import type { SentAction } from '../sent-action';
@@ -145,11 +146,7 @@ export class ReviewsTable {
         : this.client.hide(review.reviewId, reason, sent.context())
       ).pipe(
         map((updated): ModerationOutcome => ({ review: updated, alreadyDone: false })),
-        catchError((error: unknown) =>
-          error instanceof ApiError && REVIEW_REPEAT_CODES.includes(error.code)
-            ? this.checkDone(review, error, sent)
-            : throwError(() => error),
-        ),
+        readAnewOn(REVIEW_REPEAT_CODES, (refusal) => this.checkDone(review, refusal, sent)),
       ),
     about: (review) => (review.clientDeleted ? null : review.clientName),
     accept: ({ review }) => {

@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import {
   apiError,
   apiOk,
+  holdAfterFirst,
   holdResponse,
   type MockResponse,
   type MockRoutes,
@@ -15,8 +16,9 @@ import { ADMIN, expect, goBackTo, signIn, test } from './fixtures/app.fixture';
  *
  * A details read belongs to the opening that asked for it. An action's answer belongs to the list
  * it was taken in: its row takes it even when the row has been closed since, but it never fills
- * another Запис's details, never reopens a closed one and never reaches a list read since. A page
- * appended to a list, or a poll that hands the same gathered day back, is still that list.
+ * another Запис's details, never reopens a closed one and never reaches a list read since. Nor does
+ * the Запис read anew after a refusal. A page appended to a list, or a poll that hands the same
+ * gathered day back, is still that list.
  *
  * The Салон's tab carries the whole matrix. The Незалежний майстер's and the Майстер салону's each
  * prove their own wiring with one case. A Клієнт's history and the platform's list — a gathered day
@@ -356,6 +358,39 @@ test.describe('Записи Салону', () => {
     ]);
   });
 
+  test('a Запис read anew after a refusal changes only its own row once another is open', async ({
+    page,
+    mockBackend,
+  }) => {
+    const reads = holdAfterFirst((_, call) =>
+      apiOk(details('a1', call === 0 ? {} : { status: 'CANCELLED', clientName: 'Maria Rusu' })),
+    );
+    const mock = await mockBackend(
+      ADMIN,
+      salonRoutes({ [DETAILS_A1]: reads.respond, [STATUS_A1]: apiError(409, 'EDIT_CONFLICT') }),
+    );
+    await signIn(page, ADMIN, SALON_TAB);
+
+    await rows(page).nth(0).click();
+    await cancelOpened(page);
+    await expect.poll(() => reads.held.length).toBe(1);
+    // Past the confirmation's mask, as above.
+    await rows(page).nth(1).dispatchEvent('click');
+    await expect(opened(page).getByTestId('appointment-details-client')).toHaveText('Elena Client');
+
+    await reads.held[0].release();
+
+    await expect(rows(page).nth(0).getByTestId('appointment-row-status')).toHaveText('Скасовано');
+    await expect(rows(page).nth(0).getByTestId('appointment-row-client')).toHaveText('Maria Rusu');
+    await expectOpen(page, 1);
+    await expect(opened(page).getByTestId('appointment-details-client')).toHaveText('Elena Client');
+    await expect(opened(page).getByTestId('appointment-actions')).toBeVisible();
+    await expect(rows(page).nth(1).getByTestId('appointment-row-status')).toHaveText(
+      'Заброньовано',
+    );
+    expect(mock.bodies[STATUS_A1]).toHaveLength(1);
+  });
+
   test('an action answered after its Запис was closed redraws the row without reopening it', async ({
     page,
     mockBackend,
@@ -585,6 +620,32 @@ async function pickStatus(page: Page, label: string): Promise<void> {
 }
 
 test.describe('Записи Клієнта', () => {
+  test('a Запис moved to another Незалежний майстер since the list was read names their venue and its clock once opened', async ({
+    page,
+    mockBackend,
+  }) => {
+    const row = venueRow('a1', { venueName: 'Ion Popa', salonId: null });
+    const moved = { masterId: 'm1', masterName: 'Ana Rusu', salonId: null, salonName: null };
+    await mockBackend(
+      ADMIN,
+      clientRoutes({
+        [CLIENT_FEED]: feedOf([row]),
+        [DETAILS_A1]: apiOk(
+          details('a1', { ...moved, startTime: `${DAY}T10:00:00Z`, timezone: 'Asia/Tbilisi' }),
+        ),
+      }),
+    );
+    await signIn(page, ADMIN, CLIENT_TAB);
+    await expect(rows(page).getByTestId('appointment-row-venue')).toContainText('Ion Popa');
+
+    await rows(page).click();
+
+    await expect(rows(page).getByTestId('appointment-row-master')).toHaveText('Ana Rusu');
+    await expect(rows(page).getByTestId('appointment-row-venue')).toContainText('Ana Rusu');
+    await expect(rows(page).getByTestId('appointment-row-timezone')).toHaveText('Asia/Tbilisi');
+    await expect(rows(page).getByTestId('appointment-row-when')).toContainText('14:00');
+  });
+
   test('details answered after another Запис was opened stay out of it', async ({
     page,
     mockBackend,

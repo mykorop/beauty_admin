@@ -370,6 +370,28 @@ test.describe('appointments in a salon card', () => {
     });
   }
 
+  test('the Майстер filter keeps its name when a Запис opened under it is another Майстер’s now', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(
+      ADMIN,
+      salonRoutes({
+        // So that the name can come from the rows alone.
+        'GET /admin/salons/s1/masters': apiError(500, 'INTERNAL_SERVER_ERROR'),
+        [DETAILS]: apiOk(details({ masterId: 'm3', masterName: 'Olga Left' })),
+      }),
+    );
+    await signIn(page, ADMIN, '/salons/s1/appointments?masterId=m2');
+    const master = page.getByTestId('appointments-filter-master').getByRole('combobox');
+    await expect(master).toHaveText('Ion Popa');
+
+    await page.getByTestId('appointment-row').click();
+
+    await expect(page.getByTestId('appointment-row-master')).toHaveText('Olga Left');
+    await expect(master).toHaveText('Ion Popa');
+  });
+
   test('the Майстер filter shows that its Ростер is read, and takes in the one read again', async ({
     page,
     mockBackend,

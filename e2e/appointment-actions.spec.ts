@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import {
   apiError,
   apiOk,
+  holdAfterFirst,
   holdResponse,
   type MockResponse,
   type MockRoutes,
@@ -15,6 +16,7 @@ import {
   switchLanguage,
   test,
 } from './fixtures/app.fixture';
+import { expectOnlyCancellation } from './fixtures/appointment-offers';
 import { MARIA_ROUTES } from './fixtures/client';
 import { expectMarked, expectUnmarked, paste } from './fixtures/field';
 import { scrollOf, scrollPageTo } from './fixtures/scroll';
@@ -25,7 +27,8 @@ import { scrollOf, scrollPageTo } from './fixtures/scroll';
  *
  * What these specs are about: the dialog will not confirm a cancellation without a reason, the
  * body that goes out is exactly the action asked for, a refusal leaves the dialog standing with
- * everything as typed, and the row redraws from the answer rather than from hope. The browser sits
+ * everything as typed, and the row redraws from the answer rather than from hope. After a refusal
+ * that says the Запис or the hour has changed, the screen shows it as it is now. The browser sits
  * far from the venue, so every hour on screen has to be the venue's.
  */
 
@@ -168,6 +171,12 @@ const routes = (extra: MockRoutes = {}): MockRoutes => ({
   ...extra,
 });
 
+/** A route that answers each call with the next of `answers`, and every later one with the last. */
+const inTurn = (...answers: MockResponse[]) => {
+  let call = 0;
+  return () => answers[Math.min(call++, answers.length - 1)];
+};
+
 const toasts = (page: Page) => page.locator('.p-toast-message');
 const toggles = (page: Page) => page.getByTestId('appointment-row-toggle');
 /** What has the focus in the details of the open Запис. */
@@ -233,10 +242,7 @@ test.describe('cancelling a Запис', () => {
     page,
     mockBackend,
   }) => {
-    await mockBackend(
-      ADMIN,
-      routes({ [STATUS]: apiError(409, 'APPOINTMENT_ALREADY_CANCELLED') }),
-    );
+    await mockBackend(ADMIN, routes({ [STATUS]: apiError(400, 'BAD_REQUEST') }));
 
     await openTheAppointment(page);
     await page.getByTestId('appointment-action-CANCELLED').click();
@@ -244,7 +250,7 @@ test.describe('cancelling a Запис', () => {
     await page.getByTestId('reason-confirm').click();
 
     // The code is worded, not shown raw, and nothing about the Запис is claimed to have changed.
-    await expect(page.getByText('Запис уже скасовано. Оновіть сторінку.')).toBeVisible();
+    await expect(page.getByText('Некоректний запит.')).toBeVisible();
     await expect(toasts(page)).toHaveCount(1);
     await expect(page.getByTestId('reason-dialog')).toBeVisible();
     await expect(page.getByTestId('reason-input')).toHaveValue('Салон не відповідає');
@@ -478,6 +484,124 @@ test.describe('moving a Запис', () => {
   });
 });
 
+const slot = (page: Page, hour: string) =>
+  page.getByTestId('reschedule-slot').filter({ hasText: hour });
+
+const hourOf = (localTime: string, startAtUtc: string, status: string) => ({
+  date: DAY,
+  localTime,
+  startAtUtc,
+  utcOffset: '+03:00',
+  status,
+});
+
+/** The same day read again: 14:00 is taken, or no hour any more; 15:00 has become free. */
+const hoursNow = (taken: boolean) =>
+  apiOk({
+    timezone: 'Europe/Chisinau',
+    slotOptions: [
+      hourOf('09:00', START, 'available'),
+      ...(taken ? [hourOf('14:00', `${DAY}T11:00:00Z`, 'booked')] : []),
+      hourOf('15:00', `${DAY}T12:00:00Z`, 'available'),
+    ],
+  });
+
+test.describe('an hour that has gone since the grid was read', () => {
+  for (const { refusal, told, taken } of [
+    {
+      refusal: apiError(409, 'SLOT_UNAVAILABLE'),
+      told: 'Цей слот уже зайнятий. Оберіть інший.',
+      taken: true,
+    },
+    {
+      refusal: apiError(400, 'OUTSIDE_WORKING_HOURS'),
+      told: 'Цей час поза Робочим графіком Майстра.',
+      taken: false,
+    },
+    {
+      refusal: apiError(400, 'APPOINTMENT_IN_THE_PAST'),
+      told: 'Перенести Запис у минуле не можна.',
+      taken: false,
+    },
+  ]) {
+    test(`is neither free nor picked after the refusal: ${told}`, async ({ page, mockBackend }) => {
+      const hours = holdAfterFirst((_, call) => (call === 0 ? slotsPage : hoursNow(taken)));
+      const mock = await mockBackend(
+        ADMIN,
+        routes({
+          [SLOTS]: hours.respond,
+          [RESCHEDULE]: inTurn(refusal, apiOk(details({ startTime: `${DAY}T12:00:00Z` }))),
+        }),
+      );
+      await openTheAppointment(page);
+      await page.getByTestId('appointment-action-reschedule').click();
+      await slot(page, '14:00').click();
+      await page.getByTestId('reschedule-reason').fill('Сторони домовились');
+      await page.getByTestId('reschedule-confirm').click();
+
+      // The old hours stay in sight while they are read again, and nothing can be done with them.
+      await expect(toasts(page)).toHaveText([`Помилка ${told}`]);
+      await expect.poll(() => hours.held.length).toBe(1);
+      await expect(page.getByTestId('reschedule-cancel')).toBeEnabled();
+      await expect(page.getByTestId('reschedule-slot')).toHaveCount(3);
+      await expect(slot(page, '09:00')).toBeDisabled();
+      await expect(slot(page, '14:00')).toBeDisabled();
+      await expect(page.getByTestId('reschedule-confirm')).toBeDisabled();
+
+      await hours.held[0].release();
+
+      await expect(slot(page, '15:00')).toBeEnabled();
+      if (taken) {
+        await expect(slot(page, '14:00')).toBeDisabled();
+        await expect(slot(page, '14:00')).toHaveAttribute('aria-pressed', 'false');
+      } else {
+        await expect(slot(page, '14:00')).toHaveCount(0);
+      }
+      await expect(page.getByTestId('reschedule-confirm')).toBeDisabled();
+      await expect(page.getByTestId('reschedule-day')).toHaveValue(DAY);
+      await expect(page.getByTestId('reschedule-reason')).toHaveValue('Сторони домовились');
+
+      await slot(page, '15:00').click();
+      await page.getByTestId('reschedule-confirm').click();
+
+      await expect(page.getByTestId('reschedule-dialog')).toHaveCount(0);
+      expect(mock.bodies[RESCHEDULE]).toEqual([
+        { startDateTime: `${DAY}T11:00:00Z`, updatedAt: SEEN, reason: 'Сторони домовились' },
+        { startDateTime: `${DAY}T12:00:00Z`, updatedAt: SEEN, reason: 'Сторони домовились' },
+      ]);
+      expect(hours.held, 'read once').toHaveLength(1);
+      expect(mock.bodies[DETAILS], 'the Запис itself has not changed').toHaveLength(1);
+    });
+  }
+
+  test('is not offered from the old hours when they could not be read again', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(
+      ADMIN,
+      routes({
+        [SLOTS]: inTurn(slotsPage, apiError(400, 'BAD_REQUEST'), slotsPage),
+        [RESCHEDULE]: apiError(409, 'SLOT_UNAVAILABLE'),
+      }),
+    );
+    await openTheAppointment(page);
+    await page.getByTestId('appointment-action-reschedule').click();
+    await slot(page, '14:00').click();
+    await page.getByTestId('reschedule-confirm').click();
+
+    await expect(page.getByTestId('reschedule-slots-failed')).toBeVisible();
+    await expect(page.getByTestId('reschedule-slot')).toHaveCount(0);
+    await expect(page.getByTestId('reschedule-confirm')).toBeDisabled();
+
+    // Another day is still to be had.
+    await page.getByTestId('reschedule-day').fill('2026-09-26');
+    await expect(slot(page, '14:00')).toBeEnabled();
+    await expect(page.getByTestId('reschedule-slots-failed')).toHaveCount(0);
+    await expect(page.getByTestId('reschedule-confirm')).toBeDisabled();
+  });
+});
+
 /** The hour every move below goes to: 14:00 in Chișinău, 04:00 in the browser. */
 const MOVED = `${DAY}T11:00:00Z`;
 /** A venue on a clock that is neither the browser's nor the platform's: the same hour is 15:00 there. */
@@ -595,6 +719,26 @@ const LISTS: { name: string; path: string; routesOf: (rows: unknown[]) => MockRo
       'GET /admin/masters': NOBODY,
       'GET /admin/clients': NOBODY,
       'GET /admin/appointments': apiOk({ items: rows }),
+    }),
+  },
+  {
+    name: 'a day of /appointments',
+    path: `/appointments?date=${DAY}`,
+    routesOf: (rows) => ({
+      'GET /admin/salons': NOBODY,
+      'GET /admin/masters': NOBODY,
+      'GET /admin/clients': NOBODY,
+      'GET /admin/appointments/day': apiOk({
+        run: null,
+        result: {
+          runId: 'r1',
+          date: DAY,
+          builtAt: SEEN,
+          timeZone: 'Europe/Chisinau',
+          scannedItems: 5,
+          items: rows,
+        },
+      }),
     }),
   },
 ];
@@ -782,26 +926,329 @@ test.describe('the «Історія» after an action', () => {
   });
 });
 
-test.describe('a card that has gone stale', () => {
-  test('is refused rather than overwriting, and says to reload', async ({ page, mockBackend }) => {
-    const mock = await mockBackend(
-      ADMIN,
-      routes({ [STATUS]: apiError(409, 'EDIT_CONFLICT') }),
-    );
+/** The clock of the Запис once somebody else has changed it. */
+const CHANGED_AT = '2026-09-23T08:59:00.000Z';
+/** The Запис as the business has moved it meanwhile: to 17:00 of another day. */
+const MOVED_ELSEWHERE = {
+  startTime: '2026-09-30T14:00:00Z',
+  endTime: '2026-09-30T14:45:00Z',
+  updatedAt: CHANGED_AT,
+};
+const NOW_AT = '30 вер. 2026 р., 17:00';
+const SHOWN_NOW = 'Запис тим часом змінився. Тепер показано його теперішній стан.';
 
-    await openTheAppointment(page);
-    await page.getByTestId('appointment-action-CANCELLED').click();
+/** One Запис on each list, which another has changed since the list was read. */
+const changedOn = (routesOf: (rows: unknown[]) => MockRoutes, extra: MockRoutes): MockRoutes =>
+  routes({
+    ...routesOf([appointment({ venueName: 'Beauty Lab', timezone: 'Europe/Chisinau' })]),
+    ...extra,
+  });
+
+/** Confirms an action over the open Запис, with a reason. */
+const confirmAction = async (page: Page, action: string): Promise<void> => {
+  await page.getByTestId(`appointment-action-${action}`).click();
+  if (action === 'reschedule') {
+    await slot(page, '14:00').click();
+    await page.getByTestId('reschedule-reason').fill('Салон не відповідає');
+    await page.getByTestId('reschedule-confirm').click();
+  } else {
     await page.getByTestId('reason-input').fill('Салон не відповідає');
     await page.getByTestId('reason-confirm').click();
+  }
+};
 
-    // The clock the card was drawn from travels with the action — that is what the backend
-    // compares against, and what makes the refusal possible at all.
+test.describe('a Запис that has changed since it was opened', () => {
+  for (const { name, path, routesOf } of LISTS) {
+    test(`is shown as it is after one refusal, and the next try goes through: ${name}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const days: (string | null)[] = [];
+      const mock = await mockBackend(
+        ADMIN,
+        changedOn(routesOf, {
+          [DETAILS]: inTurn(apiOk(details()), apiOk(details(MOVED_ELSEWHERE))),
+          [SLOTS]: (url) => {
+            days.push(url.searchParams.get('date'));
+            return slotsPage;
+          },
+          [RESCHEDULE]: inTurn(
+            apiError(409, 'EDIT_CONFLICT'),
+            apiOk(details({ startTime: MOVED, endTime: `${DAY}T11:45:00Z` })),
+          ),
+        }),
+      );
+      await signIn(page, ADMIN, path);
+      await page.getByTestId('appointment-row').click();
+      await confirmAction(page, 'reschedule');
+
+      await expect(toasts(page)).toHaveText([`Помилка ${SHOWN_NOW}`]);
+      await expect(page.getByTestId('reschedule-current')).toHaveText(`Зараз: ${NOW_AT}`);
+      await expect(page.getByTestId('appointment-details-when')).toContainText(NOW_AT);
+      await expect(page.getByTestId('appointment-row-when')).toHaveText(NOW_AT);
+      // What was chosen and typed stands, on the day in sight, whose hours are read again.
+      await expect.poll(() => days).toEqual([DAY, DAY]);
+      await expect(page.getByTestId('reschedule-day')).toHaveValue(DAY);
+      await expect(slot(page, '14:00')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('reschedule-reason')).toHaveValue('Салон не відповідає');
+
+      await page.getByTestId('reschedule-confirm').click();
+
+      await expect(page.getByTestId('reschedule-dialog')).toHaveCount(0);
+      await expect(page.getByTestId('appointment-row-when')).toContainText('14:00');
+      expect((mock.bodies[RESCHEDULE] as { updatedAt: string }[]).map((b) => b.updatedAt)).toEqual([
+        SEEN,
+        CHANGED_AT,
+      ]);
+      expect(mock.bodies[DETAILS], 'read once after the refusal').toHaveLength(2);
+      // The focus goes back past the fresh details to the button that opened the dialog.
+      await expect(page.getByTestId('appointment-action-reschedule')).toBeFocused();
+    });
+
+    test(`cancelled by another, it is so in its row and details, without its dialog: ${name}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await mockBackend(
+        ADMIN,
+        changedOn(routesOf, {
+          [DETAILS]: inTurn(
+            apiOk(details()),
+            apiOk(details({ status: 'CANCELLED', updatedAt: CHANGED_AT })),
+          ),
+          [STATUS]: apiError(409, 'APPOINTMENT_ALREADY_CANCELLED'),
+        }),
+      );
+      await signIn(page, ADMIN, path);
+      await page.getByTestId('appointment-row').click();
+      await confirmAction(page, 'CANCELLED');
+
+      await expect(toasts(page)).toHaveText(['Помилка Запис уже скасовано.']);
+      await expect(page.getByTestId('appointment-row-status')).toHaveText('Скасовано');
+      await expect(page.getByTestId('appointment-details-status')).toHaveText('Скасовано');
+      await expect(page.getByTestId('appointment-actions')).toHaveCount(0);
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect(focusedInDetails(page)).toHaveText(CLOSED);
+    });
+
+    test(`corrects its row once it is unfolded: ${name}`, async ({ page, mockBackend }) => {
+      await mockBackend(
+        ADMIN,
+        changedOn(routesOf, {
+          [DETAILS]: apiOk(details({ ...MOVED_ELSEWHERE, status: 'COMPLETED' })),
+        }),
+      );
+      await signIn(page, ADMIN, path);
+      await expect(page.getByTestId('appointment-row-when')).toContainText('09:00');
+
+      await page.getByTestId('appointment-row').click();
+
+      await expect(page.getByTestId('appointment-row-when')).toHaveText(NOW_AT);
+      await expect(page.getByTestId('appointment-row-status')).toHaveText('Завершено');
+      await expect(page.getByTestId('appointment-details-when')).toContainText(NOW_AT);
+    });
+  }
+
+  for (const { action, refusal, told, status, shown } of [
+    {
+      action: 'COMPLETED',
+      refusal: apiError(409, 'APPOINTMENT_STATUS_TRANSITION_NOT_ALLOWED'),
+      told: 'Запис уже закритий — змінити його статус не можна.',
+      status: 'CANCELLED',
+      shown: 'Скасовано',
+    },
+    {
+      action: 'CANCELLED',
+      refusal: apiError(400, 'APPOINTMENT_NOT_CANCELLABLE'),
+      told: 'Скасувати можна лише заброньований Запис.',
+      status: 'NO_SHOW',
+      shown: 'Не з’явився',
+    },
+    {
+      action: 'reschedule',
+      refusal: apiError(400, 'APPOINTMENT_NOT_RESCHEDULABLE'),
+      told: 'Перенести можна лише заброньований Запис.',
+      status: 'COMPLETED',
+      shown: 'Завершено',
+    },
+  ]) {
+    test(`${shown} by another, it closes the dialog of ${action}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const mock = await mockBackend(
+        ADMIN,
+        routes({
+          [DETAILS]: inTurn(apiOk(details()), apiOk(details({ status, updatedAt: CHANGED_AT }))),
+          [SLOTS]: slotsPage,
+          [STATUS]: refusal,
+          [RESCHEDULE]: refusal,
+        }),
+      );
+      await openTheAppointment(page);
+      await confirmAction(page, action);
+
+      await expect(toasts(page)).toHaveText([`Помилка ${told}`]);
+      await expect(page.getByTestId('appointment-row-status')).toHaveText(shown);
+      await expect(page.getByTestId('appointment-details-status')).toHaveText(shown);
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect(focusedInDetails(page)).toHaveText(CLOSED);
+      expect(mock.bodies[SLOTS] ?? [], 'no hours for a closed Запис').toHaveLength(
+        action === 'reschedule' ? 1 : 0,
+      );
+    });
+  }
+
+  for (const { code, name } of LANGUAGES) {
+    test(`is told in ${name}, with no word of reloading`, async ({ page, mockBackend }) => {
+      const told = {
+        uk: [`Помилка ${SHOWN_NOW}`, 'Помилка Запис уже скасовано.'],
+        ru: [
+          'Ошибка Запись тем временем изменилась. Теперь показано её текущее состояние.',
+          'Ошибка Запись уже отменена.',
+        ],
+        ro: [
+          'Eroare Programarea s-a schimbat între timp. Acum este afișată starea ei actuală.',
+          'Eroare Programarea este deja anulată.',
+        ],
+      }[code];
+      await page.addInitScript(
+        (language) => localStorage.setItem('bookme.admin.language', language),
+        code,
+      );
+      await mockBackend(
+        ADMIN,
+        routes({
+          [DETAILS]: inTurn(
+            apiOk(details()),
+            apiOk(details({ updatedAt: CHANGED_AT })),
+            apiOk(details({ status: 'CANCELLED', updatedAt: CHANGED_AT })),
+          ),
+          [STATUS]: inTurn(
+            apiError(409, 'EDIT_CONFLICT'),
+            apiError(409, 'APPOINTMENT_ALREADY_CANCELLED'),
+          ),
+        }),
+      );
+      await openTheAppointment(page);
+      await confirmAction(page, 'CANCELLED');
+      await expect(toasts(page)).toHaveText([told[0]]);
+      await expect(page.getByTestId('reason-input')).toHaveValue('Салон не відповідає');
+
+      await page.getByTestId('reason-confirm').click();
+
+      await expect(toasts(page)).toHaveText(told);
+      await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+    });
+  }
+
+  test('holds the action back until it has been read, and says nothing of it if it was not', async ({
+    page,
+    mockBackend,
+  }) => {
+    const reads = holdAfterFirst((_, call) =>
+      call === 0 ? apiOk(details()) : apiError(500, 'INTERNAL_SERVER_ERROR'),
+    );
+    const mock = await mockBackend(
+      ADMIN,
+      routes({ [DETAILS]: reads.respond, [STATUS]: apiError(409, 'EDIT_CONFLICT') }),
+    );
+    await openTheAppointment(page);
+    await confirmAction(page, 'CANCELLED');
+    await expect.poll(() => reads.held.length).toBe(1);
+
+    await expect(page.getByTestId('reason-confirm')).toBeDisabled();
+    await page.getByTestId('reason-confirm').dispatchEvent('click');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('reason-dialog')).toBeVisible();
+    expect(await toasts(page).count(), 'not worded before the read').toBe(0);
+
+    await reads.held[0].release();
+
+    await expect(toasts(page)).toHaveText([
+      'Помилка Дані змінились. Перезавантажте форму й спробуйте ще раз.',
+    ]);
+    await expect(page.getByTestId('reason-confirm')).toBeEnabled();
+    await expect(page.getByTestId('reason-input')).toHaveValue('Салон не відповідає');
+    await expect(page.getByTestId('appointment-row-status')).toHaveText('Заброньовано');
+    await expect(page.getByTestId('appointment-actions')).toBeVisible();
     expect(mock.bodies[STATUS]).toEqual([
       { status: 'CANCELLED', updatedAt: SEEN, reason: 'Салон не відповідає' },
     ]);
-    await expect(page.getByText('Дані змінились. Перезавантажте форму й спробуйте ще раз.')).toBeVisible();
-    await expect(page.getByTestId('reason-dialog')).toBeVisible();
-    await expect(page.getByTestId('appointment-row-status')).toHaveText('Заброньовано');
+    expect(reads.held, 'and not read a second time').toHaveLength(1);
+  });
+
+  const VENUE_GONE = apiOk(details({ venueStatus: 'deleted', updatedAt: CHANGED_AT }));
+  for (const action of ['COMPLETED', 'NO_SHOW', 'reschedule']) {
+    test(`over a Салон Видалений meanwhile, the dialog of ${action} closes`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const refusal = apiError(409, 'SALON_DELETED');
+      const mock = await mockBackend(
+        ADMIN,
+        routes({
+          [DETAILS]: inTurn(apiOk(details()), VENUE_GONE),
+          [SLOTS]: slotsPage,
+          [STATUS]: refusal,
+          [RESCHEDULE]: refusal,
+        }),
+      );
+      await openTheAppointment(page);
+      await confirmAction(page, action);
+
+      await expect(toasts(page)).toHaveText(['Помилка Салон видалено — змінювати його не можна.']);
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expectOnlyCancellation(page);
+      await expect(page.locator('app-appointment-actions')).toBeFocused();
+      expect(mock.bodies[SLOTS] ?? [], 'no hours that cannot be used').toHaveLength(
+        action === 'reschedule' ? 1 : 0,
+      );
+    });
+  }
+
+  test('over a Салон Видалений meanwhile, a cancellation stays with its reason and goes through', async ({
+    page,
+    mockBackend,
+  }) => {
+    const mock = await mockBackend(
+      ADMIN,
+      routes({
+        [DETAILS]: inTurn(apiOk(details()), VENUE_GONE),
+        [STATUS]: inTurn(
+          apiError(409, 'EDIT_CONFLICT'),
+          apiOk(details({ venueStatus: 'deleted', status: 'CANCELLED' })),
+        ),
+      }),
+    );
+    await openTheAppointment(page);
+    await confirmAction(page, 'CANCELLED');
+
+    await expect(toasts(page)).toHaveText([`Помилка ${SHOWN_NOW}`]);
+    await expectOnlyCancellation(page);
+    await expect(page.getByTestId('reason-input')).toHaveValue('Салон не відповідає');
+    await page.getByTestId('reason-confirm').click();
+
+    await expect(page.getByTestId('appointment-row-status')).toHaveText('Скасовано');
+    expect(mock.bodies[STATUS]).toEqual(
+      [SEEN, CHANGED_AT].map((updatedAt) => ({
+        status: 'CANCELLED',
+        updatedAt,
+        reason: 'Салон не відповідає',
+      })),
+    );
+  });
+
+  test('gone altogether, it says so in the place of its details', async ({ page, mockBackend }) => {
+    const gone = apiError(404, 'NOT_FOUND');
+    await mockBackend(ADMIN, routes({ [DETAILS]: inTurn(apiOk(details()), gone), [STATUS]: gone }));
+    await openTheAppointment(page);
+    await confirmAction(page, 'CANCELLED');
+
+    await expect(page.getByTestId('appointment-details-gone')).toHaveText('Не знайдено.');
+    await expect(toasts(page)).toHaveText(['Помилка Не знайдено.']);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.locator('main')).toBeFocused();
   });
 });
 

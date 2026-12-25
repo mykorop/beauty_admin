@@ -149,6 +149,12 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
   the whole profile (a deleted photo, a hidden review, a Майстер taken off the Ростер) calls
   `refresh()` of the loaded card (`src/app/shared/profile-card/`), which reads the profile again in
   the background. Without it the next save of «Профіль» goes under the old `updatedAt` and is refused.
+- An action that no repeat can save, because its record is no longer as shown (changed, closed,
+  gone, already done), has that record read anew, once, through `readAnewOn`
+  (`src/app/shared/read-anew.ts`), as those over a Запис, a Відгук and a photo do. It stays busy
+  until the read has ended, and nothing is sent again by itself: a person sees the change first. A
+  code whose words depend on the read is left silent and worded after it by `sent.refuse`. An action
+  over a profile goes through `attempt` (below), and an edit form waits for «Перезавантажити» instead.
 - An action sent through `reasonAction`, or by itself through `sentActions`
   (`src/app/shared/sent-action.ts`), goes on to its end when its page is left: the outcome is told
   wherever the administrator is by then, with the name of whom it was about, and changes nothing on

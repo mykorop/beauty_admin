@@ -1241,7 +1241,9 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'appointments.reschedule.confirm': 'Reprogramează',
   'appointments.reschedule.done': 'Programarea a fost mutată pe {{when}}.',
   'reasonDialog.reasonOptional': 'Motiv (opțional)',
-  'error.APPOINTMENT_ALREADY_CANCELLED': 'Programarea este deja anulată. Reîmprospătați pagina.',
+  'error.APPOINTMENT_ALREADY_CANCELLED': 'Programarea este deja anulată.',
+  'error.APPOINTMENT_CHANGED':
+    'Programarea s-a schimbat între timp. Acum este afișată starea ei actuală.',
   'error.APPOINTMENT_NOT_CANCELLABLE': 'Se poate anula doar o Programare rezervată.',
   'error.APPOINTMENT_NOT_RESCHEDULABLE': 'Se poate reprograma doar o Programare rezervată.',
   'error.APPOINTMENT_STATUS_TRANSITION_NOT_ALLOWED': 'Programarea este deja închisă — statusul nu mai poate fi schimbat.',

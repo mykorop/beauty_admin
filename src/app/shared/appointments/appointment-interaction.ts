@@ -1,18 +1,29 @@
 import { inject, Injectable } from '@angular/core';
-import { type Observable, ReplaySubject } from 'rxjs';
+import { catchError, map, mergeMap, type Observable, of, ReplaySubject, throwError } from 'rxjs';
+import { EDIT_CONFLICT_CODE } from '../../core/api/api-error';
 import {
   type Appointment,
+  APPOINTMENT_STALE_CODES,
   type AppointmentDetails,
   AppointmentsClient,
+  type VenueAppointment,
 } from '../../core/api/appointments.client';
 import { type CardFailure, cardFailure, listLevel } from '../profile-card/card-lifetime';
+import { readAnewOn } from '../read-anew';
+import type { SentAction } from '../sent-action';
+
+/** What `EDIT_CONFLICT` is worded as once the changed Запис is shown. */
+const SHOWN_CHANGED_WORDING = 'APPOINTMENT_CHANGED';
 
 /** The Запис open in a list, as far as its read has got. */
 export type OpenedAppointment = {
   appointmentId: string;
   /** The whole Запис; `null` while it is being read, and after the read failed. */
   details: AppointmentDetails | null;
-  /** Why this opening's read failed — the next opening starts over with its own. */
+  /**
+   * Why this opening's read failed, or that the Запис was gone when it was read anew. The next
+   * opening starts over with its own.
+   */
   failure: CardFailure | null;
 };
 
@@ -31,9 +42,11 @@ export type OpenedAppointment = {
  *   target, other filters, a new answer — is left as it was read.
  * - A page appended to the list shown is the same list read further, not a new one: the open Запис
  *   stays open, and an answer to an action taken before the page came still lands.
+ * - A refusal may say that the Запис is no longer as shown (`APPOINTMENT_STALE_CODES`). That one
+ *   Запис is then read anew, once, and lands as an answer would.
  *
- * The row is redrawn from the answer, never re-read: under a «заброньовано» filter a re-read would
- * drop a Запис just cancelled from under the card still showing it.
+ * The row is redrawn from the Запис itself, on its opening too, and the list is never re-read:
+ * under a «заброньовано» filter that would drop a Запис just cancelled from under its card.
  *
  * Whose Записи these are, how they are fetched and how their rows are printed is the list's own — a
  * venue's window, a Клієнт's history by cursor, a platform day or window; the list only says when
@@ -55,7 +68,7 @@ export class AppointmentInteraction<R extends Appointment = Appointment> {
   private readonly shown = this.listScope.state<R[] | null>(null);
   private readonly openedNow = this.listScope.state<OpenedAppointment | null>(null);
 
-  /** The list as shown: what it was given, with every action answered in it since. */
+  /** The list as shown: what it was given, with every Запис read or answered in full since. */
   readonly rows = this.shown.asReadonly();
   /** The Запис open, or `null`. */
   readonly opened = this.openedNow.asReadonly();
@@ -101,14 +114,32 @@ export class AppointmentInteraction<R extends Appointment = Appointment> {
   /**
    * Sends an action over a Запис of this list and takes in its answer — the whole Запис as the
    * action left it. The returned answer is the caller's to end its own wait on; the list takes it
-   * in whether or not anyone still listens. A refusal changes nothing here: the interceptor has
-   * already worded it.
+   * in whether or not anyone still listens. After a refusal of a stale Запис it comes only once the
+   * Запис has been read anew (`showAsItIs`), so that nothing goes again under the old `updatedAt`.
    */
-  act(action: Observable<AppointmentDetails>): Observable<AppointmentDetails> {
+  act(
+    appointmentId: string,
+    action: Observable<AppointmentDetails>,
+    sent: SentAction,
+  ): Observable<AppointmentDetails> {
     const answer = new ReplaySubject<AppointmentDetails>(1);
+    const listLasts = this.listScope.thisOpening();
     // Never dropped, not even with the tab: a change the backend was asked for is not undone by
     // leaving, and its refusal is still worded wherever the administrator is by then.
-    action.subscribe(answer);
+    action
+      .pipe(
+        readAnewOn(APPOINTMENT_STALE_CODES, (refusal) =>
+          this.showAsItIs(appointmentId, listLasts).pipe(
+            mergeMap((isShown) => {
+              if (refusal.code === EDIT_CONFLICT_CODE) {
+                sent.refuse(isShown ? SHOWN_CHANGED_WORDING : refusal.code);
+              }
+              return throwError(() => refusal);
+            }),
+          ),
+        ),
+      )
+      .subscribe(answer);
     // The list hears it first, and only while it is the list the action was taken in.
     this.listScope.run(answer, { next: (updated) => this.absorb(updated) });
     return answer.asObservable();
@@ -118,11 +149,43 @@ export class AppointmentInteraction<R extends Appointment = Appointment> {
     this.openedScope.renew();
     this.openedNow.set({ appointmentId, details: null, failure: null });
     this.openedScope.run(this.client.details(appointmentId), {
-      next: (details) => this.openedNow.set({ appointmentId, details, failure: null }),
+      // Into the row too: the Запис may have changed since the list was read.
+      next: (details) => this.absorb(details),
       // Including a Запис that has since vanished: the row says so instead of a toast.
-      error: (error) =>
-        this.openedNow.set({ appointmentId, details: null, failure: cardFailure(error) }),
+      error: (error) => this.fail(appointmentId, cardFailure(error)),
     });
+  }
+
+  /**
+   * Reads one Запис anew and takes it in, while the list it is asked for lasts. Answers whether it
+   * is now shown as it is; if the read has failed, everything stays as it was, but for a Запис that
+   * is gone.
+   */
+  private showAsItIs(appointmentId: string, listLasts: () => boolean): Observable<boolean> {
+    if (!listLasts()) {
+      return of(false);
+    }
+    return this.client.readAnew(appointmentId).pipe(
+      map((details) => {
+        const lasts = listLasts();
+        if (lasts) {
+          this.absorb(details);
+        }
+        return lasts;
+      }),
+      catchError((error: unknown) => {
+        if (listLasts() && this.isOpen(appointmentId) && cardFailure(error) === 'notFound') {
+          this.fail(appointmentId, 'notFound');
+        }
+        return of(false);
+      }),
+    );
+  }
+
+  /** The open Запис cannot be shown. */
+  private fail(appointmentId: string, failure: CardFailure): void {
+    this.openedScope.renew();
+    this.openedNow.set({ appointmentId, details: null, failure });
   }
 
   private close(): void {
@@ -135,7 +198,7 @@ export class AppointmentInteraction<R extends Appointment = Appointment> {
       (rows) =>
         rows?.map((row) =>
           row.appointmentId === updated.appointmentId
-            ? { ...row, ...appointmentRowPatch(updated) }
+            ? { ...row, ...appointmentRowPatch(updated), ...venueRowPatch(row, updated) }
             : row,
         ) ?? rows,
     );
@@ -148,15 +211,15 @@ export class AppointmentInteraction<R extends Appointment = Appointment> {
 }
 
 /**
- * What an action over a Запис changes in its row: the card narrowed back down to the row's
- * fields. A field left out here is a cell that quietly stops updating. What a row of a list that
- * spans venues carries besides — its venue's name and clock — is the row's own and is kept.
+ * What a Запис read or answered in full says in its row: the card narrowed back down to the row's
+ * fields. A field left out here is a cell that quietly stops updating.
  */
 function appointmentRowPatch(details: AppointmentDetails): Partial<Appointment> {
   return {
     startTime: details.startTime,
     endTime: details.endTime,
     status: details.status,
+    clientName: details.clientName,
     masterId: details.masterId,
     masterName: details.masterName,
     serviceNames: details.services.map((service) => service.name),
@@ -164,4 +227,19 @@ function appointmentRowPatch(details: AppointmentDetails): Partial<Appointment> 
     currency: details.currency,
     isManual: details.isManual,
   };
+}
+
+/**
+ * What it says besides in a row of a list that spans venues: the venue's clock and name. A Запис
+ * stays at its Салон, and its row keeps the name that was recorded, as the list has it. One of a
+ * Незалежний майстер moves venue with its Майстер, whose name is the venue's.
+ */
+function venueRowPatch(
+  row: Appointment | VenueAppointment,
+  { salonId, masterName, timezone }: AppointmentDetails,
+): Partial<VenueAppointment> {
+  if (!('venueName' in row)) {
+    return {};
+  }
+  return salonId ? { timezone } : { timezone, venueName: masterName };
 }

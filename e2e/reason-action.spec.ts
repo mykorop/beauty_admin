@@ -373,7 +373,7 @@ const CASES: ReasonActionCase[] = [
     landed: (page) => expect(page.getByTestId('appointment-row-status')).toHaveText('Завершено'),
     refusal: {
       answer: apiError(409, 'EDIT_CONFLICT'),
-      worded: 'Дані змінились. Перезавантажте форму й спробуйте ще раз.',
+      worded: 'Запис тим часом змінився. Тепер показано його теперішній стан.',
       untouched: (page) =>
         expect(page.getByTestId('appointment-row-status')).toHaveText('Заброньовано'),
     },
@@ -995,6 +995,32 @@ test.describe('an action whose page is left before its answer', () => {
       await held.release();
 
       await expect(toasts(page)).toHaveText([told]);
+    });
+  }
+
+  for (const name of ['скасування Запису', 'перенесення Запису']) {
+    test(`${name}: refused as changed meanwhile, it is told in the old words, and nothing is read for the list left`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const left = LEFT.find((action) => action.name === name)!;
+      const held = holdResponse(apiError(409, 'EDIT_CONFLICT'));
+      const mock = await mockBackend(ADMIN, {
+        ...left.routes(),
+        [left.action]: held.respond,
+        'GET /admin/audit': NO_ENTRIES,
+      });
+      await signIn(page, ADMIN, left.path);
+      await left.press(page);
+      await held.requested;
+
+      await leave(page);
+      await held.release();
+
+      await expect(toasts(page)).toHaveText([
+        'Помилка Maria Client Дані змінились. Перезавантажте форму й спробуйте ще раз.',
+      ]);
+      expect(mock.bodies['GET /admin/appointments/a1'], 'on its opening').toHaveLength(1);
     });
   }
 

@@ -1,9 +1,20 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { ButtonDirective } from 'primeng/button';
+import { ApiError } from '../../core/api/api-error';
 import {
   AppointmentsClient,
   type AppointmentActionStatus,
   type AppointmentDetails,
+  HOURS_STALE_CODES,
 } from '../../core/api/appointments.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
@@ -37,7 +48,8 @@ import { AppointmentRescheduleDialog } from './appointment-reschedule-dialog';
  * so one component serves every Записи list alike — a card's tab, a Клієнт's history, the
  * platform's list. Where the answer lands is the list's business: this component sends the action
  * through the list's `AppointmentInteraction`, which takes the answer in even if this card has
- * closed by then.
+ * closed by then — and, after a refusal that says the Запис is no longer as shown, the Запис read
+ * anew. The dialog stays open with everything as typed while what it is for is still offered.
  */
 type StatusOffer = {
   status: AppointmentActionStatus;
@@ -175,6 +187,7 @@ export class AppointmentActions {
   protected readonly offers = computed(() =>
     this.writable() ? OFFERS : OFFERS.filter((offer) => offer.status === 'CANCELLED'),
   );
+  private readonly rescheduleDialog = viewChild(AppointmentRescheduleDialog);
   protected readonly rescheduling = signal(false);
   /** A move is on its way. */
   protected readonly moving = signal(false);
@@ -185,20 +198,17 @@ export class AppointmentActions {
    * dialog and tells the success.
    */
   protected readonly statusChange = reasonAction({
-    run: (reason, offer: StatusOffer, sent) =>
-      this.interaction.act(
-        this.client.updateStatus(
-          this.details().appointmentId,
-          {
-            status: offer.status,
-            // The card the administrator is looking at: a Запис that moved since is refused rather
-            // than overwritten, and the toast says to reload.
-            updatedAt: this.details().updatedAt,
-            ...(reason ? { reason } : {}),
-          },
-          sent.context(),
-        ),
-      ),
+    run: (reason, offer: StatusOffer, sent) => {
+      // The card the administrator is looking at: a Запис that moved since is refused rather than
+      // overwritten, and read anew.
+      const { appointmentId, updatedAt } = this.details();
+      const change = { status: offer.status, updatedAt, ...(reason ? { reason } : {}) };
+      return this.interaction.act(
+        appointmentId,
+        this.client.updateStatus(appointmentId, change, sent.context()),
+        sent,
+      );
+    },
     about: () => this.details().clientName,
     toast: (_answer, offer) => offer.doneKey,
     reasonRequired: (offer) => offer.reasonRequired,
@@ -210,17 +220,31 @@ export class AppointmentActions {
   /** Only a Запис still «заброньовано» can be closed or moved — every other transition is a 409. */
   protected readonly actionable = computed(() => this.details().status === 'BOOKED');
 
+  constructor() {
+    // A Запис read anew may no longer offer what a dialog is open for: its Місце is Видалений now.
+    effect(() => {
+      const asked = this.statusChange.asked();
+      if (asked && !this.offers().includes(asked) && !this.statusChange.busy()) {
+        this.statusChange.dismiss();
+      }
+      if (!this.writable()) {
+        this.rescheduling.set(false);
+      }
+    });
+  }
+
   /**
-   * One flight at a time, and the dialog closes only once the backend has agreed: a refusal — an
-   * hour taken in the meantime, a Видалений Салон — leaves it open with everything as typed, and
-   * the interceptor has already worded the code as a toast.
+   * One flight at a time. A refusal leaves the dialog open with everything as typed, as long as the
+   * Запис can still be moved. One that says the hour itself has gone — taken in the meantime, no
+   * longer in the Робочий графік, already past — has the hours of that day read once more.
    */
   protected applyReschedule(request: { startDateTime: string; reason?: string }): void {
     if (this.busy()) {
       return;
     }
     this.moving.set(true);
-    const sent = this.send(this.details().clientName);
+    const { appointmentId, updatedAt, clientName } = this.details();
+    const sent = this.send(clientName);
     const moved = ({ startTime, timezone }: AppointmentDetails): DoneToast => ({
       key: 'appointments.reschedule.done',
       // On the clock of the Запис, as its details and the hour picked in the dialog.
@@ -229,11 +253,9 @@ export class AppointmentActions {
     // As in `statusChange`: the list takes the answer in by itself.
     sent.run(
       this.interaction.act(
-        this.client.reschedule(
-          this.details().appointmentId,
-          { ...request, updatedAt: this.details().updatedAt },
-          sent.context(),
-        ),
+        appointmentId,
+        this.client.reschedule(appointmentId, { ...request, updatedAt }, sent.context()),
+        sent,
       ),
       {
         next: (updated) => {
@@ -241,6 +263,11 @@ export class AppointmentActions {
           sent.tell(moved(updated));
         },
         late: (updated) => sent.tell(moved(updated)),
+        error: (refusal) => {
+          if (refusal instanceof ApiError && HOURS_STALE_CODES.includes(refusal.code)) {
+            this.rescheduleDialog()?.readDayAgain();
+          }
+        },
         done: () => this.moving.set(false),
       },
     );

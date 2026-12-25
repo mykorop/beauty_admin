@@ -1202,7 +1202,9 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'appointments.reschedule.confirm': 'Перенести',
   'appointments.reschedule.done': 'Запись перенесена на {{when}}.',
   'reasonDialog.reasonOptional': 'Причина (необязательно)',
-  'error.APPOINTMENT_ALREADY_CANCELLED': 'Запись уже отменена. Обновите страницу.',
+  'error.APPOINTMENT_ALREADY_CANCELLED': 'Запись уже отменена.',
+  'error.APPOINTMENT_CHANGED':
+    'Запись тем временем изменилась. Теперь показано её текущее состояние.',
   'error.APPOINTMENT_NOT_CANCELLABLE': 'Отменить можно только забронированную Запись.',
   'error.APPOINTMENT_NOT_RESCHEDULABLE': 'Перенести можно только забронированную Запись.',
   'error.APPOINTMENT_STATUS_TRANSITION_NOT_ALLOWED': 'Запись уже закрыта — изменить её статус нельзя.',

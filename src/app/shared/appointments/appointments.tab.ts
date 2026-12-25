@@ -289,10 +289,14 @@ export class AppointmentsTab implements OnInit {
           )
       : null;
   });
-  // Narrowed to a Майстер, every row is his.
+  // Narrowed to a Майстер, every row is his, but for a Запис since found to be another's now.
   private readonly masterNameInRows = nameInRows(
     () => this.filters()?.masterId ?? null,
-    () => this.interaction.rows()?.map(({ masterName }) => masterName),
+    () =>
+      this.interaction
+        .rows()
+        ?.filter(({ masterId }) => masterId === this.filters()?.masterId)
+        .map(({ masterName }) => masterName),
   );
   /** The Ростер, and the chosen Майстер also when he is not on it. */
   protected readonly masterOptions = computed(() => {
