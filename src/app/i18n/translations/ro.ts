@@ -385,9 +385,9 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'invites.status.REVOKED': 'Anulată',
   'invites.deliveryFailed': 'Emailul nu a fost livrat',
   'invites.respondedAt': 'Răspuns: {{date}}',
-  'invites.empty': 'Salonul nu a trimis încă nicio Invitație.',
+  'invites.empty': 'Nicio Invitație în ultimele zile.',
   'invites.readonly':
-    'Doar vizualizare: Invitațiile le trimite și le retrage Proprietarul salonului. Rândurile dispar la scurt timp după expirare.',
+    'Doar vizualizare: Invitațiile le trimite și le retrage Proprietarul salonului. Rândurile rămân 7 zile de la trimitere, apoi dispar.',
   'periodNote.tooLong': 'Se afișează până la {{to}}: perioada poate acoperi cel mult 92 de zile.',
   'periodNote.reversed':
     'Se afișează până la {{to}}: sfârșitul perioadei era înaintea începutului ({{from}}).',

@@ -15,7 +15,9 @@ import { SALON_CARD } from './salon-card';
 
 /**
  * «Інвайти»: what the Салон has sent, newest first — to answer «the master never got the
- * invitation». Read-only: the panel neither sends nor revokes one.
+ * invitation». Read-only: the panel neither sends nor revokes one. A row expires 7 days after
+ * it was sent, whatever the answer (`CODE_INVITE_TTL_DAYS` in salon-api), and DynamoDB removes it
+ * usually within two days more, so an empty list does not mean that none was ever sent.
  */
 @Component({
   selector: 'app-salon-invites-tab',
@@ -80,7 +82,9 @@ import { SALON_CARD } from './salon-card';
           </tbody>
         </table>
       </div>
-      <p class="mt-2 text-xs text-muted">{{ 'invites.readonly' | t }}</p>
+      <p class="mt-2 text-xs text-muted" data-testid="invites-note">
+        {{ 'invites.readonly' | t }}
+      </p>
       @if (invites.hasMore()) {
         <div class="mt-3">
           <button

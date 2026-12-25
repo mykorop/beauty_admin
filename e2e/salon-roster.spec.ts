@@ -84,6 +84,22 @@ const DELETED_SALON_BANNERS = {
   },
 } as const;
 
+/** «Інвайти» without a row: the text under the table's head, and the note below the table. */
+const NO_RECENT_INVITES = {
+  uk: {
+    empty: 'Інвайтів за останні дні немає.',
+    note: 'Лише перегляд: Інвайти надсилає й відкликає Власник салону. Рядки живуть 7 днів від надсилання, далі зникають.',
+  },
+  ru: {
+    empty: 'Инвайтов за последние дни нет.',
+    note: 'Только просмотр: Инвайты отправляет и отзывает Владелец салона. Строки живут 7 дней с момента отправки, затем исчезают.',
+  },
+  ro: {
+    empty: 'Nicio Invitație în ultimele zile.',
+    note: 'Doar vizualizare: Invitațiile le trimite și le retrage Proprietarul salonului. Rândurile rămân 7 zile de la trimitere, apoi dispar.',
+  },
+} as const;
+
 const invite = (overrides: Record<string, unknown> = {}) => ({
   inviteId: 'i1',
   email: 'new.master@bookme.md',
@@ -543,14 +559,25 @@ test.describe('salon invites', () => {
     await expect(page.getByTestId('invites-more')).toHaveCount(0);
   });
 
-  test('says so when the salon has sent none', async ({ page, mockBackend }) => {
-    await mockBackend(ADMIN, {
-      'GET /admin/me': ME,
-      'GET /admin/salons/s1': apiOk(salon()),
-      'GET /admin/salons/s1/invites': apiOk({ items: [], nextCursor: null }),
-    });
-    await signIn(page, ADMIN, '/salons/s1/invites');
+  for (const { code, name } of LANGUAGES) {
+    test(`an empty list speaks of the last days only and says how long a row lives, in ${name}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const { empty, note } = NO_RECENT_INVITES[code];
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/salons/s1': apiOk(salon()),
+        'GET /admin/salons/s1/invites': apiOk({ items: [], nextCursor: null }),
+      });
+      await page.addInitScript(
+        (language) => localStorage.setItem('bookme.admin.language', language),
+        code,
+      );
+      await signIn(page, ADMIN, '/salons/s1/invites');
 
-    await expect(page.getByTestId('invites-empty')).toBeVisible();
-  });
+      await expect(page.getByTestId('invites-empty')).toHaveText(empty);
+      await expect(page.getByTestId('invites-note')).toHaveText(note);
+    });
+  }
 });
