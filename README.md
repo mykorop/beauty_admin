@@ -203,7 +203,8 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
   a name of spaces then reads as a missing one, «—» or the fallback given. A Видалений Клієнт has no
   name left: `clientName` (`src/app/shared/client-name.ts`) words one in the panel's language, by the
   `status` or the `clientDeleted` of the answer and not by the Ukrainian words that came for a name; a
-  picker takes the same words as `[deletedName]`.
+  picker takes the same words as `[deletedName]`. A Запис keeps the name it was made with:
+  `appointmentClientName` of the same file words only a missing one.
 - Only a refusal ends a session: Cognito's to renew the token, or `admin-api`'s of a renewed one. When
   Cognito could not be asked (`SessionNotRenewed`), the page stays with what was typed on it, and the
   request fails with a toast like any other. If the refused request is not a GET, the sign-in form

@@ -1023,6 +1023,52 @@ test.describe('an action the backend has agreed to', () => {
       }
     });
   }
+
+  test('leaves its details saying that the Клієнт and the venue are Заблоковані', async ({
+    page,
+    mockBackend,
+  }) => {
+    const blocked = { ...TBILISI, clientStatus: 'blocked', venueStatus: 'blocked' };
+    await mockBackend(
+      ADMIN,
+      routes({
+        [DETAILS]: apiOk(details(blocked)),
+        [SLOTS]: slotInTbilisi,
+        [RESCHEDULE]: apiOk(details({ ...blocked, startTime: MOVED })),
+        [STATUS]: (_, body) => apiOk(details({ ...blocked, ...(body as object) })),
+      }),
+    );
+    const expectBothSaid = async (): Promise<void> => {
+      for (const who of ['client', 'salon']) {
+        await expect(page.getByTestId(`appointment-details-${who}-state`)).toHaveText(
+          'Заблокований',
+        );
+      }
+    };
+    await openTheAppointment(page);
+    await expectBothSaid();
+
+    await page.getByTestId('appointment-action-reschedule').click();
+    await page.getByTestId('reschedule-slot').click();
+    await page.getByTestId('reschedule-confirm').click();
+    await expect(page.getByTestId('appointment-details-when')).toContainText('15:00');
+    await expectBothSaid();
+
+    for (const [status, words] of [
+      ['CANCELLED', 'Скасовано'],
+      ['COMPLETED', 'Завершено'],
+      ['NO_SHOW', 'Не з’явився'],
+    ]) {
+      // The mock's list holds the Запис booked again.
+      await page.reload();
+      await page.getByTestId('appointment-row').first().click();
+      await page.getByTestId(`appointment-action-${status}`).click();
+      await page.getByTestId('reason-input').fill('Салон не відповідає');
+      await page.getByTestId('reason-confirm').click();
+      await expect(page.getByTestId('appointment-details-status')).toHaveText(words);
+      await expectBothSaid();
+    }
+  });
 });
 
 const CLOSED = 'Запис уже закритий — діяти над ним не можна.';

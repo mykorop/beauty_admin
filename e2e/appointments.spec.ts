@@ -680,6 +680,63 @@ test.describe('the names in the details of a Запис', () => {
     await expect(linkOf(page, 'client')).toHaveCount(1);
   });
 
+  test('say beside them which Клієнт and which venue is Заблокований or Видалений', async ({
+    page,
+    mockBackend,
+  }) => {
+    const own = { masterId: 'm1', masterName: 'Ana Rusu', salonId: null, salonName: null };
+    const cases: {
+      given: Record<string, unknown>;
+      states: Partial<Record<'client' | 'salon' | 'master', string>>;
+      client?: string;
+    }[] = [
+      {
+        given: { clientStatus: 'blocked', venueStatus: 'deleted' },
+        states: { client: 'Заблокований', salon: 'Видалений' },
+      },
+      // A Незалежний майстер is the venue himself.
+      {
+        given: { ...own, clientStatus: 'deleted', venueStatus: 'blocked' },
+        states: { client: 'Видалений', master: 'Заблокований' },
+      },
+      {
+        given: { clientStatus: 'deleted', clientName: '', venueStatus: 'blocked' },
+        states: { client: 'Видалений', salon: 'Заблокований' },
+        client: 'Видалений клієнт',
+      },
+      { given: { clientStatus: 'active', venueStatus: 'active' }, states: {} },
+      { given: { ...own, clientId: null, clientStatus: null, venueStatus: null }, states: {} },
+      // An older admin-api leaves `clientStatus` out.
+      { given: { venueStatus: 'active' }, states: {} },
+    ];
+    const idOf = (index: number) => `a${index + 1}`;
+    const phoneOf = (index: number) => `+3736000001${index}`;
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      ...NO_PICKS,
+      'GET /admin/appointments': apiOk({
+        items: cases.map((_, index) => atVenue({ appointmentId: idOf(index) })),
+      }),
+      ...Object.fromEntries(
+        cases.map(({ given }, index) => [
+          `GET /admin/appointments/${idOf(index)}`,
+          apiOk(details({ appointmentId: idOf(index), clientPhone: phoneOf(index), ...given })),
+        ]),
+      ),
+    });
+    await signIn(page, ADMIN, '/appointments?clientId=c1');
+
+    for (const [index, { states, client = 'Maria Client' }] of cases.entries()) {
+      await page.getByTestId('appointment-row').nth(index).click();
+      await expect(page.getByTestId('appointment-details-phone')).toHaveText(phoneOf(index));
+      await expect(page.getByTestId('appointment-details-client')).toHaveText(client);
+      for (const who of ['client', 'salon', 'master'] as const) {
+        const state = page.getByTestId(`appointment-details-${who}-state`);
+        await expect(state).toHaveText(states[who] ? [states[who]] : []);
+      }
+    }
+  });
+
   test('open the card of a Видалений Салон too, and Back returns to the filtered list', async ({
     page,
     mockBackend,

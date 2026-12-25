@@ -5,12 +5,20 @@ import { Tag } from 'primeng/tag';
 import { APPOINTMENT_STATUS_SEVERITY, type AppointmentDetails } from '../../core/api/appointments.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { appointmentClientName } from '../client-name';
 import { SCROLL_TO } from '../kept-scroll';
 import { clientCardLink, masterCardLink, profileCardLink } from '../profile-card-link';
+import { PROFILE_STATUS_SEVERITY, type ProfileStatus } from '../profile-status';
 import { shownName } from '../shown-name';
 import { formatVenueDateTime } from '../venue-date';
 import { AppointmentActions } from './appointment-actions';
 import { appointmentStatusLabel, formatPrice } from './appointment-wording';
+
+/** The tag of the lists for a state worth a word: neither an active one nor one not known. */
+const stateTag = (status: ProfileStatus | null | undefined) =>
+  status && status !== 'active'
+    ? { labelKey: `profile.status.${status}` as const, severity: PROFILE_STATUS_SEVERITY[status] }
+    : null;
 
 /**
  * One Запис in full, under the row it was opened from — everything a disputed booking is read for:
@@ -23,6 +31,9 @@ import { appointmentStatusLabel, formatPrice } from './appointment-wording';
  * The Клієнт, the Майстер and the Салон are named with a link to their cards. A walk-in has none, and
  * neither has a venue that is gone, nor a Майстер in it: those names are only read.
  *
+ * A Заблокований or Видалений Клієнт is tagged so beside his name, and a venue beside its own: the
+ * Салон's, or the Незалежний майстер's. An active one, and one whose state is not known, has no tag.
+ *
  * The actions the administrator may take over it sit at the foot of the same panel — reading a
  * disputed Запис and deciding what to do about it is one act, not two screens.
  */
@@ -33,20 +44,36 @@ import { appointmentStatusLabel, formatPrice } from './appointment-wording';
   imports: [AppointmentActions, NgTemplateOutlet, RouterLink, Tag, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ng-template #named let-profile>
-      @if (profile.link; as link) {
-        <a class="hover:underline" [routerLink]="link" [info]="scrollTo.top">{{ profile.name }}</a>
-      } @else {
-        {{ profile.name }}
-      }
+    <ng-template #named let-profile let-testId="testId">
+      <div class="flex flex-wrap items-center gap-x-2">
+        <p class="min-w-0 font-medium" [attr.data-testid]="testId">
+          @if (profile.link; as link) {
+            <a class="hover:underline" [routerLink]="link" [info]="scrollTo.top">{{
+              profile.name
+            }}</a>
+          } @else {
+            {{ profile.name }}
+          }
+        </p>
+        @if (profile.state; as state) {
+          <p-tag
+            [attr.data-testid]="testId + '-state'"
+            [severity]="state.severity"
+            [value]="state.labelKey | t"
+          />
+        }
+      </div>
     </ng-template>
     @if (view(); as view) {
       <div class="grid gap-x-8 gap-y-4 text-sm sm:grid-cols-2">
         <div>
           <p class="text-xs text-muted">{{ 'appointments.details.client' | t }}</p>
-          <p class="font-medium" data-testid="appointment-details-client">
-            <ng-container *ngTemplateOutlet="named; context: { $implicit: view.client }" />
-          </p>
+          <ng-container
+            *ngTemplateOutlet="
+              named;
+              context: { $implicit: view.client, testId: 'appointment-details-client' }
+            "
+          />
           <p class="text-muted" data-testid="appointment-details-phone">{{ view.clientPhone }}</p>
           @if (!view.details.clientId) {
             <p class="text-xs text-muted" data-testid="appointment-details-walk-in">
@@ -64,19 +91,27 @@ import { appointmentStatusLabel, formatPrice } from './appointment-wording';
         </div>
         <div>
           <p class="text-xs text-muted">{{ 'appointments.details.master' | t }}</p>
-          <p class="font-medium" data-testid="appointment-details-master">
-            <ng-container *ngTemplateOutlet="named; context: { $implicit: view.master }" />
-          </p>
+          <ng-container
+            *ngTemplateOutlet="
+              named;
+              context: { $implicit: view.master, testId: 'appointment-details-master' }
+            "
+          />
         </div>
         <div>
           <p class="text-xs text-muted">{{ 'appointments.details.salon' | t }}</p>
-          <p class="font-medium" data-testid="appointment-details-salon">
-            @if (view.salon; as salon) {
-              <ng-container *ngTemplateOutlet="named; context: { $implicit: salon }" />
-            } @else {
+          @if (view.salon; as salon) {
+            <ng-container
+              *ngTemplateOutlet="
+                named;
+                context: { $implicit: salon, testId: 'appointment-details-salon' }
+              "
+            />
+          } @else {
+            <p class="font-medium" data-testid="appointment-details-salon">
               {{ 'appointments.details.independent' | t }}
-            }
-          </p>
+            </p>
+          }
         </div>
         <div class="sm:col-span-2">
           <p class="mb-1 text-xs text-muted">{{ 'appointments.details.services' | t }}</p>
@@ -142,20 +177,28 @@ export class AppointmentDetailsPanel {
     const { clientId, masterId, salonId } = details;
     // Without a state the venue has no profile left, so neither its card nor one inside it opens.
     const unlessGone = (link: string[]) => (details.venueStatus ? link : null);
+    const venueState = stateTag(details.venueStatus);
     return {
       details,
       client: {
-        name: shownName(details.clientName),
+        name: appointmentClientName(this.i18n, details),
         link: clientId ? clientCardLink(clientId) : null,
+        state: stateTag(details.clientStatus),
       },
       clientPhone: details.clientPhone || '—',
       master: {
         name: shownName(details.masterName),
         link: unlessGone(masterCardLink(masterId, salonId)),
+        // Without a Салон the venue is he himself.
+        state: salonId ? null : venueState,
       },
       // By the id, not the name: a Салон without a name, or one that is gone, is still a Салон.
       salon: salonId
-        ? { name: shownName(details.salonName), link: unlessGone(profileCardLink('salon', salonId)) }
+        ? {
+            name: shownName(details.salonName),
+            link: unlessGone(profileCardLink('salon', salonId)),
+            state: venueState,
+          }
         : null,
       timezone: details.timezone,
       start: at(details.startTime),

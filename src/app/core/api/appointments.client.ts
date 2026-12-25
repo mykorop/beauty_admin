@@ -70,6 +70,11 @@ export type AppointmentDetails = Appointment & {
   /** `null` for a walk-in: the phone number belongs to nobody with an account. */
   clientId: string | null;
   clientPhone: string;
+  /**
+   * The state of the Клієнт now, not on the day of the Запис. `null` for a walk-in and where it could
+   * not be read: unknown, as it is without the field, which an older `admin-api` does not answer.
+   */
+  clientStatus?: ProfileStatus | null;
   salonName: string | null;
   /**
    * The state of the Місце the Запис was made in — its Салон, or the Незалежний майстер who took
