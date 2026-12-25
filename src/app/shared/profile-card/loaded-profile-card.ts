@@ -16,6 +16,7 @@ import { filter } from 'rxjs';
 import type { BlockDirection } from '../../core/api/profile.client';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { UpcomingAppointments } from '../appointments/upcoming-appointments';
+import { upcomingCount } from '../appointments/upcoming-count';
 import { ENTRY_PARAM } from '../audit/asked-entry';
 import { BlockAction } from '../block-action/block-action';
 import { reasonAction } from '../reason-dialog/reason-action';
@@ -82,7 +83,7 @@ const TAB_MATCH: IsActiveMatchOptions = {
             [subject]="header.subject | shownName"
             [messages]="messages"
             [action]="block"
-            [upcomingCount]="upcomingCount()"
+            [upcoming]="scope().capabilities.bulkCancel ? upcoming : null"
           />
         }
       </div>
@@ -142,8 +143,7 @@ const TAB_MATCH: IsActiveMatchOptions = {
       <app-upcoming-appointments
         [subject]="header.subject | shownName"
         [warn]="!header.active"
-        [asked]="block.open()"
-        [(count)]="upcomingCount"
+        [upcoming]="upcoming"
       />
     }
     <nav class="profile-tabs" [attr.aria-label]="'card.tabs' | t">
@@ -189,8 +189,8 @@ export class LoadedProfileCard {
     toast: (header) => (header.blocked ? 'block.done' : 'unblock.done'),
   });
 
-  /** Filled by `app-upcoming-appointments`; the Блокування dialog states it before it asks. */
-  protected readonly upcomingCount = signal<number | null>(null);
+  /** One number for all who state it: the Блокування dialog, the banner and the масове скасування. */
+  protected readonly upcoming = upcomingCount(this.scope);
 
   /**
    * The filters each tab was left with, by its path, so that its link opens it that way again. They

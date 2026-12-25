@@ -209,7 +209,7 @@ test.describe('слова діалогу Блокування', () => {
     const reason = page.getByTestId('reason-input');
     await expect(reason).toBeFocused();
     await expect(reason).toHaveAccessibleDescription(
-      /^Клієнти не знайдуть Салон «Beauty Lab» .* Майстрів і Клієнтів не сповіщають\.$/,
+      /^Клієнти не знайдуть Салон «Beauty Lab» .* Майстрів і Клієнтів не сповіщають\. Рахуємо майбутні Записи…$/,
     );
 
     const heard = await listenTo(page.getByRole('dialog').getByRole('status'));

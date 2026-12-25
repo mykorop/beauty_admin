@@ -3,6 +3,8 @@ import { ButtonDirective } from 'primeng/button';
 import type { BlockDirection } from '../../core/api/profile.client';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
+import type { UpcomingCount } from '../appointments/upcoming-count';
+import { UpcomingUnknown } from '../appointments/upcoming-unknown';
 import type { BlockMessages } from '../profile-card/profile-card.model';
 import type { ReasonAction } from '../reason-dialog/reason-action';
 import { ReasonDialog } from '../reason-dialog/reason-dialog';
@@ -41,7 +43,7 @@ const COPY: Record<BlockDirection, BlockCopy> = {
 
 @Component({
   selector: 'app-block-action',
-  imports: [ButtonDirective, ReasonDialog, TranslatePipe],
+  imports: [ButtonDirective, ReasonDialog, TranslatePipe, UpcomingUnknown],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <button
@@ -53,7 +55,7 @@ const COPY: Record<BlockDirection, BlockCopy> = {
       [outlined]="true"
       [severity]="blocked() ? 'secondary' : 'danger'"
       [label]="openLabelKey() | t"
-      (click)="action().ask(offered())"
+      (click)="ask()"
     ></button>
     <app-reason-dialog
       [titleKey]="titleKey()"
@@ -68,10 +70,15 @@ const COPY: Record<BlockDirection, BlockCopy> = {
       <!-- In place before the number comes: a region that comes with its text is often not read. Not
       the Announcer's, which is outside this aria-modal dialog, where some browsers hide it. -->
       <div role="status">
-        @if (upcomingStated()) {
-          <span class="mt-2 block font-medium text-warning" data-testid="block-upcoming">
-            {{ 'block.upcoming' | t: { count: upcomingCount() } }}
-          </span>
+        @if (asked() === 'block' && upcoming(); as upcoming) {
+          @let count = upcoming.known();
+          @if (count === null) {
+            <app-upcoming-unknown class="mt-2" [upcoming]="upcoming" />
+          } @else if (count > 0) {
+            <span class="mt-2 block font-medium text-warning" data-testid="block-upcoming">
+              {{ 'block.upcoming' | t: { count } }}
+            </span>
+          }
         }
       </div>
     </app-reason-dialog>
@@ -91,17 +98,19 @@ export class BlockAction {
   readonly action = input.required<ReasonAction<BlockDirection>>();
 
   /**
-   * How many Записи the profile still has ahead of it, or `null` while it is unknown.
+   * How many Записи the profile still has ahead of it, read at each opening of the dialog that
+   * blocks; `null` for a Клієнт, whose dialog states no number.
    *
    * Блокування itself cancels nothing — that is the rule, not an omission — so the dialog says so
    * with the number in hand, and the масове скасування stays a separate, deliberate press
-   * afterwards. Stated only when there is something to state, and only when blocking: lifting a
-   * Блокування puts those Записи back in a profile that can be reached again.
+   * afterwards. Nothing is said of none, and nothing when lifting: that puts those Записи back in a
+   * profile that can be reached again. A number that is not known is no «none», so the dialog says
+   * that, and the Блокування does not wait for it.
    *
    * That press is on the banner of the card, never in this dialog: the Записи of a profile that is
    * still active are not to be cancelled all at once, and admin-api refuses it.
    */
-  readonly upcomingCount = input<number | null>(null);
+  readonly upcoming = input<UpcomingCount | null>(null);
 
   protected readonly offered = computed<BlockDirection>(() =>
     this.blocked() ? 'unblock' : 'block',
@@ -115,12 +124,16 @@ export class BlockAction {
     computation: (asked, last) => asked ?? last?.value ?? 'block',
   });
 
-  protected readonly upcomingStated = computed(
-    () => this.asked() === 'block' && (this.upcomingCount() ?? 0) > 0,
-  );
-
   protected readonly openLabelKey = computed(() => COPY[this.offered()].open);
   protected readonly titleKey = computed(() => COPY[this.asked()].title);
   protected readonly messageKey = computed(() => this.messages()[this.asked()]);
   protected readonly confirmLabelKey = computed(() => COPY[this.asked()].confirm);
+
+  protected ask(): void {
+    const direction = this.offered();
+    if (direction === 'block') {
+      this.upcoming()?.read();
+    }
+    this.action().ask(direction);
+  }
 }

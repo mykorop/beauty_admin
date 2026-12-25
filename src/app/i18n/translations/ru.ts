@@ -1178,6 +1178,8 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'upcoming.partial':
     'Отменено Записей: {{cancelled}}. Осталось: {{remaining}} — запустите действие ещё раз.',
   'upcoming.none': 'Будущих Записей не осталось.',
+  'upcoming.counting': 'Считаем будущие Записи…',
+  'upcoming.failed': 'Не удалось узнать, сколько у профиля будущих Записей.',
   'block.upcoming':
     'Будущих Записей: {{count}}. Блокировка их не отменяет — сделать это можно отдельным действием после неё.',
 

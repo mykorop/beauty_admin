@@ -193,8 +193,7 @@ async function cancelOpened(page: Page): Promise<void> {
 
 /**
  * The card's own round trip: the Блокування dialog asks for the upcoming count and states it. A
- * late answer let go before this has been drawn by the time it is. Once per spec — the card reads
- * the count only once.
+ * late answer let go before this has been drawn by the time it is.
  */
 async function cardRoundTrip(page: Page): Promise<void> {
   await page.getByTestId('block-open').click();

@@ -1,4 +1,5 @@
-import { apiError, apiOk } from './fixtures/api-mock';
+import { listenTo } from './fixtures/announcements';
+import { apiError, apiOk, holdResponse } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
@@ -75,6 +76,10 @@ const master = (overrides: Record<string, unknown> = {}) => ({
 const SALON_COUNT = 'GET /admin/salons/s1/appointments/upcoming-count';
 const SALON_CANCEL = 'POST /admin/salons/s1/appointments/cancel-upcoming';
 
+const COUNTING = 'Рахуємо майбутні Записи…';
+const NOT_COUNTED = 'Не вдалося дізнатися, скільки в профілю майбутніх Записів.';
+const NONE_LEFT = 'Майбутніх Записів не залишилось.';
+
 test.describe('попередження «N майбутніх Записів»', () => {
   test('stands on a Заблокований Салон and cancels them all with one reason', async ({
     page,
@@ -105,9 +110,178 @@ test.describe('попередження «N майбутніх Записів»'
     await expect(page.getByTestId('card-upcoming-banner')).toHaveCount(0);
     await expect(page.getByText('Скасовано Записів: 4.')).toBeVisible();
     expect(mock.bodies[SALON_CANCEL]).toEqual([{ reason: 'Салон заблоковано' }]);
-    // One read, at the moment the banner needed it — the answer replaced it afterwards.
-    expect(mock.bodies[SALON_COUNT]).toHaveLength(1);
+    // One read for the banner, one for the dialog — the answer replaced it afterwards.
+    expect(mock.bodies[SALON_COUNT]).toHaveLength(2);
   });
+
+  test('is counted anew when the dialog opens, and nothing is confirmed before the number is there', async ({
+    page,
+    mockBackend,
+  }) => {
+    const fresh = holdResponse(apiOk({ count: 3 }));
+    let reads = 0;
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salon({ status: 'blocked', ...BLOCKED })),
+      [SALON_COUNT]: () => (reads++ === 0 ? apiOk({ count: 2 }) : fresh.respond()),
+    });
+    await signIn(page, ADMIN, '/salons/s1/profile');
+    await expect(page.getByTestId('card-upcoming-count')).toContainText('2');
+
+    const cancelAll = page.getByTestId('upcoming-cancel-open');
+    await cancelAll.click();
+    await fresh.requested;
+    const message = page.getByTestId('reason-message');
+    await expect(message).toHaveText(COUNTING);
+    await page.getByTestId('reason-input').fill('Салон заблоковано');
+    await expect(page.getByTestId('reason-confirm')).toBeDisabled();
+    // The button stands where it was, for the focus to come back to.
+    await expect(cancelAll).toBeAttached();
+
+    const heard = await listenTo(page.getByRole('dialog').getByRole('status'));
+    await fresh.release();
+    await expect(message).toContainText('Усі майбутні Записи профілю «Beauty Lab» — зараз їх 3 —');
+    await expect.poll(heard).toEqual([expect.stringContaining('зараз їх 3')]);
+    await expect(page.getByTestId('card-upcoming-count')).toContainText('3');
+    await expect(page.getByTestId('reason-input')).toHaveValue('Салон заблоковано');
+    await expect(page.getByTestId('reason-confirm')).toBeEnabled();
+
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+    await expect(cancelAll).toBeFocused();
+  });
+
+  test('offers nothing to confirm when none are left by the time the dialog opens', async ({
+    page,
+    mockBackend,
+  }) => {
+    let count = 2;
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salon({ status: 'blocked', ...BLOCKED })),
+      [SALON_COUNT]: () => apiOk({ count }),
+    });
+    await signIn(page, ADMIN, '/salons/s1/profile');
+    await expect(page.getByTestId('card-upcoming-count')).toContainText('2');
+
+    count = 0;
+    await page.getByTestId('upcoming-cancel-open').click();
+    await expect(page.getByTestId('reason-message')).toHaveText(NONE_LEFT);
+    await page.getByTestId('reason-input').fill('Салон заблоковано');
+    await expect(page.getByTestId('reason-confirm')).toBeDisabled();
+    await expect(page.getByTestId('card-upcoming-banner')).toHaveCount(0);
+
+    await page.getByTestId('reason-cancel').click();
+    await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+  });
+
+  for (const { kind, path, api, card } of [
+    {
+      kind: 'Заблокований Салон',
+      path: '/salons/s1/profile',
+      api: '/admin/salons/s1',
+      card: salon({ status: 'blocked', ...BLOCKED }),
+    },
+    {
+      kind: 'Видалений Незалежний майстер',
+      path: '/independent-masters/m1/profile',
+      api: '/admin/masters/m1',
+      card: master({ status: 'deleted', deletedAt: '2026-08-01T12:00:00.000Z' }),
+    },
+  ]) {
+    test(`says on a ${kind} that the number could not be read, and reads it again`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const fresh = holdResponse(apiOk({ count: 3 }));
+      let reads = 0;
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        [`GET ${api}`]: apiOk(card),
+        [`GET ${api}/appointments/upcoming-count`]: () =>
+          reads++ === 0 ? apiError(500, 'INTERNAL_SERVER_ERROR') : fresh.respond(),
+      });
+      await signIn(page, ADMIN, path);
+
+      const banner = page.getByTestId('card-upcoming-banner');
+      await expect(banner.getByTestId('upcoming-failed')).toHaveText(NOT_COUNTED);
+      await expect(banner.getByRole('button')).toHaveText(['Спробувати ще раз']);
+
+      await banner.getByTestId('upcoming-failed-retry').click();
+      await fresh.requested;
+      await expect(banner).toHaveText(COUNTING);
+      await fresh.release();
+
+      await expect(banner.getByTestId('card-upcoming-count')).toContainText('3');
+      await expect(banner.getByRole('button')).toHaveText(['Скасувати всі майбутні Записи']);
+    });
+  }
+
+  test('is asked for again from the dialog, which keeps the keyboard and the typed reason', async ({
+    page,
+    mockBackend,
+  }) => {
+    const answers = [
+      apiOk({ count: 2 }),
+      apiError(500, 'INTERNAL_SERVER_ERROR'),
+      apiOk({ count: 3 }),
+    ];
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salon({ status: 'blocked', ...BLOCKED })),
+      [SALON_COUNT]: () => answers.shift()!,
+    });
+    await signIn(page, ADMIN, '/salons/s1/profile');
+
+    await page.getByTestId('upcoming-cancel-open').click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByTestId('upcoming-failed')).toHaveText(NOT_COUNTED);
+    // The dialog gives the field the focus once it has opened: nothing takes it back after that.
+    await expect(dialog.getByTestId('reason-input')).toBeFocused();
+    await dialog.getByTestId('reason-input').fill('Салон заблоковано');
+    await expect(dialog.getByTestId('reason-confirm')).toBeDisabled();
+
+    await dialog.getByTestId('upcoming-failed-retry').press('Enter');
+    await expect(dialog.getByTestId('reason-message')).toContainText('зараз їх 3');
+    await expect(dialog.getByTestId('reason-input')).toHaveValue('Салон заблоковано');
+    await expect(dialog.getByTestId('reason-confirm')).toBeEnabled();
+    await expect(dialog).toBeFocused();
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByTestId('upcoming-cancel-open')).toBeFocused();
+  });
+
+  for (const { ends, answer } of [
+    { ends: 'as none', answer: apiOk({ count: 0 }) },
+    { ends: 'as a failure', answer: apiError(500, 'INTERNAL_SERVER_ERROR') },
+  ]) {
+    test(`leaves the keyboard on the page when a count that outlived its dialog ends ${ends}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const late = holdResponse(answer);
+      let reads = 0;
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/salons/s1': apiOk(salon({ status: 'blocked', ...BLOCKED })),
+        [SALON_COUNT]: () => (reads++ === 0 ? apiOk({ count: 2 }) : late.respond()),
+      });
+      await signIn(page, ADMIN, '/salons/s1/profile');
+
+      const cancelAll = page.getByTestId('upcoming-cancel-open');
+      await cancelAll.click();
+      await late.requested;
+      await expect(page.getByTestId('reason-input')).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+      await expect(cancelAll).toBeFocused();
+
+      await late.release();
+      await expect(cancelAll).toHaveCount(0);
+      await expect(page.getByRole('main')).toBeFocused();
+    });
+  }
 
   test('stands on a Видалений Салон too — cancelling is allowed there', async ({
     page,
@@ -142,11 +316,16 @@ test.describe('попередження «N майбутніх Записів»'
       { cancelled: 200, failed: 0, remaining: 30 },
       { cancelled: 30, failed: 0, remaining: 0 },
     ];
+    let count = 230;
     const mock = await mockBackend(ADMIN, {
       'GET /admin/me': ME,
       'GET /admin/salons/s1': apiOk(salon({ status: 'blocked', ...BLOCKED })),
-      [SALON_COUNT]: apiOk({ count: 230 }),
-      [SALON_CANCEL]: () => apiOk(answers.shift()),
+      [SALON_COUNT]: () => apiOk({ count }),
+      [SALON_CANCEL]: () => {
+        const answer = answers.shift()!;
+        count = answer.remaining;
+        return apiOk(answer);
+      },
     });
     await signIn(page, ADMIN, '/salons/s1/profile');
 
@@ -173,7 +352,7 @@ test.describe('попередження «N майбутніх Записів»'
     page,
     mockBackend,
   }) => {
-    await mockBackend(ADMIN, {
+    const mock = await mockBackend(ADMIN, {
       'GET /admin/me': ME,
       'GET /admin/salons/s1': apiOk(salon({ status: 'blocked', ...BLOCKED })),
       [SALON_COUNT]: apiOk({ count: 3 }),
@@ -187,7 +366,88 @@ test.describe('попередження «N майбутніх Записів»'
 
     await expect(page.getByTestId('reason-dialog')).toBeVisible();
     await expect(page.getByTestId('reason-input')).toHaveValue('Салон заблоковано');
+    await expect(page.getByTestId('reason-confirm')).toBeEnabled();
     await expect(page.getByTestId('card-upcoming-count')).toContainText('3');
+    // Refused, it has cancelled nothing: the number stands.
+    expect(mock.bodies[SALON_COUNT]).toHaveLength(2);
+  });
+
+  // API Gateway gives up on a run that goes on, and the last write of a finished one can fail.
+  for (const { answer, lost } of [
+    {
+      answer: 'the gateway’s own 504',
+      lost: { status: 504, body: { message: 'Endpoint request timed out' } },
+    },
+    { answer: 'a 500', lost: apiError(500, 'INTERNAL_SERVER_ERROR') },
+  ]) {
+    test(`is counted again when ${answer} stands in place of the result`, async ({
+      page,
+      mockBackend,
+    }) => {
+      let count = 5;
+      const mock = await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/salons/s1': apiOk(salon({ status: 'blocked', ...BLOCKED })),
+        [SALON_COUNT]: () => apiOk({ count }),
+        [SALON_CANCEL]: () => {
+          count = count === 5 ? 1 : 0;
+          return lost;
+        },
+      });
+      await signIn(page, ADMIN, '/salons/s1/profile');
+
+      await page.getByTestId('upcoming-cancel-open').click();
+      const message = page.getByTestId('reason-message');
+      await expect(message).toContainText('зараз їх 5');
+      await page.getByTestId('reason-input').fill('Салон заблоковано');
+      await page.getByTestId('reason-confirm').click();
+
+      // Some went. The dialog stays, with the reason, so the rest are one press away.
+      await expect(message).toContainText('зараз їх 1');
+      await expect(page.getByTestId('card-upcoming-count')).toContainText('1');
+      await expect(page.getByTestId('reason-input')).toHaveValue('Салон заблоковано');
+      await page.getByTestId('reason-confirm').click();
+
+      // All went, though nobody said so.
+      await expect(message).toHaveText(NONE_LEFT);
+      await expect(page.getByTestId('reason-confirm')).toBeDisabled();
+      await expect(page.getByTestId('card-upcoming-banner')).toHaveCount(0);
+      expect(mock.bodies[SALON_CANCEL]).toHaveLength(2);
+    });
+  }
+
+  test('is not known while the connection is gone, and is counted again once it is back', async ({
+    page,
+    mockBackend,
+  }) => {
+    let count = 5;
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salon({ status: 'blocked', ...BLOCKED })),
+      [SALON_COUNT]: () => apiOk({ count }),
+    });
+    await signIn(page, ADMIN, '/salons/s1/profile');
+    await page.getByTestId('upcoming-cancel-open').click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByTestId('reason-message')).toContainText('зараз їх 5');
+    await expect(dialog.getByTestId('reason-input')).toBeFocused();
+
+    // The run reaches the backend and cancels them all; its answer and the count after it are lost.
+    const lost = /\/salons\/s1\/appointments\/(cancel-upcoming|upcoming-count)$/;
+    await page.route(lost, async (route) => {
+      count = 0;
+      await route.abort();
+    });
+    await dialog.getByTestId('reason-input').fill('Салон заблоковано');
+    await dialog.getByTestId('reason-confirm').click();
+    await expect(dialog.getByTestId('upcoming-failed')).toHaveText(NOT_COUNTED);
+    await expect(dialog.getByTestId('reason-confirm')).toBeDisabled();
+    await expect(dialog.getByTestId('reason-input')).toHaveValue('Салон заблоковано');
+
+    await page.unroute(lost);
+    await dialog.getByTestId('upcoming-failed-retry').click();
+    await expect(dialog.getByTestId('reason-message')).toHaveText(NONE_LEFT);
+    await expect(dialog.getByTestId('reason-confirm')).toBeDisabled();
   });
 
   test('is not offered on an active Салон — its Записи are nobody’s problem yet', async ({
@@ -277,11 +537,118 @@ test.describe('діалог Блокування', () => {
     });
   }
 
+  test('reads the number at every opening, and once more when the profile is Заблокований', async ({
+    page,
+    mockBackend,
+  }) => {
+    const second = holdResponse(apiOk({ count: 3 }));
+    // The Клієнти go on booking until the profile is Заблокований.
+    const answers = [
+      () => apiOk({ count: 2 }),
+      () => second.respond(),
+      () => apiOk({ count: 4 }),
+      () => apiOk({ count: 4 }),
+    ];
+    const mock = await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salon()),
+      [SALON_COUNT]: () => answers.shift()!(),
+      'POST /admin/salons/s1/block': apiOk(salon({ status: 'blocked', ...BLOCKED })),
+    });
+    await signIn(page, ADMIN, '/salons/s1/profile');
+
+    const block = page.getByTestId('block-open');
+    await block.click();
+    await expect(page.getByTestId('block-upcoming')).toContainText('Майбутніх Записів: 2.');
+    await page.getByTestId('reason-cancel').click();
+    await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+
+    await block.click();
+    await second.requested;
+    await expect(page.getByTestId('upcoming-counting')).toHaveText(COUNTING);
+    await expect(page.getByTestId('block-upcoming')).toHaveCount(0);
+    // The Блокування does not depend on the number, so it does not wait for it.
+    await page.getByTestId('reason-input').fill('Fraud reports');
+    await expect(page.getByTestId('reason-confirm')).toBeEnabled();
+    await second.release();
+    await expect(page.getByTestId('block-upcoming')).toContainText('Майбутніх Записів: 3.');
+
+    await page.getByTestId('reason-confirm').click();
+    await expect(page.getByTestId('card-status')).toHaveText('Заблокований');
+    await expect(page.getByTestId('card-upcoming-count')).toContainText('Майбутніх Записів: 4.');
+    await page.getByTestId('upcoming-cancel-open').click();
+    await expect(page.getByTestId('reason-message')).toContainText('зараз їх 4');
+    expect(mock.bodies[SALON_COUNT]).toHaveLength(4);
+  });
+
+  test('says that the number could not be read, blocks without it, and asks for it again', async ({
+    page,
+    mockBackend,
+  }) => {
+    const REFUSED = apiError(500, 'INTERNAL_SERVER_ERROR');
+    const answers = [REFUSED, REFUSED, apiOk({ count: 2 })];
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salon()),
+      [SALON_COUNT]: () => answers.shift()!,
+    });
+    await signIn(page, ADMIN, '/salons/s1/profile');
+    const block = page.getByTestId('block-open');
+    const dialog = page.getByRole('dialog');
+
+    await block.click();
+    await expect(dialog.getByTestId('upcoming-failed')).toHaveText(NOT_COUNTED);
+    await dialog.getByTestId('reason-input').fill('Fraud reports');
+    await expect(dialog.getByTestId('reason-confirm')).toBeEnabled();
+    await dialog.getByTestId('reason-cancel').click();
+    await expect(dialog).toHaveCount(0);
+    // The profile is active: its card says nothing of Записи, read or not.
+    await expect(page.getByTestId('card-upcoming-banner')).toHaveCount(0);
+
+    await block.click();
+    await expect(dialog.getByTestId('upcoming-failed')).toHaveText(NOT_COUNTED);
+    await dialog.getByTestId('upcoming-failed-retry').click();
+    await expect(dialog.getByTestId('block-upcoming')).toContainText('Майбутніх Записів: 2.');
+    await expect(dialog.getByTestId('upcoming-failed')).toHaveCount(0);
+  });
+
+  test('states the Записи booked since a Блокування with none was lifted, and so does the banner', async ({
+    page,
+    mockBackend,
+  }) => {
+    let count = 0;
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salon({ status: 'blocked', ...BLOCKED })),
+      [SALON_COUNT]: () => apiOk({ count }),
+      'POST /admin/salons/s1/unblock': () => {
+        count = 3;
+        return apiOk(salon());
+      },
+      'POST /admin/salons/s1/block': apiOk(salon({ status: 'blocked', ...BLOCKED })),
+    });
+    await signIn(page, ADMIN, '/salons/s1/profile');
+
+    await page.getByTestId('block-open').click();
+    await page.getByTestId('reason-input').fill('Documents received');
+    await page.getByTestId('reason-confirm').click();
+    await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+    await expect(page.getByTestId('card-status')).toHaveText('Активний');
+
+    await page.getByTestId('block-open').click();
+    await expect(page.getByTestId('block-upcoming')).toContainText('Майбутніх Записів: 3.');
+    await page.getByTestId('reason-input').fill('Fraud reports');
+    await page.getByTestId('reason-confirm').click();
+    await expect(page.getByTestId('reason-dialog')).toHaveCount(0);
+    await expect(page.getByTestId('card-upcoming-count')).toContainText('Майбутніх Записів: 3.');
+    await expect(page.getByTestId('upcoming-cancel-open')).toBeEnabled();
+  });
+
   test('says nothing about Записи when there are none, and nothing when lifting a Блокування', async ({
     page,
     mockBackend,
   }) => {
-    await mockBackend(ADMIN, {
+    const mock = await mockBackend(ADMIN, {
       'GET /admin/me': ME,
       'GET /admin/salons/s1': apiOk(salon({ status: 'blocked', ...BLOCKED })),
       [SALON_COUNT]: apiOk({ count: 0 }),
@@ -293,6 +660,9 @@ test.describe('діалог Блокування', () => {
     await page.getByTestId('block-open').click();
     await expect(page.getByTestId('reason-dialog')).toBeVisible();
     await expect(page.getByTestId('block-upcoming')).toHaveCount(0);
+    await expect(page.getByTestId('upcoming-counting')).toHaveCount(0);
+    // The one read is the banner's.
+    expect(mock.bodies[SALON_COUNT]).toHaveLength(1);
   });
 });
 

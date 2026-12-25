@@ -1217,6 +1217,8 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'upcoming.partial':
     'Programări anulate: {{cancelled}}. Au rămas: {{remaining}} — rulați acțiunea din nou.',
   'upcoming.none': 'Nu au mai rămas Programări viitoare.',
+  'upcoming.counting': 'Se numără Programările viitoare…',
+  'upcoming.failed': 'Nu s-a putut afla câte Programări viitoare are profilul.',
   'block.upcoming':
     'Programări viitoare: {{count}}. Blocarea nu le anulează — asta se face printr-o acțiune separată, după ea.',
 

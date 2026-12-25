@@ -761,6 +761,10 @@ test.describe('a refused save, and the card behind the form', () => {
       await expect(page.getByTestId('card-status')).toHaveText('Заблокований');
       await expect(page.getByTestId('block-open')).toHaveText('Зняти Блокування');
       await expect(page.getByTestId('reason-confirm')).toHaveText('Заблокувати');
+      // The profile takes no new Записи now, so their number is read once more.
+      await expect
+        .poll(() => mock.bodies[`GET ${api}/appointments/upcoming-count`])
+        .toHaveLength(2);
       await expect(page.getByTestId('block-upcoming')).toBeVisible();
       await expect(page.getByTestId('reason-input')).toHaveValue('Fraud reports');
       await page.getByTestId('reason-confirm').click();

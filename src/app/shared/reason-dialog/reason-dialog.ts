@@ -134,6 +134,8 @@ export class ReasonDialog {
   readonly busy = input(false);
   /** `false` lets the action be confirmed with the field left blank — see the note above. */
   readonly reasonRequired = input(true);
+  /** `false` holds the confirmation back: what it would do is not known yet, or nothing is left to do. */
+  readonly confirmable = input(true);
 
   /** The trimmed reason; empty only when this dialog does not require one. */
   readonly confirmed = output<string>();
@@ -150,7 +152,10 @@ export class ReasonDialog {
   private readonly typed = toSignal(this.reason.valueChanges, { initialValue: '' });
   protected readonly canConfirm = computed(
     () =>
-      !this.busy() && !this.tooLong() && (!this.reasonRequired() || this.typed().trim().length > 0),
+      this.confirmable() &&
+      !this.busy() &&
+      !this.tooLong() &&
+      (!this.reasonRequired() || this.typed().trim().length > 0),
   );
 
   constructor() {
