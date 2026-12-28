@@ -31,3 +31,9 @@ RewriteRule ^ index.html [L]
     Header set Cache-Control "public, max-age=31536000, immutable"
   </FilesMatch>
 </IfModule>
+
+# Keep the panel out of search engines: every answer, files included. A robots.txt that disallows
+# crawling would hide this header from them, so there is none.
+<IfModule mod_headers.c>
+  Header always set X-Robots-Tag "noindex, nofollow"
+</IfModule>
