@@ -39,8 +39,9 @@ The hosting is Hetzner Webhosting S, product «BOOKME HOSTING» in konsoleH (kon
 
 The person's go comes first. Claude uploads only after the person names the target and the method and says go. Without that, Claude hands them the batch file to run.
 
-1. Build in the clone at the approved commit: `npm ci`, then the build from the table. Check `dist/beauty-admin/browser/`: it has `index.html` and the hidden `.htaccess`. A `build:prod` leaves no `.map` files there; the development build keeps them, and they go to admin-dev with it.
-2. Stage everything except `index.html`. The live page then keeps working until all of its new chunks are on the server:
+1. Production only: the approved commit raises the version above the live one (`AGENTS.md`, «Version»). Read the live version with the command under «Check». If the commit's `package.json` holds the same or a lower one, stop: the version commit comes first.
+2. Build in the clone at the approved commit: `npm ci`, then the build from the table. Check `dist/beauty-admin/browser/`: it has `index.html` and the hidden `.htaccess`. A `build:prod` leaves no `.map` files there; the development build keeps them, and they go to admin-dev with it.
+3. Stage everything except `index.html`. The live page then keeps working until all of its new chunks are on the server:
 
    ```bash
    DIST="$PWD/dist/beauty-admin/browser"
@@ -49,7 +50,7 @@ The person's go comes first. Claude uploads only after the person names the targ
    rm "$STAGE/index.html"
    ```
 
-3. Write a batch file outside the repository, with the folder from the table and the real paths in place of `$STAGE` and `$DIST`:
+4. Write a batch file outside the repository, with the folder from the table and the real paths in place of `$STAGE` and `$DIST`:
 
    ```
    cd public_html/admin
@@ -61,8 +62,8 @@ The person's go comes first. Claude uploads only after the person names the targ
    ```
 
    Run it with `sftp -b <batch file> bookme-hetzner`. sftp stops at the first command that fails. Read the listing at the end: `index.html` and `.htaccess` must carry the new time.
-4. Keep the `put -R . .` form. `put -R <dir>` fails when `<dir>` does not exist on the server yet; for a single folder, run `-mkdir <dir>` first.
-5. `put` never deletes. Old chunks stay, so tabs opened before the deploy keep loading. A file that left the build stays too. Remove one by hand only when nothing references it.
+5. Keep the `put -R . .` form. `put -R <dir>` fails when `<dir>` does not exist on the server yet; for a single folder, run `-mkdir <dir>` first.
+6. `put` never deletes. Old chunks stay, so tabs opened before the deploy keep loading. A file that left the build stays too. Remove one by hand only when nothing references it.
 
 ## Check
 
@@ -71,6 +72,15 @@ The person's go comes first. Claude uploads only after the person names the targ
 - Deep link: `curl -s -o /dev/null -w '%{http_code}\n' <url>/login` gives 200.
 - http to https: `curl -sI http://<host>/login` gives 301 with `location: https://<host>/login`.
 - Headers: `curl -sI -H 'Accept-Encoding: gzip' <url>/<any chunk-XXXXXXXX.js>` shows `content-encoding: gzip` and `cache-control: public, max-age=31536000, immutable`. For `<url>/login` it shows `cache-control: no-cache`.
+- Version, production only: the live panel sends the version of the commit just built. In a `build:prod` bundle the version sits right before the header name, so this prints it:
+
+  ```bash
+  u=https://admin.bookme.md
+  for c in $(curl -s "$u/" | grep -oE '(main|chunk)-[A-Za-z0-9]+\.js' | sort -u); do
+    curl -s "$u/$c" | grep -oE '"[0-9]+\.[0-9]+\.[0-9]+";[^"]{0,80}"X-BookMe-Client"'
+  done
+  ```
+
 - Open the URL in a browser and sign in.
 
 Then record the deploy (`bookme-deploy-web`, step 7).

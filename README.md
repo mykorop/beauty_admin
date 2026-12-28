@@ -29,7 +29,8 @@ The panel runs on Hetzner Webhosting (konsoleH product «BOOKME HOSTING», serve
 | `npm run build` (development) | https://admin-dev.bookme.md | `public_html/admin-dev` |
 
 No host serves a staging build. How to upload over SFTP, in which order, and what to check
-afterwards: `.claude/skills/hetzner-deploy/SKILL.md`.
+afterwards: `.claude/skills/hetzner-deploy/SKILL.md`. Every upload to admin.bookme.md raises the
+panel's version first: `AGENTS.md`, «Version».
 
 Upload the contents of `dist/beauty-admin/browser/` to the subdomain's document root,
 including the hidden `.htaccess` file. Angular's existing `public/` asset configuration

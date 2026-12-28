@@ -4,6 +4,17 @@
 
 Every feature lands among old data and old code: the panel reads rows written by every earlier backend version, so their older shapes stay readable to it. The full rule (old data, old code, backfills): `beauty_salon_backend/AGENTS.md`, «Compatibility».
 
+## Version
+
+`version` in `package.json` is the panel's version. Every admin-api call names it in `X-BookMe-Client: admin/<version> (web)`, and the «Журнал активності» shows it in an entry's details, so it tells which panel build made a request.
+
+Every update of admin.bookme.md raises it:
+
+- Raise it once per production upload, in a commit of its own on `main`, before `npm run build:prod`: `npm version patch|minor|major --no-git-tag-version`. It changes `package.json` and `package-lock.json` and makes no tag.
+- `patch` when everything since the last production upload is a fix, `minor` when something is new or an admin sees a change, `major` only when the team decides so.
+- A build whose version is not higher than the live one does not go to admin.bookme.md. How to read the live version: `.claude/skills/hetzner-deploy/SKILL.md`, «Check».
+- An admin-dev.bookme.md upload raises nothing: it carries the version of the commit it was built from.
+
 ## Agent skills
 
 ### Issue tracker
