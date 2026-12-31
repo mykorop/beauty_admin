@@ -63,5 +63,21 @@
     "karma-jasmine-html-reporter": "~2.1.0",
     "prettier": "^3.9.8",
     "typescript": "~5.9.2"
+  },
+  "overrides": {
+    "@angular/build": {
+      "vite": "7.3.8",
+      "semver@^7": "7.8.6",
+      "beasties": "0.5.7",
+      "piscina": "5.3.2"
+    },
+    "@angular/cli": {
+      "semver@^7": "7.8.6",
+      "pacote": {
+        ".": "22.0.2",
+        "glob": "^15.0.20"
+      }
+    },
+    "tar": "^8.2.3"
   }
 }
