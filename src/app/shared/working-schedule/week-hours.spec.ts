@@ -62,13 +62,44 @@ describe('hoursRefusals', () => {
     ]);
   });
 
-  it('names every master outside the new week', () => {
+  it('names every master outside the new week, with his own hours of that day', () => {
+    const error = new ApiError('ROSTER_HOURS_OUTSIDE_SALON_HOURS', 'x', 409, {
+      masters: [
+        {
+          masterId: 'm1',
+          masterName: 'Ion Ceban',
+          dayOfWeek: 1,
+          slots: [{ start: '09:00', end: '18:00' }],
+        },
+        { masterId: 'm2', masterName: 'Ana Rusu', dayOfWeek: 2, slots: LUNCH_BREAK },
+      ],
+    });
+
+    expect(hoursRefusals(error)).toEqual([
+      {
+        key: 'hours.refusal.masterOutside',
+        masterId: 'm1',
+        masterName: 'Ion Ceban',
+        masterHours: '09:00 – 18:00',
+        dayOfWeek: 1,
+      },
+      {
+        key: 'hours.refusal.masterOutside',
+        masterId: 'm2',
+        masterName: 'Ana Rusu',
+        masterHours: '09:00 – 13:00, 14:00 – 19:00',
+        dayOfWeek: 2,
+      },
+    ]);
+  });
+
+  it('names a master without his hours when the backend is too old to tell them', () => {
     const error = new ApiError('ROSTER_HOURS_OUTSIDE_SALON_HOURS', 'x', 409, {
       masters: [{ masterId: 'm1', masterName: 'Ion Ceban', dayOfWeek: 5 }],
     });
 
     expect(hoursRefusals(error)).toEqual([
-      { key: 'hours.refusal.masterOutside', masterName: 'Ion Ceban', dayOfWeek: 5 },
+      { key: 'hours.refusal.masterOutside', masterId: 'm1', masterName: 'Ion Ceban', dayOfWeek: 5 },
     ]);
   });
 
@@ -128,6 +159,12 @@ describe('daysOutsideBounds', () => {
 
   it('reads a day the bounds never set as closed, as the domain does once any day is stored', () => {
     expect(daysOutsideBounds(weekOf({ 2: day(true) }), BOUNDS)).toEqual([2]);
+  });
+
+  it('says nothing of a day while one of its hours is missing, not even of one the bounds are closed on', () => {
+    const week = weekOf({ 0: day(true, ''), 1: day(true, '09:00', '') });
+
+    expect(daysOutsideBounds(week, BOUNDS)).toEqual([]);
   });
 
   it('holds nothing to bounds that are not there', () => {

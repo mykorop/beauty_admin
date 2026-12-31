@@ -38,7 +38,6 @@ export const detailedStatsResult = (overrides: Record<string, unknown> = {}) => 
   runId: 'run-1',
   builtAt: '2026-09-23T09:00:00.000Z',
   timeZone: 'Europe/Chisinau',
-  ratesUpdatedAt: '2026-09-23T06:00:00.000Z',
   scannedItems: 5000,
   today: '2026-09-23',
   growth: {

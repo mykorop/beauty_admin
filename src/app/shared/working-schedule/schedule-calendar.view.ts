@@ -1,12 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { ButtonDirective } from 'primeng/button';
 import type { DayHours, MasterSchedule } from '../../core/api/master-schedule.model';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
+import { SCROLL_TO } from '../kept-scroll';
 import { WEEK_ORDER } from '../weekday';
-import { buildMonthCalendar, type CalendarDayStatus, shiftMonth } from './schedule-calendar';
+import { buildMonthCalendar, type CalendarDayStatus } from './schedule-calendar';
 import { formatSlots } from './week-hours';
+import { formatCalendarDate } from './time-off';
 
 /** Why a day cannot be booked, in words; a worked day shows its windows instead. */
 const STATUS_KEYS: Record<Exclude<CalendarDayStatus, 'OPEN' | 'CUSTOM_HOURS'>, TranslationKey> = {
@@ -20,12 +23,12 @@ const STATUS_KEYS: Record<Exclude<CalendarDayStatus, 'OPEN' | 'CUSTOM_HOURS'>, T
 /**
  * One month of a Робочий графік as a Клієнт would meet it: on which days the Майстер can be booked
  * and in which windows, why not on the others, and the Записи already standing. It draws whatever
- * schedule it is handed and asks its host for another month — it reads nothing itself and does not
- * know whether the Майстер works in a Салон.
+ * schedule it is handed and asks its host for another month, naming the one on its way — it reads
+ * nothing itself and does not know whether the Майстер works in a Салон.
  */
 @Component({
   selector: 'app-schedule-calendar',
-  imports: [ButtonDirective, TranslatePipe],
+  imports: [ButtonDirective, RouterLink, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="schedule-calendar max-w-5xl text-sm" data-testid="schedule-calendar">
@@ -39,9 +42,13 @@ const STATUS_KEYS: Record<Exclude<CalendarDayStatus, 'OPEN' | 'CUSTOM_HOURS'>, T
           data-testid="calendar-prev"
           [text]="true"
           [attr.aria-label]="'schedule.calendar.prev' | t"
-          (click)="monthChange.emit(shift(-1))"
+          (click)="turn.emit(-1)"
         ></button>
-        <h3 class="w-44 text-center font-medium first-letter:uppercase" data-testid="calendar-month">
+        <h3
+          class="w-44 text-center font-medium first-letter:uppercase"
+          aria-live="polite"
+          data-testid="calendar-month"
+        >
           {{ title() }}
         </h3>
         <button
@@ -53,9 +60,23 @@ const STATUS_KEYS: Record<Exclude<CalendarDayStatus, 'OPEN' | 'CUSTOM_HOURS'>, T
           data-testid="calendar-next"
           [text]="true"
           [attr.aria-label]="'schedule.calendar.next' | t"
-          (click)="monthChange.emit(shift(1))"
+          (click)="turn.emit(1)"
         ></button>
-        <span class="calendar-note text-xs text-muted">{{ 'schedule.calendar.note' | t }}</span>
+        <!-- Empty at rest: a live region that comes with its text may not be read out. -->
+        <span
+          class="calendar-loading text-xs text-muted"
+          role="status"
+          data-testid="calendar-loading"
+        >
+          @if (reading(); as month) {
+            {{ 'schedule.calendar.loading' | t: { month: monthName(month) } }}
+          }
+        </span>
+        @if (clientNote()) {
+          <span class="calendar-note text-xs text-muted" data-testid="calendar-note">{{
+            'schedule.calendar.note' | t
+          }}</span>
+        }
       </div>
 
       <div class="profile-table-scroll" tabindex="0" role="region" [attr.aria-label]="'schedule.calendar.title' | t">
@@ -74,7 +95,7 @@ const STATUS_KEYS: Record<Exclude<CalendarDayStatus, 'OPEN' | 'CUSTOM_HOURS'>, T
             [attr.data-status]="day.status"
             [attr.title]="day.reason"
           >
-            <div class="flex items-center justify-between">
+            <div class="flex">
               <span
                 class="calendar-date text-xs"
                 [class.is-today]="day.isToday"
@@ -82,19 +103,28 @@ const STATUS_KEYS: Record<Exclude<CalendarDayStatus, 'OPEN' | 'CUSTOM_HOURS'>, T
                 [attr.data-testid]="day.isToday ? 'calendar-today' : null"
                 >{{ day.dayOfMonth }}</span
               >
-              @if (day.appointments.active > 0) {
-                <span
-                  class="calendar-count"
-                  data-testid="calendar-appointments"
-                  [attr.title]="'schedule.calendar.appointments' | t: { count: day.appointments.active }"
-                  >{{ day.appointments.active }}</span
-                >
-              }
             </div>
             <div class="mt-1 text-xs" data-testid="calendar-day-hours">{{ day.label }}</div>
             @if (day.reason) {
               <div class="mt-1 text-xs text-muted" data-testid="calendar-day-reason">
                 {{ day.reason }}
+              </div>
+            }
+            @if (day.appointments.active > 0) {
+              @let counted =
+                'schedule.calendar.appointments' | t: { count: day.appointments.active };
+              <!-- The card of either kind of Майстер has the tab «Записи» beside this one. The name
+              says the day too: links are also read out of their place. -->
+              <div class="mt-1 text-xs">
+                <a
+                  class="hover:underline"
+                  data-testid="calendar-appointments"
+                  routerLink="../appointments"
+                  [queryParams]="{ from: day.date, to: day.date }"
+                  [info]="scrollTo.top"
+                  [attr.aria-label]="counted + ', ' + day.dateInWords"
+                  >{{ counted }}</a
+                >
               </div>
             }
             @if (day.appointments.cancelled > 0) {
@@ -111,6 +141,7 @@ const STATUS_KEYS: Record<Exclude<CalendarDayStatus, 'OPEN' | 'CUSTOM_HOURS'>, T
 })
 export class ScheduleCalendar {
   private readonly i18n = inject(I18nService);
+  protected readonly scrollTo = SCROLL_TO;
 
   /** `YYYY-MM`. */
   readonly month = input.required<string>();
@@ -118,17 +149,19 @@ export class ScheduleCalendar {
   readonly schedule = input.required<MasterSchedule>();
   /** The week the Майстер is trimmed to for a Клієнт — the Години роботи of his Салон. `null`: none. */
   readonly bounds = input<DayHours[] | null>(null);
+  /** Whether to say that this is what a Клієнт sees: untrue where no Клієнт can book him. */
+  readonly clientNote = input(true);
 
-  /** The month the administrator asked for; the host reads its schedule and hands both back. */
-  readonly monthChange = output<string>();
+  /** The month on its way, `YYYY-MM`: named beside the shown one, which stays until it is read. */
+  readonly reading = input<string | null>(null);
 
-  protected readonly title = computed(() =>
-    new Intl.DateTimeFormat(this.i18n.locale(), {
-      month: 'long',
-      year: 'numeric',
-      timeZone: 'UTC',
-    }).format(new Date(`${this.month()}-01T00:00:00Z`)),
-  );
+  /**
+   * An arrow was pressed: one month on or back. Only the host knows from which month that counts,
+   * because a second press may come before this calendar is drawn with the first one's month.
+   */
+  readonly turn = output<-1 | 1>();
+
+  protected readonly title = computed(() => this.monthName(this.month()));
 
   protected readonly weekdays = computed(() => {
     const format = new Intl.DateTimeFormat(this.i18n.locale(), {
@@ -144,6 +177,7 @@ export class ScheduleCalendar {
       .flat()
       .map((day) => ({
         ...day,
+        dateInWords: formatCalendarDate(day.date, this.i18n.locale()),
         label:
           day.status === 'OPEN'
             ? formatSlots(day.slots)
@@ -153,7 +187,11 @@ export class ScheduleCalendar {
       })),
   );
 
-  protected shift(by: number): string {
-    return shiftMonth(this.month(), by);
+  protected monthName(month: string): string {
+    return new Intl.DateTimeFormat(this.i18n.locale(), {
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }).format(new Date(`${month}-01T00:00:00Z`));
   }
 }

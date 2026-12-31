@@ -3,6 +3,8 @@ import { inject, Injectable } from '@angular/core';
 import type { Observable } from 'rxjs';
 import { SILENT_ERROR_CODES } from './admin-api.interceptor';
 import { adminApiUrl, salonPath } from './admin-api-url';
+import { MASTER_HAS_ACTIVE_APPOINTMENTS_CODE } from './api-error';
+import { profileReadContext, type ProfileReadOptions } from './profile.client';
 
 /** Mirror of the platform's fixed list of specializations; changing it is not the panel's job. */
 export const MASTER_SPECIALIZATIONS = [
@@ -19,6 +21,20 @@ export type MasterSpecialization = (typeof MASTER_SPECIALIZATIONS)[number];
 /** State of the salon↔master link, not of the account: `INACTIVE` is an ended collaboration. */
 export type SalonMasterStatus = 'ACTIVE' | 'INACTIVE' | 'PENDING';
 
+/**
+ * A new Комісія that one side of the link has asked for and the other has not answered yet. Until it
+ * agrees the `commissionPercent` of the link applies. There is one at a time: a new one replaces it.
+ */
+export type CommissionProposal = {
+  proposalId: string;
+  percent: number;
+  /** The side that asks; the other one answers. */
+  proposedBy: 'salon' | 'master';
+  /** Made from the panel, on the Салон's behalf. */
+  viaAdmin?: boolean;
+  proposedAt: string;
+};
+
 /** One Майстер салону as the Ростер and his card read him. */
 export type SalonMaster = {
   masterId: string;
@@ -30,6 +46,12 @@ export type SalonMaster = {
   specialization: string;
   status: SalonMasterStatus;
   commissionPercent: number;
+  /**
+   * May be stored on an ended link too, where nobody can answer it any more: a card draws the one of
+   * `waitingProposal`. Absent in the answer of an older `admin-api`.
+   */
+  commissionProposal?: CommissionProposal | null;
+  /** The Салон's: a Майстер on a Ростер has no horizon of his own, so there is none to edit. */
   bookingForwardDays: number;
   rating: number;
   reviewCount: number;
@@ -38,14 +60,20 @@ export type SalonMaster = {
   updatedAt: string | null;
 };
 
-/** A row of the Ростер: the master, and the Копії he holds in this Салон, A–Z. */
-export type RosterMaster = SalonMaster & { services: { serviceId: string; name: string }[] };
+/**
+ * A row of the Ростер: the master, and the Копії he holds in this Салон, A–Z. `isOffered` is `false`
+ * when nobody can book the послуга from him: the Копія or the послуга in the Каталог is switched off,
+ * or the Каталог has it no more. An older admin-api leaves the field out.
+ */
+export type RosterMaster = SalonMaster & {
+  services: { serviceId: string; name: string; isOffered?: boolean }[];
+};
 
 /** What the administrator may change on a roster link. Its status is not here — on purpose. */
 export type SalonMasterFields = {
   specialization: string;
+  /** Proposed to the Майстер, and in force once he agrees; at once where there is nobody to ask. */
   commissionPercent: number;
-  bookingForwardDays: number;
 };
 
 /** Only the fields that changed, never the whole form. */
@@ -94,20 +122,33 @@ export class SalonMastersClient {
   }
 
   /** A master outside this Ростер is the card's own screen, not a toast: `NOT_FOUND` is left to the caller. */
-  get(salonId: string, masterId: string): Observable<SalonMaster> {
+  get(salonId: string, masterId: string, options?: ProfileReadOptions): Observable<SalonMaster> {
     return this.http.get<SalonMaster>(salonUrl(salonId, `masters/${encodeURIComponent(masterId)}`), {
-      context: new HttpContext().set(SILENT_ERROR_CODES, ['NOT_FOUND']),
+      context: profileReadContext(options),
     });
   }
 
   /**
    * Вилучення з Ростеру — a heavy action, so the reason is mandatory. Works in a Видалений salon
-   * too. There is nothing to read back but the ended link's status.
+   * too. There is nothing to read back but the ended link's status. Two refusals are left to the
+   * caller: one over active Записи, which its dialog names, and `NOT_FOUND`, of a link that has ended
+   * already, before which it reads the link anew.
    */
-  remove(salonId: string, masterId: string, reason: string): Observable<{ status: SalonMasterStatus }> {
+  remove(
+    salonId: string,
+    masterId: string,
+    reason: string,
+    context = new HttpContext(),
+  ): Observable<{ status: SalonMasterStatus }> {
     return this.http.delete<{ status: SalonMasterStatus }>(
       salonUrl(salonId, `masters/${encodeURIComponent(masterId)}`),
-      { body: { reason } },
+      {
+        body: { reason },
+        context: context.set(SILENT_ERROR_CODES, [
+          'NOT_FOUND',
+          MASTER_HAS_ACTIVE_APPOINTMENTS_CODE,
+        ]),
+      },
     );
   }
 

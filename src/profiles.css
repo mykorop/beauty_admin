@@ -90,6 +90,7 @@
   .reason-dialog .p-button-label {
     white-space: normal;
   }
+  /* Holds one element: scroll-cue.css lays the shade of a cut table over it. */
   .profile-table-scroll {
     max-width: 100%;
     overflow-x: auto;
@@ -115,6 +116,10 @@
   .profile-fields a,
   .profile-context a {
     color: var(--bm-accent);
+  }
+  /* Inside: the frame of the table cuts what is drawn around a row (`FocusAddedRow`). */
+  .profile-data-table > tbody > tr:focus-visible {
+    outline-offset: -3px;
   }
   .profile-data-table .table-actions {
     width: 15rem;

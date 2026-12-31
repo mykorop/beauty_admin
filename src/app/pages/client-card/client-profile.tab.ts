@@ -1,6 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { I18nService } from '../../i18n/i18n.service';
+import { appLanguageLabel } from '../../i18n/language.model';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { clientName } from '../../shared/client-name';
 import { cardDates, loadedCard } from '../../shared/profile-card/loaded-card';
+import { ShownNamePipe } from '../../shared/shown-name';
 import { CLIENT_CARD } from './client-card';
 
 /**
@@ -12,13 +16,13 @@ import { CLIENT_CARD } from './client-card';
  */
 @Component({
   selector: 'app-client-profile-tab',
-  imports: [TranslatePipe],
+  imports: [ShownNamePipe, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let client = profile();
     <dl class="profile-fields">
       <dt class="text-muted">{{ 'client.field.name' | t }}</dt>
-      <dd data-testid="field-name">{{ client.name || '—' }}</dd>
+      <dd data-testid="field-name">{{ name() | shownName }}</dd>
 
       <dt class="text-muted">{{ 'client.field.email' | t }}</dt>
       <dd data-testid="field-email">{{ client.email || '—' }}</dd>
@@ -27,7 +31,7 @@ import { CLIENT_CARD } from './client-card';
       <dd data-testid="field-phone">{{ client.phone || '—' }}</dd>
 
       <dt class="text-muted">{{ 'client.field.language' | t }}</dt>
-      <dd data-testid="field-language">{{ client.language || '—' }}</dd>
+      <dd data-testid="field-language">{{ language() }}</dd>
 
       <dt class="text-muted">{{ 'client.field.registeredAt' | t }}</dt>
       <dd data-testid="field-createdAt">{{ createdAt() }}</dd>
@@ -46,9 +50,14 @@ import { CLIENT_CARD } from './client-card';
   `,
 })
 export class ClientProfileTab {
+  private readonly i18n = inject(I18nService);
   private readonly dates = cardDates();
   protected readonly profile = loadedCard(CLIENT_CARD).profile;
 
+  protected readonly name = computed(() =>
+    clientName(this.i18n, this.profile().name, this.profile().status === 'deleted'),
+  );
+  protected readonly language = computed(() => appLanguageLabel(this.profile().language));
   protected readonly createdAt = computed(() => this.dates.dateTime(this.profile().createdAt));
   protected readonly blockedAt = computed(() => this.dates.dateTime(this.profile().blockedAt));
 }

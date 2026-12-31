@@ -1,5 +1,5 @@
 import { apiError, apiOk, holdResponse, type MockResponse } from './fixtures/api-mock';
-import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { ADMIN, expect, LANGUAGES, signIn, test } from './fixtures/app.fixture';
 import { answerSentryPages, SENTRY_ORG } from './fixtures/sentry-ingest';
 
 /**
@@ -139,11 +139,42 @@ const entry = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-const pageOf = (items: unknown[], nextCursor: string | null = null): MockResponse =>
-  apiOk({ items, nextCursor });
+const pageOf = (
+  items: unknown[],
+  nextCursor: string | null = null,
+  searchedTo?: string,
+): MockResponse => apiOk({ items, nextCursor, searchedTo });
 
 /** The questions the log was asked, as plain objects, in order. */
 const asked = (seen: URLSearchParams[]) => seen.map((params) => Object.fromEntries(params));
+
+/**
+ * The line over the entries, by whose they are: a person's own actions, or all of a Місце. And the
+ * switch between the two: its name, and the button of the second.
+ */
+const KEPT = {
+  uk: {
+    own: 'Показано всі власні дії, які журнал зберігає (90 днів). Щоб звузити, відкрийте їх у Журналі активності.',
+    place:
+      'Показано все, що журнал зберігає (90 днів). Щоб звузити, відкрийте його в Журналі активності.',
+    whose: 'Чиї дії',
+    showPlace: 'Усе в його Місці',
+  },
+  ru: {
+    own: 'Показаны все собственные действия, которые журнал хранит (90 дней). Чтобы сузить, откройте их в Журнале активности.',
+    place:
+      'Показано всё, что журнал хранит (90 дней). Чтобы сузить, откройте его в Журнале активности.',
+    whose: 'Чьи действия',
+    showPlace: 'Всё в его Месте',
+  },
+  ro: {
+    own: 'Se afișează toate acțiunile proprii pe care le păstrează jurnalul (90 de zile). Pentru a restrânge, deschideți-le în Jurnalul de activitate.',
+    place:
+      'Se afișează tot ce păstrează jurnalul (90 de zile). Pentru a restrânge, deschideți-l în Jurnalul de activitate.',
+    whose: 'Ale cui acțiuni',
+    showPlace: 'Tot la Locul său',
+  },
+} as const;
 
 const CARDS = [
   { name: 'Салон', path: '/salons/s1' },
@@ -225,6 +256,38 @@ test.describe('«Активність» on a card', () => {
     });
   }
 
+  test('a Салон tells which of its Майстри each entry is about, before one is opened', async ({
+    page,
+    mockBackend,
+  }) => {
+    const about = (activityId: string, id: string, name: string) =>
+      entry({
+        activityId,
+        service: 'admin-api',
+        route: 'PATCH /admin/salons/{salonId}/masters/{masterId}',
+        pathParams: { salonId: 's1', masterId: id },
+        salonId: 's1',
+        masterId: id,
+        place: { type: 'salon', id: 's1', name: 'Beauty Lab' },
+        master: { id, name },
+      });
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salon()),
+      [ACTIVITY]: pageOf([about('act-1', 'm1', 'Ion Popa'), about('act-2', 'm2', 'Nina Lupu')]),
+    });
+    await signIn(page, ADMIN, '/salons/s1/activity');
+
+    await expect(page.getByTestId('activity-place')).toHaveText([
+      /Салон · Ion Popa/,
+      /Салон · Nina Lupu/,
+    ]);
+
+    await page.getByTestId('activity-row-toggle').first().click();
+    const link = page.getByTestId('activity-path-id').getByRole('link', { name: 'Ion Popa' });
+    await expect(link).toHaveAttribute('href', '/salons/s1/masters/m1');
+  });
+
   test('a Салон shows its Місце, opens it in the «Журнал активності», and leads on to its Власник across his Мережа', async ({
     page,
     mockBackend,
@@ -263,7 +326,7 @@ test.describe('«Активність» on a card', () => {
     await expect(rows).toHaveCount(2);
     // The Місце, read whole: no period.
     expect(asked(seen)).toEqual([{ placeId: 's1' }]);
-    await expect(page.getByTestId('activity-tab-kept')).toBeVisible();
+    await expect(page.getByTestId('activity-tab-kept')).toHaveText(KEPT.uk.place);
     // A Салон has one feed: nothing to switch between.
     await expect(page.getByTestId('activity-tab-subject')).toHaveCount(0);
 
@@ -276,6 +339,9 @@ test.describe('«Активність» on a card', () => {
     await expect(
       page.getByTestId('activity-details').getByTestId('activity-request-id'),
     ).toHaveText('req-2');
+    await expect(page.getByTestId('activity-details').getByTestId('activity-service')).toHaveText(
+      'Бізнес-застосунок: Салон salon-api · dev',
+    );
 
     const owner = page.getByTestId('activity-tab-owner');
     await expect(owner).toHaveText('Активність Власника');
@@ -386,6 +452,30 @@ test.describe('«Активність» on a card', () => {
     expect(asked(seen).at(-1)).toEqual({ actorId: 'm1' });
   });
 
+  for (const { code, name } of LANGUAGES) {
+    test(`says whose entries a Незалежний майстер’s are, by the subject shown, in ${name}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const { own, place, whose, showPlace } = KEPT[code];
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/masters/m1': apiOk(master()),
+        [ACTIVITY]: pageOf([entry()]),
+      });
+      await page.addInitScript(
+        (language) => localStorage.setItem('bookme.admin.language', language),
+        code,
+      );
+      await signIn(page, ADMIN, '/independent-masters/m1/activity');
+
+      const kept = page.getByTestId('activity-tab-kept');
+      await expect(kept).toHaveText(own);
+      await page.getByRole('group', { name: whose, exact: true }).getByText(showPlace).click();
+      await expect(kept).toHaveText(place);
+    });
+  }
+
   test('a Майстер салону shows his own actions, wherever he acted', async ({
     page,
     mockBackend,
@@ -406,6 +496,8 @@ test.describe('«Активність» on a card', () => {
     await expect(page.getByTestId('activity-row')).toHaveCount(1);
     expect(asked(seen)).toEqual([{ actorId: 'm1' }]);
     await expect(page.getByTestId('activity-tab-subject')).toHaveCount(0);
+    // What the Адміністратор платформи changed of him is in his «Історія», not here.
+    await expect(page.getByTestId('activity-tab-kept')).toHaveText(KEPT.uk.own);
     // His Салон's Власник is the Салон card's to show.
     await expect(page.getByTestId('activity-tab-owner')).toHaveCount(0);
     await expect(page.getByTestId('activity-tab-open-log')).toHaveAttribute(
@@ -433,6 +525,7 @@ test.describe('«Активність» on a card', () => {
     await expect(page.getByTestId('activity-row')).toHaveCount(1);
     expect(asked(seen)).toEqual([{ actorId: 'c1' }]);
     await expect(page.getByTestId('activity-tab-subject')).toHaveCount(0);
+    await expect(page.getByTestId('activity-tab-kept')).toHaveText(KEPT.uk.own);
     await expect(page.getByTestId('activity-tab-owner')).toHaveCount(0);
 
     await page.getByTestId('activity-tab-open-log').click();
@@ -442,16 +535,20 @@ test.describe('«Активність» on a card', () => {
     await expect.poll(() => asked(seen).at(-1)).toEqual({ actorId: 'c1' });
   });
 
-  test('loads older entries on demand, and «Оновити» starts over', async ({
+  test('loads older entries on demand, and «Оновити» starts over once it is answered', async ({
     page,
     mockBackend,
   }) => {
     const seen: URLSearchParams[] = [];
+    let refuse = false;
     await mockBackend(ADMIN, {
       'GET /admin/me': ME,
       'GET /admin/clients/c1': apiOk(client()),
       [ACTIVITY]: (url) => {
         seen.push(url.searchParams);
+        if (refuse) {
+          return apiError(503, 'SERVICE_UNAVAILABLE');
+        }
         return url.searchParams.get('cursor') === 'next-1'
           ? pageOf([entry({ activityId: 'act-2', requestId: 'req-2' })])
           : pageOf([entry()], 'next-1');
@@ -467,11 +564,47 @@ test.describe('«Активність» on a card', () => {
     await expect(page.getByTestId('activity-more')).toHaveCount(0);
     expect(asked(seen).at(-1)).toEqual({ actorId: 'c1', cursor: 'next-1' });
 
+    // A refused one leaves the rows as they are, an opened one open.
+    await rows.nth(1).getByTestId('activity-row-toggle').click();
+    refuse = true;
+    await page.getByTestId('activity-refresh').click();
+    await expect(page.getByTestId('toast')).toBeVisible();
+    await expect(rows).toHaveCount(2);
+    await expect(page.getByTestId('activity-details')).toHaveCount(1);
+
+    refuse = false;
     await page.getByTestId('activity-refresh').click();
 
     await expect(rows).toHaveCount(1);
+    await expect(page.getByTestId('activity-details')).toHaveCount(0);
     await expect(page.getByTestId('activity-more')).toBeVisible();
-    expect(asked(seen).at(-1)).toEqual({ actorId: 'c1' });
+    await expect.poll(() => asked(seen).slice(2)).toEqual([{ actorId: 'c1' }, { actorId: 'c1' }]);
+  });
+
+  test('says back to which moment it has been searched, on the clock of its rows', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salon({ timezone: 'America/New_York' })),
+      [ACTIVITY]: (url) =>
+        url.searchParams.has('cursor')
+          ? pageOf(
+              [entry({ createdAt: '2026-09-18T07:15:00.000Z' })],
+              'next-2',
+              '2026-09-17T21:40:00.000Z',
+            )
+          : pageOf([], 'next-1', '2026-09-21T10:00:00.000Z'),
+    });
+    await signIn(page, ADMIN, '/salons/s1/activity');
+    const searchedTo = page.getByTestId('activity-searched-to');
+    await expect(searchedTo).toHaveText('Переглянуто все від 21 вер. 2026 р., 13:00.');
+
+    await page.getByTestId('activity-more').click();
+
+    await expect(page.getByTestId('activity-time')).toHaveText('18 вер. 2026 р., 10:15');
+    await expect(searchedTo).toHaveText('Переглянуто все від 18 вер. 2026 р., 00:40.');
   });
 
   test('says when it is loading, when it could not load, and when there is nothing', async ({

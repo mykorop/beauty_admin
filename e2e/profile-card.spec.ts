@@ -1,12 +1,20 @@
 import type { Page } from '@playwright/test';
-import { apiOk, holdResponse, type MockResponse, type MockRoutes } from './fixtures/api-mock';
+import {
+  apiError,
+  apiOk,
+  holdResponse,
+  type MockResponse,
+  type MockRoutes,
+} from './fixtures/api-mock';
 import { ADMIN, expect, goBackTo, signIn, test } from './fixtures/app.fixture';
 import { expectOnlyCancellation } from './fixtures/appointment-offers';
 
 /**
  * What every profile card does whatever its kind: it opens on the profile its address names, opens
  * anew on the next one the router hands it, and never lets the read of an earlier opening land on
- * the one shown now. And one rule every tab of it keeps: a Видалений profile — or a Майстер салону
+ * the one shown now. Until a profile, or what a tab reads, is there, its place says it is loading.
+ * The way back to its list stands above it all, with a profile or without one.
+ * And one rule every tab keeps: a Видалений profile — or a Майстер салону
  * whose Салон is Видалений — is only read, on every tab that could otherwise change something, but
  * for the exceptions the backend makes there, such as cancelling a Запис or taking a Майстер off the
  * Ростер.
@@ -19,6 +27,7 @@ const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 const DELETED = { status: 'deleted', deletedAt: '2026-08-01T12:00:00.000Z' };
 const NO_HISTORY = apiOk({ items: [], nextCursor: null });
 const NO_REVIEWS = apiOk({ items: [], nextCursor: null });
+const NO_PROFILES = apiOk({ builtAt: '2026-09-20T10:00:00.000Z', items: [] });
 
 const salon = (overrides: Record<string, unknown> = {}) => ({
   salonId: 's1',
@@ -242,6 +251,7 @@ type Kind = {
   name: string;
   /** The first profile's address; its read is the one held. */
   first: string;
+  firstTitle: string;
   /** The profile the card has moved on to. */
   next: string;
   nextTitle: string;
@@ -253,12 +263,15 @@ type Kind = {
   settled: string;
   /** A field of the profile tab that names the next profile. */
   field: { testId: string; text: string };
+  /** The list its way back leads to, and what that list reads. */
+  back: { label: string; path: string; list: MockRoutes };
 };
 
 const KINDS: Kind[] = [
   {
     name: 'Салон',
     first: '/salons/s1/profile',
+    firstTitle: 'Beauty Lab',
     next: '/salons/s2/profile',
     nextTitle: 'Nail Studio',
     heldRead: 'GET /admin/salons/s1',
@@ -270,10 +283,16 @@ const KINDS: Kind[] = [
     settleTab: 'history',
     settled: 'history-empty',
     field: { testId: 'field-name', text: 'Nail Studio' },
+    back: {
+      label: 'До списку Салонів',
+      path: '/salons',
+      list: { 'GET /admin/salons': NO_PROFILES },
+    },
   },
   {
     name: 'Незалежний майстер',
     first: '/independent-masters/m1/profile',
+    firstTitle: 'Ion Popa',
     next: '/independent-masters/m2/profile',
     nextTitle: 'Olga Rusu',
     heldRead: 'GET /admin/masters/m1',
@@ -285,10 +304,16 @@ const KINDS: Kind[] = [
     settleTab: 'history',
     settled: 'history-empty',
     field: { testId: 'field-name', text: 'Olga Rusu' },
+    back: {
+      label: 'До списку Незалежних майстрів',
+      path: '/independent-masters',
+      list: { 'GET /admin/masters': NO_PROFILES },
+    },
   },
   {
     name: 'Майстер салону',
     first: '/salons/s1/masters/m1/profile',
+    firstTitle: 'Ion Popa',
     next: '/salons/s1/masters/m2/profile',
     nextTitle: 'Olga Rusu',
     heldRead: 'GET /admin/salons/s1/masters/m1',
@@ -303,10 +328,16 @@ const KINDS: Kind[] = [
     settleTab: 'reviews',
     settled: 'reviews-empty',
     field: { testId: 'field-commission', text: '30%' },
+    back: {
+      label: 'До Списку майстрів',
+      path: '/salons/s1/roster',
+      list: { 'GET /admin/salons/s1/masters': apiOk({ items: [] }) },
+    },
   },
   {
     name: 'Клієнт',
     first: '/clients/c1/profile',
+    firstTitle: 'Maria Rusu',
     next: '/clients/c2/profile',
     nextTitle: 'Ion Popa',
     heldRead: 'GET /admin/clients/c1',
@@ -320,6 +351,11 @@ const KINDS: Kind[] = [
     settleTab: 'history',
     settled: 'history-empty',
     field: { testId: 'field-email', text: 'ion@bookme.md' },
+    back: {
+      label: 'До списку Клієнтів',
+      path: '/clients',
+      list: { 'GET /admin/clients': NO_PROFILES },
+    },
   },
 ];
 
@@ -353,6 +389,294 @@ test.describe('кожна картка профілю', () => {
       await expect(page).toHaveURL(new RegExp(`${kind.next}$`));
       await expect(page.getByTestId('card-title')).toHaveText(kind.nextTitle);
       await expect(page.getByTestId(kind.field.testId)).toHaveText(kind.field.text);
+    });
+
+    test(`${kind.name}: offers the way to its list, whatever the card has to say`, async ({
+      page,
+      mockBackend,
+    }) => {
+      let read = holdResponse(apiOk(FIRST_PROFILE[kind.heldRead]));
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        ...kind.routes(() => read.respond()),
+        ...kind.back.list,
+      });
+      const back = page.getByTestId('card-back');
+      const position = async () => {
+        const box = await back.boundingBox();
+        return box && { x: box.x, y: box.y };
+      };
+      /** Leaves the first card for the next one and comes back to a read that is refused. */
+      const reopenRefused = async (refusal: MockResponse) => {
+        await goBackTo(page, kind.next);
+        await expect(page.getByTestId('card-title')).toHaveText(kind.nextTitle);
+        read = holdResponse(refusal);
+        await goBackTo(page, kind.first);
+        await read.requested;
+        await read.release();
+      };
+
+      await signIn(page, ADMIN, kind.first);
+      await read.requested;
+      await expect(page.getByTestId('card-loading')).toBeVisible();
+      await expect(back).toHaveText(kind.back.label);
+      await expect(back).toHaveAttribute('href', kind.back.path);
+
+      // The profile that arrives neither moves the link nor takes the focus from it.
+      await back.focus();
+      const before = await position();
+      await read.release();
+      await expect(page.getByTestId('card-title')).toHaveText(kind.firstTitle);
+      await expect(back).toBeFocused();
+      expect(await position()).toEqual(before);
+
+      await reopenRefused(apiError(500, 'INTERNAL_SERVER_ERROR'));
+      await expect(page.getByTestId('card-failed')).toBeVisible();
+      await expect(back).toHaveAttribute('href', kind.back.path);
+
+      await reopenRefused(apiError(404, 'NOT_FOUND'));
+      await expect(page.getByTestId('card-not-found')).toBeVisible();
+      await expect(back).toHaveText(kind.back.label);
+      await back.click();
+      await expect(page).toHaveURL(new RegExp(`${kind.back.path}$`));
+      await expect(page.getByTestId('card-not-found')).toHaveCount(0);
+    });
+
+    test(`${kind.name}: says it is loading until the profile is there, over another card as well`, async ({
+      page,
+      mockBackend,
+    }) => {
+      let read = holdResponse(apiOk(FIRST_PROFILE[kind.heldRead]));
+      await mockBackend(ADMIN, { 'GET /admin/me': ME, ...kind.routes(() => read.respond()) });
+      const loading = page.getByTestId('card-loading');
+      const title = page.getByTestId('card-title');
+
+      await signIn(page, ADMIN, kind.first);
+      await read.requested;
+      await expect(loading).toHaveText('Завантаження…');
+      await read.release();
+      await expect(title).toHaveText(kind.firstTitle);
+      await expect(loading).toHaveCount(0);
+
+      await goBackTo(page, kind.next);
+      await expect(title).toHaveText(kind.nextTitle);
+
+      read = holdResponse(apiError(500, 'INTERNAL_SERVER_ERROR'));
+      await goBackTo(page, kind.first);
+      await read.requested;
+      await expect(loading).toHaveText('Завантаження…');
+      await expect(title).toHaveCount(0);
+      await read.release();
+      await expect(page.getByTestId('card-failed')).toBeVisible();
+      await expect(loading).toHaveCount(0);
+    });
+  }
+});
+
+/**
+ * Addresses whose id is no id, and what `admin-api` would answer the card that asked for it: API
+ * Gateway decodes the path and resolves its dots before it chooses the route, so where the result
+ * is a route at all, the answer is not the record the card is about.
+ */
+const NO_IDS: { address: string; notFound: string; answers?: MockRoutes }[] = [
+  {
+    address: '/salons/..%2Fappointments%2Fa1',
+    notFound: 'Салон не знайдено.',
+    answers: { 'GET /admin/salons/..%2Fappointments%2Fa1': bookedDetails() },
+  },
+  {
+    address: '/independent-masters/..%2Fsalons%2Fs1%2Fmasters%2Fm1',
+    notFound: 'Незалежного майстра не знайдено.',
+    answers: { 'GET /admin/masters/..%2Fsalons%2Fs1%2Fmasters%2Fm1': apiOk(salonMaster()) },
+  },
+  {
+    address: '/salons/s1/masters/..%2F..%2Fs2%2Fmasters%2Fm2',
+    notFound: 'Такого Майстра в Списку майстрів цього Салону немає.',
+    answers: {
+      'GET /admin/salons/s1': apiOk(salon()),
+      'GET /admin/salons/s1/masters/..%2F..%2Fs2%2Fmasters%2Fm2': apiOk(salonMaster()),
+    },
+  },
+  {
+    address: '/salons/s1%3F/masters/m1',
+    notFound: 'Такого Майстра в Списку майстрів цього Салону немає.',
+    answers: {
+      'GET /admin/salons/s1%3F': apiOk(salon()),
+      'GET /admin/salons/s1%3F/masters/m1': apiOk(salon()),
+    },
+  },
+  {
+    address: '/clients/..%2Fappointments%2Fa1',
+    notFound: 'Клієнта не знайдено.',
+    answers: { 'GET /admin/clients/..%2Fappointments%2Fa1': bookedDetails() },
+  },
+  {
+    address: '/clients/..%2Fsalons%2Fs1',
+    notFound: 'Клієнта не знайдено.',
+    answers: { 'GET /admin/clients/..%2Fsalons%2Fs1': apiOk(salon()) },
+  },
+  {
+    address: '/clients/c1%3Fx',
+    notFound: 'Клієнта не знайдено.',
+    answers: { 'GET /admin/clients/c1%3Fx': apiOk(client()) },
+  },
+  {
+    // A parameter written into the segment takes the place of its id: here with nothing.
+    address: '/clients/c1;clientId=',
+    notFound: 'Клієнта не знайдено.',
+    answers: { 'GET /admin/clients/': NO_PROFILES },
+  },
+  { address: '/clients/..%252Fsalons%252Fs1', notFound: 'Клієнта не знайдено.' },
+  { address: '/clients/a%2Fb', notFound: 'Клієнта не знайдено.' },
+  { address: '/clients/%00', notFound: 'Клієнта не знайдено.' },
+];
+
+test.describe('картка за адресою, де id — не id', () => {
+  for (const { address, notFound, answers } of NO_IDS) {
+    test(`${address} is not found, asks for nothing and offers nothing`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const mock = await mockBackend(ADMIN, { 'GET /admin/me': ME, ...answers });
+      // Where the panel is hosted, the web server refuses `%2F` in the address of a page, but not in
+      // the query of the sign-in: this is how a link could lead here.
+      await signIn(page, ADMIN, `/login?returnUrl=${encodeURIComponent(address)}`);
+
+      await expect(page.getByTestId('card-not-found')).toHaveText(notFound);
+      await expect(page.getByTestId('card-title')).toHaveCount(0);
+      await expect(page.getByTestId('block-open')).toHaveCount(0);
+      await expect(page.getByTestId('upcoming-cancel-open')).toHaveCount(0);
+      await expect(page.locator('.p-toast-message')).toHaveCount(0);
+      expect(Object.keys(mock.bodies)).toEqual(['GET /admin/me']);
+    });
+  }
+});
+
+type LoadingTab = {
+  card: string;
+  /** The card's own address; its tabs hang below it. */
+  address: string;
+  path: string;
+  /** The read the tab waits for, and its answer. */
+  read: string;
+  answer: MockResponse | ((url: URL) => MockResponse);
+  /** What names the tab's loading and failure texts. */
+  prefix: string;
+  /** What the tab shows once it is answered. */
+  arrived: string;
+};
+
+const LOADING_TABS: LoadingTab[] = [
+  {
+    card: 'Салон',
+    address: '/salons/s1',
+    path: 'hours',
+    read: 'GET /admin/salons/s1/hours',
+    answer: apiOk({ days: WEEK }),
+    prefix: 'hours',
+    arrived: 'hours-day',
+  },
+  {
+    card: 'Салон',
+    address: '/salons/s1',
+    path: 'roster',
+    read: 'GET /admin/salons/s1/masters',
+    answer: apiOk({ items: [salonMaster()] }),
+    prefix: 'roster',
+    arrived: 'roster-row',
+  },
+  {
+    card: 'Салон',
+    address: '/salons/s1',
+    path: 'invites',
+    read: 'GET /admin/salons/s1/invites',
+    answer: apiOk({ items: [], nextCursor: null }),
+    prefix: 'invites',
+    arrived: 'invites-empty',
+  },
+  {
+    card: 'Салон',
+    address: '/salons/s1',
+    path: 'services',
+    read: 'GET /admin/salons/s1/services',
+    answer: apiOk({ items: [service()] }),
+    prefix: 'services',
+    arrived: 'service-row',
+  },
+  {
+    card: 'Незалежний майстер',
+    address: '/independent-masters/m1',
+    path: 'schedule',
+    read: 'GET /admin/masters/m1/schedule',
+    answer: schedule,
+    prefix: 'schedule',
+    arrived: 'schedule-day',
+  },
+  {
+    card: 'Незалежний майстер',
+    address: '/independent-masters/m1',
+    path: 'services',
+    read: 'GET /admin/masters/m1/services',
+    answer: apiOk({ items: [service()] }),
+    prefix: 'services',
+    arrived: 'service-row',
+  },
+  {
+    card: 'Майстер салону',
+    address: '/salons/s1/masters/m1',
+    path: 'services',
+    read: 'GET /admin/salons/s1/masters/m1/services',
+    answer: apiOk({ items: [copy()] }),
+    prefix: 'copies',
+    arrived: 'copy-row',
+  },
+];
+
+test.describe('вкладка картки, поки її читають', () => {
+  for (const { card, address, path, read, answer, prefix, arrived } of LOADING_TABS) {
+    test(`${card}, ${path}: says it is loading, then what came or that nothing did`, async ({
+      page,
+      mockBackend,
+    }) => {
+      let respond: (url: URL) => Promise<MockResponse>;
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/salons/s1': apiOk(salon()),
+        'GET /admin/masters/m1': apiOk(master()),
+        'GET /admin/salons/s1/masters/m1': apiOk(salonMaster()),
+        'GET /admin/salons/s1/services': apiOk({ items: [service()] }),
+        'GET /admin/dictionaries': DICTIONARIES,
+        [read]: (url) => respond(url),
+      });
+      const loading = page.getByTestId(`${prefix}-loading`);
+      const failed = page.getByTestId(`${prefix}-failed`);
+      await signIn(page, ADMIN, `${address}/profile`);
+      await expect(page.getByTestId('card-title')).toBeVisible();
+
+      const refused = holdResponse(apiError(500, 'INTERNAL_SERVER_ERROR'));
+      respond = refused.respond;
+      await tab(page, path).click();
+      await refused.requested;
+      await expect(loading).toHaveText('Завантаження…');
+      await expect(failed).toHaveCount(0);
+      await refused.release();
+      await expect(failed).toBeVisible();
+      await expect(loading).toHaveCount(0);
+
+      await tab(page, 'profile').click();
+      await expect(failed).toHaveCount(0);
+      let release!: () => void;
+      const released = new Promise<void>((resolve) => (release = resolve));
+      respond = async (url) => {
+        await released;
+        return typeof answer === 'function' ? answer(url) : answer;
+      };
+      await tab(page, path).click();
+      await expect(loading).toHaveText('Завантаження…');
+      release();
+      await expect(page.getByTestId(arrived).first()).toBeVisible();
+      await expect(loading).toHaveCount(0);
+      await expect(failed).toHaveCount(0);
     });
   }
 });

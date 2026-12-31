@@ -4,7 +4,13 @@ import type { Observable } from 'rxjs';
 import type { CardScope } from '../../shared/profile-card/card-scope';
 import type { ProfileStatus } from '../../shared/profile-status';
 import { adminApiUrl, salonPath } from './admin-api-url';
-import { SILENT_ERROR_CODES } from './admin-api.interceptor';
+import { CHANGES_NOTHING, SILENT_ERROR_CODES } from './admin-api.interceptor';
+import {
+  BOOKING_DATE_TOO_FAR_CODE,
+  EDIT_CONFLICT_CODE,
+  PROFILE_NOT_BLOCKED_CODE,
+  VALIDATION_ERROR_CODE,
+} from './api-error';
 import type { TableRun } from './table-run.model';
 
 /** The four states of a Запис, as the business apps write them. */
@@ -64,6 +70,11 @@ export type AppointmentDetails = Appointment & {
   /** `null` for a walk-in: the phone number belongs to nobody with an account. */
   clientId: string | null;
   clientPhone: string;
+  /**
+   * The state of the Клієнт now, not on the day of the Запис. `null` for a walk-in and where it could
+   * not be read: unknown, as it is without the field, which an older `admin-api` does not answer.
+   */
+  clientStatus?: ProfileStatus | null;
   salonName: string | null;
   /**
    * The state of the Місце the Запис was made in — its Салон, or the Незалежний майстер who took
@@ -180,6 +191,32 @@ export type AppointmentQuery = {
   masterId?: string;
 };
 
+/**
+ * Refusals of an action over a Запис that say it, or its Місце, is no longer as the panel shows it:
+ * changed, closed or gone since it was read.
+ */
+export const APPOINTMENT_STALE_CODES: readonly string[] = [
+  EDIT_CONFLICT_CODE,
+  'APPOINTMENT_ALREADY_CANCELLED',
+  'APPOINTMENT_NOT_CANCELLABLE',
+  'APPOINTMENT_STATUS_TRANSITION_NOT_ALLOWED',
+  'APPOINTMENT_NOT_RESCHEDULABLE',
+  'SALON_DELETED',
+  'MASTER_DELETED',
+  'NOT_FOUND',
+];
+
+/** Refusals of a перенесення that say the hours it was picked from are out of date. */
+export const HOURS_STALE_CODES: readonly string[] = [
+  'SLOT_UNAVAILABLE',
+  'OUTSIDE_WORKING_HOURS',
+  'APPOINTMENT_IN_THE_PAST',
+];
+
+/** `EDIT_CONFLICT` is left to the caller, which reads the Запис anew before it words it. */
+const conflictUnsaid = (context = new HttpContext()): HttpContext =>
+  context.set(SILENT_ERROR_CODES, [EDIT_CONFLICT_CODE]);
+
 const params = (query: AppointmentQuery): Record<string, string> => ({
   from: query.from,
   to: query.to,
@@ -234,7 +271,11 @@ export class AppointmentsClient {
    * hands back the run already under way.
    */
   startDay(date: string): Observable<TableRun> {
-    return this.http.post<TableRun>(adminApiUrl('/admin/appointments/day'), { date });
+    return this.http.post<TableRun>(
+      adminApiUrl('/admin/appointments/day'),
+      { date },
+      { context: new HttpContext().set(CHANGES_NOTHING, true) },
+    );
   }
 
   /**
@@ -249,13 +290,29 @@ export class AppointmentsClient {
   }
 
   /**
+   * The same read after a refused action, or of the open Запис once its list was read again. Its own
+   * failure is not told: the refusal already is, and for the other nobody waits.
+   */
+  readAnew(appointmentId: string): Observable<AppointmentDetails> {
+    return this.http.get<AppointmentDetails>(
+      adminApiUrl(`/admin/appointments/${encodeURIComponent(appointmentId)}`),
+      { context: new HttpContext().set(SILENT_ERROR_CODES, 'all') },
+    );
+  }
+
+  /**
    * Скасовано / завершено / не з'явився. Answers with the whole Запис, so the row that asked can
    * redraw from the answer rather than from what it hoped the action did.
    */
-  updateStatus(appointmentId: string, change: AppointmentStatusChange): Observable<AppointmentDetails> {
+  updateStatus(
+    appointmentId: string,
+    change: AppointmentStatusChange,
+    context?: HttpContext,
+  ): Observable<AppointmentDetails> {
     return this.http.patch<AppointmentDetails>(
       adminApiUrl(`/admin/appointments/${encodeURIComponent(appointmentId)}`),
       change,
+      { context: conflictUnsaid(context) },
     );
   }
 
@@ -263,10 +320,12 @@ export class AppointmentsClient {
   reschedule(
     appointmentId: string,
     request: AppointmentRescheduleRequest,
+    context?: HttpContext,
   ): Observable<AppointmentDetails> {
     return this.http.patch<AppointmentDetails>(
       adminApiUrl(`/admin/appointments/${encodeURIComponent(appointmentId)}/reschedule`),
       request,
+      { context: conflictUnsaid(context) },
     );
   }
 
@@ -279,25 +338,37 @@ export class AppointmentsClient {
 
   /**
    * Every future Запис of the profile called off with one reason. Allowed over a Видалений profile
-   * — that is the profile the exception exists for.
+   * — that is the profile the exception exists for. An active one refuses with
+   * `PROFILE_NOT_BLOCKED`, left to the caller, which reads the profile anew before it words that.
    */
-  cancelUpcoming(scope: CardScope, reason: string): Observable<BulkCancelResult> {
+  cancelUpcoming(
+    scope: CardScope,
+    reason: string,
+    context = new HttpContext(),
+  ): Observable<BulkCancelResult> {
     return this.http.post<BulkCancelResult>(
       adminApiUrl(`${scope.base}/appointments/cancel-upcoming`),
       { reason },
+      { context: context.set(SILENT_ERROR_CODES, [PROFILE_NOT_BLOCKED_CODE]) },
     );
   }
 
   /**
    * One day of the Майстер's calendar for the reschedule dialog, this Запис left out of it. A day
-   * the backend refuses (one already past) is the dialog's own message, not a toast.
+   * the backend refuses (already past, too far ahead, not a date) and a Запис that is gone are the
+   * dialog's own messages, not toasts.
    */
   availableSlots(appointmentId: string, date: string): Observable<AvailableSlotsPage> {
     return this.http.get<AvailableSlotsPage>(
       adminApiUrl(`/admin/appointments/${encodeURIComponent(appointmentId)}/available-slots`),
       {
         params: { date },
-        context: new HttpContext().set(SILENT_ERROR_CODES, ['BAD_REQUEST', 'NOT_FOUND']),
+        context: new HttpContext().set(SILENT_ERROR_CODES, [
+          'BAD_REQUEST',
+          'NOT_FOUND',
+          BOOKING_DATE_TOO_FAR_CODE,
+          VALIDATION_ERROR_CODE,
+        ]),
       },
     );
   }

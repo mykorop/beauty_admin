@@ -8,6 +8,7 @@ import {
   servicesWithoutCopy,
   toMasterServiceFormValue,
   toNewMasterService,
+  unseenReason,
 } from './master-service-patch';
 
 const COPY: MasterService = {
@@ -109,5 +110,54 @@ describe('isOffered', () => {
     expect(isOffered({ ...COPY, isActive: false })).toBeFalse();
     expect(isOffered({ ...COPY, catalog: { ...COPY.catalog!, isActive: false } })).toBeFalse();
     expect(isOffered({ ...COPY, catalog: null })).toBeFalse();
+  });
+
+  it('is true of a Прихована послуга: the business still books it', () => {
+    expect(
+      isOffered({ ...COPY, catalog: { ...COPY.catalog!, hiddenFromClients: true } }),
+    ).toBeTrue();
+  });
+});
+
+describe('unseenReason', () => {
+  const inCatalog = (state: Partial<NonNullable<MasterService['catalog']>>): MasterService => ({
+    ...COPY,
+    catalog: { ...COPY.catalog!, ...state },
+  });
+
+  it('is what the Каталог did with the послуга of a Копія that is on', () => {
+    expect(unseenReason({ ...COPY, catalog: null }, false)).toBe(
+      'copies.notOffered.catalogMissing',
+    );
+    expect(unseenReason(inCatalog({ isActive: false }), false)).toBe(
+      'copies.notOffered.catalogInactive',
+    );
+    expect(unseenReason(inCatalog({ hiddenFromClients: true }), false)).toBe(
+      'copies.hiddenInCatalog',
+    );
+  });
+
+  it('is that the послуга is switched off when it is hidden as well', () => {
+    expect(unseenReason(inCatalog({ isActive: false, hiddenFromClients: true }), false)).toBe(
+      'copies.notOffered.catalogInactive',
+    );
+  });
+
+  it('is absent when a Клієнт sees the Копія, also in an answer without the field', () => {
+    expect(unseenReason(inCatalog({ hiddenFromClients: false }), false)).toBeNull();
+    expect(unseenReason(COPY, false)).toBeNull();
+  });
+
+  it('is absent when the Копія is off, which its own tag says', () => {
+    expect(
+      unseenReason({ ...inCatalog({ hiddenFromClients: true }), isActive: false }, false),
+    ).toBeNull();
+  });
+
+  it('does not say that the business books a Майстер whose співпраця has ended', () => {
+    expect(unseenReason(inCatalog({ hiddenFromClients: true }), true)).toBeNull();
+    expect(unseenReason(inCatalog({ isActive: false }), true)).toBe(
+      'copies.notOffered.catalogInactive',
+    );
   });
 });

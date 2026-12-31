@@ -1,10 +1,18 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Button } from 'primeng/button';
 import { Message } from 'primeng/message';
-import { ProgressBar } from 'primeng/progressbar';
 import { distinctUntilChanged } from 'rxjs';
 import {
+  type AppointmentDetails,
   type AppointmentsDay,
   AppointmentsClient,
   type AppointmentsDayState,
@@ -13,8 +21,12 @@ import {
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
+import { announceLoads } from '../../shared/announcer';
 import { formatBuiltAt } from '../../shared/built-at';
 import { TableRunFollower } from '../../shared/table-run';
+import { TableRunProgress } from '../../shared/table-run-progress';
+import { TableRunRecheck } from '../../shared/table-run-recheck';
+import { gatheredRows } from './gathered-rows';
 import { PlatformAppointmentsTable } from './platform-appointments.table';
 
 /**
@@ -29,13 +41,26 @@ import { PlatformAppointmentsTable } from './platform-appointments.table';
  *
  * The status filter cuts the gathered day in the browser — the whole day is already here, and a
  * second full read of the table to drop the rows this one has would be the costliest filter there is.
+ * What the table has taken in is kept here, so that every cut has it, until a gathering has read it.
  */
 @Component({
   selector: 'app-appointments-day',
-  imports: [Button, Message, PlatformAppointmentsTable, ProgressBar, TranslatePipe],
+  imports: [
+    Button,
+    Message,
+    PlatformAppointmentsTable,
+    TableRunProgress,
+    TableRunRecheck,
+    TranslatePipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section data-testid="appointments-day">
+    <section
+      #section
+      tabindex="-1"
+      [attr.aria-label]="'platformAppointments.filter.day' | t"
+      data-testid="appointments-day"
+    >
       <div class="mb-3 flex flex-wrap items-center gap-3">
         <p class="max-w-3xl text-sm text-muted">{{ 'platformAppointments.day.hint' | t }}</p>
         <span class="flex-1"></span>
@@ -51,22 +76,17 @@ import { PlatformAppointmentsTable } from './platform-appointments.table';
           [label]="
             (result() ? 'platformAppointments.day.rerun' : 'platformAppointments.day.run') | t
           "
+          [disabled]="runs.loading()"
           [loading]="runs.busy()"
           (onClick)="runs.start()"
         />
       </div>
 
-      @if (runs.running()) {
-        <div class="mb-4 max-w-xl" data-testid="appointments-day-progress">
-          <p-progressbar
-            styleClass="h-2"
-            [mode]="runs.progress() === null ? 'indeterminate' : 'determinate'"
-            [value]="runs.progress() ?? 0"
-            [showValue]="false"
-          />
-          <p class="mt-1 text-sm text-muted">{{ progressText() }}</p>
-        </div>
-      }
+      <app-table-run-progress
+        testId="appointments-day"
+        wording="platformAppointments.day"
+        [runs]="runs"
+      />
 
       @if (failureKey(); as failureKey) {
         <p-message class="mb-4 block" severity="warn" data-testid="appointments-day-failed">
@@ -77,15 +97,17 @@ import { PlatformAppointmentsTable } from './platform-appointments.table';
         </p-message>
       }
 
-      @if (runs.followFailed()) {
-        <p-message class="mb-4 block" severity="warn" data-testid="appointments-day-follow-failed">
-          {{ 'platformAppointments.day.followFailed' | t }}
-        </p-message>
-      }
+      <app-table-run-recheck
+        testId="appointments-day"
+        loadFailedKey="platformAppointments.day.loadFailed"
+        followFailedKey="platformAppointments.day.followFailed"
+        [runs]="runs"
+        [focusAfter]="section"
+      />
 
-      @if (runs.loadFailed() && !result()) {
-        <p class="text-muted" data-testid="appointments-day-load-failed">
-          {{ 'platformAppointments.day.loadFailed' | t }}
+      @if (runs.loading()) {
+        <p class="text-muted" data-testid="appointments-day-loading">
+          {{ 'common.loading' | t }}
         </p>
       }
 
@@ -99,7 +121,9 @@ import { PlatformAppointmentsTable } from './platform-appointments.table';
         <div class="transition-opacity" [class.opacity-60]="runs.running()">
           <app-platform-appointments-table
             [appointments]="rows"
-            emptyKey="platformAppointments.day.empty"
+            [cutBy]="status()"
+            [emptyKey]="status() ? 'appointments.emptyFiltered' : 'platformAppointments.day.empty'"
+            (takenIn)="keep($event)"
           />
         </div>
       }
@@ -123,7 +147,7 @@ export class AppointmentsDaySection {
   /**
    * The list as the last gathering left it — the same list for as long as it is the same
    * gathering. Every poll of a new one answers with the previous list again, and a list that
-   * changed identity each time would close the Запис the administrator has open under it.
+   * changed identity each time would have the Запис open in it read again every two seconds.
    */
   protected readonly result = computed<AppointmentsDay | null>(
     () => this.runs.state()?.result ?? null,
@@ -133,26 +157,21 @@ export class AppointmentsDaySection {
     () => this.runs.state() !== null && !this.runs.run() && !this.result(),
   );
 
+  /** The Записи the table has read or had answered since the section was opened, as they came. */
+  private readonly changes = signal<readonly AppointmentDetails[]>([]);
+
+  /**
+   * Untracked: the table has drawn a change by itself. A list handed in for it would have the open
+   * Запис read again, or drop a Запис just cancelled from under its card.
+   */
   protected readonly rows = computed(() => {
     const result = this.result();
     const status = this.status();
-    return result ? result.items.filter((item) => !status || item.status === status) : null;
-  });
-
-  protected readonly progressText = computed(() => {
-    const run = this.runs.run();
-    if (!run) {
-      return '';
-    }
-    const count = new Intl.NumberFormat(this.i18n.locale());
-    return run.estimatedItems
-      ? this.i18n.t('platformAppointments.day.progress', {
-          scanned: count.format(run.scannedItems),
-          estimated: count.format(run.estimatedItems),
-        })
-      : this.i18n.t('platformAppointments.day.progressCount', {
-          scanned: count.format(run.scannedItems),
-        });
+    return result
+      ? gatheredRows(result, untracked(this.changes)).filter(
+          (row) => !status || row.status === status,
+        )
+      : null;
   });
 
   protected readonly failureKey = computed(() => {
@@ -167,10 +186,15 @@ export class AppointmentsDaySection {
   );
 
   constructor() {
+    announceLoads(() => (this.runs.loaded() ? 'announce.loaded' : null));
     // Another day is another question: whatever was read or followed for the last one is dropped
     // with its answer.
     toObservable(this.date)
       .pipe(distinctUntilChanged(), takeUntilDestroyed())
       .subscribe(() => this.runs.load());
+  }
+
+  protected keep(change: AppointmentDetails): void {
+    this.changes.update((changes) => [...changes, change]);
   }
 }

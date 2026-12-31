@@ -1,6 +1,6 @@
 <section class="mt-10" data-testid="detailed-stats">
   <div class="mb-3 flex flex-wrap items-center gap-3">
-    <h2 class="text-xl font-semibold">{{ 'stats.detailed.title' | t }}</h2>
+    <h2 #title tabindex="-1" class="text-xl font-semibold">{{ 'stats.detailed.title' | t }}</h2>
     <span class="flex-1"></span>
     @if (builtAt(); as builtAt) {
       <span class="text-sm text-muted" data-testid="detailed-stats-built-at">{{
@@ -12,24 +12,13 @@
       icon="pi pi-chart-bar"
       size="small"
       [label]="'stats.detailed.run' | t"
+      [disabled]="runs.loading()"
       [loading]="runs.busy()"
       (onClick)="runs.start()"
     />
   </div>
 
-  @if (runs.running()) {
-    <div class="mb-4 max-w-xl" data-testid="detailed-stats-progress">
-      <p-progressbar
-        styleClass="h-2"
-        [mode]="runs.progress() === null ? 'indeterminate' : 'determinate'"
-        [value]="runs.progress() ?? 0"
-        [showValue]="false"
-      />
-      <p class="mt-1 text-sm text-muted" data-testid="detailed-stats-progress-text">
-        {{ progressText() }}
-      </p>
-    </div>
-  }
+  <app-table-run-progress testId="detailed-stats" wording="stats.detailed" [runs]="runs" />
 
   @if (failureKey(); as failureKey) {
     <p-message class="mb-4 block" severity="warn" data-testid="detailed-stats-failed">
@@ -40,16 +29,16 @@
     </p-message>
   }
 
-  @if (runs.followFailed()) {
-    <p-message class="mb-4 block" severity="warn" data-testid="detailed-stats-follow-failed">
-      {{ 'stats.detailed.followFailed' | t }}
-    </p-message>
-  }
+  <app-table-run-recheck
+    testId="detailed-stats"
+    loadFailedKey="stats.detailed.loadFailed"
+    followFailedKey="stats.detailed.followFailed"
+    [runs]="runs"
+    [focusAfter]="title"
+  />
 
-  @if (runs.loadFailed() && !result()) {
-    <p class="text-muted" data-testid="detailed-stats-load-failed">
-      {{ 'stats.detailed.loadFailed' | t }}
-    </p>
+  @if (runs.loading()) {
+    <p class="text-muted" data-testid="detailed-stats-loading">{{ 'common.loading' | t }}</p>
   }
 
   @if (neverRun()) {
@@ -63,35 +52,34 @@
       <!-- One row of controls above everything it scopes: every chart below is cut to it. The tops,
            the quality block and «Потребують уваги» further down read windows of their own. -->
       <div class="mb-4 flex flex-wrap items-end gap-4">
-        <label class="flex flex-col gap-1 text-xs text-muted">
-          {{ 'stats.period.label' | t }}
+        <div class="flex flex-col gap-1 text-xs text-muted">
+          <span id="stats-period-label">{{ 'stats.period.label' | t }}</span>
           <p-selectbutton
             data-testid="detailed-stats-period"
+            ariaLabelledBy="stats-period-label"
             size="small"
             optionLabel="label"
             optionValue="value"
             [options]="periodOptions()"
             [allowEmpty]="false"
             [ngModel]="period()"
-            (ngModelChange)="period.set($event)"
+            (ngModelChange)="choose({ period: $event })"
           />
-        </label>
-        <label class="flex flex-col gap-1 text-xs text-muted">
-          {{ 'stats.step.label' | t }}
+        </div>
+        <div class="flex flex-col gap-1 text-xs text-muted">
+          <span id="stats-step-label">{{ 'stats.step.label' | t }}</span>
           <p-selectbutton
             data-testid="detailed-stats-step"
+            ariaLabelledBy="stats-step-label"
             size="small"
             optionLabel="label"
             optionValue="value"
             [options]="stepOptions()"
             [allowEmpty]="false"
             [ngModel]="growthStep()"
-            (ngModelChange)="growthStep.set($event)"
+            (ngModelChange)="choose({ step: $event })"
           />
-        </label>
-        @if (ratesNote(); as ratesNote) {
-          <span class="text-xs text-muted" data-testid="detailed-stats-rates">{{ ratesNote }}</span>
-        }
+        </div>
       </div>
 
       <h3 class="mb-2 text-base font-semibold text-ink">{{ 'stats.growth.title' | t }}</h3>
@@ -121,9 +109,12 @@
           </div>
         }
       </div>
+      @if (view.growthFirstWeekNote; as firstWeekNote) {
+        <p class="mb-2 text-xs text-muted" data-testid="growth-first-week">{{ firstWeekNote }}</p>
+      }
       @if (view.growthUndated > 0) {
         <p class="mb-2 text-xs text-muted">
-          {{ 'stats.growth.undated' | t: { count: view.growthUndated } }}
+          {{ 'stats.growth.undated' | t: { count: view.formatCount(view.growthUndated) } }}
         </p>
       }
 
@@ -162,7 +153,10 @@
         <p class="mt-2 text-xs text-muted">{{ 'stats.appointments.pastBookedHint' | t }}</p>
         @if (view.appointmentsUndated > 0) {
           <p class="mt-1 text-xs text-muted">
-            {{ 'stats.appointments.undated' | t: { count: view.appointmentsUndated } }}
+            {{
+              'stats.appointments.undated'
+                | t: { count: view.formatCount(view.appointmentsUndated) }
+            }}
           </p>
         }
       </div>
@@ -200,7 +194,7 @@
         </p>
         @if (view.unconverted > 0) {
           <p class="mt-1 text-xs text-muted">
-            {{ 'stats.value.unconverted' | t: { count: view.unconverted } }}
+            {{ 'stats.value.unconverted' | t: { count: view.formatCount(view.unconverted) } }}
           </p>
         }
       </div>
@@ -208,7 +202,9 @@
       @if (standing(); as standing) {
         <div class="mt-8" data-testid="detailed-stats-tops">
           <div class="mb-1 flex flex-wrap items-baseline gap-x-3">
-            <h3 class="text-base font-semibold text-ink">{{ 'stats.tops.title' | t }}</h3>
+            <h3 id="stats-tops-title" class="text-base font-semibold text-ink">
+              {{ 'stats.tops.title' | t }}
+            </h3>
             <span class="text-sm text-muted" data-testid="tops-window">{{
               standing.topsWindow
             }}</span>
@@ -220,11 +216,17 @@
                 class="rounded-lg border border-divider bg-panel p-4 shadow-sm"
                 [attr.data-testid]="'top-' + top.key"
               >
-                <h4 class="mb-2 text-sm font-medium text-ink">{{ top.titleKey | t }}</h4>
+                <h4 class="mb-2 text-sm font-medium text-ink" [id]="'stats-top-' + top.key">
+                  {{ top.titleKey | t }}
+                </h4>
                 @if (top.rows.length === 0) {
                   <p class="text-sm text-muted">{{ 'stats.tops.empty' | t }}</p>
                 } @else {
-                  <table class="w-full text-left text-sm">
+                  <!-- Named by both headings: the table of a growth chart is called «Салони» too. -->
+                  <table
+                    class="w-full text-left text-sm"
+                    [attr.aria-labelledby]="'stats-tops-title stats-top-' + top.key"
+                  >
                     <thead class="sr-only">
                       <tr>
                         <th>#</th>
@@ -253,7 +255,9 @@
                               <div class="text-xs text-muted">{{ row.city }}</div>
                             }
                           </td>
-                          <td class="py-1.5 text-right align-top font-semibold tabular-nums">
+                          <td
+                            class="py-1.5 text-right align-top font-semibold whitespace-nowrap tabular-nums"
+                          >
                             {{ row.appointments }}
                           </td>
                         </tr>
@@ -273,13 +277,6 @@
           <div class="mb-3 flex flex-wrap items-baseline gap-x-3">
             <h3 class="text-base font-semibold text-ink">{{ 'stats.quality.title' | t }}</h3>
             <span class="text-sm text-muted">{{ standing.quality.window }}</span>
-            <span class="flex-1"></span>
-            <a
-              class="text-sm text-accent hover:underline"
-              routerLink="/reviews"
-              data-testid="quality-open-feed"
-              >{{ 'stats.quality.openFeed' | t }}</a
-            >
           </div>
           <div class="mb-3 flex flex-wrap gap-8">
             <div>
@@ -331,21 +328,22 @@
 
         <div class="mt-6" data-testid="detailed-stats-attention">
           <div class="mb-1 flex flex-wrap items-baseline gap-x-3">
-            <h3 class="text-base font-semibold text-ink">
+            <h3 id="stats-attention-title" class="text-base font-semibold text-ink">
               {{ 'stats.attention.title' | t }}
             </h3>
           </div>
           <p class="mb-3 max-w-3xl text-xs text-muted">{{ 'stats.attention.hint' | t }}</p>
           <p-selectbutton
-            class="mb-3 block"
+            class="mb-3 flex"
             data-testid="attention-filters"
+            ariaLabelledBy="stats-attention-title"
             size="small"
             optionLabel="label"
             optionValue="value"
             [multiple]="true"
             [options]="standing.attention.filters"
             [ngModel]="attentionChosen()"
-            (ngModelChange)="attentionChosen.set($event ?? [])"
+            (ngModelChange)="choose({ attention: $event ?? [] })"
           />
           @if (standing.attention.rows.length === 0) {
             <p class="text-sm text-muted" data-testid="attention-empty">
@@ -357,11 +355,12 @@
               }}
             </p>
           } @else {
-            <div class="overflow-x-auto">
+            <div class="scroll-cue attention-scroll">
               <table
                 class="w-full rounded-lg border border-divider bg-panel text-left text-sm shadow-sm"
+                aria-labelledby="stats-attention-title"
               >
-                <thead class="text-xs text-muted">
+                <thead class="bg-panel text-xs text-muted">
                   <tr class="border-b border-divider">
                     <th class="px-4 py-2 font-normal">
                       {{ 'stats.attention.column.profile' | t }}
@@ -396,7 +395,7 @@
                           }
                         </div>
                       </td>
-                      <td class="px-4 py-2">{{ row.city }}</td>
+                      <td class="px-4 py-2 break-words">{{ row.city }}</td>
                       <td class="px-4 py-2 whitespace-nowrap">{{ row.registered }}</td>
                       <td class="px-4 py-2 whitespace-nowrap">
                         {{ row.lastAppointment ?? ('stats.attention.never' | t) }}

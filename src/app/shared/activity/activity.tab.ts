@@ -6,6 +6,7 @@ import { SelectButton } from 'primeng/selectbutton';
 import { SENTRY_LINKS } from '../../core/monitoring/sentry-links';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { PLATFORM_TIME_ZONE } from '../platform-clock';
 import { cardScope } from '../profile-card/loaded-card';
 import { activityFeed } from './activity-feed';
 import {
@@ -40,6 +41,7 @@ import { ActivityTable } from './activity.table';
       @if (subjectOptions(); as options) {
         <p-selectbutton
           data-testid="activity-tab-subject"
+          [attr.aria-label]="'activityTab.subject.label' | t"
           size="small"
           optionLabel="label"
           optionValue="value"
@@ -88,20 +90,34 @@ import { ActivityTable } from './activity.table';
       />
     </div>
     <p class="mb-4 text-sm text-muted" data-testid="activity-tab-kept">
-      {{ 'activityTab.kept' | t }}
+      {{ keptKey() | t }}
     </p>
+    @if (offVenueClock()) {
+      <p class="mb-4 text-sm text-muted" data-testid="platform-clock-note">
+        {{ 'clock.platformNote' | t }}
+      </p>
+    }
     <app-activity-table [feed]="log" />
   `,
 })
 export class ActivityTab {
   private readonly i18n = inject(I18nService);
 
+  private readonly scope = cardScope();
   /** Whose entries: one profile's for as long as the tab stands, whatever changes on it meanwhile. */
-  private readonly activity = cardScope()().activity;
+  private readonly activity = this.scope().activity;
+  /**
+   * The entries are dated on the platform's clock, as the journal they lead to, while the rest of
+   * the card is on the venue's. Said only where the two clocks are not one.
+   */
+  protected readonly offVenueClock = computed(() => this.scope().timezone !== PLATFORM_TIME_ZONE);
 
   /** The subject shown — the first the card offers, until another is picked. */
   protected readonly chosen = signal<ActivitySubject>(this.activity.subjects[0]);
   protected readonly log = activityFeed(() => activitySubjectQuery(this.chosen()));
+
+  /** Whose entries these are: what others did to a person is not among his own actions. */
+  protected readonly keptKey = computed(() => `activityTab.kept.${this.chosen().kind}` as const);
 
   /** The subjects to switch between, worded by their kind; `null` for a card that has one. */
   protected readonly subjectOptions = computed(() => {

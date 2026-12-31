@@ -9,7 +9,7 @@ import { type Feed, feed } from '../feed';
 /**
  * The Журнал активності as the «Журнал активності» screen and a card's «Активність» both read it:
  * a page at a time, newest first, with the rows opened into their details kept per list — a new
- * list, under another question or after «Оновити», opens with every row closed.
+ * list, under another question or once «Оновити» has brought one, opens with every row closed.
  */
 export type ActivityFeed = Feed<ActivityEntry> & {
   /** The rows opened into their details, by `activityId`. */

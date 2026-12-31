@@ -1,28 +1,42 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  signal,
-  viewChild,
-} from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+  ActivatedRoute,
+  type IsActiveMatchOptions,
+  NavigationEnd,
+  type Params,
+  Router,
+  RouterLink,
+  RouterLinkActive,
+  RouterOutlet,
+} from '@angular/router';
 import { Message } from 'primeng/message';
 import { Tag } from 'primeng/tag';
+import { filter } from 'rxjs';
+import { BLOCK_STATE_CODES, type BlockDirection } from '../../core/api/profile.client';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { UpcomingAppointments } from '../appointments/upcoming-appointments';
+import { upcomingCount } from '../appointments/upcoming-count';
+import { ENTRY_PARAM } from '../audit/asked-entry';
 import { BlockAction } from '../block-action/block-action';
 import { reasonAction } from '../reason-dialog/reason-action';
+import { ShownNamePipe } from '../shown-name';
 import { CardStore } from './card-store';
 import { cardDates, LOADED_CARD, type LoadedCardOfKind } from './loaded-card';
 import type { CardAdapter, Loaded, ProfileCardKind, Versioned } from './profile-card.model';
 
+/** A tab is open whatever its filters are: the parameters its link carries do not decide it. */
+const TAB_MATCH: IsActiveMatchOptions = {
+  paths: 'subset',
+  queryParams: 'ignored',
+  matrixParams: 'ignored',
+  fragment: 'ignored',
+};
+
 /**
- * A profile card whose profile has loaded: the way back, the title and the state tag, the banners
- * that explain a state that is not active, Блокування, the tab strip and the tab in it. The kind
- * only says what its profile is called and how it reads (`ProfileCardKind`); everything else is
- * the same on every card.
+ * A profile card whose profile has loaded: the title and the state tag, the banners that explain a
+ * state that is not active, Блокування, the tab strip and the tab in it. The kind only says what its
+ * profile is called and how it reads (`ProfileCardKind`); everything else is the same on every card.
  *
  * Блокування is offered here rather than on a tab — it is about the whole profile, and the banner
  * that explains the state sits right under the button. So is «N майбутніх Записів»: it is the
@@ -40,6 +54,7 @@ import type { CardAdapter, Loaded, ProfileCardKind, Versioned } from './profile-
     RouterLink,
     RouterLinkActive,
     RouterOutlet,
+    ShownNamePipe,
     Tag,
     TranslatePipe,
     UpcomingAppointments,
@@ -49,13 +64,9 @@ import type { CardAdapter, Loaded, ProfileCardKind, Versioned } from './profile-
   host: { class: 'profile-card' },
   template: `
     @let header = view();
-    <a class="profile-back" data-testid="card-back" [routerLink]="backLink()">
-      <i class="pi pi-arrow-left" aria-hidden="true"></i>
-      {{ kind().back.labelKey | t }}
-    </a>
     <div class="mb-4 flex flex-wrap items-center gap-3">
       <h1 class="min-w-0 text-2xl font-semibold [overflow-wrap:anywhere]" data-testid="card-title">
-        {{ header.title || '—' }}
+        {{ header.title | shownName }}
       </h1>
       <p-tag
         data-testid="card-status"
@@ -66,13 +77,14 @@ import type { CardAdapter, Loaded, ProfileCardKind, Versioned } from './profile-
         <p-tag severity="info" data-testid="card-owner" [value]="'roster.ownerMaster' | t" />
       }
       <div class="ml-auto flex flex-wrap items-center gap-2">
-        @if (blockable()) {
+        @if (blockable() && kind().copy.blockMessages; as messages) {
           <app-block-action
             [blocked]="!!header.blocked"
-            [subject]="header.subject"
+            [subject]="header.subject | shownName"
+            [messages]="messages"
+            [notes]="header.blockNotes"
             [action]="block"
-            [upcomingCount]="upcomingCount()"
-            (cancelUpcoming)="offerUpcomingCancel()"
+            [upcoming]="scope().capabilities.bulkCancel ? upcoming : null"
           />
         }
       </div>
@@ -80,10 +92,19 @@ import type { CardAdapter, Loaded, ProfileCardKind, Versioned } from './profile-
     @if (header.context; as context) {
       @if (context.kind === 'salon') {
         <p class="profile-context -mt-2 mb-4 text-sm text-muted" data-testid="card-context">
-          {{ 'salonMaster.inSalon' | t }}
+          {{ (context.presentCard ? 'salonMaster.formerInSalon' : 'salonMaster.inSalon') | t }}
           <a class="font-medium hover:underline" [routerLink]="['/salons', context.salonId]">{{
-            context.name || '—'
+            context.name | shownName
           }}</a>
+          @if (context.presentCard; as presentCard) {
+            ·
+            <a
+              class="font-medium hover:underline"
+              data-testid="card-present"
+              [routerLink]="presentCard"
+              >{{ 'salonMaster.presentCard' | t }}</a
+            >
+          }
         </p>
       } @else {
         <p class="profile-context -mt-2 mb-4 text-sm text-muted" data-testid="card-former-salon">
@@ -99,9 +120,9 @@ import type { CardAdapter, Loaded, ProfileCardKind, Versioned } from './profile-
         data-testid="card-deleted-banner"
       >
         {{
-          deleted.at
-            ? (kind().copy.deletedBanner | t: { date: dates.dateTime(deleted.at) })
-            : (kind().copy.deletedBannerNoDate | t)
+          deleted.bannerKey ??
+            (deleted.at ? kind().copy.deletedBanner : kind().copy.deletedBannerNoDate)
+            | t: { date: dates.dateTime(deleted.at) }
         }}
       </p-message>
     }
@@ -113,7 +134,9 @@ import type { CardAdapter, Loaded, ProfileCardKind, Versioned } from './profile-
           icon="pi pi-ban"
           data-testid="card-blocked-banner"
         >
-          {{ banner | t: { date: dates.dateTime(blocked.at), reason: blocked.reason || '—' } }}
+          <span class="whitespace-pre-line">{{
+            banner | t: { date: dates.dateTime(blocked.at), reason: blocked.reason || '—' }
+          }}</span>
         </p-message>
       }
     }
@@ -121,17 +144,19 @@ import type { CardAdapter, Loaded, ProfileCardKind, Versioned } from './profile-
       <app-upcoming-appointments
         [subject]="header.subject"
         [warn]="!header.active"
-        [asked]="block.open()"
-        [(count)]="upcomingCount"
+        [deleted]="!!header.deleted"
+        [upcoming]="upcoming"
       />
     }
-    <nav class="profile-tabs">
+    <nav class="profile-tabs" [attr.aria-label]="'card.tabs' | t">
       @for (tab of kind().tabs; track tab.path) {
         <a
           class="profile-tab"
           data-testid="card-tab"
           [routerLink]="[tab.path]"
+          [queryParams]="tabParams()[tab.path]"
           routerLinkActive="is-active"
+          [routerLinkActiveOptions]="tabMatch"
           ariaCurrentWhenActive="page"
           >{{ tab.labelKey | t }}</a
         >
@@ -144,6 +169,7 @@ import type { CardAdapter, Loaded, ProfileCardKind, Versioned } from './profile-
 })
 export class LoadedProfileCard {
   private readonly store = inject(CardStore);
+  private readonly route = inject(ActivatedRoute);
 
   readonly kind = input.required<ProfileCardKind<unknown, Versioned, unknown>>();
   /** The kind's own adapter — resolved once, by the card. */
@@ -152,7 +178,6 @@ export class LoadedProfileCard {
 
   protected readonly view = computed(() => this.adapter().header(this.loaded()));
   protected readonly scope = computed(() => this.adapter().scope(this.loaded()));
-  protected readonly backLink = computed(() => this.kind().back.link(this.loaded()));
   protected readonly dates = cardDates(this.scope);
 
   /** Where the kind offers it, and never on a Видалений profile — every write action refuses there. */
@@ -160,24 +185,66 @@ export class LoadedProfileCard {
     () => this.scope().capabilities.block && this.scope().writable,
   );
 
-  /** Блокування, or its lifting — which way is the profile's state as the reason is confirmed. */
+  /**
+   * Блокування, or its lifting — whichever way the dialog asks. Another administrator, or this one
+   * in another tab, may have done it already, and the owner may have closed the account. A profile
+   * lifted and blocked anew has a reason not seen in this dialog yet: it stays open, and the next
+   * press lifts the Блокування that the card shows by then.
+   */
   protected readonly block = reasonAction({
-    run: (reason) => this.store.toggleBlock(reason),
-    toast: (header) => (header.blocked ? 'block.done' : 'unblock.done'),
+    run: (reason, direction: BlockDirection, sent) => {
+      const seen = this.view().blocked;
+      return this.store.attempt(this.store.block(direction, reason, sent.context()), sent, {
+        codes: BLOCK_STATE_CODES,
+        overtaken: ({ header }) => {
+          if (header.deleted) {
+            return 'refusal';
+          }
+          if (!!header.blocked !== (direction === 'block')) {
+            const blockedAnew = header.blocked && header.blocked.at !== seen?.at;
+            return blockedAnew ? { refusedAs: 'BLOCKED_ANEW' } : null;
+          }
+          return { key: header.blocked ? 'block.already' : 'unblock.already', warn: true };
+        },
+      });
+    },
+    about: () => this.view().subject,
+    toast: (end) => {
+      if (end.overtaken) {
+        return end.toast;
+      }
+      return end.answer.blocked ? 'block.done' : 'unblock.done';
+    },
   });
 
-  /** Filled by `app-upcoming-appointments`; the Блокування dialog states it before it asks. */
-  protected readonly upcomingCount = signal<number | null>(null);
-
-  private readonly upcoming = viewChild(UpcomingAppointments);
+  /** One number for all who state it: the Блокування dialog, the banner and the масове скасування. */
+  protected readonly upcoming = upcomingCount(this.scope);
 
   /**
-   * The Блокування dialog offered the масове скасування and the administrator took it. Блокування
-   * itself is left alone: the two decisions each keep their own confirmation and their own reason.
+   * The filters each tab was left with, by its path, so that its link opens it that way again. They
+   * live in the address, which names one tab at a time, and are kept for this opening of the card.
+   * The entry an address asks for is no filter: «Історія» opened by its tab marks nothing.
    */
-  protected offerUpcomingCancel(): void {
-    this.block.dismiss();
-    this.upcoming()?.ask();
+  protected readonly tabParams = signal<Record<string, Params>>({});
+  protected readonly tabMatch = TAB_MATCH;
+
+  constructor() {
+    this.keepTabParams();
+    inject(Router)
+      .events.pipe(
+        filter((event) => event instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => this.keepTabParams());
+  }
+
+  private keepTabParams(): void {
+    const tab = this.route.snapshot.firstChild;
+    const path = tab?.routeConfig?.path;
+    if (path) {
+      const params = { ...tab.queryParams, [ENTRY_PARAM]: null };
+      this.tabParams.update((kept) => ({ ...kept, [path]: params }));
+    }
   }
 
   /** What the tabs are given (`LOADED_CARD`): made once, for whichever asks for it first. */
@@ -187,9 +254,14 @@ export class LoadedProfileCard {
       profile: computed(() => this.loaded().profile),
       context: computed(() => this.loaded().context),
       scope: this.scope,
-      update: (change) => this.store.update(change),
+      subject: computed(() => this.view().subject),
+      revision: this.store.revision,
+      upcoming: this.upcoming,
+      update: (change, context) => this.store.update(change, context),
       reload: () => this.store.reload(),
+      refresh: () => this.store.refresh(),
       change: (request, fold) => this.store.change(request, fold),
+      attempt: (request, sent, action) => this.store.attempt(request, sent, action),
     };
   }
 }

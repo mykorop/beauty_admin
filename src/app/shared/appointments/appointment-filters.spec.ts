@@ -1,4 +1,5 @@
 import {
+  appointmentPeriodNote,
   defaultAppointmentWindow,
   isStaleBooking,
   matchesAddress,
@@ -63,6 +64,57 @@ describe('parseAppointmentFilters', () => {
     expect(parseAppointmentFilters(params({ from: '2026-09-10', to: '2026-09-10' }), TODAY)).toEqual(
       jasmine.objectContaining({ from: '2026-09-10', to: '2026-09-10' }),
     );
+  });
+});
+
+describe('appointmentPeriodNote', () => {
+  const note = (values: Record<string, string>) => appointmentPeriodNote(params(values), TODAY);
+
+  it('says that a too long period was trimmed, and to which day', () => {
+    expect(note({ from: '2026-01-01', to: '2026-12-31' })).toEqual({
+      kind: 'tooLong',
+      to: '2026-04-02',
+    });
+    expect(note({ from: '2026-01-01', to: '2026-04-03' })?.kind).toBe('tooLong');
+  });
+
+  it('says the same when only the start was asked for and the default end is too far from it', () => {
+    expect(note({ from: '2026-01-01' })).toEqual({ kind: 'tooLong', to: '2026-04-02' });
+  });
+
+  it('says that the end was before the start, and which day took its place', () => {
+    expect(note({ from: '2026-09-10', to: '2026-09-01' })).toEqual({
+      kind: 'reversed',
+      from: '2026-09-10',
+      to: '2026-10-22',
+    });
+    expect(note({ from: '2026-12-01', to: '2026-11-30' })).toEqual({
+      kind: 'reversed',
+      from: '2026-12-01',
+      to: '2026-12-01',
+    });
+    // The day that took its place is itself inside the cap.
+    expect(note({ from: '2026-01-01', to: '2025-12-31' })).toEqual({
+      kind: 'reversed',
+      from: '2026-01-01',
+      to: '2026-04-02',
+    });
+  });
+
+  it('names the default start an end was before when none was asked for', () => {
+    expect(note({ to: '2026-08-01' })).toEqual({
+      kind: 'reversed',
+      from: '2026-08-23',
+      to: '2026-10-22',
+    });
+  });
+
+  it('has nothing to say of a period shown as asked, nor of an address that names none', () => {
+    expect(note({ from: '2026-01-01', to: '2026-04-02' })).toBeNull();
+    expect(note({ from: '2026-09-10', to: '2026-09-10' })).toBeNull();
+    expect(note({ from: '2026-12-01' })).toBeNull();
+    expect(note({ status: 'ARRIVED' })).toBeNull();
+    expect(note({})).toBeNull();
   });
 });
 

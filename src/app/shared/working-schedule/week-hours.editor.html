@@ -1,5 +1,5 @@
 <form
-  class="schedule-form max-w-xl text-sm"
+  class="schedule-form max-w-2xl text-sm"
   data-testid="hours-form"
   [formGroup]="form"
   (ngSubmit)="submit()"
@@ -11,6 +11,10 @@
         data-testid="hours-edit-day"
         [formGroup]="week.at(row.dayOfWeek)"
       >
+        @let toggleKey =
+          week.at(row.dayOfWeek).controls.isOpen.value ? 'hours.edit.dayOpen' : 'hours.closed';
+        @let noteIds = 'hours-bounds-' + row.dayOfWeek + ' hours-split-' + row.dayOfWeek;
+        @let timeNoteIds = 'hours-error-' + row.dayOfWeek + ' ' + noteIds;
         <div class="hours-edit-row">
           <span class="hours-day-name font-medium first-letter:uppercase">{{ row.name }}</span>
           <label class="hours-day-toggle flex items-center gap-2">
@@ -19,36 +23,53 @@
               class="schedule-choice"
               data-testid="hours-open"
               formControlName="isOpen"
+              [attr.aria-label]="row.name + ', ' + (toggleKey | t)"
+              [attr.aria-describedby]="noteIds"
+              [appHeldChoice]="busy()"
             />
-            {{
-              (week.at(row.dayOfWeek).controls.isOpen.value ? 'hours.edit.dayOpen' : 'hours.closed')
-                | t
-            }}
+            {{ toggleKey | t }}
           </label>
           @if (week.at(row.dayOfWeek).controls.isOpen.value) {
-            <input
-              pInputText
-              type="time"
-              data-testid="hours-start"
-              formControlName="start"
-              [attr.aria-label]="'hours.edit.from' | t"
-              [invalid]="week.at(row.dayOfWeek).controls.start.invalid"
-            />
-            <span aria-hidden="true">–</span>
-            <input
-              pInputText
-              type="time"
-              data-testid="hours-end"
-              formControlName="end"
-              [attr.aria-label]="'hours.edit.to' | t"
-              [invalid]="week.at(row.dayOfWeek).controls.end.invalid"
-            />
+            <div class="hours-window">
+              <input
+                pInputText
+                type="time"
+                data-testid="hours-start"
+                formControlName="start"
+                [attr.aria-label]="row.name + ', ' + ('hours.edit.from' | t)"
+                [attr.aria-describedby]="timeNoteIds"
+                [readonly]="busy()"
+                [invalid]="week.at(row.dayOfWeek).controls.start.invalid"
+                [attr.aria-invalid]="week.at(row.dayOfWeek).controls.start.invalid"
+              />
+              <span aria-hidden="true">–</span>
+              <input
+                pInputText
+                type="time"
+                data-testid="hours-end"
+                formControlName="end"
+                [attr.aria-label]="row.name + ', ' + ('hours.edit.to' | t)"
+                [attr.aria-describedby]="timeNoteIds"
+                [readonly]="busy()"
+                [invalid]="week.at(row.dayOfWeek).controls.end.invalid"
+                [attr.aria-invalid]="week.at(row.dayOfWeek).controls.end.invalid"
+              />
+            </div>
           }
         </div>
+        @if (missesHour(week.at(row.dayOfWeek))) {
+          <app-field-error
+            class="mt-1"
+            data-testid="hours-error"
+            key="hours.edit.missingHour"
+            [id]="'hours-error-' + row.dayOfWeek"
+          />
+        }
         @if (row.bounds) {
           <p
             class="mt-1 text-xs"
             data-testid="hours-bounds"
+            [id]="'hours-bounds-' + row.dayOfWeek"
             [class.text-warning]="outside().has(row.dayOfWeek)"
             [class.text-muted]="!outside().has(row.dayOfWeek)"
           >
@@ -58,9 +79,19 @@
             }
           </p>
         }
-        @if (row.split && !touched(row.dayOfWeek)) {
-          <p class="mt-1 text-xs text-muted" data-testid="hours-split">
-            {{ 'hours.edit.splitDay' | t: { slots: row.split } }}
+        @if (row.split && week.at(row.dayOfWeek).controls.isOpen.value) {
+          @let changed = touched(row.dayOfWeek);
+          <p
+            class="mt-1 text-xs"
+            data-testid="hours-split"
+            [id]="'hours-split-' + row.dayOfWeek"
+            [class.text-warning]="changed"
+            [class.text-muted]="!changed"
+          >
+            {{
+              (changed ? 'hours.edit.splitDay.changed' : 'hours.edit.splitDay')
+                | t: { slots: row.split }
+            }}
           </p>
         }
       </div>
@@ -73,9 +104,20 @@
     id="hours-reason"
     class="mt-1 w-full"
     data-testid="hours-reason"
-    maxlength="500"
     formControlName="reason"
+    aria-describedby="hours-reason-error"
+    [readonly]="busy()"
+    [invalid]="reasonMarked()"
+    [attr.aria-invalid]="reasonMarked()"
   />
+  @if (reasonMarked()) {
+    <app-field-error
+      class="mt-1"
+      id="hours-reason-error"
+      key="field.error.optionalText"
+      [params]="reasonLimits"
+    />
+  }
 
   @if (conflict(); as conflict) {
     <app-appointments-conflict
@@ -85,15 +127,34 @@
       confirmLabel="scheduleChange.conflict.confirm"
       [conflict]="conflict"
       [busy]="busy()"
+      [held]="!canSave()"
       (confirm)="submit(true)"
     />
   }
 
+  @if (stale()) {
+    <app-edit-conflict class="mt-4" testId="hours" [busy]="busy()" (reload)="fillAnew()" />
+  }
+
   @if (refusals().length > 0) {
-    <p-message class="mt-4 block" severity="error" icon="pi pi-times-circle">
-      <ul>
+    <p-message appAnswerInView class="mt-4 block" severity="error" icon="pi pi-times-circle">
+      <ul class="space-y-2">
         @for (refusal of refusals(); track $index) {
-          <li data-testid="hours-refusal">{{ refusal }}</li>
+          <li data-testid="hours-refusal">
+            {{ refusal.text }}
+            @if (refusal.schedule; as schedule) {
+              <a
+                class="underline underline-offset-4"
+                data-testid="hours-refusal-schedule"
+                target="_blank"
+                rel="noopener"
+                [routerLink]="schedule.link"
+                [attr.aria-label]="('hours.refusal.openSchedule' | t) + ': ' + schedule.masterName"
+                >{{ 'hours.refusal.openSchedule' | t
+                }}<i class="pi pi-external-link ml-1 text-xs" aria-hidden="true"></i
+              ></a>
+            }
+          </li>
         }
       </ul>
     </p-message>
@@ -106,7 +167,7 @@
       data-testid="hours-save"
       [label]="'salon.edit.save' | t"
       [disabled]="!canSave()"
-      [loading]="busy()"
+      [loading]="busy() && !stale()"
     ></button>
     <button
       pButton

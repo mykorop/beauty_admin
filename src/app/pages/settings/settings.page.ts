@@ -2,12 +2,14 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Checkbox } from 'primeng/checkbox';
-import { catchError, EMPTY } from 'rxjs';
+import { Subject } from 'rxjs';
 import { type PlatformSettings, PlatformSettingsClient } from '../../core/api/settings.client';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
+import { announceLoads } from '../../shared/announcer';
 import { reasonAction } from '../../shared/reason-dialog/reason-action';
 import { ReasonDialog } from '../../shared/reason-dialog/reason-dialog';
+import { LoadFailed, retriedOn } from '../../shared/load-failed';
 
 /**
  * The words of one direction of «Українські номери (+380)», spelled out rather than assembled from
@@ -51,7 +53,7 @@ const ukrainianPhonesCopyOf = (enabled: boolean): UkrainianPhonesCopy =>
  */
 @Component({
   selector: 'app-settings-page',
-  imports: [Checkbox, FormsModule, ReasonDialog, TranslatePipe],
+  imports: [Checkbox, FormsModule, LoadFailed, ReasonDialog, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'moderation-page' },
   templateUrl: './settings.page.html',
@@ -61,13 +63,17 @@ export class SettingsPage {
 
   protected readonly settings = signal<PlatformSettings | null>(null);
   protected readonly failed = signal(false);
+  protected readonly retries = new Subject<void>();
 
   /**
    * «Українські номери (+380)» set to the state the checkbox was turned to. The page becomes the
    * settings the backend answers with; nothing changes on a refusal or a cancelled dialog.
    */
   protected readonly ukrainianPhonesChange = reasonAction<boolean, PlatformSettings>({
-    run: (reason, enabled) => this.client.setUkrainianPhones({ enabled, reason }),
+    run: (reason, enabled, sent) =>
+      this.client.setUkrainianPhones({ enabled, reason }, sent.context()),
+    // The platform's own setting: it is about no profile.
+    about: () => null,
     accept: (settings) => this.settings.set(settings),
     toast: (_settings, enabled) => ukrainianPhonesCopyOf(enabled).done,
     reasonRequired: false,
@@ -89,14 +95,25 @@ export class SettingsPage {
   protected readonly ukrainianPhonesCopy = signal(UKRAINIAN_PHONES_ENABLE_COPY);
 
   constructor() {
+    announceLoads(() => this.settings() && 'announce.loaded');
     this.client
       .get()
-      // The interceptor has already worded the refusal as a toast; the page says it has nothing.
-      .pipe(
-        catchError(() => (this.failed.set(true), EMPTY)),
-        takeUntilDestroyed(),
-      )
+      .pipe(retriedOn(this.retries, this.failed), takeUntilDestroyed())
       .subscribe((settings) => this.settings.set(settings));
+  }
+
+  /**
+   * A press of the checkbox while its dialog is open: until the dialog has taken the focus, a quick
+   * second Space still lands here and would ask for the opposite. The click is prevented, because a
+   * change merely not taken would leave the checkbox out of step with what the dialog asks.
+   *
+   * A method, not `open() && $event.preventDefault()` in the template: that is `false` while the
+   * dialog is closed, and Angular prevents a click whose listener returns `false`.
+   */
+  protected ignoreWhileAsking(click: Event): void {
+    if (this.ukrainianPhonesChange.open()) {
+      click.preventDefault();
+    }
   }
 
   protected askUkrainianPhonesChange(enabled: boolean): void {

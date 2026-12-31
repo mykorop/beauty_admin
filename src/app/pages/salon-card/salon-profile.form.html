@@ -11,9 +11,20 @@
     id="edit-name"
     data-testid="edit-name"
     formControlName="name"
+    aria-describedby="edit-name-error"
+    [readonly]="edit.busy()"
     [invalid]="invalid('name')"
     [attr.aria-invalid]="invalid('name')"
   />
+  @if (invalid('name')) {
+    <app-field-error
+      class="field-hint"
+      id="edit-name-error"
+      key="field.error.requiredText"
+      [params]="limits.name"
+      [refusal]="edit.refusal('name')"
+    />
+  }
 
   <label class="pt-2 text-muted" for="edit-description">{{ 'salon.field.description' | t }}</label>
   <textarea
@@ -22,9 +33,20 @@
     data-testid="edit-description"
     rows="4"
     formControlName="description"
+    aria-describedby="edit-description-error"
+    [readonly]="edit.busy()"
     [invalid]="invalid('description')"
     [attr.aria-invalid]="invalid('description')"
   ></textarea>
+  @if (invalid('description')) {
+    <app-field-error
+      class="field-hint"
+      id="edit-description-error"
+      key="field.error.optionalText"
+      [params]="limits.description"
+      [refusal]="edit.refusal('description')"
+    />
+  }
 
   <label class="pt-2 text-muted" for="edit-addressStreet">{{
     'salon.field.addressStreet' | t
@@ -34,9 +56,20 @@
     id="edit-addressStreet"
     data-testid="edit-addressStreet"
     formControlName="addressStreet"
+    aria-describedby="edit-addressStreet-error"
+    [readonly]="edit.busy()"
     [invalid]="invalid('addressStreet')"
     [attr.aria-invalid]="invalid('addressStreet')"
   />
+  @if (invalid('addressStreet')) {
+    <app-field-error
+      class="field-hint"
+      id="edit-addressStreet-error"
+      key="field.error.requiredText"
+      [params]="limits.addressStreet"
+      [refusal]="edit.refusal('addressStreet')"
+    />
+  }
 
   <label class="pt-2 text-muted" for="edit-addressHouseNumber">{{
     'salon.field.addressHouseNumber' | t
@@ -46,9 +79,20 @@
     id="edit-addressHouseNumber"
     data-testid="edit-addressHouseNumber"
     formControlName="addressHouseNumber"
+    aria-describedby="edit-addressHouseNumber-error"
+    [readonly]="edit.busy()"
     [invalid]="invalid('addressHouseNumber')"
     [attr.aria-invalid]="invalid('addressHouseNumber')"
   />
+  @if (invalid('addressHouseNumber')) {
+    <app-field-error
+      class="field-hint"
+      id="edit-addressHouseNumber-error"
+      key="field.error.requiredText"
+      [params]="limits.addressHouseNumber"
+      [refusal]="edit.refusal('addressHouseNumber')"
+    />
+  }
 
   <label class="pt-2 text-muted" for="edit-addressCityCode">{{
     'salon.field.addressCityCode' | t
@@ -61,11 +105,22 @@
       data-testid="edit-addressCityCode"
       inputmode="numeric"
       formControlName="addressCityCode"
+      aria-describedby="edit-addressCityCode-error edit-addressCityCode-hint"
+      [readonly]="edit.busy()"
       [invalid]="invalid('addressCityCode')"
       [attr.aria-invalid]="invalid('addressCityCode')"
     />
-    <p class="mt-1 text-xs text-muted">
-      {{ 'salon.edit.cityCodeHint' | t: { city: salon.addressCity || '—' } }}
+    @if (invalid('addressCityCode')) {
+      <app-field-error
+        class="mt-1"
+        id="edit-addressCityCode-error"
+        key="field.error.cityCode"
+        [refusal]="edit.refusal('addressCityCode')"
+      />
+    }
+    @let hint = cityHint();
+    <p class="mt-1 text-xs text-muted" id="edit-addressCityCode-hint">
+      {{ hint.key | t: hint.params }}
     </p>
   </div>
 
@@ -78,20 +133,44 @@
     data-testid="edit-addressZipCode"
     placeholder="MD-2012"
     formControlName="addressZipCode"
+    aria-describedby="edit-addressZipCode-error"
+    [readonly]="edit.busy()"
     [invalid]="invalid('addressZipCode')"
     [attr.aria-invalid]="invalid('addressZipCode')"
   />
+  @if (invalid('addressZipCode')) {
+    <app-field-error
+      class="field-hint"
+      id="edit-addressZipCode-error"
+      key="field.error.postalCode"
+      [refusal]="edit.refusal('addressZipCode')"
+    />
+  }
 
   <label class="pt-2 text-muted" for="edit-phone">{{ 'salon.field.phone' | t }}</label>
-  <input
-    pInputText
-    id="edit-phone"
-    data-testid="edit-phone"
-    type="tel"
-    formControlName="phone"
-    [invalid]="invalid('phone')"
-    [attr.aria-invalid]="invalid('phone')"
-  />
+  <div>
+    <input
+      pInputText
+      class="w-full"
+      id="edit-phone"
+      data-testid="edit-phone"
+      type="tel"
+      formControlName="phone"
+      aria-describedby="edit-phone-error"
+      [readonly]="edit.busy()"
+      [invalid]="invalid('phone')"
+      [attr.aria-invalid]="invalid('phone')"
+    />
+    @if (invalid('phone')) {
+      <app-field-error
+        class="mt-1"
+        id="edit-phone-error"
+        key="field.error.phone"
+        [refusal]="edit.refusal('phone')"
+      />
+    }
+    <p class="mt-1 text-xs text-muted">{{ 'salon.edit.phoneHint' | t }}</p>
+  </div>
 
   <label class="pt-2 text-muted" for="edit-email">{{ 'salon.field.accountEmail' | t }}</label>
   <div>
@@ -111,14 +190,22 @@
     pInputText
     id="edit-bufferMinutes"
     data-testid="edit-bufferMinutes"
-    type="number"
-    min="0"
-    max="120"
-    step="1"
+    appNumberField="whole"
     formControlName="bufferMinutes"
+    aria-describedby="edit-bufferMinutes-error"
+    [readonly]="edit.busy()"
     [invalid]="invalid('bufferMinutes')"
     [attr.aria-invalid]="invalid('bufferMinutes')"
   />
+  @if (invalid('bufferMinutes')) {
+    <app-field-error
+      class="field-hint"
+      id="edit-bufferMinutes-error"
+      key="field.error.wholeNumber"
+      [params]="limits.bufferMinutes"
+      [refusal]="edit.refusal('bufferMinutes')"
+    />
+  }
 
   <label class="pt-2 text-muted" for="edit-bookingForwardDays">{{
     'salon.field.bookingHorizon' | t
@@ -127,14 +214,22 @@
     pInputText
     id="edit-bookingForwardDays"
     data-testid="edit-bookingForwardDays"
-    type="number"
-    min="0"
-    max="365"
-    step="1"
+    appNumberField="whole"
     formControlName="bookingForwardDays"
+    aria-describedby="edit-bookingForwardDays-error"
+    [readonly]="edit.busy()"
     [invalid]="invalid('bookingForwardDays')"
     [attr.aria-invalid]="invalid('bookingForwardDays')"
   />
+  @if (invalid('bookingForwardDays')) {
+    <app-field-error
+      class="field-hint"
+      id="edit-bookingForwardDays-error"
+      key="field.error.wholeNumber"
+      [params]="limits.bookingForwardDays"
+      [refusal]="edit.refusal('bookingForwardDays')"
+    />
+  }
 
   <label class="pt-2 text-muted" for="edit-brandColor">{{ 'salon.field.brandColor' | t }}</label>
   <div>
@@ -145,9 +240,19 @@
       data-testid="edit-brandColor"
       placeholder="#aa3366"
       formControlName="brandColor"
+      aria-describedby="edit-brandColor-error"
+      [readonly]="edit.busy()"
       [invalid]="invalid('brandColor')"
       [attr.aria-invalid]="invalid('brandColor')"
     />
+    @if (invalid('brandColor')) {
+      <app-field-error
+        class="mt-1"
+        id="edit-brandColor-error"
+        key="field.error.brandColor"
+        [refusal]="edit.refusal('brandColor')"
+      />
+    }
     <p class="mt-1 text-xs text-muted">{{ 'salon.edit.brandColorHint' | t }}</p>
   </div>
 
@@ -156,12 +261,24 @@
     pInputText
     id="edit-reason"
     data-testid="edit-reason"
-    maxlength="500"
+    aria-describedby="edit-reason-error"
     [formControl]="edit.reason"
+    [readonly]="edit.busy()"
+    [invalid]="edit.reasonMarked()"
+    [attr.aria-invalid]="edit.reasonMarked()"
   />
+  @if (edit.reasonMarked()) {
+    <app-field-error
+      class="field-hint"
+      id="edit-reason-error"
+      key="field.error.optionalText"
+      [params]="limits.reason"
+    />
+  }
 
   @if (edit.conflict()) {
     <p-message
+      appAnswerInView
       class="field-wide"
       severity="warn"
       icon="pi pi-exclamation-triangle"
@@ -174,6 +291,7 @@
           type="button"
           size="small"
           severity="warn"
+          id="edit-reload"
           data-testid="edit-reload"
           [label]="'salon.edit.reload' | t"
           [loading]="edit.busy()"

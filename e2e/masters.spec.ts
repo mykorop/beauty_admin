@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { apiOk } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { choose } from './fixtures/select';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 
@@ -44,11 +45,8 @@ const MASTERS = apiOk({ builtAt: '2026-09-20T10:00:00.000Z', items: ITEMS });
 
 const rowNames = (page: Page) => page.getByTestId('master-name');
 
-/** Picks an option of a PrimeNG select and waits for its overlay to leave. */
 async function pick(page: Page, selectTestId: string, option: string): Promise<void> {
-  await page.getByTestId(selectTestId).click();
-  await page.getByRole('option', { name: option }).click();
-  await expect(page.getByRole('listbox')).toBeHidden();
+  await choose(page.getByTestId(selectTestId), option);
 }
 
 test.describe('independent masters list', () => {
@@ -64,7 +62,40 @@ test.describe('independent masters list', () => {
     await expect(rowNames(page)).toHaveText(['Ion Popa', 'Vasile Ciobanu', 'Ana Rusu']);
     await expect(page.getByTestId('master-row').first()).toContainText('Барбер');
     await expect(page.getByTestId('master-row').nth(1).getByTestId('master-status')).toHaveText('Заблокований');
-    await expect(page.getByTestId('masters-built-at')).toContainText('Оновлено о');
+    await expect(page.getByTestId('masters-built-at')).toHaveText(/^Оновлено \d/);
+  });
+
+  test('one named with spaces only shows «—» in the list and on his card, by a link that can be pressed', async ({
+    page,
+    mockBackend,
+  }) => {
+    const nameless = master('m5', { name: '   ' });
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/masters': apiOk({ builtAt: '2026-09-20T10:00:00.000Z', items: [nameless] }),
+      'GET /admin/masters/m5': apiOk({
+        ...nameless,
+        timezone: 'Europe/Chisinau',
+        shortLinks: { random: null, handle: null },
+        salon: {
+          salonId: 's5',
+          name: '   ',
+          status: 'active',
+          current: false,
+          joinedAt: '2026-02-01T09:00:00.000Z',
+          leftAt: '2026-07-01T12:00:00.000Z',
+        },
+      }),
+    });
+    await signIn(page, ADMIN, '/independent-masters');
+
+    await page.getByRole('link', { name: '—', exact: true }).click();
+
+    await expect(page.getByTestId('card-title')).toHaveText('—');
+    await expect(page.getByTestId('field-name')).toHaveText('—');
+    // The Салон he has left is called by its id, as one without a name is.
+    await expect(page.getByTestId('field-formerSalon').getByRole('link')).toHaveText('s5');
+    await expect(page.getByTestId('card-former-salon')).toContainText('s5');
   });
 
   test('searches by name, email and phone, keeping the query in the address', async ({ page, mockBackend }) => {
@@ -139,7 +170,7 @@ test.describe('independent masters list', () => {
     await signIn(page, ADMIN, '/independent-masters?sort=name&dir=asc');
     await expect(rowNames(page)).toHaveCount(25);
 
-    await page.getByRole('button', { name: 'Next Page' }).click();
+    await page.getByRole('button', { name: 'Наступна сторінка' }).click();
 
     await expect(rowNames(page)).toHaveCount(5);
     await expect(rowNames(page).first()).toHaveText('Master 25');

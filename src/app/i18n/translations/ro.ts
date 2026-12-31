@@ -3,6 +3,8 @@ import type { TranslationKey } from './uk';
 export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'app.title': 'BookMe · Administrare',
 
+  'shell.skipToContent': 'Salt la conținut',
+
   'nav.menu': 'Navigare',
   'nav.dashboard': 'Panou',
   'nav.salons': 'Saloane',
@@ -23,7 +25,12 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
 
   'login.title': 'Autentificare administrator',
   'login.email': 'Email',
+  'login.email.missing': 'Indicați adresa de email.',
+  'login.email.invalid': 'Verificați adresa de email: este incompletă sau greșită.',
   'login.password': 'Parolă',
+  'login.password.show': 'Afișează parola',
+  'login.password.hide': 'Ascunde parola',
+  'login.password.missing': 'Indicați parola.',
   'login.submit': 'Intră',
   'login.totp.title': 'Verificare în doi pași',
   'login.totp.hint': 'Introduceți codul din 6 cifre din aplicația de autentificare.',
@@ -32,6 +39,8 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'login.totp.back': 'Înapoi',
   'login.error.credentials': 'Email sau parolă greșită.',
   'login.error.totpInvalid': 'Cod greșit. Încercați din nou.',
+  'login.error.totpUsed':
+    'Acest cod a fost deja folosit. Așteptați următorul cod din aplicația de autentificare.',
   'login.error.totpExpired': 'Timpul pentru introducerea codului a expirat. Autentificați-vă din nou.',
   'login.error.notAdmin': 'Acest cont nu are acces la panoul de administrare. Ați fost deconectat.',
   'login.error.mfaRequired':
@@ -40,6 +49,8 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'login.error.tooManyAttempts': 'Prea multe încercări. Încercați mai târziu.',
   'login.error.generic': 'Autentificarea a eșuat. Încercați din nou.',
   'login.sessionExpired': 'Sesiunea a expirat. Autentificați-vă din nou pentru a reveni la aceeași pagină.',
+  'login.sessionExpiredUndone':
+    'Sesiunea a expirat, iar ultima acțiune nu a fost efectuată. Autentificați-vă din nou pentru a reveni la aceeași pagină și a repeta acțiunea.',
 
   'stub.comingSoon': 'Această secțiune este încă în lucru.',
 
@@ -51,6 +62,10 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'dashboard.counter.active': 'Activi',
   'dashboard.counter.blocked': 'Blocați',
   'dashboard.counter.deleted': 'Șterși',
+  'dashboard.counter.salons.total': 'Total',
+  'dashboard.counter.salons.active': 'Active',
+  'dashboard.counter.salons.blocked': 'Blocate',
+  'dashboard.counter.salons.deleted': 'Șterse',
   'dashboard.salonMastersHint':
     'Un maestru de salon se vede în Lista maeștrilor Salonului său — nu există o listă separată a platformei. Proprietarii-maeștri nu sunt numărați aici: ei sunt socotiți ca Saloanele lor.',
   'dashboard.failed': 'Indicatorii nu au putut fi încărcați. Apăsați „Actualizează”.',
@@ -59,18 +74,20 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'stats.detailed.title': 'Statistică detaliată',
   'stats.detailed.run': 'Calculează',
   'stats.detailed.never':
-    'Statistica detaliată nu a fost calculată încă. „Calculează” citește întregul tabel cu datele reale — poate dura câteva minute.',
-  'stats.detailed.progress': 'Citite {{scanned}} din ≈ {{estimated}} rânduri ale tabelului…',
-  'stats.detailed.progressCount': 'Citite {{scanned}} rânduri ale tabelului…',
+    'Statistica detaliată nu a fost calculată încă. „Calculează” adună datele întregii platforme — poate dura câteva minute.',
+  'stats.detailed.progress': 'Procesate: {{scanned}} din ≈ {{estimated}}…',
+  'stats.detailed.progressCount': 'Procesate: {{scanned}}…',
+  'stats.detailed.progressName': 'Calculul statisticii detaliate',
+  'stats.detailed.running': 'Calculul statisticii detaliate este în curs.',
+  'stats.detailed.succeeded': 'Statistica detaliată este gata.',
   'stats.detailed.builtAt': 'Construită la {{time}}',
-  'stats.detailed.rates': 'Curs valutar din {{date}}',
-  'stats.detailed.ratesDefault': 'Curs valutar implicit: nu există un curs salvat',
   'stats.detailed.failed.TIMED_OUT': 'Ultimul calcul nu s-a încadrat în 15 minute. Încercați din nou.',
   'stats.detailed.failed.FAILED': 'Ultimul calcul a eșuat. Încercați din nou.',
   'stats.detailed.previousResult': 'Mai jos este rezultatul calculului anterior.',
   'stats.detailed.followFailed':
-    'Nu s-a putut afla cum decurge calculul. Apăsați „Calculează” pentru a-l urmări din nou.',
+    'Nu s-a putut afla cum decurge calculul. Este posibil să se fi încheiat deja.',
   'stats.detailed.loadFailed': 'Statistica detaliată nu a putut fi încărcată.',
+  'tableRun.checkAgain': 'Verifică din nou',
   'stats.period.label': 'Perioadă',
   'stats.period.30': '30 de zile',
   'stats.period.90': '90 de zile',
@@ -85,6 +102,8 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'stats.growth.masters': 'Maeștri',
   'stats.growth.clients': 'Clienți',
   'stats.growth.total': '+{{count}}',
+  'stats.growth.firstWeek':
+    'Prima săptămână este afișată întreagă, din {{week}}, iar numărul cu „+” numără doar zilele perioadei, din {{start}}.',
   'stats.growth.undated': 'Profiluri fără dată de înregistrare — nu apar pe grafice: {{count}}',
   'stats.appointments.title': 'Programări pe zile',
   'stats.appointments.total': 'Programări în perioadă, inclusiv cele rezervate în avans',
@@ -92,20 +111,20 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'stats.appointments.series.completed': 'Finalizate',
   'stats.appointments.series.pastBooked': '„Rezervate” trecute',
   'stats.appointments.series.upcoming': 'Rezervate în avans',
-  'stats.appointments.series.noShow': 'Nu s-a prezentat',
+  'stats.appointments.series.noShow': 'Neprezentare',
   'stats.appointments.series.cancelled': 'Anulate',
   'stats.appointments.pastBookedHint':
-    '„Rezervate” trecute — programări a căror oră a trecut, dar statutul nu l-a schimbat nimeni: de cele mai multe ori Clientul a venit, iar programarea pur și simplu nu a fost închisă.',
+    '„Rezervate” trecute — programări a căror oră a trecut, dar statusul nu l-a schimbat nimeni: de cele mai multe ori Clientul a venit, iar programarea pur și simplu nu a fost închisă.',
   'stats.appointments.undated': 'Programări fără dată — nu apar pe grafic: {{count}}',
   'stats.value.title': 'Valoarea programărilor',
   'stats.value.past': 'Valoarea trecută în perioadă',
   'stats.value.ahead': 'Rezervat în avans',
   'stats.value.series.past': 'Trecută',
   'stats.value.series.ahead': 'Rezervată în avans',
-  'stats.value.amount': '{{amount}} MDL',
+  'stats.value.amount': '{{amount}}\u00a0MDL',
   'stats.value.notRevenue':
-    'Suma prețurilor serviciilor din programări, fără cele anulate și cele la care Clientul nu s-a prezentat, în MDL la cursul curent. Nu este încasare: platforma nu procesează plăți.',
-  'stats.value.unconverted': 'Programări cu preț care nu a putut fi convertit în MDL — nu intră în sumă: {{count}}',
+    'Suma prețurilor serviciilor din programări, fără cele anulate și cele la care Clientul nu s-a prezentat, în MDL. Nu este încasare: platforma nu procesează plăți.',
+  'stats.value.unconverted': 'Programări fără preț în MDL — nu intră în sumă: {{count}}',
   'stats.tops.title': 'Top pe 30 de zile',
   'stats.tops.hint':
     'După numărul de Programări care au avut sau vor avea loc — fără cele anulate și cele la care Clientul nu s-a prezentat. Profilurile Șterse și Blocate nu intră în top.',
@@ -124,10 +143,9 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'stats.quality.kind.salon': 'Salon',
   'stats.quality.kind.master': 'Maestru',
   'stats.quality.none': 'Nicio recenzie cu nota ≤ 2 în aceste zile.',
-  'stats.quality.openFeed': 'Deschide fluxul de moderare',
   'stats.attention.title': 'Necesită atenție',
   'stats.attention.hint':
-    'Saloanele și Maeștrii independenți activi cu care ceva nu e în regulă și Maeștrii de salon blocați într-un Salon Șters. Sunt afișate profilurile cu oricare dintre semnele alese; fără alegere — toate.',
+    'Saloanele și Maeștrii independenți activi cu care ceva nu e în regulă și Maeștrii de salon rămași într-un Salon Șters. Sunt afișate profilurile cu oricare dintre semnele alese; fără alegere — toate.',
   'stats.attention.flag.noRecentAppointments': 'Fără Programări în 30 de zile',
   'stats.attention.flag.noServices': 'Fără servicii',
   'stats.attention.flag.noSchedule': 'Fără program de lucru',
@@ -159,9 +177,26 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
 
   'list.updatedAt': 'Actualizat la {{time}}',
   'list.refresh': 'Actualizează',
-  'list.total': 'Găsite: {{count}}',
+  'list.total': 'Rezultate: {{count}}',
   'list.empty': 'Nu s-a găsit nimic.',
   'list.failed': 'Lista nu a putut fi încărcată. Apăsați „Actualizează”.',
+  'list.options': 'Listă de opțiuni',
+  'list.options.failed': 'Lista nu s-a încărcat. Închideți-o și deschideți-o din nou.',
+  'list.search': 'Căutare: {{field}}',
+  'list.page.first': 'Prima pagină',
+  'list.page.previous': 'Pagina anterioară',
+  'list.page.next': 'Pagina următoare',
+  'list.page.last': 'Ultima pagină',
+  'list.page.size': 'Rânduri pe pagină',
+  'dateField.placeholder': 'zz.ll.aaaa',
+  'dateField.calendar': 'Calendar: {{field}}',
+  'dateField.choose': 'Alegerea datei',
+  'dateField.month': 'Alege luna',
+  'dateField.year': 'Alege anul',
+  'dateField.prevYear': 'Anul precedent',
+  'dateField.nextYear': 'Anul următor',
+  'dateField.prevDecade': 'Deceniul precedent',
+  'dateField.nextDecade': 'Deceniul următor',
   'salons.search': 'Denumire, email sau telefon',
   'salons.filter.status': 'Stare',
   'salons.filter.city': 'Oraș',
@@ -172,12 +207,16 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'salons.column.reviewCount': 'Recenzii',
   'salons.column.status': 'Stare',
   'salons.column.createdAt': 'Data înregistrării',
-  'profile.status.all': 'Toate, inclusiv cele Șterse',
+  'profile.status.all': 'Toate, inclusiv starea „Șters”',
   'profile.status.active': 'Activ',
   'profile.status.blocked': 'Blocat',
   'profile.status.deleted': 'Șters',
+  'profile.unknown.salon': 'Salon necunoscut',
+  'profile.unknown.master': 'Maestru necunoscut',
+  'profile.unknown.client': 'Client necunoscut',
 
-  'card.failed': 'Datele nu au putut fi încărcate. Reîncărcați pagina.',
+  'card.tabs': 'Secțiunile fișei',
+  'card.failed': 'Datele nu au putut fi încărcate.',
   'salon.backToList': 'Înapoi la lista Saloanelor',
   'salon.notFound': 'Salonul nu a fost găsit.',
   'salon.deletedBanner': 'Salonul a fost șters la {{date}}. Fișa este disponibilă doar pentru vizualizare.',
@@ -195,6 +234,8 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'salon.tab.activity': 'Activitate',
   'salon.field.name': 'Denumire',
   'salon.field.owner': 'Proprietarul salonului',
+  'salon.field.otherSalons': 'Celelalte Saloane ale Proprietarului',
+  'salon.field.administrators': 'Administratori',
   'salon.field.description': 'Descriere',
   'salon.field.address': 'Adresă',
   'salon.field.coordinates': 'Coordonate',
@@ -211,7 +252,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'salon.field.hours': 'Program de lucru',
   'salon.field.hours.isOpen': 'deschis',
   'salon.field.hours.slots': 'intervale',
-  'salon.field.accountEmail': 'Email-ul contului',
+  'salon.field.accountEmail': 'Emailul contului Proprietarului',
   'salon.field.addressStreet': 'Stradă',
   'salon.field.addressHouseNumber': 'Număr',
   'salon.field.addressCityCode': 'Codul localității (CUATM)',
@@ -222,35 +263,85 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'salon.field.locationLatitude': 'Latitudine',
   'salon.field.locationLongitude': 'Longitudine',
   'salon.field.locationAccuracy': 'Precizia coordonatelor',
-  'salon.value.minutes': '{{count}} min',
-  'salon.value.days': '{{count}} zile',
+  'salon.value.minutes': '{{count}}\u00a0min',
+  'salon.value.days': 'Zile:\u00a0{{count}}',
   'salon.value.reviews': 'recenzii: {{count}}',
-  'salon.datesInVenueZone': 'Data și ora sunt afișate în fusul orar al localului ({{timezone}}).',
+  'salon.value.localityCentre': 'aproximativ: centrul localității',
+  'salon.value.primary': 'Salon principal',
+  'administrators.rights.summary.edit': 'Editează: {{modules}}',
+  'administrators.rights.summary.view': 'Vede: {{modules}}',
+  'administrators.rights.summary.none': 'Fără acces la module',
+  'administrators.rights.clientPhones': 'Vede telefoanele clienților',
+  'administrators.rights.module.calendar': 'Calendar și programări',
+  'administrators.rights.module.masters': 'Maeștri',
+  'administrators.rights.module.services': 'Servicii',
+  'administrators.rights.module.profile': 'Profilul salonului',
+  'administrators.rights.module.finance': 'Finanțe',
+  'salon.datesInVenueZone': 'Data și ora sunt afișate în fusul orar al Locului ({{timezone}}).',
   'salon.edit.open': 'Editează',
   'salon.edit.save': 'Salvează',
   'salon.edit.cancel': 'Anulează',
   'salon.edit.reason': 'Motivul modificării (opțional)',
-  'salon.edit.accountReadonly': 'Emailul, telefonul și parola contului le schimbă doar Proprietarul salonului.',
-  'salon.edit.cityCodeHint': 'Acum: {{city}}. Șapte cifre; codul poștal trebuie să aparțină acestei localități.',
+  'salon.edit.phoneHint': 'Numărul de contact al profilului; un număr nou devine neconfirmat.',
+  'salon.edit.accountReadonly':
+    'Cu acest email Proprietarul intră în cont. Nu poate fi schimbat nici aici, nici în aplicație.',
+  'salon.edit.cityCodeHint':
+    'Acum: {{city}}. Șapte cifre; codul poștal trebuie să aparțină localității cu acest cod.',
+  'salon.edit.cityCodeNamed':
+    '{{code}}: {{city}}. Codul poștal trebuie să aparțină acestei localități.',
   'salon.edit.brandColorHint': 'HEX, de exemplu #aa3366. Gol — fără culoare.',
   'salon.edit.conflict':
     'Datele s-au schimbat în timp ce editați. Reîncărcați formularul — modificările nesalvate se vor pierde.',
+  'salon.edit.changedMeanwhile': 'Între timp, datele au fost modificate de altcineva.',
   'salon.edit.reload': 'Reîncarcă',
   'salon.edit.saved': 'Modificările au fost salvate.',
+  'salon.edit.notSaved': 'Modificările nu au fost salvate.',
+  'salon.edit.savedAddressNotFound':
+    'Modificările au fost salvate, dar adresa nu a fost găsită pe hartă: coordonatele sunt centrul localității.',
+  'field.error.requiredText': 'Câmp obligatoriu, cel mult {{max}} de caractere.',
+  'field.error.optionalText': 'Cel mult {{max}} de caractere.',
+  'field.error.cityCode': 'Șapte cifre din codul CUATM, de exemplu 0100000.',
+  'field.error.postalCode': 'Codul poștal în forma MD-2012.',
+  'field.error.phone': 'Indicați un număr complet din Moldova sau Ucraina, de exemplu +373 60 123 456.',
+  'field.error.wholeNumber': 'Un număr întreg, fără punct sau virgulă, de la {{min}} la {{max}}.',
+  'field.error.price': 'Un număr întreg, fără punct sau virgulă, cel puțin 0.',
+  'field.error.percent': 'Un număr de la 0 la 100.',
+  'field.error.brandColor': 'Culoarea în forma #aa3366 sau gol.',
+  'field.error.choice': 'Alegeți o valoare din listă.',
+  'field.error.date': 'Indicați o dată existentă în forma 28.12.2026.',
+  'field.error.checkValue': 'Verificați valoarea.',
+  'field.error.noInvisibleChars': 'Caracterele invizibile și rândurile noi nu sunt permise.',
+  'field.error.noLinks': 'Linkurile nu sunt permise în nume.',
+  'field.error.noBrandName': 'BookMe nu poate fi folosit într-un nume.',
+  'field.error.noPhoneInName': 'Numerele de telefon nu sunt permise în nume.',
+  'field.error.noHtmlTags': 'Etichetele HTML nu sunt permise.',
+  'field.error.onlySocialLinks': 'Sunt permise doar linkuri către Instagram, Facebook sau TikTok.',
+  'field.error.noBrandInLink':
+    'BookMe nu poate fi folosit într-un link sau într-un nume de utilizator.',
+  'field.error.noControlCharsInAddress':
+    'Rândurile noi, tabulatoarele și alte caractere de control nu sunt permise în adresă.',
+  'field.error.noLinksInAddress': 'Linkurile și numele de utilizator nu sunt permise în adresă.',
+  'field.error.noBrandInAddress': 'BookMe nu poate fi folosit în adresă.',
+  'field.error.noPhoneInAddress': 'Numerele de telefon nu sunt permise în adresă.',
+  'field.error.cityCodeUnlisted': 'Acest cod nu există în lista localităților.',
+  'field.error.postalCodeOfAnotherCity': 'Codul poștal nu aparține acestei localități.',
   'hours.closed': 'Închis',
   'hours.notSet': 'Nesetat',
   'hours.edit.open': 'Editează',
   'hours.edit.dayOpen': 'Deschis',
   'hours.edit.from': 'Deschidere',
   'hours.edit.to': 'Închidere',
+  'hours.edit.missingHour': 'Indicați începutul și sfârșitul.',
   'hours.edit.splitDay':
-    'Proprietarul a setat mai multe intervale ({{slots}}). Ele se păstrează până modificați această zi; după modificare rămâne un singur interval.',
+    'Sunt setate mai multe intervale ({{slots}}). Ele se păstrează până modificați această zi; după modificare rămâne un singur interval.',
+  'hours.edit.splitDay.changed': 'După salvare, în loc de {{slots}} va fi un singur interval.',
   'hours.edit.saved': 'Programul de lucru a fost salvat.',
   'hours.refusal.noOpenDay': 'Săptămâna trebuie să aibă cel puțin o zi deschisă.',
   'hours.refusal.shortWindow': '{{day}}: intervalul trebuie să dureze cel puțin 60 de minute.',
   'hours.refusal.startAfterEnd': '{{day}}: deschiderea trebuie să fie înainte de închidere.',
   'hours.refusal.masterOutside':
     'Programul Maestrului {{master}} iese din noul Program de lucru ({{day}}). Modificați mai întâi programul lui.',
+  'hours.refusal.openSchedule': 'Deschide programul Maestrului',
   'hours.edit.bounds': 'Programul de lucru al Salonului: {{bounds}}',
   'hours.edit.outsideBounds': 'în afara Programului de lucru al Salonului',
   'hours.refusal.outsideBounds': '{{day}}: {{slot}} iese din Programul de lucru al Salonului ({{bounds}}).',
@@ -264,6 +355,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'schedule.calendar.note': 'Ce va vedea Clientul: zile lucrătoare, Absențe, Programări',
   'schedule.calendar.prev': 'Luna precedentă',
   'schedule.calendar.next': 'Luna următoare',
+  'schedule.calendar.loading': 'Se încarcă: {{month}}',
   'schedule.calendar.closed': 'Nu lucrează',
   'schedule.calendar.dayOff': 'Absență: zi liberă',
   'schedule.calendar.blocked': 'Absență: blocat',
@@ -274,7 +366,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'schedule.calendar.cancelled': 'Anulate: {{count}}',
   'rotation.title': 'Rotație',
   'rotation.none': 'Nu există Rotație — Maestrul lucrează după săptămâna obișnuită.',
-  'rotation.summary': 'Ciclu de {{length}} zile, zile lucrătoare ale ciclului: {{days}}. Numărat de la {{date}}.',
+  'rotation.summary': 'Ciclu de {{length}}\u00a0zile, zile lucrătoare ale ciclului: {{days}}. Numărat de la {{date}}.',
   'rotation.set': 'Setează',
   'rotation.change': 'Modifică',
   'rotation.remove': 'Elimină Rotația',
@@ -283,6 +375,9 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'rotation.workingDays': 'Zilele lucrătoare ale ciclului',
   'rotation.hint':
     'Ziua 1 este data de referință. Este nevoie de cel puțin o zi lucrătoare și cel puțin o zi liberă. Rotația doar scoate zile din orele săptămânale și nu deschide niciodată altele noi.',
+  'rotation.issue': 'Indicați data și marcați cel puțin o zi lucrătoare și una liberă.',
+  'rotation.noWorkingDay':
+    'Cu un astfel de ciclu, Maestrul nu are nicio zi lucrătoare: toate zilele lucrătoare ale ciclului cad în zile în care nu se lucrează. Clientul se va putea programa doar în Orele speciale.',
   'rotation.saved': 'Rotația a fost salvată.',
   'rotation.removed': 'Rotația a fost eliminată.',
   'timeOff.title': 'Absențe',
@@ -293,8 +388,11 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'timeOff.to': 'Până la data',
   'timeOff.window': 'Orele în care Maestrul lucrează',
   'timeOff.window.hint':
-    'Acesta este intervalul care rămâne lucrător, nu timpul absenței. Orele speciale se aplică doar în zilele în care Maestrul lucrează conform săptămânii.',
+    'Acesta este intervalul care rămâne lucrător, nu timpul absenței. Orele speciale se aplică doar în zilele în care Maestrul lucrează conform orelor săptămânale.',
+  'timeOff.window.from': 'început',
+  'timeOff.window.to': 'sfârșit',
   'timeOff.reason': 'Motivul Absenței — îl văd Maestrul și Salonul (opțional)',
+  'timeOff.reason.independent': 'Motivul Absenței — îl vede Maestrul (opțional)',
   'timeOff.reason.column': 'Motiv',
   'timeOff.period': 'Perioadă',
   'timeOff.type': 'Tip',
@@ -306,21 +404,32 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'timeOff.skipped': 'cu excepția: {{dates}}',
   'timeOff.empty': 'Nu există Absențe în această lună.',
   'timeOff.remove': 'Șterge',
-  'timeOff.remove.confirmText': 'Vor dispărea toate datele acestei perioade.',
+  'timeOff.remove.confirmText':
+    'Vor dispărea toate datele acestei perioade. Aceste zile vor fi din nou disponibile pentru Programări.',
   'timeOff.created': 'Absența a fost creată.',
   'timeOff.removed': 'Absența a fost ștearsă.',
   'timeOff.issue.dates': 'Indicați ambele date.',
   'timeOff.issue.reversed': 'Începutul perioadei nu poate fi după sfârșit.',
   'timeOff.issue.past': 'Perioada s-a încheiat deja.',
   'timeOff.issue.tooLong': 'O Absență poate acoperi cel mult 90 de zile.',
+  'timeOff.issue.noWorkedDay':
+    'Maestrul nu lucrează conform orelor săptămânale în niciuna dintre zilele alese. Orele speciale se pot adăuga doar pentru zilele lucrătoare din săptămână.',
+  'timeOff.issue.shortWindow': 'Intervalul trebuie să dureze cel puțin 60 de minute.',
   'timeOff.issue.window': 'Începutul intervalului trebuie să fie înainte de sfârșit.',
+  'timeOff.refusal.tooFar': 'Perioada trebuie să se încheie până la {{date}} inclusiv.',
+  'timeOff.overlap':
+    'Pentru aceste zile există deja: {{absences}}. În zilele comune ({{dates}}) rămâne doar noua Absență. Ce a fost înlocuit nu revine, nici dacă o ștergeți.',
+  'timeOff.overlap.confirm': 'Înlocuiește',
   'timeOff.conflict':
     'În această perioadă există deja Programări active: {{count}} ({{dates}}). Absența nu anulează nimic — Programările rămân, iar altele noi în aceste zile nu vor fi.',
+  'timeOff.conflict.hours':
+    'În afara acestui interval există deja Programări active: {{count}} ({{dates}}). Orele speciale nu anulează nimic — aceste Programări rămân. Clienții vor putea face Programări noi în aceste zile doar în limitele intervalului.',
   'timeOff.conflict.confirm': 'Creează oricum',
   'audit.action.salon.master.schedule-pattern.update': 'Modificarea Rotației Maestrului',
   'audit.action.salon.master.time-off.create': 'Crearea unei Absențe a Maestrului',
   'audit.action.salon.master.time-off.remove': 'Ștergerea unei Absențe a Maestrului',
   'error.TIME_OFF_HAS_APPOINTMENTS': 'În această perioadă există deja Programări active.',
+  'error.TIME_OFF_OVERLAPS': 'Pentru aceste zile există deja o altă Absență.',
   'scheduleChange.conflict':
     'Programările rezervate vor ajunge în afara orelor de lucru: {{count}} ({{dates}}). Modificarea nu anulează nimic — Programările rămân, iar Clienții nu vor fi anunțați.',
   'scheduleChange.conflict.confirm': 'Salvează oricum',
@@ -336,11 +445,17 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'audit.action.salon.hours.update': 'Modificarea Programului de lucru',
   'audit.value.yes': 'da',
   'audit.value.no': 'nu',
+  'audit.value.locationAccuracy.address': 'adresa exactă',
+  'audit.value.locationAccuracy.locality': 'centrul localității',
+  'audit.value.proposedBy.admin': 'Administrația',
+  'audit.value.proposedBy.salon': 'Salon',
+  'audit.value.proposedBy.master': 'Maestru',
   'audit.targetType.salon': 'Salon',
   'audit.targetType.appointment': 'Programare',
   'roster.column.master': 'Maestru',
   'roster.column.status': 'Starea legăturii',
   'roster.column.services': 'Servicii',
+  'roster.services.notOffered': 'indisponibil pentru programare',
   'roster.ownerMaster': 'Proprietar-maestru',
   'roster.status.ACTIVE': 'Activ',
   'roster.status.INACTIVE': 'Colaborare încheiată',
@@ -359,9 +474,19 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'invites.status.REVOKED': 'Anulată',
   'invites.deliveryFailed': 'Emailul nu a fost livrat',
   'invites.respondedAt': 'Răspuns: {{date}}',
-  'invites.empty': 'Salonul nu a trimis încă nicio Invitație.',
+  'invites.empty': 'Nicio Invitație în ultimele zile.',
   'invites.readonly':
-    'Doar vizualizare: Invitațiile le trimite și le retrage Proprietarul salonului. Rândurile dispar la scurt timp după expirare.',
+    'Doar vizualizare: Invitațiile le trimite și le retrage Proprietarul salonului. Un rând dispare la 7 zile de la trimitere, uneori cu o zi-două mai târziu.',
+  'periodNote.tooLong': 'Se afișează până la {{to}}: perioada poate acoperi cel mult 92 de zile.',
+  'periodNote.reversed':
+    'Se afișează până la {{to}}: sfârșitul perioadei era înaintea începutului ({{from}}).',
+  'periodNote.endLeftOut':
+    'Sfârșitul perioadei ({{to}}) este înaintea începutului, de aceea a fost ignorat.',
+  'periodNote.startLeftOut':
+    'Începutul perioadei ({{from}}) este după sfârșit, de aceea a fost ignorat.',
+  'periodNote.bothLeftOut':
+    'Sfârșitul perioadei ({{to}}) este înaintea începutului ({{from}}), de aceea ambele date au fost ignorate.',
+  'clock.platformNote': 'Data și ora sunt după ora Chișinăului.',
   'appointments.filter.from': 'De la data',
   'appointments.filter.to': 'Până la data',
   'appointments.filter.status': 'Status',
@@ -375,17 +500,18 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'appointments.status.BOOKED': 'Rezervată',
   'appointments.status.COMPLETED': 'Finalizată',
   'appointments.status.CANCELLED': 'Anulată',
-  'appointments.status.NO_SHOW': 'Nu s-a prezentat',
+  'appointments.status.NO_SHOW': 'Neprezentare',
   'appointments.manual': 'Programare manuală',
   'appointments.stale': 'Ora a trecut, dar programarea este încă rezervată',
   'appointments.empty': 'Nicio programare în această perioadă.',
+  'appointments.emptyFiltered': 'Nicio programare pentru aceste filtre.',
   'appointments.readonly':
     'Programarea o creează Clientul sau afacerea — din panou nu se poate crea; asupra uneia existente se acționează din fișa ei.',
   'appointments.details.open': 'Detaliile programării',
   'appointments.details.loading': 'Se încarcă…',
   'appointments.details.client': 'Client',
   'appointments.details.walkIn': 'Fără cont: telefonul a fost introdus de afacere',
-  'appointments.details.when': 'Ora în fusul locației',
+  'appointments.details.when': 'Ora în fusul orar al Locului',
   'appointments.details.master': 'Maestru',
   'appointments.details.salon': 'Salon',
   'appointments.details.independent': 'Maestru independent',
@@ -402,9 +528,29 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'salonMaster.tab.reviews': 'Recenzii',
   'salonMaster.backToRoster': 'Înapoi la Lista maeștrilor',
   'salonMaster.inSalon': 'Maestru al salonului',
+  'salonMaster.formerInSalon': 'Fost maestru al salonului',
+  'salonMaster.presentCard': 'Fișa Maestrului',
   'salonMaster.notFound': 'Acest Maestru nu este în Lista maeștrilor acestui Salon.',
   'salonMaster.salonDeletedBanner':
-    'Salonul este șters — datele Maestrului salonului sunt doar pentru vizualizare; el poate fi doar exclus din Lista maeștrilor.',
+    'Salonul este șters — datele Maestrului salonului sunt disponibile doar pentru vizualizare; el poate fi doar exclus din Lista maeștrilor.',
+  'salonMaster.salonDeletedBannerNoRemoval':
+    'Salonul este șters — datele Maestrului salonului sunt disponibile doar pentru vizualizare.',
+  'salonMaster.horizonDecidedBySalon':
+    'Îl stabilește Salonul: Maestrul salonului nu are un orizont propriu.',
+  'salonMaster.commission.proposed':
+    'Comisionul de {{percent}} a fost propus Maestrului. Până la acordul lui se aplică {{current}}.',
+  'salonMaster.commission.waiting.admin':
+    'Administrația a propus {{percent}} ({{date}}), se așteaptă acordul Maestrului',
+  'salonMaster.commission.waiting.salon':
+    'Salonul a propus {{percent}} ({{date}}), se așteaptă acordul Maestrului',
+  'salonMaster.commission.waiting.master': 'Maestrul cere {{percent}} ({{date}}), răspunde Salonul',
+  'salonMaster.commission.withdraw': 'Retrage',
+  'salonMaster.commission.withdrawn': 'Propunerea a fost retrasă. Se aplică {{current}}.',
+  'salonMaster.edit.commissionHint':
+    'Noul Comision trebuie acceptat de Maestru; până atunci se aplică cel actual.',
+  'salonMaster.edit.replacesProposal': 'O propunere nouă o va înlocui pe aceasta.',
+  'salonMaster.edit.salonMayWithdraw': 'Salonul o poate retrage în aplicația business.',
+  'salonMaster.edit.replacesRequest': 'O propunere nouă îi va înlocui cererea.',
   'salonMaster.edit.statusHint':
     'Starea legăturii nu se schimbă aici: colaborarea începe cu o Invitație și se încheie cu excluderea din Lista maeștrilor.',
   'salonMaster.remove.open': 'Exclude din Lista maeștrilor',
@@ -412,21 +558,42 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'salonMaster.remove.message':
     '{{master}} nu va mai fi Maestru al salonului „{{salon}}” și va deveni Maestru independent. Maestrul va primi o notificare. Revenirea în Lista maeștrilor este posibilă doar printr-o nouă Invitație.',
   'salonMaster.remove.confirm': 'Exclude',
+  'salonMaster.remove.hasAppointments':
+    'Maestrul are Programări active în acest Salon: {{count}} ({{dates}}). Mai întâi trebuie anulate.',
+  'salonMaster.remove.openAppointments': 'Deschide aceste Programări',
   'salonMaster.remove.done': 'Maestrul a fost exclus din Lista maeștrilor.',
+  'salonMaster.remove.already': 'Colaborarea cu Maestrul s-a încheiat deja.',
   'block.open': 'Blochează',
   'block.title': 'Blocarea profilului',
-  'block.message':
-    'Profilul „{{name}}” va dispărea din căutarea clienților și nu va mai primi Programări noi. Programările existente rămân valabile — pot fi anulate printr-o acțiune separată. Proprietarul se va putea autentifica în aplicație și va vedea motivul.',
+  'block.message.salon':
+    'Clienții nu vor găsi Salonul „{{name}}” nici în căutare, nici prin link, nu se vor putea programa la el și nici nu vor putea muta o Programare. Programările existente rămân valabile — pot fi anulate printr-o acțiune separată. Proprietarul, Administratorii și Maeștrii Salonului se vor putea autentifica, vor putea vedea datele și anula Programări, dar nu vor putea crea sau muta Programări și nici modifica profilul (cu excepția Vizibilității și a Prețurilor ascunse), serviciile și Programul de lucru. Proprietarul și Administratorii care au acces la profilul Salonului vor primi o notificare cu motivul, exact așa cum îl scrieți. Maeștrii și Clienții nu sunt anunțați.',
+  'block.message.salon.primary':
+    'Acesta este Salonul principal al Proprietarului: aceleași restricții i se vor aplica și în celelalte Saloane ale sale ({{count}}). Saloanele acestea nu se blochează: Clienții, Maeștrii și Administratorii le folosesc ca până acum.',
+  'block.message.master':
+    'Clienții nu îl vor găsi pe Maestrul „{{name}}” nici în căutare, nici prin link, nu se vor putea programa la el și nici nu vor putea muta o Programare. Programările existente rămân valabile — pot fi anulate printr-o acțiune separată. Maestrul se va putea autentifica, va putea vedea datele și anula Programări, dar nu va putea crea sau muta Programări și nici modifica profilul (cu excepția Vizibilității, a Prețurilor ascunse și a limbii), serviciile și Programul de lucru. Va primi o notificare cu motivul, exact așa cum îl scrieți. Clienții nu sunt anunțați.',
+  'block.message.client':
+    'Clientul „{{name}}” nu va mai putea crea Programări noi și nici muta cele existente. Programările existente rămân valabile, iar el le va putea anula. Se va putea și autentifica în aplicație. Va primi o notificare cu motivul, exact așa cum îl scrieți. Saloanele și Maeștrii nu sunt anunțați.',
   'block.confirm': 'Blochează',
   'block.done': 'Profilul a fost blocat.',
+  'block.already': 'Profilul este deja blocat. Motivul în vigoare este în fișă.',
   'unblock.open': 'Deblochează',
   'unblock.title': 'Deblocarea profilului',
-  'unblock.message':
-    'Profilul „{{name}}” va reveni în căutare și va primi din nou Programări. Proprietarul va primi o notificare cu motivul.',
+  'unblock.message.salon':
+    'Salonul „{{name}}” va putea primi din nou Programări. Dacă va apărea în căutare și dacă Clienții se vor putea programa online depinde de Vizibilitatea lui. Proprietarul și Administratorii care au acces la profilul Salonului vor primi o notificare cu motivul, exact așa cum îl scrieți.',
+  'unblock.message.salon.primaryBlocked':
+    'Proprietarul tot nu va putea crea sau muta Programări și nici modifica profilul (cu excepția Vizibilității și a Prețurilor ascunse), serviciile și Programul de lucru în acest Salon: Salonul său principal „{{name}}” este blocat.',
+  'unblock.message.master':
+    'Maestrul „{{name}}” va putea primi din nou Programări. Dacă va apărea în căutare și dacă Clienții se vor putea programa online depinde de Vizibilitatea lui. Va primi o notificare cu motivul, exact așa cum îl scrieți.',
+  'unblock.message.client':
+    'Clientul „{{name}}” va putea din nou să creeze și să mute Programări. Va primi o notificare cu motivul, exact așa cum îl scrieți.',
   'unblock.confirm': 'Deblochează',
   'unblock.done': 'Profilul a fost deblocat.',
+  'unblock.already': 'Profilul a fost deja deblocat.',
   'error.PROFILE_ALREADY_BLOCKED': 'Profilul este deja blocat. Reîncărcați pagina.',
   'error.PROFILE_NOT_BLOCKED': 'Profilul nu este blocat. Reîncărcați pagina.',
+  'error.BLOCK_CHANGED': 'Blocarea profilului s-a schimbat între timp. Reîncărcați pagina.',
+  'error.BLOCKED_ANEW':
+    'Între timp profilul a fost deblocat și blocat din nou. Motivul nou este în fișă.',
   'audit.action.salon.block': 'Blocarea Salonului',
   'audit.action.salon.unblock': 'Deblocarea Salonului',
   'audit.action.master.block': 'Blocarea Maestrului',
@@ -450,12 +617,19 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'master.field.blockedAt': 'Blocat la',
   'master.field.blockedReason': 'Motivul Blocării',
   'reasonDialog.reason': 'Motiv (obligatoriu)',
-  'reasonDialog.cancel': 'Anulează',
+  'reasonDialog.cancel': 'Închide',
+  'unsavedChanges.title': 'Aveți modificări nesalvate',
+  'unsavedChanges.text': 'Datele introduse în formular se vor pierde.',
+  'unsavedChanges.stay': 'Rămâi pe pagină',
+  'unsavedChanges.leave': 'Renunță la modificări',
   'master.field.name': 'Nume',
   'master.field.email': 'Emailul contului',
   'master.field.specialization': 'Specializare',
   'master.field.status': 'Starea legăturii',
   'master.field.commissionPercent': 'Comision',
+  'master.field.commissionProposal': 'Comision propus',
+  'master.field.commissionProposal.proposedBy': 'Cine propune',
+  'master.field.commissionProposal.proposedAt': 'Propus la',
   'master.field.bookingHorizon': 'Orizont de rezervare',
   'master.field.joinedAt': 'S-a alăturat',
   'master.field.schedulePattern': 'Rotație',
@@ -474,6 +648,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'audit.action.salon.master.remove': 'Excluderea Maestrului din Lista maeștrilor',
   'audit.action.salon.master.hours.update': 'Modificarea orelor săptămânale ale Maestrului',
   'audit.targetType.master': 'Maestru',
+  'audit.inSalon': 'Salonul „{{name}}”',
   'auditLog.filter.from': 'De la',
   'auditLog.filter.to': 'Până la',
   'auditLog.filter.targetType': 'Tipul entității',
@@ -489,6 +664,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   // ── Jurnal de activitate ────────────────────────────────────────────────────────────────
   'activityLog.periodToday':
     'Se afișează ziua de azi. Alegeți o perioadă pentru a vedea alte zile.',
+  'activityLog.searchedTo': 'Verificat tot începând cu {{moment}}.',
   'activityLog.column.actor': 'Cine',
   'activityLog.column.place': 'Locul',
   'activityLog.column.outcome': 'Rezultat',
@@ -506,7 +682,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'activityLog.unverified': 'neverificat',
   'activityLog.place.salon': 'Salon',
   'activityLog.place.master': 'Maestru',
-  'activityLog.durationMs': '{{ms}} ms',
+  'activityLog.durationMs': '{{ms}}\u00a0ms',
   'activityLog.field.errorCode': 'Codul erorii',
   'activityLog.field.errorMessage': 'Mesajul erorii',
   'activityLog.field.validation': 'Nu au trecut verificarea',
@@ -544,10 +720,13 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'activityLog.effect.result.sent': 'Trimis',
   'activityLog.effect.result.failed': 'Netrimis',
   'activityLog.effect.result.invalid-token': 'Token nevalid',
+  'activityLog.effect.result.skipped': 'Omis',
+  'activityLog.effect.code.recipient-deleted': 'cont șters',
   'activityLog.effect.noAccount': 'fără cont',
-  'activityLog.effect.openHistory': 'Deschide «Istoric»',
+  'activityLog.effect.openHistory': 'Deschide „Istoric”',
   'activityLog.effect.openAuditLog': 'Deschide în Jurnalul de acțiuni',
   'activityLog.effectsOmitted': 'Alte livrări pe care înregistrarea nu le enumeră: {{count}}',
+  'activityLog.field.service': 'Serviciu tehnic',
   'activityLog.field.requestId': 'requestId',
   'activityLog.copy': 'Copiază',
   'activityLog.copied': 'requestId a fost copiat.',
@@ -558,8 +737,12 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'activityLog.periodKept': 'Se afișează tot ce păstrează jurnalul (90 de zile). Alegeți o perioadă pentru a restrânge.',
   'activityLog.filter.account': 'Cont',
   'activityLog.filter.accountPlaceholder': 'id sau email',
+  'activityLog.filter.accountRefused':
+    'Nu s-a aplicat: aici este nevoie de un id sau de un email. După nume căutați în „Clienți” sau „Maeștri independenți”, iar pe Proprietar și pe Maestrul salonului prin Salonul lor: în fișă există „Activitate”.',
   'activityLog.filter.place': 'Locul',
   'activityLog.filter.placePlaceholder': 'id-ul Salonului sau al Maestrului independent',
+  'activityLog.filter.placeRefused':
+    'Nu s-a aplicat: aici este nevoie de un id. După denumire sau nume căutați în „Saloane” sau „Maeștri independenți”: în fișă există „Activitate”.',
   'activityLog.filter.role': 'Rol',
   'activityLog.filter.outcome': 'Rezultat',
   'activityLog.filter.service': 'Serviciu',
@@ -569,20 +752,30 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'activityLog.service.master-api': 'Aplicația business: Maestru',
   'activityLog.service.admin-api': 'Panoul de administrare',
   'activityLog.service.cognito': 'Înregistrare și coduri',
+  'activityTab.subject.label': 'Ale cui acțiuni',
   'activityTab.subject.account': 'Acțiuni proprii',
   'activityTab.subject.place': 'Tot la Locul său',
   'activityTab.openInLog': 'Deschide în Jurnalul de activitate',
   'activityTab.ownerActivity': 'Activitatea Proprietarului',
   'activityTab.sentryErrors': 'Erori în Sentry',
   'activityTab.ownerSentryErrors': 'Erorile Proprietarului în Sentry',
-  'activityTab.kept':
+  'activityTab.kept.account':
+    'Se afișează toate acțiunile proprii pe care le păstrează jurnalul (90 de zile). Pentru a restrânge, deschideți-le în Jurnalul de activitate.',
+  'activityTab.kept.place':
     'Se afișează tot ce păstrează jurnalul (90 de zile). Pentru a restrânge, deschideți-l în Jurnalul de activitate.',
   // Дії — за `routeKey` API Gateway; маршрут без запису тут показується як є.
   'activity.route.POST /auth/phone/send-code': 'Trimiterea codului pe telefon',
   'activity.route.POST /auth/phone/verify-code': 'Verificarea codului de pe telefon',
+  'activity.route.POST /auth/email-availability': 'Verificarea disponibilității emailului',
+  'activity.route.POST /auth/sign-out-everywhere': 'Deconectarea de pe toate dispozitivele',
   'activity.route.POST /client/profile': 'Crearea profilului Clientului',
   'activity.route.PATCH /client/profile': 'Modificarea profilului Clientului',
   'activity.route.DELETE /client/account': 'Ștergerea contului Clientului',
+  'activity.route.POST /client/images/folder': 'Crearea dosarului pentru fotografiile Clientului',
+  'activity.route.POST /client/images/upload-signature':
+    'Pregătirea încărcării unei fotografii a Clientului',
+  'activity.route.DELETE /client/images': 'Ștergerea unei fotografii a Clientului',
+  'activity.route.POST /client/search': 'Căutarea Saloanelor și a Maeștrilor de către Client',
   'activity.route.POST /client/appointments': 'Programarea Clientului la Salon',
   'activity.route.POST /client/masters/{masterId}/appointments':
     'Programarea Clientului la Maestrul independent',
@@ -590,25 +783,143 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
     'Anularea Programării de către Client',
   'activity.route.PATCH /client/appointments/{appointmentId}/reschedule':
     'Reprogramarea de către Client',
+  'activity.route.POST /client/appointments/{appointmentId}/reschedule/available-dates':
+    'Căutarea datelor libere pentru reprogramarea de către Client',
+  'activity.route.POST /client/appointments/{appointmentId}/reschedule/available-slots':
+    'Căutarea orelor libere pentru reprogramarea de către Client',
   'activity.route.POST /client/appointments/{appointmentId}/review':
     'Recenzia Clientului despre Programare',
   'activity.route.POST /client/notifications/devices':
     'Înregistrarea dispozitivului Clientului pentru push',
+  'activity.route.POST /client/notifications/devices/unregister':
+    'Anularea înregistrării dispozitivului Clientului pentru push',
+  'activity.route.PATCH /client/notifications/{notificationId}/read':
+    'Marcarea unei notificări a Clientului ca citită',
+  'activity.route.PATCH /client/notifications/read-all':
+    'Marcarea tuturor notificărilor Clientului ca citite',
   'activity.route.POST /salon/register': 'Înregistrarea Salonului',
+  'activity.route.POST /salon/salons': 'Adăugarea unui alt Salon de către Proprietar',
+  'activity.route.DELETE /salon/salons/{salonId}':
+    'Ștergerea unuia dintre Saloane de către Proprietar',
+  'activity.route.DELETE /salon/account':
+    'Ștergerea contului Proprietarului sau al Administratorului',
   'activity.route.PATCH /salon/profile': 'Modificarea profilului Salonului',
+  'activity.route.PATCH /salon/profile/information': 'Modificarea datelor Salonului',
   'activity.route.PUT /salon/profile/hours': 'Modificarea Programului de lucru',
+  'activity.route.PUT /salon/client-visibility':
+    'Modificarea Vizibilității și a Prețurilor ascunse ale Salonului',
+  'activity.route.PUT /salon/salons/{salonId}/notifications':
+    'Modificarea notificărilor Salonului pentru Proprietar',
+  'activity.route.PUT /salon/owner-master':
+    'Alegerea Salonului în care Proprietarul primește Clienți',
+  'activity.route.POST /salon/short-link': 'Crearea linkului scurt al Salonului',
+  'activity.route.POST /salon/short-link/regenerate': 'Înlocuirea linkului scurt al Salonului',
+  'activity.route.PUT /salon/short-link/handle': 'Modificarea @handle-ului Salonului',
+  'activity.route.POST /salon/images/folder':
+    'Crearea dosarului pentru avatarele Maeștrilor salonului',
+  'activity.route.POST /salon/images/upload-signature':
+    'Pregătirea încărcării unei imagini de către Salon',
+  'activity.route.DELETE /salon/images/{type}': 'Ștergerea unei imagini de către Salon',
+  'activity.route.POST /salon/certificates': 'Adăugarea unui certificat al Salonului',
+  'activity.route.PATCH /salon/certificates/{certificateId}':
+    'Modificarea unui certificat al Salonului',
+  'activity.route.DELETE /salon/certificates/{certificateId}':
+    'Ștergerea unui certificat al Salonului',
+  'activity.route.DELETE /salon/certificates/{certificateId}/image':
+    'Ștergerea scanului unui certificat al Salonului',
+  'activity.route.POST /salon/administrators/invites': 'Invitarea unui Administrator',
+  'activity.route.DELETE /salon/administrators/invites/{inviteId}':
+    'Retragerea invitației unui Administrator',
+  'activity.route.POST /salon/administrator-invites/{inviteId}/accept':
+    'Acceptarea invitației de către Administrator',
+  'activity.route.PUT /salon/administrators/{adminId}/assignments/{salonId}':
+    'Atribuirea Administratorului la Salon sau modificarea drepturilor lui',
+  'activity.route.DELETE /salon/administrators/{adminId}/assignments/{salonId}':
+    'Retragerea Administratorului din Salon',
+  'activity.route.DELETE /salon/administrator/assignments/{salonId}':
+    'Plecarea Administratorului din Salon',
+  'activity.route.PATCH /salon/administrator/profile': 'Modificarea profilului Administratorului',
   'activity.route.POST /salon/services': 'Crearea unui serviciu din Catalog',
   'activity.route.PATCH /salon/services/{serviceId}': 'Modificarea unui serviciu din Catalog',
+  'activity.route.DELETE /salon/services/{serviceId}':
+    'Dezactivarea unui serviciu din Catalog de către Salon',
+  'activity.route.POST /salon/masters/invites': 'Trimiterea unei Invitații Maestrului',
+  'activity.route.DELETE /salon/masters/invites/{inviteId}': 'Retragerea Invitației de către Salon',
+  'activity.route.PATCH /salon/masters/{masterId}': 'Modificarea datelor Maestrului de către Salon',
+  'activity.route.DELETE /salon/masters/{masterId}':
+    'Excluderea Maestrului din Lista maeștrilor de către Salon',
+  'activity.route.PUT /salon/masters/{masterId}/hours':
+    'Modificarea orelor săptămânale ale Maestrului de către Salon',
+  'activity.route.PUT /salon/masters/{masterId}/schedule-pattern':
+    'Modificarea Rotației Maestrului de către Salon',
+  'activity.route.POST /salon/masters/{masterId}/time-off':
+    'Crearea Absenței Maestrului de către Salon',
+  'activity.route.DELETE /salon/masters/{masterId}/time-off/{groupId}':
+    'Ștergerea Absenței Maestrului de către Salon',
+  'activity.route.PUT /salon/masters/{masterId}/delay': 'Modificarea Întârzierii Maestrului',
+  'activity.route.POST /salon/masters/{masterId}/services':
+    'Adăugarea unei Copii de serviciu Maestrului de către Salon',
+  'activity.route.PATCH /salon/masters/{masterId}/services/{serviceId}':
+    'Modificarea Copiei de serviciu a Maestrului de către Salon',
+  'activity.route.DELETE /salon/masters/{masterId}/services/{serviceId}':
+    'Eliminarea Copiei de serviciu a Maestrului de către Salon',
+  'activity.route.POST /salon/masters/{masterId}/commission-proposal':
+    'Propunerea unui Comision nou de către Salon',
+  'activity.route.DELETE /salon/masters/{masterId}/commission-proposal':
+    'Retragerea propunerii de Comision de către Salon',
+  'activity.route.POST /salon/masters/{masterId}/commission-proposal/{proposalId}/accept':
+    'Acceptarea Comisionului nou de către Salon',
+  'activity.route.POST /salon/masters/{masterId}/commission-proposal/{proposalId}/decline':
+    'Respingerea Comisionului nou de către Salon',
+  'activity.route.POST /salon/masters/{masterId}/payouts': 'Înregistrarea unei plăți către Maestru',
+  'activity.route.POST /salon/masters/{masterId}/payouts/{payoutId}/void':
+    'Anularea unei plăți către Maestru',
+  'activity.route.POST /salon/masters/{masterId}/short-link':
+    'Crearea linkului scurt al Salonului către Maestru',
+  'activity.route.POST /salon/masters/{masterId}/short-link/regenerate':
+    'Înlocuirea linkului scurt al Salonului către Maestru',
+  'activity.route.PUT /salon/masters/{masterId}/short-link/handle':
+    'Modificarea @handle-ului din linkul Salonului către Maestru',
   'activity.route.POST /salon/appointments': 'Crearea unei Programări de către Salon',
   'activity.route.POST /salon/appointments/manual-slot': 'Programare manuală a Salonului',
   'activity.route.PATCH /salon/appointments/{appointmentId}':
     'Modificarea Programării de către Salon',
   'activity.route.PATCH /salon/appointments/{appointmentId}/reschedule':
     'Reprogramarea de către Salon',
+  'activity.route.PUT /salon/appointments/{appointmentId}/payment':
+    'Înregistrarea Plății Programării de către Salon',
+  'activity.route.DELETE /salon/appointments/{appointmentId}/payment':
+    'Anularea Plății Programării de către Salon',
   'activity.route.POST /salon/notifications/devices':
     'Înregistrarea dispozitivului Salonului pentru push',
+  'activity.route.POST /salon/notifications/devices/unregister':
+    'Anularea înregistrării dispozitivului Salonului pentru push',
+  'activity.route.PATCH /salon/notifications/{notificationId}/read':
+    'Marcarea unei notificări a Salonului ca citită',
+  'activity.route.PATCH /salon/notifications/read-all':
+    'Marcarea tuturor notificărilor Salonului ca citite',
   'activity.route.POST /master/create-account': 'Înregistrarea Maestrului',
+  'activity.route.DELETE /master/account': 'Ștergerea contului Maestrului',
   'activity.route.PATCH /master/profile': 'Modificarea profilului Maestrului',
+  'activity.route.PUT /master/client-visibility':
+    'Modificarea Vizibilității și a Prețurilor ascunse ale Maestrului independent',
+  'activity.route.POST /master/short-link': 'Crearea linkului scurt al Maestrului',
+  'activity.route.POST /master/short-link/regenerate': 'Înlocuirea linkului scurt al Maestrului',
+  'activity.route.PUT /master/short-link/handle': 'Modificarea @handle-ului Maestrului',
+  'activity.route.POST /master/images/folder': 'Crearea dosarului pentru fotografiile Maestrului',
+  'activity.route.POST /master/images/upload-signature':
+    'Pregătirea încărcării unei imagini de către Maestru',
+  'activity.route.DELETE /master/images/{type}': 'Ștergerea unei imagini de către Maestru',
+  'activity.route.POST /master/certificates': 'Adăugarea unui certificat al Maestrului',
+  'activity.route.PATCH /master/certificates/{certificateId}':
+    'Modificarea unui certificat al Maestrului',
+  'activity.route.DELETE /master/certificates/{certificateId}':
+    'Ștergerea unui certificat al Maestrului',
+  'activity.route.DELETE /master/certificates/{certificateId}/image':
+    'Ștergerea scanului unui certificat al Maestrului',
+  'activity.route.POST /master/services': 'Crearea unui serviciu de către Maestrul independent',
+  'activity.route.PATCH /master/services/{serviceId}':
+    'Modificarea unui serviciu de către Maestrul independent',
   'activity.route.PUT /master/hours': 'Modificarea orelor săptămânale ale Maestrului',
   'activity.route.PUT /master/schedule-pattern': 'Modificarea Rotației Maestrului',
   'activity.route.POST /master/time-off': 'Crearea Absenței Maestrului',
@@ -619,9 +930,112 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
     'Modificarea Programării de către Maestru',
   'activity.route.PATCH /master/appointments/{appointmentId}/reschedule':
     'Reprogramarea de către Maestru',
+  'activity.route.PUT /master/appointments/{appointmentId}/payment':
+    'Înregistrarea Plății Programării de către Maestrul independent',
+  'activity.route.DELETE /master/appointments/{appointmentId}/payment':
+    'Anularea Plății Programării de către Maestrul independent',
   'activity.route.POST /master/invites/{inviteId}/accept': 'Acceptarea Invitației de către Maestru',
+  'activity.route.POST /master/invites/{inviteId}/decline':
+    'Respingerea Invitației de către Maestru',
+  'activity.route.PATCH /worker/account': 'Modificarea propriilor date de către Maestrul salonului',
+  'activity.route.PATCH /worker/account/hours':
+    'Modificarea orelor săptămânale de către Maestrul salonului',
+  'activity.route.DELETE /worker/account': 'Plecarea Maestrului salonului din Lista maeștrilor',
+  'activity.route.POST /worker/commission-proposal':
+    'Propunerea unui Comision nou de către Maestrul salonului',
+  'activity.route.DELETE /worker/commission-proposal':
+    'Retragerea propunerii de Comision de către Maestrul salonului',
+  'activity.route.POST /worker/commission-proposal/{proposalId}/accept':
+    'Acceptarea Comisionului nou de către Maestrul salonului',
+  'activity.route.POST /worker/commission-proposal/{proposalId}/decline':
+    'Respingerea Comisionului nou de către Maestrul salonului',
+  'activity.route.POST /master/payouts/{payoutId}/confirm':
+    'Confirmarea unei plăți de către Maestrul salonului',
+  'activity.route.POST /master/payouts/{payoutId}/dispute':
+    'Contestarea unei plăți de către Maestrul salonului',
   'activity.route.POST /master/notifications/devices':
     'Înregistrarea dispozitivului Maestrului pentru push',
+  'activity.route.POST /master/notifications/devices/unregister':
+    'Anularea înregistrării dispozitivului Maestrului pentru push',
+  'activity.route.PATCH /master/notifications/{notificationId}/read':
+    'Marcarea unei notificări a Maestrului ca citită',
+  'activity.route.PATCH /master/notifications/read-all':
+    'Marcarea tuturor notificărilor Maestrului ca citite',
+  'activity.route.PATCH /admin/salons/{salonId}/profile':
+    'Modificarea profilului Salonului de către Administratorul platformei',
+  'activity.route.PUT /admin/salons/{salonId}/hours':
+    'Modificarea Programului de lucru de către Administratorul platformei',
+  'activity.route.POST /admin/salons/{salonId}/block': 'Blocarea Salonului',
+  'activity.route.POST /admin/salons/{salonId}/unblock': 'Deblocarea Salonului',
+  'activity.route.PUT /admin/salons/{salonId}/sms-notifications':
+    'Modificarea notificărilor SMS pentru clienți',
+  'activity.route.DELETE /admin/salons/{salonId}/images':
+    'Ștergerea unei fotografii a Salonului de către Administratorul platformei',
+  'activity.route.DELETE /admin/salons/{salonId}/certificates/{certificateId}':
+    'Ștergerea unui certificat al Salonului de către Administratorul platformei',
+  'activity.route.POST /admin/salons/{salonId}/services':
+    'Crearea unui serviciu din Catalog de către Administratorul platformei',
+  'activity.route.PATCH /admin/salons/{salonId}/services/{serviceId}':
+    'Modificarea unui serviciu din Catalog de către Administratorul platformei',
+  'activity.route.DELETE /admin/salons/{salonId}/services/{serviceId}':
+    'Dezactivarea unui serviciu din Catalog de către Administratorul platformei',
+  'activity.route.PATCH /admin/salons/{salonId}/masters/{masterId}':
+    'Modificarea datelor Maestrului salonului de către Administratorul platformei',
+  'activity.route.DELETE /admin/salons/{salonId}/masters/{masterId}':
+    'Excluderea Maestrului din Lista maeștrilor de către Administratorul platformei',
+  'activity.route.PUT /admin/salons/{salonId}/masters/{masterId}/hours':
+    'Modificarea orelor săptămânale ale Maestrului salonului de către Administratorul platformei',
+  'activity.route.PUT /admin/salons/{salonId}/masters/{masterId}/schedule-pattern':
+    'Modificarea Rotației Maestrului salonului de către Administratorul platformei',
+  'activity.route.POST /admin/salons/{salonId}/masters/{masterId}/time-off':
+    'Crearea Absenței Maestrului salonului de către Administratorul platformei',
+  'activity.route.DELETE /admin/salons/{salonId}/masters/{masterId}/time-off/{groupId}':
+    'Ștergerea Absenței Maestrului salonului de către Administratorul platformei',
+  'activity.route.POST /admin/salons/{salonId}/masters/{masterId}/services':
+    'Adăugarea unei Copii de serviciu Maestrului de către Administratorul platformei',
+  'activity.route.PATCH /admin/salons/{salonId}/masters/{masterId}/services/{serviceId}':
+    'Modificarea Copiei de serviciu a Maestrului de către Administratorul platformei',
+  'activity.route.DELETE /admin/salons/{salonId}/masters/{masterId}/services/{serviceId}':
+    'Eliminarea Copiei de serviciu a Maestrului de către Administratorul platformei',
+  'activity.route.PATCH /admin/masters/{masterId}':
+    'Modificarea profilului Maestrului de către Administratorul platformei',
+  'activity.route.POST /admin/masters/{masterId}/block': 'Blocarea Maestrului',
+  'activity.route.POST /admin/masters/{masterId}/unblock': 'Deblocarea Maestrului',
+  'activity.route.DELETE /admin/masters/{masterId}/avatar':
+    'Ștergerea avatarului Maestrului de către Administratorul platformei',
+  'activity.route.DELETE /admin/masters/{masterId}/images':
+    'Ștergerea unei fotografii a Maestrului de către Administratorul platformei',
+  'activity.route.DELETE /admin/masters/{masterId}/certificates/{certificateId}':
+    'Ștergerea unui certificat al Maestrului de către Administratorul platformei',
+  'activity.route.POST /admin/masters/{masterId}/services':
+    'Crearea serviciului Maestrului independent de către Administratorul platformei',
+  'activity.route.PATCH /admin/masters/{masterId}/services/{serviceId}':
+    'Modificarea serviciului Maestrului independent de către Administratorul platformei',
+  'activity.route.DELETE /admin/masters/{masterId}/services/{serviceId}':
+    'Dezactivarea serviciului Maestrului independent de către Administratorul platformei',
+  'activity.route.PUT /admin/masters/{masterId}/hours':
+    'Modificarea orelor săptămânale ale Maestrului independent de către Administratorul platformei',
+  'activity.route.PUT /admin/masters/{masterId}/schedule-pattern':
+    'Modificarea Rotației Maestrului independent de către Administratorul platformei',
+  'activity.route.POST /admin/masters/{masterId}/time-off':
+    'Crearea Absenței Maestrului independent de către Administratorul platformei',
+  'activity.route.DELETE /admin/masters/{masterId}/time-off/{groupId}':
+    'Ștergerea Absenței Maestrului independent de către Administratorul platformei',
+  'activity.route.PATCH /admin/appointments/{appointmentId}':
+    'Schimbarea statusului unei Programări de către Administratorul platformei',
+  'activity.route.PATCH /admin/appointments/{appointmentId}/reschedule':
+    'Reprogramarea unei Programări de către Administratorul platformei',
+  'activity.route.POST /admin/salons/{salonId}/appointments/cancel-upcoming':
+    'Anularea în masă a Programărilor Salonului',
+  'activity.route.POST /admin/masters/{masterId}/appointments/cancel-upcoming':
+    'Anularea în masă a Programărilor Maestrului independent',
+  'activity.route.POST /admin/appointments/day': 'Adunarea Programărilor platformei dintr-o zi',
+  'activity.route.POST /admin/reviews/{reviewId}/hide': 'Ascunderea unei recenzii',
+  'activity.route.POST /admin/reviews/{reviewId}/unhide': 'Readucerea unei recenzii',
+  'activity.route.POST /admin/clients/{clientId}/block': 'Blocarea Clientului',
+  'activity.route.POST /admin/clients/{clientId}/unblock': 'Deblocarea Clientului',
+  'activity.route.PUT /admin/settings/ukrainian-phones': 'Modificarea setării „Numere ucrainene”',
+  'activity.route.POST /admin/stats/detailed': 'Calcularea Statisticii detaliate',
   // Cognito-тригери — за власною назвою дії, не за маршрутом.
   'activity.route.auth.sign-up': 'Înregistrarea contului',
   'activity.route.auth.code-sent': 'Trimiterea codului pe email',
@@ -633,20 +1047,29 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'services.new': 'Serviciu nou',
   'services.empty': 'Catalogul de servicii este încă gol.',
   'services.copiesNote':
-    'Prețul și durata din Catalog sunt doar punctul de pornire: Clientul vede prețul și durata Copiei maestrului, iar modificările din Catalog nu se transferă pe Copii.',
+    'Prețul și durata din Catalog sunt doar punctul de pornire: Programarea se face la prețul și durata Copiei maestrului, iar modificările din Catalog nu se transferă pe Copii.',
   'services.column.duration': 'Durată',
   'services.column.masterCopies': 'Maeștri cu Copie',
+  'services.copies.off': 'Copie dezactivată',
   'services.column.bookings': 'Programări',
-  'services.column.bookingsHint': 'Programările la serviciu din tot timpul, fără cele anulate și cele la care Clientul nu s-a prezentat',
-  'services.value.minutes': '{{count}} min',
-  'services.value.perHour': '/ oră',
+  'services.column.bookingsHint':
+    'Programările pentru acest serviciu din toată perioada, fără cele anulate și cele la care Clientul nu s-a prezentat',
+  'services.value.minutes': '{{count}}\u00a0min',
+  'services.value.perHour': '/\u00a0oră',
+  'services.value.priceUnit.PER_HOUR': 'pe oră',
+  'services.value.priceUnit.PER_SERVICE': 'per serviciu',
   'services.active.yes': 'Activ',
   'services.active.no': 'Dezactivat',
+  'services.hiddenFromClients': 'Ascuns de Clienți',
   'services.deactivate': 'Dezactivează',
   'services.activate': 'Activează',
   'services.deactivated': 'Serviciul a fost dezactivat.',
   'services.activated': 'Serviciul a fost activat.',
+  'services.changedMeanwhile':
+    'Serviciul a fost modificat între timp. Rândul a fost actualizat — apăsați „Activează” din nou.',
+  'services.alreadyActive': 'Serviciul a fost deja activat între timp. Rândul a fost actualizat.',
   'services.auditField': 'Serviciu',
+  'services.auditFieldNamed': 'Serviciul „{{name}}”',
   'services.field.name': 'Denumire',
   'services.field.description': 'Descriere',
   'services.field.category': 'Categoria serviciului',
@@ -660,8 +1083,10 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'services.form.editTitle': 'Editarea serviciului',
   'services.form.mdlOnly': 'Un serviciu nou poate fi evaluat doar în MDL — aceeași regulă ca pentru business.',
   'services.form.perHourHint': 'Prețul acestui serviciu este pe oră.',
+  'services.form.storedByFirstTry':
+    'Serviciul a fost salvat încă de la prima încercare, cu datele de atunci. Editați-l, dacă este nevoie.',
   'services.form.copiesWarning':
-    'Copiile maeștrilor nu se modifică: noul preț sau noua durată rămâne doar în Catalog. Maeștri cu Copia acestui serviciu: {{count}} — prețurile și duratele lor se editează separat, la fiecare Maestru al salonului.',
+    'Copiile maeștrilor nu se modifică: noul preț sau noua durată rămâne doar în Catalog. Maeștri cu Copia acestui serviciu: {{count}}. Prețul și durata unei Copii se editează separat, în fișa fiecărui astfel de Maestru.',
 
   // Копії майстра
   'audit.action.salon.master.service.create': 'Adăugarea unei Copii de serviciu Maestrului',
@@ -671,14 +1096,21 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'copies.new.none': 'Maestrul are deja Copii ale tuturor serviciilor din Catalog.',
   'copies.empty': 'Maestrul nu are încă nicio Copie de serviciu.',
   'copies.note':
-    'Prețul și durata Copiei sunt exact ceea ce vede și rezervă Clientul. Catalogul de servicii al Salonului nu se modifică de aici.',
+    'Programarea se face la prețul și durata Copiei. Catalogul de servicii al Salonului nu se modifică de aici.',
   'copies.column.catalogDuration': 'Durata în Catalog',
   'copies.column.catalogPrice': 'Prețul în Catalog',
   'copies.notOffered.catalogInactive': 'Serviciul este dezactivat în Catalog — Clienții nu îl văd.',
   'copies.notOffered.catalogMissing': 'Serviciul nu mai există în Catalog — Clienții nu îl văd.',
+  'copies.hiddenInCatalog':
+    'Serviciul este ascuns de Clienți în Catalog — Clienții nu îl văd, îi programează doar businessul.',
   'copies.remove': 'Elimină',
-  'copies.remove.confirmText': 'Prețul propriu al Maestrului dispare odată cu Copia.',
+  'copies.remove.title': 'Elimină Copia serviciului',
+  'copies.remove.message':
+    'Copia serviciului „{{name}}” ({{price}}, {{duration}}) va fi eliminată. Prețul și durata proprii ale Maestrului dispar odată cu ea.',
+  'copies.upcoming':
+    'Programări viitoare la acest serviciu: {{count}}. Rămân valabile, dar Clientul, Salonul și Maestrul nu le vor putea muta fără a schimba Maestrul sau serviciul. Din panou pot fi mutate.',
   'copies.removed': 'Copia a fost eliminată.',
+  'copies.gone': 'Copia serviciului „{{name}}” a fost deja eliminată.',
   'copies.field.service': 'Serviciu din Catalog',
   'copies.field.servicePlaceholder': 'Alegeți un serviciu din Catalog',
   'copies.form.newTitle': 'Copie nouă de serviciu',
@@ -692,10 +1124,12 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   // Незалежні майстри
   'masters.search': 'Nume, email sau telefon',
   'masters.column.name': 'Nume',
-  'master.backToList': 'La lista Maeștrilor independenți',
+  'master.backToList': 'Înapoi la lista Maeștrilor independenți',
   'master.notFound': 'Maestrul independent nu a fost găsit.',
-  'master.deletedBanner': 'Maestrul a fost șters la {{date}}. Fișa poate fi doar consultată.',
-  'master.deletedBannerNoDate': 'Maestrul a fost șters. Fișa poate fi doar consultată.',
+  'master.deletedBanner':
+    'Maestrul a fost șters la {{date}}. Fișa este disponibilă doar pentru vizualizare.',
+  'master.deletedBannerNoDate':
+    'Maestrul a fost șters. Fișa este disponibilă doar pentru vizualizare.',
   'master.blockedBanner': 'Maestrul a fost blocat la {{date}}. Motiv: {{reason}}',
   'master.formerSalon': 'Salonul anterior: {{salon}} · colaborarea s-a încheiat la {{date}}',
   'master.formerSalon.period': 'Din {{from}} până la {{to}}',
@@ -714,7 +1148,8 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'master.field.locationLatitude': 'Latitudine',
   'master.field.locationLongitude': 'Longitudine',
   'master.field.locationAccuracy': 'Precizia coordonatelor',
-  'master.edit.accountReadonly': 'Emailul, telefonul și parola contului le schimbă doar Maestrul însuși.',
+  'master.edit.accountReadonly':
+    'Cu acest email Maestrul intră în cont. Nu poate fi schimbat nici aici, nici în aplicație.',
   'master.edit.conflict':
     'Datele s-au schimbat în timp ce editați. Reîncărcați formularul — modificările nesalvate se vor pierde.',
   'master.history.empty': 'Încă nu există acțiuni asupra acestui Maestru.',
@@ -727,9 +1162,10 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'audit.action.master.time-off.create': 'Crearea Absenței Maestrului independent',
   'audit.action.master.time-off.remove': 'Ștergerea Absenței Maestrului independent',
   'services.ownCatalogNote':
-    'Prețul și durata de aici sunt exact cele pe care Clientul le vede și le rezervă: un Maestru independent nu are Copii de serviciu.',
+    'Programarea se face la prețul și durata de aici: un Maestru independent nu are Copii de serviciu.',
   'error.MASTER_DELETED': 'Maestrul a fost șters — nu poate fi modificat.',
-  'error.MASTER_ON_ROSTER': 'Este un Maestru de salon — datele lui se editează în fișa lui din Lista maeștrilor Salonului.',
+  'error.MASTER_ON_ROSTER':
+    'Acum este Maestru al salonului, așa că această fișă nu mai este actuală. Reîncărcați pagina — se va deschide fișa lui din Lista maeștrilor Salonului.',
 
   // Категорії послуг — carried over from the mobile app's dictionaries
   'category.beard_and_mustache': 'Barbering',
@@ -772,74 +1208,112 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
     'Datele s-au schimbat sau intră în conflict cu cele existente. Reîncărcați pagina și încercați din nou.',
   'error.EDIT_CONFLICT': 'Datele s-au schimbat. Reîncărcați formularul și încercați din nou.',
   'error.SALON_DELETED': 'Salonul este șters — nu poate fi modificat.',
+  'error.CLIENT_DELETED': 'Clientul a fost șters — nu poate fi modificat.',
   'error.ACTIVITY_PERIOD_TOO_LONG':
     'Fără un cont sau un Loc, jurnalul arată cel mult 31 de zile. Restrângeți perioada sau alegeți un cont ori un Loc.',
+  'error.COLLABORATION_ENDED': 'Colaborarea s-a încheiat — Comisionul nu mai poate fi modificat.',
+  'error.COMMISSION_PROPOSAL_CHANGED':
+    'Retragerea nu a reușit: la propunere s-a răspuns deja, a fost retrasă sau înlocuită ori s-au schimbat datele Maestrului.',
   'error.OWNER_MASTER_PROTECTED': 'Proprietarul-maestru nu poate fi exclus din Lista maeștrilor propriului Salon.',
   'error.MASTER_HAS_ACTIVE_APPOINTMENTS': 'Maestrul are Programări active în acest Salon — mai întâi trebuie anulate.',
   'error.ROSTER_HOURS_OUTSIDE_SALON_HOURS': 'Programul unui Maestru al salonului iese din noul Program de lucru.',
   'error.MASTER_HOURS_OUTSIDE_SALON_HOURS': 'Orele Maestrului ies din Programul de lucru al Salonului.',
   'error.VALIDATION_ERROR': 'Datele nu au trecut verificarea.',
   'error.INTERNAL_SERVER_ERROR': 'Eroare de server. Încercați mai târziu.',
+  'error.HTTP_429': 'Prea multe cereri. Încercați mai târziu.',
   'error.NETWORK_ERROR': 'Nu există conexiune cu serverul. Verificați conexiunea.',
+  'error.MAY_BE_DONE':
+    'Răspunsul nu a sosit. Poate că modificarea a fost deja salvată: verificați înainte de a repeta.',
+  'error.PAGE_NOT_LOADED':
+    'Pagina nu a putut fi deschisă. Verificați conexiunea și încercați din nou. Dacă nu ajută, reîncărcați pagina.',
 
   'appointments.action.cancel': 'Anulează Programarea',
   'appointments.action.cancel.title': 'Anulează Programarea',
-  'appointments.action.cancel.message':
-    'Programarea va fi anulată, intervalul se eliberează, iar Clientul ({{client}}) primește notificarea obișnuită de anulare.',
+  'appointments.action.cancel.message': 'Programarea va fi anulată, iar intervalul se eliberează.',
   'appointments.action.cancel.confirm': 'Anulează Programarea',
+  'appointments.action.cancel.done': 'Programarea a fost anulată.',
   'appointments.action.complete': 'Finalizată',
   'appointments.action.complete.title': 'Marchează ca finalizată',
   'appointments.action.complete.message':
-    'Vizita Clientului {{client}} va fi închisă ca finalizată. Acțiunea nu poate fi anulată, iar intervalul rămâne ocupat.',
+    'Vizita va fi marcată ca finalizată. Acțiunea nu poate fi anulată, iar intervalul rămâne ocupat.',
   'appointments.action.complete.confirm': 'Marchează finalizată',
-  'appointments.action.noShow': 'Nu s-a prezentat',
-  'appointments.action.noShow.title': 'Marchează «nu s-a prezentat»',
+  'appointments.action.complete.done': 'Vizita a fost marcată ca finalizată.',
+  'appointments.action.noShow': 'Neprezentare',
+  'appointments.action.noShow.title': 'Marchează neprezentarea',
   'appointments.action.noShow.message':
-    'Vizita Clientului {{client}} va fi închisă ca «nu s-a prezentat». Acțiunea nu poate fi anulată, iar intervalul rămâne ocupat.',
-  'appointments.action.noShow.confirm': 'Marchează «nu s-a prezentat»',
+    'Vizita va fi marcată ca neprezentare. Acțiunea nu poate fi anulată, iar intervalul rămâne ocupat.',
+  'appointments.action.noShow.confirm': 'Marchează neprezentarea',
+  'appointments.action.noShow.done': 'Vizita a fost marcată ca neprezentare.',
   'appointments.action.reschedule': 'Reprogramează',
   'appointments.action.closed': 'Programarea este deja închisă — nu se mai poate acționa asupra ei.',
+  'appointments.notice.app': 'Clientul va primi o notificare în aplicație.',
+  'appointments.notice.sms': 'Client fără cont: poate primi doar un SMS, dacă Salonul le trimite.',
+  'appointments.notice.none':
+    'Client fără cont: nu va primi nicio notificare, anunțați-l telefonic.',
+  'appointments.notice.reason':
+    'Motivul se vede doar în Jurnalul de acțiuni și nu se trimite nimănui.',
   'appointments.reschedule.title': 'Reprogramează Programarea',
   'appointments.reschedule.current': 'Acum: {{when}}',
   'appointments.reschedule.day': 'Ziua',
   'appointments.reschedule.noSlots': 'În această zi Maestrul nu lucrează sau nu există intervale libere.',
   'appointments.reschedule.slotsFailed': 'Nu am putut citi intervalele libere ale acestei zile.',
+  'appointments.reschedule.dayPassed': 'Această zi a trecut deja.',
+  'appointments.reschedule.dayTooFar': 'Programările se acceptă până la {{date}} inclusiv.',
+  'appointments.reschedule.now': 'acum',
+  'appointments.reschedule.hour.booked': '{{time}}, ocupat',
+  'appointments.reschedule.hour.tooShort': '{{time}}, prea puțin timp',
+  'appointments.reschedule.hour.now': '{{time}}, acum',
+  'appointments.reschedule.legend.booked': 'Orele tăiate sunt ocupate.',
+  'appointments.reschedule.legend.tooShort':
+    'Cele gri netăiate: până la următoarea Programare e prea puțin timp pentru această vizită ({{minutes}}\u00a0min).',
   'appointments.reschedule.confirm': 'Reprogramează',
+  'appointments.reschedule.done': 'Programarea a fost mutată pe {{when}}.',
   'reasonDialog.reasonOptional': 'Motiv (opțional)',
-  'error.APPOINTMENT_ALREADY_CANCELLED': 'Programarea este deja anulată. Reîmprospătați pagina.',
+  'error.APPOINTMENT_ALREADY_CANCELLED': 'Programarea este deja anulată.',
+  'error.APPOINTMENT_CHANGED':
+    'Programarea s-a schimbat între timp. Acum este afișată starea ei actuală.',
   'error.APPOINTMENT_NOT_CANCELLABLE': 'Se poate anula doar o Programare rezervată.',
+  'error.APPOINTMENT_NOT_EDITABLE':
+    'Vizita poate fi marcată „Finalizată” sau „Neprezentare” după ce începe.',
   'error.APPOINTMENT_NOT_RESCHEDULABLE': 'Se poate reprograma doar o Programare rezervată.',
-  'error.APPOINTMENT_STATUS_TRANSITION_NOT_ALLOWED': 'Programarea este deja închisă — statutul nu mai poate fi schimbat.',
+  'error.APPOINTMENT_STATUS_TRANSITION_NOT_ALLOWED': 'Programarea este deja închisă — statusul nu mai poate fi schimbat.',
   'error.APPOINTMENT_IN_THE_PAST': 'O Programare nu poate fi mutată în trecut.',
+  'error.BOOKING_DATE_TOO_FAR': 'Data este prea îndepărtată: cel mult cu un an înainte.',
   'error.APPOINTMENT_UNCHANGED': 'Este exact ora la care Programarea este deja fixată.',
   'error.SLOT_UNAVAILABLE': 'Acest interval este deja ocupat. Alegeți altul.',
   'error.OUTSIDE_WORKING_HOURS': 'Această oră este în afara Programului de lucru al Maestrului.',
   'appointments.auditField': 'Programare',
-  'appointments.field.status': 'Statut',
+  'appointments.field.status': 'Status',
   'appointments.field.startTime': 'Început',
   'appointments.field.endTime': 'Sfârșit',
   'audit.action.appointment.cancel': 'Anularea unei Programări',
-  'audit.action.appointment.status.update': 'Schimbarea statutului unei Programări',
+  'audit.action.appointment.status.update': 'Schimbarea statusului unei Programări',
   'audit.action.appointment.reschedule': 'Reprogramarea unei Programări',
   'audit.action.appointment.bulk-cancel': 'Anulare în masă a Programărilor',
 
   'upcoming.warning':
     'Programări viitoare: {{count}}. Profilul este indisponibil — dacă nu sunt anulate, Clienții vor ajunge la ușa închisă.',
+  'upcoming.warning.blocked':
+    'Programări viitoare: {{count}}. Ele rămân valabile, iar Clienții nu au fost anunțați despre Blocare. Dacă Clienții nu pot fi primiți, anulați aceste Programări.',
   'upcoming.cancelAll': 'Anulează toate Programările viitoare',
   'upcoming.title': 'Anulare în masă a Programărilor',
   'upcoming.message':
-    'Toate Programările viitoare ale profilului «{{name}}» — acum sunt {{count}} — vor fi anulate, intervalele se eliberează, iar fiecare Client primește notificarea obișnuită de anulare. Acțiunea nu poate fi anulată.',
+    'Toate Programările viitoare ale profilului „{{name}}” — acum sunt {{count}} — vor fi anulate, intervalele se eliberează. Clienții cu cont vor primi o notificare în aplicație, cei fără cont — cel mult un SMS. Acțiunea nu poate fi anulată.',
+  'upcoming.message.unnamed':
+    'Toate Programările viitoare ale acestui profil — acum sunt {{count}} — vor fi anulate, intervalele se eliberează. Clienții cu cont vor primi o notificare în aplicație, cei fără cont — cel mult un SMS. Acțiunea nu poate fi anulată.',
   'upcoming.confirm': 'Anulează tot',
   'upcoming.done': 'Programări anulate: {{cancelled}}.',
   'upcoming.partial':
     'Programări anulate: {{cancelled}}. Au rămas: {{remaining}} — rulați acțiunea din nou.',
   'upcoming.none': 'Nu au mai rămas Programări viitoare.',
+  'upcoming.notBlocked': 'Programările nu au fost anulate: profilul a fost deja deblocat.',
+  'upcoming.counting': 'Se numără Programările viitoare…',
+  'upcoming.failed': 'Nu s-a putut afla câte Programări viitoare are profilul.',
   'block.upcoming':
     'Programări viitoare: {{count}}. Blocarea nu le anulează — asta se face printr-o acțiune separată, după ea.',
-  'block.upcomingCancel': 'Anulează-le printr-o acțiune separată',
 
   'reviews.scope.hint':
-    'Fluxul de recenzii se citește pentru un singur profil: alegeți un Salon sau un Maestru independent. Nu există o vedere „toate recenziile platformei” — tabelul nu are un index după timp pentru recenzii, iar Scan este interzis pe această cale.',
+    'Fluxul de recenzii se citește pentru un singur profil: alegeți un Salon sau un Maestru independent. Nu există o listă a tuturor recenziilor platformei.',
   'reviews.scope.salon': 'Salon',
   'reviews.scope.salonPlaceholder': 'Alegeți un Salon',
   'reviews.scope.master': 'Maestru independent',
@@ -848,6 +1322,8 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'reviews.filter.from': 'De la data',
   'reviews.filter.to': 'Până la data',
   'reviews.filter.rating': 'Nota',
+  'reviews.filter.rating.salon': 'Nota Salonului',
+  'reviews.filter.rating.master': 'Nota Maestrului',
   'reviews.filter.state': 'Starea',
   'reviews.filter.reset': 'Resetează filtrele',
   'reviews.column.when': 'Data',
@@ -862,16 +1338,25 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'reviews.action.hide': 'Ascunde',
   'reviews.action.unhide': 'Readu',
   'reviews.empty': 'Nu există recenzii.',
+  'reviews.emptyFiltered': 'Nu există recenzii pentru aceste filtre.',
   'reviews.emptyPage': 'Pe această pagină nu s-a găsit nimic — încercați să afișați cele mai vechi.',
   'reviews.readonly': 'Textul și nota unei recenzii nu pot fi modificate: platforma poate doar să o retragă din vitrină.',
   'reviews.hide.title': 'Ascunde recenzia',
   'reviews.hide.message':
-    'Recenzia Clientului „{{client}}” va dispărea din toate fluxurile clienților, iar ratingul Salonului și al Maestrului va fi recalculat fără ea. Clientul nu va putea lăsa o recenzie nouă pentru aceeași Programare.',
+    'Recenzia Clientului „{{client}}” va dispărea din toate fluxurile clienților, iar ratingul Salonului și al Maestrului va fi recalculat fără ea. Clientul nu va putea lăsa o recenzie nouă pentru aceeași Programare. Proprietarul și Administratorii care au acces la profilul Salonului vor primi o notificare cu motivul, exact așa cum îl scrieți. Maestrul și Clientul nu sunt anunțați separat.',
+  'reviews.hide.message.independentMaster':
+    'Recenzia Clientului „{{client}}” va dispărea din toate fluxurile clienților, iar ratingul Maestrului va fi recalculat fără ea. Clientul nu va putea lăsa o recenzie nouă pentru aceeași Programare. Maestrul va primi o notificare cu motivul, exact așa cum îl scrieți. Clientul nu este anunțat.',
+  'reviews.hide.done': 'Recenzia a fost ascunsă.',
   'reviews.hide.confirm': 'Ascunde',
+  'reviews.hide.already': 'Recenzia este deja ascunsă.',
   'reviews.unhide.title': 'Readu recenzia',
   'reviews.unhide.message':
     'Recenzia Clientului „{{client}}” va reveni în fluxurile clienților, iar ratingul Salonului și al Maestrului va fi recalculat împreună cu ea.',
+  'reviews.unhide.message.independentMaster':
+    'Recenzia Clientului „{{client}}” va reveni în fluxurile clienților, iar ratingul Maestrului va fi recalculat împreună cu ea.',
+  'reviews.unhide.done': 'Recenzia a fost readusă.',
   'reviews.unhide.confirm': 'Readu',
+  'reviews.unhide.already': 'Recenzia a fost deja readusă.',
   'reviews.auditField': 'Recenzie',
   'reviews.field.hiddenAt': 'Ascunsă la',
   'reviews.field.hiddenReason': 'Motivul ascunderii',
@@ -882,8 +1367,9 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'error.REVIEW_MODERATION_RETRY_LATER': 'Ratingul s-a schimbat în timpul acțiunii, așa că nu s-a scris nimic. Încercați din nou.',
 
   'media.irreversible':
-    'Ștergerea de aici este ireversibilă: fișierul este distrus în Cloudinary și nu poate fi recuperat. Panoul nu poate încărca nimic în locul proprietarului.',
-  'media.readonly': 'Doar proprietarul profilului poate adăuga o fotografie sau un certificat — nu există un endpoint de încărcare.',
+    'Ștergerea de aici este ireversibilă: fișierul este distrus definitiv și nu poate fi recuperat. Panoul nu poate încărca nimic în locul proprietarului.',
+  'media.readonly':
+    'Doar proprietarul profilului poate adăuga o fotografie sau un certificat, în aplicație.',
   'media.deletedProfile': 'Profilul a fost șters: conținutul rămâne vizibil, dar nu mai poate fi modificat.',
   'media.avatar': 'Avatar',
   'media.gallery': 'Galerie foto',
@@ -891,6 +1377,9 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'media.certificates': 'Certificate',
   'media.certificates.empty': 'Nu există certificate.',
   'common.loading': 'Se încarcă…',
+  'announce.loaded': 'Datele au fost încărcate.',
+  'common.close': 'Închide',
+  'common.retry': 'Încercați din nou',
   'media.unavailable': 'Imagine indisponibilă',
   'media.certificate.noScan': 'Fără scan',
   'media.certificate.issued': 'Emis la {{issued}}',
@@ -898,15 +1387,25 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'media.certificate.credentialId': 'Număr: {{value}}',
   'media.certificate.verification': 'Link de verificare',
   'media.delete': 'Șterge',
+  'media.photo.number': 'Fotografia {{number}} din {{total}}',
+  'media.photo.delete': 'Șterge fotografia {{number}} din {{total}}',
   'media.photo.title': 'Șterge fotografia',
   'media.photo.message':
-    'Fotografia va dispărea din galeria profilului, iar fișierul va fi distrus definitiv în Cloudinary. Proprietarul va primi o notificare cu motivul.',
+    'Fotografia va dispărea din galeria profilului, iar fișierul va fi distrus definitiv. Proprietarul va primi o notificare cu motivul.',
+  'media.photo.gone': 'Fotografia a fost deja ștearsă.',
   'media.avatar.title': 'Șterge avatarul',
   'media.avatar.message':
-    'Avatarul va dispărea din profil, iar fișierul va fi distrus definitiv în Cloudinary. Proprietarul va primi o notificare cu motivul.',
+    'Avatarul va dispărea din profil, iar fișierul va fi distrus definitiv. Proprietarul va primi o notificare cu motivul.',
+  'media.avatar.gone': 'Avatarul a fost deja șters.',
+  'media.certificate.delete': 'Șterge certificatul „{{name}}”',
+  'media.certificate.deleteNumbered': 'Șterge certificatul „{{name}}” ({{number}} din {{total}})',
   'media.certificate.title': 'Șterge certificatul',
   'media.certificate.message':
-    'Certificatul „{{name}}” va fi șters împreună cu scanul, iar fișierul va fi distrus definitiv în Cloudinary. Proprietarul va primi o notificare cu motivul.',
+    'Certificatul „{{name}}” va fi șters împreună cu scanul, iar fișierul va fi distrus definitiv. Proprietarul va primi o notificare cu motivul.',
+  'media.certificate.message.noScan':
+    'Certificatul „{{name}}” va fi șters definitiv. Proprietarul va primi o notificare cu motivul.',
+  'media.certificate.gone': 'Certificatul a fost deja șters.',
+  'media.removed': 'Fișierul a fost șters.',
   'media.auditField': 'Conținutul profilului',
   'media.field.image': 'Fotografie',
   'media.field.avatar': 'Avatar',
@@ -922,10 +1421,13 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'clients.column.email': 'Email',
   'clients.column.phone': 'Telefon',
   'clients.column.registeredAt': 'Înregistrat',
-  'client.backToList': 'La lista Clienților',
+  'client.backToList': 'Înapoi la lista Clienților',
   'client.notFound': 'Clientul nu a fost găsit.',
-  'client.deletedBanner': 'Contul a fost șters la {{date}}. Fișa este doar pentru citire.',
-  'client.deletedBannerNoDate': 'Contul a fost șters. Fișa este doar pentru citire.',
+  'client.deletedName': 'Client șters',
+  'client.deletedBanner':
+    'Contul a fost șters la {{date}}. Fișa este disponibilă doar pentru vizualizare.',
+  'client.deletedBannerNoDate':
+    'Contul a fost șters. Fișa este disponibilă doar pentru vizualizare.',
   'client.blockedBanner': 'Clientul a fost blocat la {{date}}. Motiv: {{reason}}',
   'client.readonly': 'Profilul Clientului nu poate fi modificat: panoul nu editează datele personale ale altcuiva.',
   'client.field.name': 'Nume',
@@ -935,13 +1437,16 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'client.field.registeredAt': 'Înregistrat',
   'client.field.blockedAt': 'Blocat',
   'client.field.blockedReason': 'Motivul Blocării',
-  'client.appointments.column.venue': 'Unitatea',
+  'client.appointments.column.venue': 'Locul',
+  'client.appointments.empty': 'Nu există programări.',
   'client.history.empty': 'Încă nu există acțiuni asupra acestui Client.',
   'audit.targetType.client': 'Client',
   'audit.action.client.block': 'Blocarea Clientului',
   'audit.action.client.unblock': 'Deblocarea Clientului',
   'platformAppointments.hint':
     'Alegeți un Salon, un Maestru sau un Client pentru a vedea programările lor pe o perioadă. Fără ele — toate programările platformei dintr-o zi.',
+  'platformAppointments.periodClock':
+    'Zilele perioadei sunt după ora Chișinăului, iar ora programării este după ceasul Locului.',
   'platformAppointments.scope.salon': 'Salon',
   'platformAppointments.scope.salonPlaceholder': 'Orice Salon',
   'platformAppointments.scope.master': 'Maestru',
@@ -951,20 +1456,22 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'platformAppointments.scope.clientPlaceholder': 'Orice Client',
   'platformAppointments.filter.day': 'Ziua',
   'platformAppointments.day.hint':
-    'Programările întregii platforme dintr-o zi sunt adunate de un calcul separat: citește întregul tabel, ca Statistica detaliată, și poate dura câteva minute. Ziua — după ora Chișinăului; programările create sau modificate după adunare apar după următoarea.',
+    'Programările întregii platforme dintr-o zi sunt adunate de un calcul separat: acesta procesează toate datele platformei, la fel ca Statistica detaliată, și poate dura câteva minute. Ziua — după ora Chișinăului; programările create sau modificate după adunare apar după următoarea.',
   'platformAppointments.day.run': 'Adună programările zilei',
   'platformAppointments.day.rerun': 'Adună din nou',
   'platformAppointments.day.never': 'Programările acestei zile nu au fost adunate încă.',
   'platformAppointments.day.builtAt': 'Adunate la {{time}}',
-  'platformAppointments.day.progress':
-    'Citite {{scanned}} din ≈ {{estimated}} rânduri ale tabelului…',
-  'platformAppointments.day.progressCount': 'Citite {{scanned}} rânduri ale tabelului…',
+  'platformAppointments.day.progress': 'Date procesate: {{scanned}} din ≈ {{estimated}}…',
+  'platformAppointments.day.progressCount': 'Date procesate: {{scanned}}…',
+  'platformAppointments.day.progressName': 'Adunarea programărilor zilei',
+  'platformAppointments.day.running': 'Adunarea programărilor zilei este în curs.',
+  'platformAppointments.day.succeeded': 'Programările zilei au fost adunate.',
   'platformAppointments.day.failed.TIMED_OUT':
     'Ultima adunare nu s-a încadrat în 15 minute. Încercați din nou.',
   'platformAppointments.day.failed.FAILED': 'Ultima adunare a eșuat. Încercați din nou.',
   'platformAppointments.day.previousResult': 'Mai jos sunt programările adunării anterioare.',
   'platformAppointments.day.followFailed':
-    'Nu s-a putut afla cum decurge adunarea. Apăsați butonul din nou pentru a o urmări.',
+    'Nu s-a putut afla cum decurge adunarea. Este posibil să se fi încheiat deja.',
   'platformAppointments.day.loadFailed': 'Programările acestei zile nu au putut fi încărcate.',
   'platformAppointments.day.empty': 'În această zi nu sunt programări.',
   // ── Setările platformei ────────────────────────────────────────────────────────────────────

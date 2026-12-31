@@ -10,7 +10,6 @@
     min-width: 0;
     max-width: 100%;
   }
-  .content-filters .p-select-label,
   .moderation-page .p-button-label {
     white-space: normal;
     overflow-wrap: anywhere;
@@ -35,7 +34,7 @@
   }
   .reviews-table th:nth-child(3),
   .reviews-table th:nth-child(4) {
-    width: 5rem;
+    width: 6.5rem;
   }
   .reviews-table th:nth-child(6) {
     width: 13rem;
@@ -145,6 +144,14 @@
   }
   .audit-history-card header > * {
     min-width: 0;
+  }
+  /* The entry the address asks for: framed, so that it does not hang on colour alone. */
+  .audit-history-card[aria-current='true'],
+  .audit-table > tbody > tr[aria-current='true'] {
+    outline: 2px solid var(--bm-accent);
+    outline-offset: -2px;
+    /* In the table, clear of the headings that stay in sight (table-headings.css). */
+    scroll-margin-top: 5rem;
   }
   .audit-changes-scroll {
     max-width: 100%;

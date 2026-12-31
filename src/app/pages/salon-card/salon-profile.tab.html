@@ -1,5 +1,5 @@
 @if (editing()) {
-  <app-salon-profile-form (closed)="editing.set(false)" />
+  <app-salon-profile-form appEditFocus="profile-edit" (closed)="editing.set(false)" />
 } @else {
   @let salon = profile();
   @if (scope().writable) {
@@ -9,6 +9,7 @@
         type="button"
         size="small"
         icon="pi pi-pencil"
+        id="profile-edit"
         data-testid="profile-edit"
         [label]="'salon.edit.open' | t"
         (click)="editing.set(true)"
@@ -17,10 +18,64 @@
   }
   <dl class="profile-fields">
     <dt class="text-muted">{{ 'salon.field.name' | t }}</dt>
-    <dd data-testid="field-name">{{ salon.name || '—' }}</dd>
+    <dd data-testid="field-name">
+      {{ salon.name | shownName }}
+      <!-- The only Салон of its Власник has nothing to be told from. -->
+      @if (salon.isPrimary && salon.otherSalons?.length) {
+        <p-tag class="ml-2" severity="info" [value]="'salon.value.primary' | t" />
+      }
+    </dd>
 
     <dt class="text-muted">{{ 'salon.field.owner' | t }}</dt>
-    <dd data-testid="field-owner">{{ salon.ownerName || '—' }}</dd>
+    <dd data-testid="field-owner">{{ salon.ownerName | shownName }}</dd>
+
+    @if (salon.otherSalons?.length) {
+      <dt class="text-muted">{{ 'salon.field.otherSalons' | t }}</dt>
+      <dd data-testid="field-otherSalons">
+        <ul class="flex flex-col gap-1">
+          @for (other of salon.otherSalons; track other.salonId) {
+            <li data-testid="other-salon">
+              <a class="hover:underline" [routerLink]="cardLink('salon', other.salonId)">{{
+                other.name | shownName
+              }}</a>
+              @if (other.isPrimary) {
+                <p-tag class="ml-2" severity="info" [value]="'salon.value.primary' | t" />
+              }
+              @if (other.blocked) {
+                <p-tag
+                  class="ml-2"
+                  [severity]="blockedSeverity"
+                  [value]="'profile.status.blocked' | t"
+                />
+              }
+            </li>
+          }
+        </ul>
+      </dd>
+    }
+
+    @if (administrators(); as administrators) {
+      <dt class="text-muted">{{ 'salon.field.administrators' | t }}</dt>
+      <dd data-testid="field-administrators">
+        @if (administrators.length) {
+          <ul class="flex flex-col gap-1">
+            @for (administrator of administrators; track administrator.id) {
+              <li data-testid="administrator">
+                <a
+                  class="hover:underline"
+                  [routerLink]="administrator.logLink.path"
+                  [queryParams]="administrator.logLink.queryParams"
+                  >{{ administrator.name | shownName }}</a
+                >
+                <div class="text-xs text-muted">{{ administrator.rights }}</div>
+              </li>
+            }
+          </ul>
+        } @else {
+          —
+        }
+      </dd>
+    }
 
     <dt class="text-muted">{{ 'salon.field.description' | t }}</dt>
     <dd class="whitespace-pre-line" data-testid="field-description">
@@ -37,7 +92,14 @@
     </dd>
 
     <dt class="text-muted">{{ 'salon.field.coordinates' | t }}</dt>
-    <dd data-testid="field-coordinates">{{ coordinates() }}</dd>
+    <dd data-testid="field-coordinates">
+      {{ coordinates() }}
+      @if (approximate()) {
+        <span class="ml-2 text-xs text-warning" data-testid="coordinates-note">{{
+          'salon.value.localityCentre' | t
+        }}</span>
+      }
+    </dd>
 
     <dt class="text-muted">{{ 'salon.field.phone' | t }}</dt>
     <dd data-testid="field-phone">{{ salon.phone || '—' }}</dd>
@@ -128,6 +190,6 @@
     (visibleChange)="$event || smsChange.dismiss()"
     (confirmed)="smsChange.confirm($event)"
   >
-    {{ smsCopy().message | t: { name: salon.name } }}
+    {{ smsCopy().message | t: { name: (salon.name | shownName) } }}
   </app-reason-dialog>
 }

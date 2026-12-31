@@ -2,14 +2,20 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { Tag } from 'primeng/tag';
+import { Subject } from 'rxjs';
 import { type RosterMaster, SalonMastersClient } from '../../core/api/salon-masters.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
+import { announceLoads } from '../../shared/announcer';
 import { type NameListItem, NameList } from '../../shared/name-list/name-list';
+import { formatPercent } from '../../shared/percent';
+import { PersonAvatar } from '../../shared/person-avatar';
 import { cardDates, loadedCard } from '../../shared/profile-card/loaded-card';
+import { LoadFailed, retriedOn } from '../../shared/load-failed';
 import { ROSTER_STATUS_SEVERITY } from '../../shared/profile-status';
 import { formatRating } from '../../shared/rating';
+import { shownName, ShownNamePipe } from '../../shared/shown-name';
 import { specializationLabel } from '../../shared/specialization';
 import { SALON_CARD } from './salon-card';
 
@@ -20,7 +26,7 @@ import { SALON_CARD } from './salon-card';
  */
 @Component({
   selector: 'app-salon-roster-tab',
-  imports: [NameList, RouterLink, Tag, TranslatePipe],
+  imports: [LoadFailed, NameList, PersonAvatar, RouterLink, ShownNamePipe, Tag, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (rows(); as rows) {
@@ -47,26 +53,17 @@ import { SALON_CARD } from './salon-card';
               <tr class="border-b border-divider last:border-0" data-testid="roster-row">
                 <td class="px-4 py-3">
                   <div class="flex items-center gap-3">
-                    @if (row.master.masterAvatar) {
-                      <img
-                        class="size-9 rounded-full object-cover"
-                        alt=""
-                        data-testid="roster-avatar"
-                        [src]="row.master.masterAvatar"
-                      />
-                    } @else {
-                      <span
-                        class="flex size-9 items-center justify-center rounded-full bg-raised text-muted"
-                        aria-hidden="true"
-                        ><i class="pi pi-user"></i
-                      ></span>
-                    }
+                    <app-person-avatar
+                      class="size-9"
+                      data-testid="roster-avatar"
+                      [url]="row.master.masterAvatar"
+                    />
                     <div>
                       <a
                         class="font-medium hover:underline"
                         data-testid="roster-name"
                         [routerLink]="['/salons', salonId, 'masters', row.master.masterId]"
-                        >{{ row.master.masterName || '—' }}</a
+                        >{{ row.master.masterName | shownName }}</a
                       >
                       @if (row.master.isOwner) {
                         <p-tag
@@ -96,7 +93,7 @@ import { SALON_CARD } from './salon-card';
                     [label]="'roster.column.services' | t"
                   />
                 </td>
-                <td class="px-4 py-3">{{ row.master.commissionPercent }}%</td>
+                <td class="px-4 py-3" data-testid="roster-commission">{{ row.commission }}</td>
                 <td class="px-4 py-3">
                   <span data-testid="roster-rating">{{ row.rating }}</span>
                   @if (row.master.reviewCount > 0) {
@@ -121,7 +118,11 @@ import { SALON_CARD } from './salon-card';
         {{ 'roster.inviteOnly' | t }}
       </p>
     } @else if (failed()) {
-      <p class="text-muted" data-testid="roster-failed">{{ 'card.failed' | t }}</p>
+      <app-load-failed testId="roster-failed" (retry)="retries.next()" />
+    } @else {
+      <p class="content-state text-muted" role="status" data-testid="roster-loading">
+        {{ 'common.loading' | t }}
+      </p>
     }
   `,
 })
@@ -132,6 +133,7 @@ export class SalonRosterTab {
   protected readonly salonId = loadedCard(SALON_CARD).profile().salonId;
   private readonly masters = signal<RosterMaster[] | null>(null);
   protected readonly failed = signal(false);
+  protected readonly retries = new Subject<void>();
 
   protected readonly rows = computed(() => {
     const locale = this.i18n.locale();
@@ -141,11 +143,13 @@ export class SalonRosterTab {
         specialization: specializationLabel(this.i18n, master.specialization),
         statusKey: `roster.status.${master.status}` satisfies TranslationKey,
         statusSeverity: ROSTER_STATUS_SEVERITY[master.status] ?? 'secondary',
+        commission: formatPercent(locale, master.commissionPercent),
         rating: formatRating(locale, master.rating, master.reviewCount),
         joinedAt: this.dates.day(master.joinedAt),
         services: (master.services ?? []).map((service): NameListItem => ({
           id: service.serviceId,
-          label: service.name || '—',
+          label: shownName(service.name),
+          note: service.isOffered === false ? this.i18n.t('roster.services.notOffered') : undefined,
           link: ['/salons', this.salonId, 'masters', master.masterId, 'services'],
         })),
       })) ?? null
@@ -153,13 +157,10 @@ export class SalonRosterTab {
   });
 
   constructor() {
+    announceLoads(() => (this.failed() ? 'card.failed' : this.masters() && 'announce.loaded'));
     inject(SalonMastersClient)
       .roster(this.salonId)
-      .pipe(takeUntilDestroyed())
-      .subscribe({
-        next: (roster) => this.masters.set(roster.items),
-        // The interceptor has already worded the refusal as a toast.
-        error: () => this.failed.set(true),
-      });
+      .pipe(retriedOn(this.retries, this.failed), takeUntilDestroyed())
+      .subscribe((roster) => this.masters.set(roster.items));
   }
 }

@@ -44,64 +44,79 @@ export class WorkingScheduleClient {
   }
 
   /**
-   * The whole resulting week, all seven days. A week the domain refuses — outside the Години роботи
-   * of the Салон above all, or over the Записи it would leave standing — is worded by the editor
-   * itself, so those codes are left to the caller.
+   * The whole resulting week, all seven days, and the one it is saved over, exactly as `read` or the
+   * last save answered it: the backend refuses once another is stored. A week the domain refuses —
+   * outside the Години роботи of the Салон above all, or over the Записи it would leave standing —
+   * is worded by the editor itself, so those codes are left to the caller.
    */
   updateHours(
     scope: CardScope,
-    request: { days: DayHours[]; reason?: string; allowExistingAppointments?: boolean },
+    request: {
+      days: DayHours[];
+      seenHours: DayHours[];
+      reason?: string;
+      allowExistingAppointments?: boolean;
+    },
+    context = new HttpContext(),
   ): Observable<{ days: DayHours[] }> {
-    const { days, reason, allowExistingAppointments } = request;
+    const { days, seenHours, reason, allowExistingAppointments } = request;
     return this.http.put<{ days: DayHours[] }>(
       adminApiUrl(`${scope.base}/hours`),
       {
         masterHours: days,
+        seenHours,
         ...withReason(reason),
         ...withAllowedAppointments(allowExistingAppointments),
       },
-      { context: new HttpContext().set(SILENT_ERROR_CODES, HOURS_REFUSAL_CODES) },
+      { context: context.set(SILENT_ERROR_CODES, HOURS_REFUSAL_CODES) },
     );
   }
 
   /**
-   * Sets the Ротація, or clears it with `pattern: null` — one call for both. Answers with it as
-   * stored. A cycle refused over the Записи it would leave standing is worded by the form itself.
+   * Sets the Ротація, or clears it with `pattern: null` — one call for both. `seenPattern` is the one
+   * it is saved over, exactly as `read` or the last save answered it, `null` for none: the backend
+   * refuses once another is stored. Answers with it as stored. That refusal, and a cycle refused
+   * over the Записи it would leave standing, are worded by the form itself.
    */
   updateSchedulePattern(
     scope: CardScope,
     request: {
       pattern: SchedulePattern | null;
+      seenPattern: SchedulePattern | null;
       reason?: string;
       allowExistingAppointments?: boolean;
     },
+    context = new HttpContext(),
   ): Observable<{ schedulePattern: SchedulePattern | null }> {
-    const { pattern, reason, allowExistingAppointments } = request;
+    const { pattern, seenPattern, reason, allowExistingAppointments } = request;
     return this.http.put<{ schedulePattern: SchedulePattern | null }>(
       adminApiUrl(`${scope.base}/schedule-pattern`),
       {
         pattern: pattern && { patternType: 'CYCLE', ...pattern },
+        seenPattern,
         ...withReason(reason),
         ...withAllowedAppointments(allowExistingAppointments),
       },
-      { context: new HttpContext().set(SILENT_ERROR_CODES, ROTATION_REFUSAL_CODES) },
+      { context: context.set(SILENT_ERROR_CODES, ROTATION_REFUSAL_CODES) },
     );
   }
 
   /**
    * Files one Відсутність over a range of dates. `reason` is the Журнал's; the one the Майстер's apps
-   * show travels inside `timeOff`. Записи in the way and a window outside the Години роботи are
-   * worded by the form itself, so those codes are left to the caller.
+   * show travels inside `timeOff`. Older Відсутності and Записи in the way, a window outside the Години
+   * роботи and an end too far ahead are worded by the form itself, so those codes are left to the
+   * caller.
    */
   createTimeOff(
     scope: CardScope,
     request: { timeOff: TimeOffRequest; reason?: string },
+    context = new HttpContext(),
   ): Observable<TimeOffGroup> {
     const { timeOff, reason } = request;
     return this.http.post<TimeOffGroup>(
       adminApiUrl(`${scope.base}/time-off`),
       { timeOff, ...withReason(reason) },
-      { context: new HttpContext().set(SILENT_ERROR_CODES, TIME_OFF_REFUSAL_CODES) },
+      { context: context.set(SILENT_ERROR_CODES, TIME_OFF_REFUSAL_CODES) },
     );
   }
 
@@ -113,10 +128,11 @@ export class WorkingScheduleClient {
     scope: CardScope,
     groupId: string,
     reason?: string,
+    context?: HttpContext,
   ): Observable<{ removed: boolean }> {
     return this.http.delete<{ removed: boolean }>(
       adminApiUrl(`${scope.base}/time-off/${encodeURIComponent(groupId)}`),
-      reason ? { body: { reason } } : {},
+      { ...(reason ? { body: { reason } } : {}), context },
     );
   }
 }

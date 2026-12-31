@@ -2,6 +2,9 @@ import { inject, Injectable } from '@angular/core';
 import { map, type Observable } from 'rxjs';
 import { clientPath } from '../../core/api/admin-api-url';
 import { type Client, ClientsClient } from '../../core/api/clients.client';
+import type { ProfileReadOptions } from '../../core/api/profile.client';
+import { I18nService } from '../../i18n/i18n.service';
+import { clientName } from '../../shared/client-name';
 import type { CardScope } from '../../shared/profile-card/card-scope';
 import {
   type CardAdapter,
@@ -12,6 +15,7 @@ import {
 } from '../../shared/profile-card/profile-card.model';
 import { PLATFORM_TIME_ZONE } from '../../shared/platform-clock';
 import { profileHeader } from '../../shared/profile-status';
+import { shownName } from '../../shared/shown-name';
 
 /**
  * How a Клієнт's card reads and describes him.
@@ -19,9 +23,9 @@ import { profileHeader } from '../../shared/profile-status';
  * A Клієнт is no Місце: his scope has Блокування, Записи, Відгуки and «Історія», and nothing else.
  * Блокування is offered for the same reason it is on the other cards — it is about the whole
  * profile — but what it does is narrower, and the dialog says so: the person keeps signing in,
- * keeps their Записи and is only refused a new booking. There is deliberately **no** масове
- * скасування beside it: cancelling a person's visits is a decision for the businesses that took
- * them, not for the platform.
+ * keeps their Записи and is only refused a new booking and the move of one they have. There is
+ * deliberately **no** масове скасування beside it: cancelling a person's visits is a decision for
+ * the businesses that took them, not for the platform.
  *
  * There is no venue clock either: a Клієнт belongs to no place, and his Записи may span several.
  * Everything dated **about him** is the platform's own clock, as on every screen that spans venues;
@@ -30,13 +34,19 @@ import { profileHeader } from '../../shared/profile-status';
 @Injectable({ providedIn: 'root' })
 export class ClientCardAdapter implements CardAdapter<string, Client, null> {
   private readonly clients = inject(ClientsClient);
+  private readonly i18n = inject(I18nService);
 
   read(clientId: string): Observable<Loaded<Client, null>> {
     return this.clients.get(clientId).pipe(map((client) => ({ profile: client, context: null })));
   }
 
+  reload({ profile }: Loaded<Client, null>, options?: ProfileReadOptions): Observable<Client> {
+    return this.clients.get(profile.clientId, options);
+  }
+
   header({ profile }: Loaded<Client, null>): CardHeader {
-    return profileHeader(profile, profile.name, profile.name || profile.email);
+    const name = clientName(this.i18n, profile.name, profile.status === 'deleted');
+    return profileHeader(profile, name, shownName(name, profile.email));
   }
 
   scope({ profile }: Loaded<Client, null>): CardScope {
@@ -45,6 +55,7 @@ export class ClientCardAdapter implements CardAdapter<string, Client, null> {
       base: clientPath(profile.clientId),
       timezone: PLATFORM_TIME_ZONE,
       writable: profile.status !== 'deleted',
+      collaborationEnded: false,
       capabilities: {
         avatar: false,
         roster: null,
@@ -101,6 +112,7 @@ export const CLIENT_CARD: ProfileCardKind<string, Client, null> = {
     deletedBanner: 'client.deletedBanner',
     deletedBannerNoDate: 'client.deletedBannerNoDate',
     blockedBanner: 'client.blockedBanner',
+    blockMessages: { block: 'block.message.client', unblock: 'unblock.message.client' },
     historyEmpty: 'client.history.empty',
   },
 };

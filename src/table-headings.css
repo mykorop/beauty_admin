@@ -1,0 +1,62 @@
+/* The column headings of a table longer than the window stay under the panel's header. They stick to
+   `main`, which scrolls the page. A frame that scrolls sideways is a scroll box of its own and would
+   keep them to itself, so it does that only in a window too narrow for its table: there the headings
+   go with the rows. From the width at which the tables fit, long names and emails included, a frame
+   clips instead. It grows with a table that is wider still, and the page scrolls to the last column. */
+@layer components {
+  .profile-table .p-datatable-thead,
+  .profile-data-table > thead,
+  .attention-scroll > table > thead {
+    position: sticky;
+    /* Up to the edge of `.shell-workspace`, over its padding. */
+    top: -1.5rem;
+    /* Over the buttons of the rows. */
+    z-index: 1;
+  }
+  /* PrimeNG's tables have borders of their own. A collapsed one is drawn by the table and would
+     scroll away from under the headings, so they draw their line themselves. */
+  .profile-data-table,
+  .attention-scroll > table {
+    > thead > tr {
+      border-bottom-width: 0 !important;
+    }
+    > thead th {
+      box-shadow: inset 0 -1px var(--bm-border);
+    }
+    > tbody > tr:first-child {
+      border-top-width: 0 !important;
+    }
+  }
+  .attention-scroll {
+    /* Here and not as a utility class, which would win over `clip`. */
+    overflow-x: auto;
+  }
+  @media (min-width: 85rem) {
+    .profile-table,
+    .profile-table .p-datatable-table-container,
+    .profile-table-scroll:has(> .profile-data-table:not(.reviews-table)),
+    .attention-scroll {
+      /* PrimeNG writes its `auto` on the element itself. */
+      overflow: clip !important;
+      min-width: min-content;
+      /* The shade of scroll-cue.css follows the page here, up to its edge too. */
+      &::after {
+        right: -1.5rem;
+      }
+    }
+    /* What the keyboard reaches scrolls clear of the headings, three lines of them at most. */
+    :is(.profile-table, .profile-data-table, .attention-scroll) tbody :focus-visible {
+      scroll-margin-top: 5rem;
+    }
+  }
+  /* The «Відгуки» are the widest. */
+  @media (min-width: 88rem) {
+    .profile-table-scroll:has(> .reviews-table) {
+      overflow: clip;
+      min-width: min-content;
+      &::after {
+        right: -1.5rem;
+      }
+    }
+  }
+}

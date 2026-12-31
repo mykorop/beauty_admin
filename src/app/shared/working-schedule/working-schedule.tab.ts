@@ -1,16 +1,32 @@
+import type { HttpContext } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ButtonDirective } from 'primeng/button';
-import { catchError, EMPTY, forkJoin, map, Subject, switchMap, tap } from 'rxjs';
+import {
+  catchError,
+  defer,
+  EMPTY,
+  filter,
+  forkJoin,
+  map,
+  type Observable,
+  Subject,
+  switchMap,
+  take,
+  tap,
+} from 'rxjs';
 import type { DayHours, MasterSchedule, SchedulePattern } from '../../core/api/master-schedule.model';
 import { WorkingScheduleClient } from '../../core/api/working-schedule.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { announceLoads } from '../announcer';
+import { EditFocus } from '../edit-focus';
 import { cardScope } from '../profile-card/loaded-card';
+import { LoadFailed, retriedOn } from '../load-failed';
 import { WEEK_ORDER, weekdayName } from '../weekday';
 import { RotationSection, type RotationSaveRequest } from './rotation.section';
 import { venueToday } from '../venue-date';
-import { monthOf, monthWindow } from './schedule-calendar';
+import { monthOf, monthWindow, shiftMonth } from './schedule-calendar';
 import { ScheduleCalendar } from './schedule-calendar.view';
 import { TimeOffSection, type TimeOffCreateRequest } from './time-off.section';
 import { daysOutsideBounds, formatSlots, toWeekFormValue } from './week-hours';
@@ -25,23 +41,26 @@ import { WeekHoursEditor, type WeekHoursSaveRequest } from './week-hours.editor'
  * whole difference between a Майстер салону and a Незалежний майстер: a roster master works inside
  * the Години роботи of his Салон (`domain.md` §1d), so the week is shown next to them and a day that
  * sticks out is marked; a Незалежний майстер answers to no salon week, so the column, the warning and
- * the read that fetched them are all absent. The editor only gets the bounds to show, the calendar
- * only a schedule to draw, the two sections only the calls that write — never in a Видалений
- * profile, where the backend refuses every write as well.
+ * the read that fetched them are all absent, and no text on his tab speaks of a Салон. The editor
+ * only gets the bounds to show, the calendar only a schedule to draw, the two sections only the calls
+ * that write — never in a Видалений profile, where the backend refuses every write as well — and the
+ * Відсутності whether a Салон sees their reason.
  */
 @Component({
   selector: 'app-working-schedule',
-  imports: [ButtonDirective, RotationSection, ScheduleCalendar, TimeOffSection, TranslatePipe, WeekHoursEditor],
+  imports: [ButtonDirective, EditFocus, LoadFailed, RotationSection, ScheduleCalendar, TimeOffSection, TranslatePipe, WeekHoursEditor],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (schedule(); as schedule) {
       <h2 class="mb-3 font-medium">{{ 'schedule.week.title' | t }}</h2>
       @if (editing()) {
         <app-week-hours-editor
+          appEditFocus="hours-edit"
           savedMessage="schedule.week.saved"
           [stored]="schedule.weeklyHours"
           [bounds]="bounds()"
           [save]="save"
+          [reload]="reloadWeek"
           (saved)="weekSaved($event)"
           (closed)="editing.set(false)"
         />
@@ -53,6 +72,7 @@ import { WeekHoursEditor, type WeekHoursSaveRequest } from './week-hours.editor'
               type="button"
               size="small"
               icon="pi pi-pencil"
+              id="hours-edit"
               data-testid="hours-edit"
               [label]="'hours.edit.open' | t"
               (click)="editing.set(true)"
@@ -74,7 +94,7 @@ import { WeekHoursEditor, type WeekHoursSaveRequest } from './week-hours.editor'
               <tr class="border-b border-divider last:border-0" data-testid="schedule-day">
                 <th class="w-40 px-6 py-3 font-medium first-letter:uppercase">{{ day.name }}</th>
                 <td class="px-6 py-3" data-testid="schedule-day-master" [class.text-muted]="!day.master">
-                  {{ day.master ?? ('schedule.week.dayOff' | t) }}
+                  {{ day.master ?? ((weekSet() ? 'schedule.week.dayOff' : 'hours.notSet') | t) }}
                   @if (day.outside) {
                     <span class="ml-2 text-xs text-warning" data-testid="schedule-day-outside">
                       {{ 'hours.edit.outsideBounds' | t }}
@@ -96,17 +116,23 @@ import { WeekHoursEditor, type WeekHoursSaveRequest } from './week-hours.editor'
       <app-rotation-section
         [pattern]="schedule.schedulePattern"
         [todayDate]="schedule.todayDate"
+        [weeklyHours]="schedule.weeklyHours"
+        [bounds]="bounds()"
         [writable]="writable()"
+        [bookable]="!collaborationEnded()"
         [save]="saveRotation"
+        [reload]="reloadRotation"
         (saved)="rotationSaved($event)"
       />
 
       <h2 class="mb-3 mt-8 font-medium">{{ 'schedule.calendar.title' | t }}</h2>
       <app-schedule-calendar
         [month]="month()"
+        [reading]="reading()"
         [schedule]="schedule"
         [bounds]="bounds()"
-        (monthChange)="months.next($event)"
+        [clientNote]="!collaborationEnded()"
+        (turn)="turn($event)"
       />
 
       <h2 class="mb-1 mt-8 font-medium">{{ 'timeOff.title' | t }}</h2>
@@ -114,13 +140,19 @@ import { WeekHoursEditor, type WeekHoursSaveRequest } from './week-hours.editor'
       <app-time-off-section
         [groups]="schedule.timeOff"
         [todayDate]="schedule.todayDate"
+        [weeklyHours]="schedule.weeklyHours"
         [writable]="writable()"
+        [inSalon]="inSalon()"
         [create]="createTimeOff"
         [remove]="removeTimeOff"
-        (changed)="months.next($event ? monthOf($event) : month())"
+        (changed)="months.next($event ? monthOf($event) : latestMonth())"
       />
     } @else if (failed()) {
-      <p class="text-muted" data-testid="schedule-failed">{{ 'card.failed' | t }}</p>
+      <app-load-failed testId="schedule-failed" (retry)="retries.next()" />
+    } @else {
+      <p class="content-state text-muted" role="status" data-testid="schedule-loading">
+        {{ 'common.loading' | t }}
+      </p>
     }
   `,
 })
@@ -134,14 +166,29 @@ export class WorkingScheduleTab {
   protected readonly month = signal('');
   protected readonly bounds = signal<DayHours[] | null>(null);
   protected readonly failed = signal(false);
+  protected readonly retries = new Subject<void>();
   protected readonly editing = signal(false);
   protected readonly months = new Subject<string>();
+  /** The month on its way, until it is read or refused; `null` — none is. */
+  protected readonly reading = signal<string | null>(null);
+  /** How the last of `months` ended: the schedule shown since, or `null` when it was refused. */
+  private readonly answered = new Subject<MasterSchedule | null>();
+  /**
+   * What was saved since a month was last asked for. That read may have begun before the save and
+   * still bring the old week or Ротація, so this is laid over its answer.
+   */
+  private savedMeanwhile: Partial<Pick<MasterSchedule, 'weeklyHours' | 'schedulePattern'>> = {};
 
   protected readonly writable = computed(() => this.scope().writable);
+  protected readonly collaborationEnded = computed(() => this.scope().collaborationEnded);
+  /** The Салон that bounds his week is also the one that sees the reason of his Відсутність. */
+  protected readonly inSalon = computed(() => this.scope().capabilities.scheduleBounds !== null);
   /** A week nothing bounds shows one column and marks no day as sticking out. */
   protected readonly bounded = computed(() => this.bounds() !== null);
   /** Bounds that were never stored bound nothing — «не задано», not «зачинено». */
   protected readonly boundsSet = computed(() => (this.bounds()?.length ?? 0) > 0);
+  /** The same for his own week: nobody chose the days of one that was never stored. */
+  protected readonly weekSet = computed(() => (this.schedule()?.weeklyHours.length ?? 0) > 0);
 
   protected readonly week = computed(() => {
     const locale = this.i18n.locale();
@@ -161,47 +208,60 @@ export class WorkingScheduleTab {
     }));
   });
 
-  protected readonly save = (request: WeekHoursSaveRequest) =>
-    this.client.updateHours(this.scope(), request).pipe(map((hours) => hours.days));
+  protected readonly save = (request: WeekHoursSaveRequest, context: HttpContext) =>
+    this.client.updateHours(this.scope(), request, context).pipe(map((hours) => hours.days));
 
-  protected readonly saveRotation = (request: RotationSaveRequest) =>
+  protected readonly saveRotation = (request: RotationSaveRequest, context: HttpContext) =>
     this.client
-      .updateSchedulePattern(this.scope(), request)
+      .updateSchedulePattern(this.scope(), request, context)
       .pipe(map((stored) => stored.schedulePattern));
 
-  protected readonly createTimeOff = (request: TimeOffCreateRequest) =>
-    this.client.createTimeOff(this.scope(), request);
+  protected readonly reloadWeek = () =>
+    this.readAgain().pipe(map(({ weeklyHours }) => weeklyHours));
 
-  protected readonly removeTimeOff = (groupId: string, reason?: string) =>
-    this.client.removeTimeOff(this.scope(), groupId, reason);
+  protected readonly reloadRotation = () =>
+    this.readAgain().pipe(map(({ schedulePattern }) => schedulePattern));
+
+  protected readonly createTimeOff = (request: TimeOffCreateRequest, context: HttpContext) =>
+    this.client.createTimeOff(this.scope(), request, context);
+
+  protected readonly removeTimeOff = (
+    groupId: string,
+    reason: string | undefined,
+    context: HttpContext,
+  ) => this.client.removeTimeOff(this.scope(), groupId, reason, context);
 
   protected readonly monthOf = monthOf;
 
   constructor() {
+    announceLoads(() => (this.failed() ? 'card.failed' : this.schedule() && 'announce.loaded'));
     const scope = this.scope();
     this.month.set(monthOf(venueToday(scope.timezone)));
 
     forkJoin({ bounds: this.client.bounds(scope), schedule: this.read(this.month()) })
-      .pipe(takeUntilDestroyed())
-      .subscribe({
-        next: ({ bounds, schedule }) => {
-          this.bounds.set(bounds);
-          this.schedule.set(schedule);
-        },
-        // The interceptor has already worded the refusal as a toast.
-        error: () => this.failed.set(true),
+      .pipe(retriedOn(this.retries, this.failed), takeUntilDestroyed())
+      .subscribe(({ bounds, schedule }) => {
+        this.bounds.set(bounds);
+        this.schedule.set(schedule);
       });
 
     // Another month: the shown one stays until the asked one is read, and a refused read keeps it.
     this.months
       .pipe(
-        switchMap((month) =>
-          this.read(month).pipe(
+        switchMap((month) => {
+          this.reading.set(month);
+          // This read begins after every save answered so far.
+          this.savedMeanwhile = {};
+          return this.read(month).pipe(
             tap((schedule) => this.show(month, schedule)),
             // Already a toast; the next month asked for still has to be read.
-            catchError(() => EMPTY),
-          ),
-        ),
+            catchError(() => {
+              this.reading.set(null);
+              this.answered.next(null);
+              return EMPTY;
+            }),
+          );
+        }),
         takeUntilDestroyed(),
       )
       .subscribe();
@@ -209,12 +269,42 @@ export class WorkingScheduleTab {
 
   /** The saved week changes what the calendar shows, without another read. */
   protected weekSaved(weeklyHours: DayHours[]): void {
-    this.schedule.update((schedule) => schedule && { ...schedule, weeklyHours });
+    this.keep({ weeklyHours });
   }
 
   /** Like the week: the stored Ротація redraws the calendar without another read. */
   protected rotationSaved(schedulePattern: SchedulePattern | null): void {
-    this.schedule.update((schedule) => schedule && { ...schedule, schedulePattern });
+    this.keep({ schedulePattern });
+  }
+
+  /** Every press counts, also one made while the month of the last is still on its way. */
+  protected turn(by: -1 | 1): void {
+    this.months.next(shiftMonth(this.latestMonth(), by));
+  }
+
+  /** The month the administrator is to end on: the one on its way, or else the one shown. */
+  protected latestMonth(): string {
+    return this.reading() ?? this.month();
+  }
+
+  private keep(saved: typeof this.savedMeanwhile): void {
+    this.savedMeanwhile = { ...this.savedMeanwhile, ...saved };
+    this.schedule.update((schedule) => schedule && { ...schedule, ...saved });
+  }
+
+  /**
+   * The schedule as it is stored now, for a form that has to be filled anew; the table and the
+   * calendar follow it. It is one more read of a month, so a month turned to meanwhile takes its
+   * place and answers instead. Brings nothing when the read is refused.
+   */
+  private readAgain(): Observable<MasterSchedule> {
+    return defer(() => {
+      this.months.next(this.latestMonth());
+      return this.answered.pipe(
+        take(1),
+        filter((schedule) => schedule !== null),
+      );
+    });
   }
 
   private read(month: string) {
@@ -222,8 +312,11 @@ export class WorkingScheduleTab {
   }
 
   private show(month: string, schedule: MasterSchedule): void {
+    this.reading.set(null);
     this.month.set(month);
-    this.schedule.set(schedule);
+    const shown = { ...schedule, ...this.savedMeanwhile };
+    this.schedule.set(shown);
+    this.answered.next(shown);
   }
 }
 

@@ -10,13 +10,29 @@ export type ActivityOutcome = 'ok' | 'rejected' | 'failed';
 export type ActivityError = { code: string; message: string; details?: unknown };
 
 /**
- * Who acted, named as his profile reads now — a Видалений one too. `name` is `null` for an account
- * with no profile (the Адміністратор платформи) or a profile that names nobody.
+ * Who acted, named as his profile reads now — a Видалений one too. An Адміністратор платформи has no
+ * profile and is named by email. `name` is `null` for any other account with no profile, a profile
+ * that names nobody, and an Адміністратор платформи `admin-api` found no email for.
+ *
+ * `role` is what his token said then: `client` until a registration ended. `profile` is the profile
+ * the account has now (`client`, `salon`, `master`, `salon_admin`) — `null` for none, absent when it
+ * could not be read, and from an `admin-api` that does not serve it yet.
  */
-export type ActivityActor = { id: string; role: string; name: string | null };
+export type ActivityActor = {
+  id: string;
+  role: string;
+  name: string | null;
+  profile?: string | null;
+};
 
 /** A Місце — a Салон, or a Незалежний майстер — named as its profile reads now, `null` when it names nothing. */
 export type ActivityPlace = { type: 'salon' | 'master'; id: string; name: string | null };
+
+/**
+ * The Майстер an entry in a Салон names: by his profile as it reads now, or — a Власник-майстер has
+ * none — by his card in that Салон. `name` is `null` when neither names him.
+ */
+export type ActivityMaster = { id: string; name: string | null };
 
 /**
  * The app a request came from, as its `X-BookMe-Client` header named it: `app` — `client` (the
@@ -32,25 +48,27 @@ export type ActivityRecipient = { id: string; role: string | null };
  * One try to deliver something a request caused: a push to one device, an SMS, an email. `recipient`
  * is the account it went to — `role` `null` where the sender did not know it — and `null` for none
  * (an SMS to a walk-in's number, an invitation to an address no account holds); never a device,
- * number or address. `result` — `sent`, `failed`, or `invalid-token` (FCM no longer knows the
- * device); `code` — why not, in the words of whoever said no (`UNREGISTERED`, `rate-limited`,
- * `MessageRejected`).
+ * number or address. `result` — `sent`, `failed`, `invalid-token` (FCM no longer knows the device),
+ * or `skipped` (never tried); `code` — why not, in the words of whoever said no (`UNREGISTERED`,
+ * `rate-limited`, `MessageRejected`), or `recipient-deleted`, the backend's own for `skipped`.
  */
 export type ActivityDeliveryEffect = {
   kind: 'push' | 'sms' | 'email';
   recipient: ActivityRecipient | null;
-  result: 'sent' | 'failed' | 'invalid-token';
+  result: 'sent' | 'failed' | 'invalid-token' | 'skipped';
   code?: string;
 };
 
 /**
  * The Журнал дій row an action of the Адміністратор платформи wrote: its `auditId`, the target whose
- * «Історія» lists it, the Салон the target is in (a Майстер салону's), and the action's name.
+ * «Історія» lists it, the Салон the target is in (a Майстер салону's), and the action's name. The
+ * target's `name` is the one it has now: `null` when nothing names it (the platform's settings), and
+ * absent from an `admin-api` that does not serve it yet.
  */
 export type ActivityAuditEffect = {
   kind: 'audit';
   auditId: string;
-  target: { type: string; id: string };
+  target: { type: string; id: string; name?: string | null };
   salonId: string | null;
   action: string;
 };
@@ -96,6 +114,11 @@ export type ActivityEntry = {
   masterId: string | null;
   /** Where it happened: its Салон, or — with none — its Майстер; `null` without a Місце. */
   place: ActivityPlace | null;
+  /**
+   * The Майстер it concerned in a Салон, which `place` then names. `null` for an entry without
+   * both — with no Салон he is the `place` — and absent from an `admin-api` that does not serve it yet.
+   */
+  master?: ActivityMaster | null;
   outcome: ActivityOutcome;
   status: number;
   error: ActivityError | null;
@@ -157,7 +180,7 @@ export type ActivityService = (typeof ACTIVITY_SERVICES)[number];
  * backend serves today on the platform's clock — or, for an account or a Місце, all it keeps. An
  * account is named by its id (`actorId`) or its email (`account`), never both; `placeId` is a Салон
  * or a Незалежний майстер. Without an account or a Місце the period is at most a month, and one
- * longer — or with no start — is refused with `ACTIVITY_PERIOD_TOO_LONG`.
+ * longer is refused with `ACTIVITY_PERIOD_TOO_LONG`; `to` alone counts from the oldest day kept.
  */
 export type ActivityLogQuery = {
   from?: string;
@@ -171,7 +194,16 @@ export type ActivityLogQuery = {
   route?: string;
 };
 
-export type ActivityPage = { items: ActivityEntry[]; nextCursor: string | null };
+export type ActivityPage = {
+  items: ActivityEntry[];
+  nextCursor: string | null;
+  /**
+   * How far back the log has been searched: the time of the entry the next page goes on after, served
+   * or filtered out, so an empty page has it too. `null` when nothing is left, and absent from an
+   * `admin-api` that does not serve it yet.
+   */
+  searchedTo?: string | null;
+};
 
 @Injectable({ providedIn: 'root' })
 export class ActivityClient {

@@ -5,6 +5,7 @@ import {
   attentionFiltered,
   attentionLink,
   daysFrom,
+  firstWeekBeforePeriod,
   lowRatedFeed,
   weeksFrom,
   growthTotals,
@@ -92,6 +93,29 @@ describe('detailed stats view', () => {
         '2026-09-21',
       ]);
       expect(weeksFrom(weeks, null)).toEqual(weeks);
+    });
+  });
+
+  describe('firstWeekBeforePeriod', () => {
+    const weeks = [growth('2026-09-14', 2), growth('2026-09-21', 3)];
+
+    it('names the Monday of a first week that begins before the period', () => {
+      expect(firstWeekBeforePeriod(weeks, '2026-09-17')).toBe('2026-09-14');
+      expect(firstWeekBeforePeriod(weeks, '2026-09-20')).toBe('2026-09-14');
+    });
+
+    it('goes by the dates, whether or not anyone registered in that week', () => {
+      expect(firstWeekBeforePeriod([growth('2026-09-14')], '2026-09-17')).toBe('2026-09-14');
+    });
+
+    it('names none when the period begins on a Monday or before the first week there is', () => {
+      expect(firstWeekBeforePeriod(weeks, '2026-09-14')).toBeNull();
+      expect(firstWeekBeforePeriod(weeks, '2026-06-26')).toBeNull();
+    });
+
+    it('names none without a start or without a single week', () => {
+      expect(firstWeekBeforePeriod(weeks, null)).toBeNull();
+      expect(firstWeekBeforePeriod([], '2026-09-17')).toBeNull();
     });
   });
 

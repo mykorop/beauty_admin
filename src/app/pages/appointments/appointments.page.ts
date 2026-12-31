@@ -6,22 +6,11 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
-import {
-  catchError,
-  distinctUntilChanged,
-  EMPTY,
-  filter,
-  map,
-  of,
-  type OperatorFunction,
-  switchMap,
-  tap,
-} from 'rxjs';
+import { EMPTY, filter, map, Subject, switchMap, tap } from 'rxjs';
 import {
   APPOINTMENT_STATUSES,
   AppointmentsClient,
@@ -33,7 +22,15 @@ import { SalonMastersClient } from '../../core/api/salon-masters.client';
 import { SalonsClient } from '../../core/api/salons.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { announceLoads } from '../../shared/announcer';
+import { DateField } from '../../shared/date-field';
+import { LoadFailed, retriedOn } from '../../shared/load-failed';
+import type { PeriodNote } from '../../shared/period';
+import { handedOverNote, PeriodNoteLine } from '../../shared/period-note';
 import { PLATFORM_TIME_ZONE } from '../../shared/platform-clock';
+import { nameInRows } from '../../shared/profile-picker/name-in-rows';
+import { pickerList } from '../../shared/profile-picker/picker-list';
+import { ProfilePicker } from '../../shared/profile-picker/profile-picker';
 import { venueToday } from '../../shared/venue-date';
 import { AppointmentsDaySection } from './appointments-day.section';
 import {
@@ -41,15 +38,11 @@ import {
   matchesAddress,
   parsePlatformAppointmentFilters,
   type PlatformAppointmentFilters,
+  platformPeriodNote,
   toApiQuery,
   toQueryParams,
 } from './platform-appointment-filters';
 import { PlatformAppointmentsTable } from './platform-appointments.table';
-
-type Option = { value: string; label: string };
-
-/** A picker whose list cannot be read is left empty; the other pickers, and the list, stand. */
-const orEmpty = <T>(): OperatorFunction<T[], T[]> => catchError(() => of([]));
 
 /**
  * «Записи»: the наскрізний список of the whole platform, found by date, status, Салон, Майстер or
@@ -71,9 +64,12 @@ const orEmpty = <T>(): OperatorFunction<T[], T[]> => catchError(() => of([]));
   host: { class: 'appointments-page' },
   imports: [
     AppointmentsDaySection,
+    DateField,
     FormsModule,
-    InputText,
+    LoadFailed,
+    PeriodNoteLine,
     PlatformAppointmentsTable,
+    ProfilePicker,
     Select,
     TranslatePipe,
   ],
@@ -87,8 +83,11 @@ export class AppointmentsPage {
   private readonly appointments = inject(AppointmentsClient);
   private readonly roster = inject(SalonMastersClient);
   private readonly independentMasters = inject(MastersClient);
+  private readonly salonsClient = inject(SalonsClient);
+  private readonly clientsClient = inject(ClientsClient);
 
   protected readonly filters = signal<PlatformAppointmentFilters | null>(null);
+  protected readonly periodNote = signal<PeriodNote | null>(null);
   protected readonly scoped = computed(() => {
     const filters = this.filters();
     return filters !== null && isScoped(filters);
@@ -97,6 +96,7 @@ export class AppointmentsPage {
   /** The narrowed list's answer — `null` while it loads, and whenever the view is a day instead. */
   protected readonly items = signal<VenueAppointment[] | null>(null);
   protected readonly failed = signal(false);
+  protected readonly retries = new Subject<void>();
 
   protected readonly statusOptions = computed(() =>
     APPOINTMENT_STATUSES.map((value) => ({
@@ -105,80 +105,70 @@ export class AppointmentsPage {
     })),
   );
 
-  protected readonly salonOptions = toSignal(
-    inject(SalonsClient)
+  // Each a list of its own: one that did not load leaves the other pickers and the Записи standing.
+  protected readonly salons = pickerList(() =>
+    this.salonsClient
       .list()
-      .pipe(
-        map((list): Option[] =>
-          list.items.map((salon) => ({ value: salon.salonId, label: salon.name || salon.salonId })),
-        ),
-        orEmpty<Option>(),
-      ),
-    { initialValue: [] },
+      .pipe(map((list) => list.items.map((salon) => ({ ...salon, id: salon.salonId })))),
   );
 
-  /**
-   * A Клієнт is looked up from a support request, which may name him by phone or email as often as
-   * by name — so the picker's filter matches all three.
-   */
-  protected readonly clientOptions = toSignal(
-    inject(ClientsClient)
+  protected readonly clients = pickerList(() =>
+    this.clientsClient
       .list()
-      .pipe(
-        map((list): Option[] =>
-          list.items.map((client) => ({
-            value: client.clientId,
-            label:
-              [client.name, client.email, client.phone].filter(Boolean).join(' · ') ||
-              client.clientId,
-          })),
-        ),
-        orEmpty<Option>(),
-      ),
-    { initialValue: [] },
+      .pipe(map((list) => list.items.map((client) => ({ ...client, id: client.clientId })))),
   );
 
   private readonly chosenSalon = computed(() => this.filters()?.salonId ?? null);
 
-  /** The chosen Салон's Ростер, or the Незалежні майстри when no Салон is chosen. */
-  protected readonly masterOptions = toSignal(
-    toObservable(this.chosenSalon).pipe(
-      distinctUntilChanged(),
-      switchMap((salonId) =>
-        (salonId
-          ? this.roster.roster(salonId).pipe(
-              map((roster): Option[] =>
-                roster.items.map((master) => ({
-                  value: master.masterId,
-                  label: master.masterName || master.masterId,
-                })),
-              ),
-            )
-          : this.independentMasters.list().pipe(
-              map((list): Option[] =>
-                list.items.map((master) => ({
-                  value: master.masterId,
-                  label: master.name || master.masterId,
-                })),
-              ),
-            )
-        ).pipe(orEmpty<Option>()),
-      ),
-    ),
-    { initialValue: [] },
+  /**
+   * The chosen Салон's Ростер, or the Незалежні майстри when no Салон is chosen. A Ростер is
+   * offered whole, by name: a former Майстер's Записи are found there too.
+   */
+  protected readonly masters = pickerList(() => {
+    const salonId = this.chosenSalon();
+    return salonId
+      ? this.roster
+          .roster(salonId)
+          .pipe(
+            map((roster) =>
+              roster.items.map(({ masterId, masterName }) => ({ id: masterId, name: masterName })),
+            ),
+          )
+      : this.independentMasters
+          .list()
+          .pipe(map((list) => list.items.map((master) => ({ ...master, id: master.masterId }))));
+  });
+
+  // Narrowed to somebody, every row is that one's: it says his name, or none.
+  protected readonly salonNameInRows = nameInRows(this.chosenSalon, () =>
+    this.items()?.map(({ venueName }) => venueName),
+  );
+  protected readonly masterNameInRows = nameInRows(
+    () => this.filters()?.masterId ?? null,
+    () => this.items()?.map(({ masterName }) => masterName),
+  );
+  protected readonly clientNameInRows = nameInRows(
+    () => this.filters()?.clientId ?? null,
+    () => this.items()?.map(({ clientName }) => clientName),
   );
 
   constructor() {
+    announceLoads(() => (this.failed() ? 'card.failed' : this.items() && 'announce.loaded'));
     const destroyRef = inject(DestroyRef);
     this.route.queryParamMap
       .pipe(
-        map((params) => ({
-          params,
-          asked: parsePlatformAppointmentFilters(params, venueToday(PLATFORM_TIME_ZONE)),
-        })),
+        map((params) => {
+          const today = venueToday(PLATFORM_TIME_ZONE);
+          return {
+            params,
+            asked: parsePlatformAppointmentFilters(params, today),
+            note: platformPeriodNote(params, today),
+          };
+        }),
         // An address that names no view, or one the backend would refuse, is rewritten to the view
-        // actually shown — so a copied link reopens this view, not a refusal.
-        filter(({ params, asked }) => {
+        // actually shown — so a copied link reopens this view, not a refusal. What was wrong with
+        // its period goes along, since the address read next is right.
+        filter(({ params, asked, note }) => {
           if (matchesAddress(params, asked)) {
             return true;
           }
@@ -186,11 +176,13 @@ export class AppointmentsPage {
             relativeTo: this.route,
             queryParams: toQueryParams(asked),
             replaceUrl: true,
+            info: note,
           });
           return false;
         }),
         tap(({ asked }) => {
           this.filters.set(asked);
+          this.periodNote.set(handedOverNote(this.router));
           this.items.set(null);
           this.failed.set(false);
         }),
@@ -199,10 +191,7 @@ export class AppointmentsPage {
         switchMap(({ asked }) => {
           const query = toApiQuery(asked);
           return query
-            ? this.appointments
-                .platform(query)
-                // The interceptor has already worded the refusal as a toast.
-                .pipe(catchError(() => (this.failed.set(true), EMPTY)))
+            ? this.appointments.platform(query).pipe(retriedOn(this.retries, this.failed))
             : EMPTY;
         }),
         takeUntilDestroyed(destroyRef),

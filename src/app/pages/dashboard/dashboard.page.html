@@ -65,6 +65,8 @@
 <app-detailed-stats />
 
 <ng-template #figure let-tile>
-  <span class="metric-count text-2xl font-semibold tabular-nums text-ink">{{ tile.count }}</span>
+  <span class="metric-count text-2xl font-semibold tabular-nums text-ink">{{
+    formatCount()(tile.count)
+  }}</span>
   <span class="metric-label text-xs text-muted">{{ tile.labelKey | t }}</span>
 </ng-template>

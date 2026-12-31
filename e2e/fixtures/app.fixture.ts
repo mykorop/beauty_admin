@@ -1,6 +1,7 @@
 import { expect, type Page, test as base } from '@playwright/test';
 import { apiOk, type ApiMock, installApiMock, type MockResponse, type MockRoutes } from './api-mock';
 import { type CognitoAccount, installCognitoMock, VALID_TOTP } from './cognito-mock';
+import { choose } from './select';
 
 export const ADMIN: CognitoAccount = { email: 'admin@bookme.md', role: 'admin' };
 
@@ -26,6 +27,13 @@ export const EMPTY_STATS: MockResponse = apiOk({
  * landing, so a spec that signs in at the default address names this route beside `EMPTY_STATS`.
  */
 export const NO_DETAILED_STATS: MockResponse = apiOk({ run: null, result: null });
+
+/** The panel's languages as the switcher names them, and what each calls a «×». */
+export const LANGUAGES = [
+  { code: 'uk', name: 'Українська', close: 'Закрити' },
+  { code: 'ru', name: 'Русский', close: 'Закрыть' },
+  { code: 'ro', name: 'Română', close: 'Închide' },
+] as const;
 
 type AppFixtures = {
   /** Installs both mocks. Call before the first navigation. */
@@ -58,7 +66,6 @@ export async function submitPassword(page: Page, email: string): Promise<void> {
 }
 
 export async function submitTotp(page: Page, code: string): Promise<void> {
-  // PrimeNG's OTP field is one input per digit; typing into the first one walks through the rest.
   await page.getByTestId('login-totp').locator('input').first().click();
   await page.keyboard.type(code);
   await page.getByTestId('login-totp-submit').click();
@@ -72,10 +79,21 @@ export async function signIn(page: Page, account: CognitoAccount, path = '/'): P
 }
 
 /**
+ * Switches the panel's language in the header, without a reload, and waits until the page is in it.
+ * For 0.1 s after a choice its list is still fading, and a click on an option of a fading list does
+ * nothing: `choose` waits until the list is gone, and picks again if a click was lost all the same.
+ */
+export async function switchLanguage(page: Page, name: string): Promise<void> {
+  const { code } = LANGUAGES.find((language) => language.name === name)!;
+  await choose(page.getByTestId('language-switcher'), name);
+  await expect(page.locator('html')).toHaveAttribute('lang', code);
+}
+
+/**
  * Opens `path` with the browser's own Back button, which the router follows without reloading the
  * page: a card that is open stays built and is reused for the next profile, as it is whenever two
- * history entries of one card lie side by side. No link in the panel leads straight from one card
- * to another of its kind, so the entry to step back to is laid down here first.
+ * history entries of one card lie side by side. Only the card of a Салон links straight to another
+ * of its kind, so the entry to step back to is laid down here first.
  */
 export async function goBackTo(page: Page, path: string): Promise<void> {
   await page.evaluate((target) => {

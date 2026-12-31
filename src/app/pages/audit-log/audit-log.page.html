@@ -13,28 +13,22 @@
 </div>
 
 <div class="content-filters mb-4 flex flex-wrap items-end gap-3">
-  <label class="flex flex-col gap-1 text-xs text-muted">
-    {{ 'auditLog.filter.from' | t }}
-    <input
-      pInputText
-      type="date"
-      data-testid="audit-filter-from"
-      [max]="filters().to ?? ''"
-      [value]="filters().from ?? ''"
-      (change)="setFilter({ from: $any($event.target).value })"
-    />
-  </label>
-  <label class="flex flex-col gap-1 text-xs text-muted">
-    {{ 'auditLog.filter.to' | t }}
-    <input
-      pInputText
-      type="date"
-      data-testid="audit-filter-to"
-      [min]="filters().from ?? ''"
-      [value]="filters().to ?? ''"
-      (change)="setFilter({ to: $any($event.target).value })"
-    />
-  </label>
+  <app-date-field
+    class="text-xs"
+    fieldId="audit-filter-from"
+    [label]="'auditLog.filter.from' | t"
+    [max]="filters().to"
+    [day]="filters().from"
+    (dayChange)="setFilter({ from: $event })"
+  />
+  <app-date-field
+    class="text-xs"
+    fieldId="audit-filter-to"
+    [label]="'auditLog.filter.to' | t"
+    [min]="filters().from"
+    [day]="filters().to"
+    (dayChange)="setFilter({ to: $event })"
+  />
   <p-select
     data-testid="audit-filter-target-type"
     class="w-56"
@@ -49,13 +43,15 @@
   />
   <p-select
     data-testid="audit-filter-action"
-    class="w-64"
+    class="w-96"
     [options]="actionOptions()"
     optionLabel="label"
     optionValue="value"
     [showClear]="true"
     [placeholder]="'auditLog.filter.action' | t"
     [ariaLabel]="'auditLog.filter.action' | t"
+    [tooltip]="chosenLabel(actionOptions(), filters().action)"
+    tooltipPosition="top"
     [ngModel]="filters().action"
     (ngModelChange)="setFilter({ action: $event })"
   />
@@ -72,6 +68,10 @@
     ></button>
   }
 </div>
+<app-period-note [note]="periodNote()" />
+<p class="mb-4 text-sm text-muted" data-testid="platform-clock-note">
+  {{ 'clock.platformNote' | t }}
+</p>
 
 @if (log.items(); as entries) {
   <div
@@ -90,11 +90,12 @@
           <th class="px-3 py-2 font-medium">{{ 'auditLog.column.target' | t }}</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody #list>
         @for (entry of entries; track entry.auditId) {
           <tr
             class="cursor-pointer border-t border-divider hover:bg-raised"
             data-testid="audit-row"
+            [attr.aria-current]="isAsked(entry) ? 'true' : null"
             (click)="toggle(entry, $event)"
           >
             <td class="px-3 py-2">
@@ -115,7 +116,7 @@
               <!-- The reason is what a heavy action is read for; two lines of it, the rest on hover. -->
               @if (entry.reason; as reason) {
                 <span
-                  class="line-clamp-2 text-xs text-muted"
+                  class="line-clamp-2 text-xs whitespace-pre-line text-muted"
                   data-testid="audit-reason"
                   [attr.title]="reason"
                   >{{ 'history.reason' | t: { reason } }}</span
@@ -138,16 +139,18 @@
                   name ?? entry.targetId
                 }}</span>
               }
-              <span class="block text-xs text-muted" data-testid="audit-target-type">{{
-                targetTypeLabel(entry.targetType)
-              }}</span>
+              <app-audit-target-kind
+                class="block text-xs text-muted"
+                data-testid="audit-target-type"
+                [entry]="entry"
+              />
             </td>
           </tr>
           @if (isExpanded(entry)) {
             <tr class="border-t border-divider bg-raised" data-testid="audit-details">
               <td></td>
               <td colspan="4" class="px-3 py-3">
-                <app-audit-entry-details [entry]="entry" />
+                <app-audit-entry-details [entry]="entry" [timezone]="timezone" />
               </td>
             </tr>
           }
@@ -169,6 +172,8 @@
         severity="secondary"
         size="small"
         data-testid="audit-more"
+        [appFocusAddedRow]="list"
+        [feed]="log"
         [label]="'history.more' | t"
         [loading]="log.loading()"
         (click)="log.loadMore()"

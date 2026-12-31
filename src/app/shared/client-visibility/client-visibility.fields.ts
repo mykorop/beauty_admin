@@ -17,8 +17,9 @@ const VISIBILITY_COPY: Record<ClientVisibility, { label: TranslationKey; hint: T
  * is the business's own choice, and the panel cannot change it. Its rows sit straight in the
  * card's field list, so the element itself takes no box of its own.
  *
- * What the answer does not say is a dash, never a guessed Публічний. A Майстер салону's rows are
- * his Салон's, and say so.
+ * What the answer does not say is a dash, never a guessed Публічний. A Видалений or a Заблокований
+ * profile shows its choice alone, without the hint: clients neither find nor book it. A Майстер
+ * салону's rows are his Салон's, and say so.
  */
 @Component({
   selector: 'app-client-visibility-fields',
@@ -31,7 +32,9 @@ const VISIBILITY_COPY: Record<ClientVisibility, { label: TranslationKey; hint: T
     <dd data-testid="field-clientVisibility">
       @if (copy(); as copy) {
         <div data-testid="client-visibility">{{ copy.label | t }}</div>
-        <div class="text-xs text-muted">{{ copy.hint | t }}</div>
+        @if (shown.applies) {
+          <div class="text-xs text-muted">{{ copy.hint | t }}</div>
+        }
       } @else {
         <div data-testid="client-visibility">—</div>
       }

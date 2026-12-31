@@ -50,31 +50,39 @@ export function toCatalogServiceFields(value: CatalogServiceFormValue): CatalogS
   };
 }
 
-/**
- * What the form changed against the service it was opened with — the body of the PATCH. A field
- * typed over and put back is not a change.
- */
-export function buildCatalogServicePatch(service: CatalogService, value: CatalogServiceFormValue): CatalogServicePatch {
-  const after: CatalogServiceFields = {
-    name: value.name.trim() || service.name,
+function toFields(value: CatalogServiceFormValue, fallback: CatalogService): CatalogServiceFields {
+  return {
+    name: value.name.trim() || fallback.name,
     description: value.description.trim(),
-    category: value.category || service.category,
-    durationMinutes: value.durationMinutes ?? service.durationMinutes,
-    price: value.price ?? service.price,
-    currency: value.currency || service.currency,
+    category: value.category || fallback.category,
+    durationMinutes: value.durationMinutes ?? fallback.durationMinutes,
+    price: value.price ?? fallback.price,
+    currency: value.currency || fallback.currency,
     isActive: value.isActive,
   };
+}
+
+/**
+ * What the form changed against the service it was opened with — the body of the PATCH. A field
+ * typed over and put back is not a change, nor are the outer spaces a service was stored with.
+ */
+export function buildCatalogServicePatch(service: CatalogService, value: CatalogServiceFormValue): CatalogServicePatch {
+  const before = toFields(toCatalogServiceFormValue(service), service);
+  const after = toFields(value, service);
   return Object.fromEntries(
-    Object.entries(after).filter(([field, next]) => next !== service[field as keyof CatalogServiceFields]),
+    Object.entries(after).filter(
+      ([field, next]) => next !== before[field as keyof CatalogServiceFields],
+    ),
   );
 }
 
 /**
  * Ціна й тривалість belong to each Копія майстра: changing them in the Каталог Салону changes what
  * a new Копія starts from and nothing else. The form says so the moment either is touched — but only
- * where Копії can exist at all, which is why the warning is a property of the Каталог, not of the
- * patch: a Незалежний майстер has no Ростер under him, so his own price is the one Клієнти book at.
+ * when a Майстер has a Копія of the service: without one the change misses nobody. A Незалежний
+ * майстер has no Ростер under him and his services carry no count, so his form never says it.
  */
-export function touchesMasterOwnedFields(patch: CatalogServicePatch): boolean {
-  return patch.price !== undefined || patch.durationMinutes !== undefined;
+export function leavesCopiesBehind(service: CatalogService, patch: CatalogServicePatch): boolean {
+  const touched = patch.price !== undefined || patch.durationMinutes !== undefined;
+  return touched && (service.masterCopyCount ?? 0) > 0;
 }

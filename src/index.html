@@ -8,8 +8,24 @@
     <meta name="color-scheme" content="dark" />
     <meta name="robots" content="noindex, nofollow" />
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <noscript>
+      <style>
+        .panel-loading {
+          display: none;
+        }
+      </style>
+    </noscript>
   </head>
   <body class="h-full">
+    <!-- What the window shows until the first page opens; `App` takes it away. Beside <app-root>,
+         because Angular empties that element when it starts. -->
+    <div class="panel-loading" data-testid="panel-loading">
+      <div>
+        <div class="bookme-brand">BookMe<span aria-hidden="true">.</span></div>
+        <p class="bookme-caption">BookMe Admin</p>
+      </div>
+      <div class="panel-loading-spinner" aria-hidden="true"></div>
+    </div>
     <app-root></app-root>
   </body>
 </html>

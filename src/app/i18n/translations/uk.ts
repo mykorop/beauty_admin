@@ -1,6 +1,8 @@
 export const UK_TRANSLATIONS = {
   'app.title': 'BookMe · Адмінка',
 
+  'shell.skipToContent': 'Перейти до вмісту',
+
   'nav.menu': 'Навігація',
   'nav.dashboard': 'Дашборд',
   'nav.salons': 'Салони',
@@ -21,7 +23,12 @@ export const UK_TRANSLATIONS = {
 
   'login.title': 'Вхід для адміністратора',
   'login.email': 'Email',
+  'login.email.missing': 'Вкажіть email.',
+  'login.email.invalid': 'Перевірте email: адреса неповна або з помилкою.',
   'login.password': 'Пароль',
+  'login.password.show': 'Показати пароль',
+  'login.password.hide': 'Сховати пароль',
+  'login.password.missing': 'Вкажіть пароль.',
   'login.submit': 'Увійти',
   'login.totp.title': 'Двофакторна перевірка',
   'login.totp.hint': 'Введіть 6-значний код із застосунку-автентифікатора.',
@@ -30,6 +37,8 @@ export const UK_TRANSLATIONS = {
   'login.totp.back': 'Назад',
   'login.error.credentials': 'Невірний email або пароль.',
   'login.error.totpInvalid': 'Невірний код. Спробуйте ще раз.',
+  'login.error.totpUsed':
+    'Цей код уже використано. Дочекайтеся наступного в застосунку-автентифікаторі.',
   'login.error.totpExpired': 'Час на введення коду сплив. Увійдіть ще раз.',
   'login.error.notAdmin': 'Цей акаунт не має доступу до адмінки. Вас виведено з системи.',
   'login.error.mfaRequired':
@@ -38,6 +47,8 @@ export const UK_TRANSLATIONS = {
   'login.error.tooManyAttempts': 'Забагато спроб. Спробуйте пізніше.',
   'login.error.generic': 'Не вдалося увійти. Спробуйте ще раз.',
   'login.sessionExpired': 'Сесія спливла. Увійдіть ще раз, щоб повернутися на ту саму сторінку.',
+  'login.sessionExpiredUndone':
+    'Сесія спливла, і останню дію не виконано. Увійдіть ще раз, щоб повернутися на ту саму сторінку й повторити дію.',
 
   'stub.comingSoon': 'Цей розділ ще в розробці.',
 
@@ -49,6 +60,10 @@ export const UK_TRANSLATIONS = {
   'dashboard.counter.active': 'Активних',
   'dashboard.counter.blocked': 'Заблокованих',
   'dashboard.counter.deleted': 'Видалених',
+  'dashboard.counter.salons.total': 'Усього',
+  'dashboard.counter.salons.active': 'Активних',
+  'dashboard.counter.salons.blocked': 'Заблокованих',
+  'dashboard.counter.salons.deleted': 'Видалених',
   'dashboard.salonMastersHint':
     'Майстра салону видно у Списку майстрів його Салону — окремого списку платформи немає. Власники-майстри тут не рахуються: вони враховані як свої Салони.',
   'dashboard.failed': 'Не вдалося завантажити показники. Натисніть «Оновити».',
@@ -57,18 +72,20 @@ export const UK_TRANSLATIONS = {
   'stats.detailed.title': 'Детальна статистика',
   'stats.detailed.run': 'Порахувати',
   'stats.detailed.never':
-    'Детальну статистику ще не рахували. «Порахувати» прочитає всю таблицю з живими даними — це може тривати кілька хвилин.',
-  'stats.detailed.progress': 'Прочитано {{scanned}} з ≈ {{estimated}} рядків таблиці…',
-  'stats.detailed.progressCount': 'Прочитано {{scanned}} рядків таблиці…',
+    'Детальну статистику ще не рахували. «Порахувати» збере дані всієї платформи — це може тривати кілька хвилин.',
+  'stats.detailed.progress': 'Опрацьовано {{scanned}} з ≈ {{estimated}}…',
+  'stats.detailed.progressCount': 'Опрацьовано {{scanned}}…',
+  'stats.detailed.progressName': 'Обчислення детальної статистики',
+  'stats.detailed.running': 'Обчислення детальної статистики триває.',
+  'stats.detailed.succeeded': 'Детальна статистика готова.',
   'stats.detailed.builtAt': 'Побудовано {{time}}',
-  'stats.detailed.rates': 'Курс валют від {{date}}',
-  'stats.detailed.ratesDefault': 'Курс валют — типовий: збереженого курсу немає',
   'stats.detailed.failed.TIMED_OUT': 'Останнє обчислення не встигло за 15 хвилин. Спробуйте ще раз.',
   'stats.detailed.failed.FAILED': 'Останнє обчислення не вдалося. Спробуйте ще раз.',
   'stats.detailed.previousResult': 'Нижче — результат попереднього обчислення.',
   'stats.detailed.followFailed':
-    'Не вдалося дізнатися, як іде обчислення. Натисніть «Порахувати», щоб стежити за ним знову.',
+    'Не вдалося дізнатися, як іде обчислення. Можливо, воно вже завершилося.',
   'stats.detailed.loadFailed': 'Не вдалося завантажити детальну статистику.',
+  'tableRun.checkAgain': 'Перевірити ще раз',
   'stats.period.label': 'Період',
   'stats.period.30': '30 днів',
   'stats.period.90': '90 днів',
@@ -83,6 +100,8 @@ export const UK_TRANSLATIONS = {
   'stats.growth.masters': 'Майстри',
   'stats.growth.clients': 'Клієнти',
   'stats.growth.total': '+{{count}}',
+  'stats.growth.firstWeek':
+    'Перший тиждень показано цілим, з {{week}}, а число з «+» рахує лише дні періоду, з {{start}}',
   'stats.growth.undated': 'Профілів без дати реєстрації — на графіках їх немає: {{count}}',
   'stats.appointments.title': 'Записи за днями',
   'stats.appointments.total': 'Записів за період, разом із заброньованими наперед',
@@ -100,10 +119,10 @@ export const UK_TRANSLATIONS = {
   'stats.value.ahead': 'Заброньовано наперед',
   'stats.value.series.past': 'Минула',
   'stats.value.series.ahead': 'Заброньована наперед',
-  'stats.value.amount': '{{amount}} MDL',
+  'stats.value.amount': '{{amount}}\u00a0MDL',
   'stats.value.notRevenue':
-    'Сума цін послуг у Записах, окрім скасованих і тих, де Клієнт не з’явився, у MDL за поточним курсом. Це не виручка: платформа платежів не проводить.',
-  'stats.value.unconverted': 'Записів із ціною, яку не вдалося перевести в MDL, — у сумі їх немає: {{count}}',
+    'Сума цін послуг у Записах, окрім скасованих і тих, де Клієнт не з’явився, у MDL. Це не виручка: платформа платежів не проводить.',
+  'stats.value.unconverted': 'Записів без ціни в MDL — у сумі їх немає: {{count}}',
   'stats.tops.title': 'Топ за 30 днів',
   'stats.tops.hint':
     'За кількістю Записів, що відбулися або ще відбудуться, — без скасованих і тих, де Клієнт не з’явився. Видалені й Заблоковані профілі в топ не потрапляють.',
@@ -122,7 +141,6 @@ export const UK_TRANSLATIONS = {
   'stats.quality.kind.salon': 'Салон',
   'stats.quality.kind.master': 'Майстер',
   'stats.quality.none': 'Жодного відгуку з оцінкою ≤ 2 за ці дні.',
-  'stats.quality.openFeed': 'Відкрити стрічку модерації',
   'stats.attention.title': 'Потребують уваги',
   'stats.attention.hint':
     'Активні Салони й Незалежні майстри, з якими щось не так, і Майстри салону, що застрягли у Видаленому Салоні. Показано профілі з будь-якою з вибраних ознак; без вибору — усі.',
@@ -155,11 +173,28 @@ export const UK_TRANSLATIONS = {
   'chart.table.point': 'Дата',
   'chart.table.total': 'Усього',
 
-  'list.updatedAt': 'Оновлено о {{time}}',
+  'list.updatedAt': 'Оновлено {{time}}',
   'list.refresh': 'Оновити',
   'list.total': 'Знайдено: {{count}}',
   'list.empty': 'Нічого не знайдено.',
   'list.failed': 'Не вдалося завантажити список. Натисніть «Оновити».',
+  'list.options': 'Список варіантів',
+  'list.options.failed': 'Список не завантажився. Закрийте його й відкрийте ще раз.',
+  'list.search': 'Пошук: {{field}}',
+  'list.page.first': 'Перша сторінка',
+  'list.page.previous': 'Попередня сторінка',
+  'list.page.next': 'Наступна сторінка',
+  'list.page.last': 'Остання сторінка',
+  'list.page.size': 'Рядків на сторінці',
+  'dateField.placeholder': 'дд.мм.рррр',
+  'dateField.calendar': 'Календар: {{field}}',
+  'dateField.choose': 'Вибір дати',
+  'dateField.month': 'Вибрати місяць',
+  'dateField.year': 'Вибрати рік',
+  'dateField.prevYear': 'Попередній рік',
+  'dateField.nextYear': 'Наступний рік',
+  'dateField.prevDecade': 'Попереднє десятиліття',
+  'dateField.nextDecade': 'Наступне десятиліття',
   'salons.search': 'Назва, email або телефон',
   'salons.filter.status': 'Стан',
   'salons.filter.city': 'Місто',
@@ -174,8 +209,12 @@ export const UK_TRANSLATIONS = {
   'profile.status.active': 'Активний',
   'profile.status.blocked': 'Заблокований',
   'profile.status.deleted': 'Видалений',
+  'profile.unknown.salon': 'Невідомий Салон',
+  'profile.unknown.master': 'Невідомий Майстер',
+  'profile.unknown.client': 'Невідомий Клієнт',
 
-  'card.failed': 'Не вдалося завантажити дані. Оновіть сторінку.',
+  'card.tabs': 'Розділи картки',
+  'card.failed': 'Не вдалося завантажити дані.',
   'salon.backToList': 'До списку Салонів',
   'salon.notFound': 'Салон не знайдено.',
   'salon.deletedBanner': 'Салон видалено {{date}}. Картка доступна лише для перегляду.',
@@ -193,6 +232,8 @@ export const UK_TRANSLATIONS = {
   'salon.tab.activity': 'Активність',
   'salon.field.name': 'Назва',
   'salon.field.owner': 'Власник салону',
+  'salon.field.otherSalons': 'Інші Салони Власника',
+  'salon.field.administrators': 'Адміністратори',
   'salon.field.description': 'Опис',
   'salon.field.address': 'Адреса',
   'salon.field.coordinates': 'Координати',
@@ -209,7 +250,7 @@ export const UK_TRANSLATIONS = {
   'salon.field.hours': 'Години роботи',
   'salon.field.hours.isOpen': 'відкрито',
   'salon.field.hours.slots': 'вікна',
-  'salon.field.accountEmail': 'Email акаунта',
+  'salon.field.accountEmail': 'Email акаунта Власника',
   'salon.field.addressStreet': 'Вулиця',
   'salon.field.addressHouseNumber': 'Будинок',
   'salon.field.addressCityCode': 'Код населеного пункту (CUATM)',
@@ -220,34 +261,82 @@ export const UK_TRANSLATIONS = {
   'salon.field.locationLatitude': 'Широта',
   'salon.field.locationLongitude': 'Довгота',
   'salon.field.locationAccuracy': 'Точність координат',
-  'salon.value.minutes': '{{count}} хв',
-  'salon.value.days': '{{count}} дн.',
+  'salon.value.minutes': '{{count}}\u00a0хв',
+  'salon.value.days': '{{count}}\u00a0дн.',
   'salon.value.reviews': 'відгуків: {{count}}',
+  'salon.value.localityCentre': 'приблизно: центр населеного пункту',
+  'salon.value.primary': 'Основний салон',
+  'administrators.rights.summary.edit': 'Редагує: {{modules}}',
+  'administrators.rights.summary.view': 'Бачить: {{modules}}',
+  'administrators.rights.summary.none': 'Без доступу до модулів',
+  'administrators.rights.clientPhones': 'Бачить телефони клієнтів',
+  'administrators.rights.module.calendar': 'Календар і записи',
+  'administrators.rights.module.masters': 'Майстри',
+  'administrators.rights.module.services': 'Послуги',
+  'administrators.rights.module.profile': 'Профіль салону',
+  'administrators.rights.module.finance': 'Фінанси',
   'salon.datesInVenueZone': 'Дати й час показано в часовому поясі закладу ({{timezone}}).',
   'salon.edit.open': 'Редагувати',
   'salon.edit.save': 'Зберегти',
   'salon.edit.cancel': 'Скасувати',
   'salon.edit.reason': 'Причина зміни (необов’язково)',
-  'salon.edit.accountReadonly': 'Email, телефон і пароль акаунта змінює лише Власник салону.',
-  'salon.edit.cityCodeHint': 'Зараз: {{city}}. Сім цифр; індекс має належати цьому населеному пункту.',
+  'salon.edit.phoneHint': 'Контактний номер профілю; новий номер стає непідтвердженим.',
+  'salon.edit.accountReadonly':
+    'З цим email Власник входить в акаунт. Змінити його не можна ні тут, ні в застосунку.',
+  'salon.edit.cityCodeHint':
+    'Зараз: {{city}}. Сім цифр; індекс має належати населеному пункту з цим кодом.',
+  'salon.edit.cityCodeNamed': '{{code}}: {{city}}. Індекс має належати цьому населеному пункту.',
   'salon.edit.brandColorHint': 'HEX, наприклад #aa3366. Порожньо — без кольору.',
   'salon.edit.conflict': 'Дані змінились, поки ви редагували. Перезавантажте форму — незбережені зміни буде втрачено.',
+  'salon.edit.changedMeanwhile': 'Дані тим часом змінив хтось інший.',
   'salon.edit.reload': 'Перезавантажити',
   'salon.edit.saved': 'Зміни збережено.',
+  'salon.edit.notSaved': 'Зміни не збережено.',
+  'salon.edit.savedAddressNotFound':
+    'Зміни збережено, але адресу на карті не знайдено: координати — центр населеного пункту.',
+  'field.error.requiredText': 'Обов’язкове поле, до {{max}} символів.',
+  'field.error.optionalText': 'Не більше {{max}} символів.',
+  'field.error.cityCode': 'Сім цифр коду CUATM, наприклад 0100000.',
+  'field.error.postalCode': 'Індекс у вигляді MD-2012.',
+  'field.error.phone': 'Вкажіть повний молдовський або український номер, наприклад +373 60 123 456.',
+  'field.error.wholeNumber': 'Ціле число без крапки й коми, від {{min}} до {{max}}.',
+  'field.error.price': 'Ціле число без крапки й коми, не менше 0.',
+  'field.error.percent': 'Число від 0 до 100.',
+  'field.error.brandColor': 'Колір у вигляді #aa3366 або порожньо.',
+  'field.error.choice': 'Оберіть значення зі списку.',
+  'field.error.date': 'Вкажіть наявну дату у вигляді 28.12.2026.',
+  'field.error.checkValue': 'Перевірте значення.',
+  'field.error.noInvisibleChars': 'Невидимі символи й переноси рядків не дозволені.',
+  'field.error.noLinks': 'Посилання в назві чи імені не дозволені.',
+  'field.error.noBrandName': 'Не можна використовувати «BookMe» у назві чи імені.',
+  'field.error.noPhoneInName': 'Номер телефону в назві чи імені не дозволений.',
+  'field.error.noHtmlTags': 'HTML-теги не дозволені.',
+  'field.error.onlySocialLinks': 'Посилання дозволені лише на Instagram, Facebook або TikTok.',
+  'field.error.noBrandInLink': 'BookMe не можна використовувати в посиланні чи ніку.',
+  'field.error.noControlCharsInAddress':
+    'Переноси рядків, табуляція та інші керівні символи в адресі не дозволені.',
+  'field.error.noLinksInAddress': 'Посилання й нікнейми в адресі не дозволені.',
+  'field.error.noBrandInAddress': 'Не можна використовувати «BookMe» в адресі.',
+  'field.error.noPhoneInAddress': 'Номер телефону в адресі не дозволений.',
+  'field.error.cityCodeUnlisted': 'Такого коду немає в переліку населених пунктів.',
+  'field.error.postalCodeOfAnotherCity': 'Індекс не належить цьому населеному пункту.',
   'hours.closed': 'Зачинено',
   'hours.notSet': 'Не задано',
   'hours.edit.open': 'Редагувати',
   'hours.edit.dayOpen': 'Відкрито',
   'hours.edit.from': 'Відкриття',
   'hours.edit.to': 'Закриття',
+  'hours.edit.missingHour': 'Вкажіть початок і кінець.',
   'hours.edit.splitDay':
-    'Власник задав кілька вікон ({{slots}}). Вони збережуться, доки ви не зміните цей день; після зміни лишиться одне вікно.',
+    'Задано кілька вікон ({{slots}}). Вони збережуться, доки ви не зміните цей день; після зміни лишиться одне вікно.',
+  'hours.edit.splitDay.changed': 'Після збереження замість {{slots}} буде одне вікно.',
   'hours.edit.saved': 'Години роботи збережено.',
   'hours.refusal.noOpenDay': 'У тижні має бути хоча б один відкритий день.',
   'hours.refusal.shortWindow': '{{day}}: вікно має тривати щонайменше 60 хвилин.',
   'hours.refusal.startAfterEnd': '{{day}}: відкриття має бути раніше за закриття.',
   'hours.refusal.masterOutside':
     'Робочий графік Майстра {{master}} виходить за нові Години роботи ({{day}}). Спершу змініть його графік.',
+  'hours.refusal.openSchedule': 'Відкрити Робочий графік',
   'hours.edit.bounds': 'Години роботи Салону: {{bounds}}',
   'hours.edit.outsideBounds': 'поза Годинами роботи Салону',
   'hours.refusal.outsideBounds': '{{day}}: {{slot}} виходить за Години роботи Салону ({{bounds}}).',
@@ -261,6 +350,7 @@ export const UK_TRANSLATIONS = {
   'schedule.calendar.note': 'Те, що побачить Клієнт: робочі дні, Відсутності, Записи',
   'schedule.calendar.prev': 'Попередній місяць',
   'schedule.calendar.next': 'Наступний місяць',
+  'schedule.calendar.loading': 'Завантаження: {{month}}',
   'schedule.calendar.closed': 'Не працює',
   'schedule.calendar.dayOff': 'Відсутність: вихідний',
   'schedule.calendar.blocked': 'Відсутність: заблоковано',
@@ -271,7 +361,7 @@ export const UK_TRANSLATIONS = {
   'schedule.calendar.cancelled': 'Скасовано: {{count}}',
   'rotation.title': 'Ротація',
   'rotation.none': 'Ротації немає — Майстер працює за звичайним тижнем.',
-  'rotation.summary': 'Цикл {{length}} дн., робочі дні циклу: {{days}}. Відлік від {{date}}.',
+  'rotation.summary': 'Цикл {{length}}\u00a0дн., робочі дні циклу: {{days}}. Відлік від {{date}}',
   'rotation.set': 'Задати',
   'rotation.change': 'Змінити',
   'rotation.remove': 'Прибрати Ротацію',
@@ -280,6 +370,9 @@ export const UK_TRANSLATIONS = {
   'rotation.workingDays': 'Робочі дні циклу',
   'rotation.hint':
     'День 1 — дата відліку. Потрібен хоча б один робочий і хоча б один вихідний день. Ротація лише прибирає дні з тижневих годин і ніколи не відкриває нових.',
+  'rotation.issue': 'Вкажіть дату й позначте хоча б один робочий і один вихідний день.',
+  'rotation.noWorkingDay':
+    'З таким циклом у Майстра немає жодного робочого дня: усі робочі дні циклу випадають на неробочі дні тижня. Клієнт зможе записатися лише в Особливі години.',
   'rotation.saved': 'Ротацію збережено.',
   'rotation.removed': 'Ротацію прибрано.',
   'timeOff.title': 'Відсутності',
@@ -291,7 +384,10 @@ export const UK_TRANSLATIONS = {
   'timeOff.window': 'Години, які Майстер працює',
   'timeOff.window.hint':
     'Це вікно, що лишається робочим, а не час відсутності. Особливі години подаються лише на дні, коли Майстер працює за тижнем.',
+  'timeOff.window.from': 'початок',
+  'timeOff.window.to': 'кінець',
   'timeOff.reason': 'Причина Відсутності — її бачать Майстер і Салон (необов’язково)',
+  'timeOff.reason.independent': 'Причина Відсутності — її бачить Майстер (необов’язково)',
   'timeOff.reason.column': 'Причина',
   'timeOff.period': 'Період',
   'timeOff.type': 'Тип',
@@ -303,21 +399,32 @@ export const UK_TRANSLATIONS = {
   'timeOff.skipped': 'крім: {{dates}}',
   'timeOff.empty': 'Цього місяця Відсутностей немає.',
   'timeOff.remove': 'Видалити',
-  'timeOff.remove.confirmText': 'Зникнуть усі дати цього періоду.',
+  'timeOff.remove.confirmText':
+    'Зникнуть усі дати цього періоду. Ці дні знову стануть доступними для Записів.',
   'timeOff.created': 'Відсутність створено.',
   'timeOff.removed': 'Відсутність видалено.',
   'timeOff.issue.dates': 'Вкажіть обидві дати.',
   'timeOff.issue.reversed': 'Початок періоду має бути не пізніше за кінець.',
   'timeOff.issue.past': 'Період уже закінчився.',
   'timeOff.issue.tooLong': 'Одна Відсутність може охоплювати щонайбільше 90 днів.',
+  'timeOff.issue.noWorkedDay':
+    'Майстер не працює за тижнем у жоден із вибраних днів. Особливі години подаються лише на робочі дні тижня.',
+  'timeOff.issue.shortWindow': 'Вікно має тривати щонайменше 60 хвилин.',
   'timeOff.issue.window': 'Початок вікна має бути раніше за кінець.',
+  'timeOff.refusal.tooFar': 'Період має закінчитися до {{date}} включно.',
+  'timeOff.overlap':
+    'На ці дні вже подано: {{absences}}. На спільних днях ({{dates}}) лишиться тільки нова Відсутність. Замінене не повернеться, навіть якщо її видалити.',
+  'timeOff.overlap.confirm': 'Замінити',
   'timeOff.conflict':
     'У цьому періоді вже є активні Записи: {{count}} ({{dates}}). Відсутність нічого не скасовує — Записи лишаться, нових на ці дні не буде.',
+  'timeOff.conflict.hours':
+    'Поза цим вікном уже є активні Записи: {{count}} ({{dates}}). Особливі години нічого не скасовують — ці Записи лишаться. Нові Записи Клієнти зможуть створити на ці дні лише в межах вікна.',
   'timeOff.conflict.confirm': 'Усе одно створити',
   'audit.action.salon.master.schedule-pattern.update': 'Зміна Ротації Майстра',
   'audit.action.salon.master.time-off.create': 'Створення Відсутності Майстра',
   'audit.action.salon.master.time-off.remove': 'Видалення Відсутності Майстра',
   'error.TIME_OFF_HAS_APPOINTMENTS': 'У цьому періоді вже є активні Записи.',
+  'error.TIME_OFF_OVERLAPS': 'На ці дні вже подано іншу Відсутність.',
   'scheduleChange.conflict':
     'Заброньовані Записи опиняться поза робочим часом: {{count}} ({{dates}}). Зміна нічого не скасовує — Записи лишаться, Клієнтів не буде повідомлено.',
   'scheduleChange.conflict.confirm': 'Все одно зберегти',
@@ -333,11 +440,17 @@ export const UK_TRANSLATIONS = {
   'audit.action.salon.hours.update': 'Зміна Годин роботи',
   'audit.value.yes': 'так',
   'audit.value.no': 'ні',
+  'audit.value.locationAccuracy.address': 'точна адреса',
+  'audit.value.locationAccuracy.locality': 'центр населеного пункту',
+  'audit.value.proposedBy.admin': 'Адміністрація',
+  'audit.value.proposedBy.salon': 'Салон',
+  'audit.value.proposedBy.master': 'Майстер',
   'audit.targetType.salon': 'Салон',
   'audit.targetType.appointment': 'Запис',
   'roster.column.master': 'Майстер',
   'roster.column.status': 'Статус лінку',
   'roster.column.services': 'Послуги',
+  'roster.services.notOffered': 'недоступна для запису',
   'roster.ownerMaster': 'Власник-майстер',
   'roster.status.ACTIVE': 'Активний',
   'roster.status.INACTIVE': 'Співпрацю завершено',
@@ -355,9 +468,18 @@ export const UK_TRANSLATIONS = {
   'invites.status.REVOKED': 'Скасовано',
   'invites.deliveryFailed': 'Лист не доставлено',
   'invites.respondedAt': 'Відповідь: {{date}}',
-  'invites.empty': 'Салон ще не надсилав Інвайтів.',
+  'invites.empty': 'Інвайтів за останні дні немає.',
   'invites.readonly':
-    'Лише перегляд: Інвайти надсилає й відкликає Власник салону. Рядки зникають невдовзі після спливу строку дії.',
+    'Лише перегляд: Інвайти надсилає й відкликає Власник салону. Рядок зникає через 7 днів після надсилання, іноді на день-два пізніше.',
+  'periodNote.tooLong': 'Показано по {{to}}: період може охоплювати щонайбільше 92 дні.',
+  'periodNote.reversed':
+    'Показано по {{to}}: кінець періоду був раніше за початок ({{from}}).',
+  'periodNote.endLeftOut': 'Кінець періоду ({{to}}) раніше за початок, тому його не враховано.',
+  'periodNote.startLeftOut':
+    'Початок періоду ({{from}}) пізніше за кінець, тому його не враховано.',
+  'periodNote.bothLeftOut':
+    'Кінець періоду ({{to}}) раніше за початок ({{from}}), тому обидві дати не враховано.',
+  'clock.platformNote': 'Дати й час — за часом Кишинева.',
   'appointments.filter.from': 'З дати',
   'appointments.filter.to': 'По дату',
   'appointments.filter.status': 'Статус',
@@ -375,6 +497,7 @@ export const UK_TRANSLATIONS = {
   'appointments.manual': 'Ручний запис',
   'appointments.stale': 'Час минув, а Запис досі заброньований',
   'appointments.empty': 'За цей період Записів немає.',
+  'appointments.emptyFiltered': 'За цими фільтрами Записів немає.',
   'appointments.readonly':
     'Запис створює Клієнт або бізнес — з адмінки створити Запис неможливо; діяти над наявним можна в його картці.',
   'appointments.details.open': 'Деталі Запису',
@@ -398,9 +521,28 @@ export const UK_TRANSLATIONS = {
   'salonMaster.tab.reviews': 'Відгуки',
   'salonMaster.backToRoster': 'До Списку майстрів',
   'salonMaster.inSalon': 'Майстер салону',
+  'salonMaster.formerInSalon': 'Колишній майстер салону',
+  'salonMaster.presentCard': 'Картка Майстра',
   'salonMaster.notFound': 'Такого Майстра в Списку майстрів цього Салону немає.',
   'salonMaster.salonDeletedBanner':
     'Салон видалено — дані Майстра салону доступні лише для перегляду; його можна тільки вилучити зі Списку майстрів.',
+  'salonMaster.salonDeletedBannerNoRemoval':
+    'Салон видалено — дані Майстра салону доступні лише для перегляду.',
+  'salonMaster.horizonDecidedBySalon': 'Визначає Салон: у Майстра салону власного горизонту немає.',
+  'salonMaster.commission.proposed':
+    'Комісію {{percent}} запропоновано Майстру. Доки він не погодиться, діє {{current}}.',
+  'salonMaster.commission.waiting.admin':
+    'Адміністрація запропонувала {{percent}} ({{date}}), чекає на згоду Майстра',
+  'salonMaster.commission.waiting.salon':
+    'Салон запропонував {{percent}} ({{date}}), чекає на згоду Майстра',
+  'salonMaster.commission.waiting.master':
+    'Майстер просить {{percent}} ({{date}}), відповідає Салон',
+  'salonMaster.commission.withdraw': 'Відкликати',
+  'salonMaster.commission.withdrawn': 'Пропозицію відкликано. Діє {{current}}.',
+  'salonMaster.edit.commissionHint': 'Нову Комісію має погодити Майстер; доти діє поточна.',
+  'salonMaster.edit.replacesProposal': 'Нова пропозиція замінить цю.',
+  'salonMaster.edit.salonMayWithdraw': 'Відкликати її може Салон у бізнес-застосунку.',
+  'salonMaster.edit.replacesRequest': 'Нова пропозиція замінить його прохання.',
   'salonMaster.edit.statusHint':
     'Статус лінку тут не змінюється: співпраця починається з Інвайту й закінчується вилученням зі Списку майстрів.',
   'salonMaster.remove.open': 'Вилучити зі Списку майстрів',
@@ -408,21 +550,42 @@ export const UK_TRANSLATIONS = {
   'salonMaster.remove.message':
     '{{master}} перестане бути Майстром салону «{{salon}}» і стане Незалежним майстром. Майстер отримає сповіщення. Повернутись до Списку майстрів можна лише через новий Інвайт.',
   'salonMaster.remove.confirm': 'Вилучити',
+  'salonMaster.remove.hasAppointments':
+    'У Майстра є активні Записи в цьому Салоні: {{count}} ({{dates}}). Спершу їх треба скасувати.',
+  'salonMaster.remove.openAppointments': 'Відкрити ці Записи',
   'salonMaster.remove.done': 'Майстра вилучено зі Списку майстрів.',
+  'salonMaster.remove.already': 'Співпрацю з Майстром уже завершено.',
   'block.open': 'Заблокувати',
   'block.title': 'Блокування профілю',
-  'block.message':
-    'Профіль «{{name}}» зникне з клієнтського пошуку й не прийматиме нових Записів. Наявні Записи лишаться чинними — скасувати їх можна окремою дією. Власник зможе увійти в додаток і побачить причину.',
+  'block.message.salon':
+    'Клієнти не знайдуть Салон «{{name}}» ні в пошуку, ні за посиланням і не зможуть записатися до нього чи перенести Запис. Наявні Записи лишаються чинними — скасувати їх можна окремою дією. Власник, Адміністратори й Майстри Салону зможуть увійти, переглядати дані й скасовувати Записи, але не створювати й не переносити їх і не змінювати профіль (крім Видимості й Прихованих цін), послуги, Години роботи й Робочий графік. Власник і Адміністратори, яким відкрито профіль Салону, отримають сповіщення з причиною — саме так, як ви її напишете. Майстрів і Клієнтів не сповіщають.',
+  'block.message.salon.primary':
+    'Це Основний салон Власника: ті самі обмеження діятимуть для нього й в інших його Салонах ({{count}}). Самі ці Салони не блокуються: Клієнти, Майстри й Адміністратори користуються ними, як і раніше.',
+  'block.message.master':
+    'Клієнти не знайдуть Майстра «{{name}}» ні в пошуку, ні за посиланням і не зможуть записатися до нього чи перенести Запис. Наявні Записи лишаються чинними — скасувати їх можна окремою дією. Майстер зможе увійти, переглядати дані й скасовувати Записи, але не створювати й не переносити їх і не змінювати профіль (крім Видимості, Прихованих цін і мови), послуги та Робочий графік. Він отримає сповіщення з причиною — саме так, як ви її напишете. Клієнтів не сповіщають.',
+  'block.message.client':
+    'Клієнт «{{name}}» не зможе створювати нові Записи й переносити наявні. Наявні Записи лишаються чинними, скасувати їх він зможе. Увійти в застосунок він теж зможе. Він отримає сповіщення з причиною — саме так, як ви її напишете. Салони й Майстрів не сповіщають.',
   'block.confirm': 'Заблокувати',
   'block.done': 'Профіль заблоковано.',
+  'block.already': 'Профіль уже заблоковано. Чинна причина — на картці.',
   'unblock.open': 'Зняти Блокування',
   'unblock.title': 'Зняття Блокування',
-  'unblock.message':
-    'Профіль «{{name}}» повернеться в пошук і знову прийматиме Записи. Власник отримає сповіщення з причиною.',
+  'unblock.message.salon':
+    'Салон «{{name}}» знову зможе приймати Записи. Чи буде він у пошуку й чи зможуть Клієнти записуватися онлайн, вирішує його Видимість. Власник і Адміністратори, яким відкрито профіль Салону, отримають сповіщення з причиною — саме так, як ви її напишете.',
+  'unblock.message.salon.primaryBlocked':
+    'Власник і далі не зможе створювати й переносити Записи та змінювати профіль (крім Видимості й Прихованих цін), послуги, Години роботи й Робочий графік у цьому Салоні: його Основний салон «{{name}}» Заблокований.',
+  'unblock.message.master':
+    'Майстер «{{name}}» знову зможе приймати Записи. Чи буде він у пошуку й чи зможуть Клієнти записуватися онлайн, вирішує його Видимість. Він отримає сповіщення з причиною — саме так, як ви її напишете.',
+  'unblock.message.client':
+    'Клієнт «{{name}}» знову зможе створювати й переносити Записи. Він отримає сповіщення з причиною — саме так, як ви її напишете.',
   'unblock.confirm': 'Зняти Блокування',
   'unblock.done': 'Блокування знято.',
+  'unblock.already': 'Блокування вже знято.',
   'error.PROFILE_ALREADY_BLOCKED': 'Профіль уже заблоковано. Оновіть сторінку.',
   'error.PROFILE_NOT_BLOCKED': 'Профіль не заблоковано. Оновіть сторінку.',
+  'error.BLOCK_CHANGED': 'Блокування профілю тим часом змінилося. Оновіть сторінку.',
+  'error.BLOCKED_ANEW':
+    'Профіль тим часом розблокували й заблокували знову. Нова причина — на картці.',
   'audit.action.salon.block': 'Блокування Салону',
   'audit.action.salon.unblock': 'Зняття Блокування Салону',
   'audit.action.master.block': 'Блокування Майстра',
@@ -445,12 +608,19 @@ export const UK_TRANSLATIONS = {
   'master.field.blockedAt': 'Заблоковано',
   'master.field.blockedReason': 'Причина Блокування',
   'reasonDialog.reason': 'Причина (обов’язково)',
-  'reasonDialog.cancel': 'Скасувати',
+  'reasonDialog.cancel': 'Закрити',
+  'unsavedChanges.title': 'Є незбережені зміни',
+  'unsavedChanges.text': 'Введене у формі буде втрачено.',
+  'unsavedChanges.stay': 'Залишитися',
+  'unsavedChanges.leave': 'Піти без збереження',
   'master.field.name': 'Ім’я',
   'master.field.email': 'Email акаунта',
   'master.field.specialization': 'Спеціалізація',
   'master.field.status': 'Статус лінку',
   'master.field.commissionPercent': 'Комісія',
+  'master.field.commissionProposal': 'Запропонована Комісія',
+  'master.field.commissionProposal.proposedBy': 'Хто пропонує',
+  'master.field.commissionProposal.proposedAt': 'Запропоновано',
   'master.field.bookingHorizon': 'Горизонт бронювання',
   'master.field.joinedAt': 'Приєднався',
   'master.field.schedulePattern': 'Ротація',
@@ -469,6 +639,7 @@ export const UK_TRANSLATIONS = {
   'audit.action.salon.master.remove': 'Вилучення Майстра зі Списку майстрів',
   'audit.action.salon.master.hours.update': 'Зміна тижневих годин Майстра',
   'audit.targetType.master': 'Майстер',
+  'audit.inSalon': 'Салон «{{name}}»',
   'auditLog.filter.from': 'Від',
   'auditLog.filter.to': 'До',
   'auditLog.filter.targetType': 'Тип сутності',
@@ -483,6 +654,7 @@ export const UK_TRANSLATIONS = {
 
   // ── Журнал активності ───────────────────────────────────────────────────────────────────
   'activityLog.periodToday': 'Показано сьогодні. Задайте період, щоб побачити інші дні.',
+  'activityLog.searchedTo': 'Переглянуто все від {{moment}}.',
   'activityLog.column.actor': 'Хто',
   'activityLog.column.place': 'Місце',
   'activityLog.column.outcome': 'Результат',
@@ -500,7 +672,7 @@ export const UK_TRANSLATIONS = {
   'activityLog.unverified': 'неперевірено',
   'activityLog.place.salon': 'Салон',
   'activityLog.place.master': 'Майстер',
-  'activityLog.durationMs': '{{ms}} мс',
+  'activityLog.durationMs': '{{ms}}\u00a0мс',
   'activityLog.field.errorCode': 'Код помилки',
   'activityLog.field.errorMessage': 'Текст помилки',
   'activityLog.field.validation': 'Не пройшли перевірку',
@@ -538,10 +710,13 @@ export const UK_TRANSLATIONS = {
   'activityLog.effect.result.sent': 'Надіслано',
   'activityLog.effect.result.failed': 'Не надіслано',
   'activityLog.effect.result.invalid-token': 'Недійсний токен',
+  'activityLog.effect.result.skipped': 'Пропущено',
+  'activityLog.effect.code.recipient-deleted': 'акаунт видалено',
   'activityLog.effect.noAccount': 'без акаунта',
   'activityLog.effect.openHistory': 'Відкрити «Історію»',
   'activityLog.effect.openAuditLog': 'Відкрити в Журналі дій',
   'activityLog.effectsOmitted': 'Ще доставок, яких запис не перелічує: {{count}}',
+  'activityLog.field.service': 'Сервіс',
   'activityLog.field.requestId': 'requestId',
   'activityLog.copy': 'Копіювати',
   'activityLog.copied': 'requestId скопійовано.',
@@ -552,8 +727,12 @@ export const UK_TRANSLATIONS = {
   'activityLog.periodKept': 'Показано все, що журнал зберігає (90 днів). Задайте період, щоб звузити.',
   'activityLog.filter.account': 'Акаунт',
   'activityLog.filter.accountPlaceholder': 'id або email',
+  'activityLog.filter.accountRefused':
+    'Не застосовано: тут потрібен id або email. За ім’ям шукайте в «Клієнтах» чи «Незалежних майстрах», Власника й Майстра салону — через його Салон: у картці є «Активність».',
   'activityLog.filter.place': 'Місце',
   'activityLog.filter.placePlaceholder': 'id Салону чи Незалежного майстра',
+  'activityLog.filter.placeRefused':
+    'Не застосовано: тут потрібен id. За назвою чи ім’ям шукайте в «Салонах» або «Незалежних майстрах»: у картці є «Активність».',
   'activityLog.filter.role': 'Роль',
   'activityLog.filter.outcome': 'Результат',
   'activityLog.filter.service': 'Сервіс',
@@ -563,41 +742,152 @@ export const UK_TRANSLATIONS = {
   'activityLog.service.master-api': 'Бізнес-застосунок: Майстер',
   'activityLog.service.admin-api': 'Адмінка',
   'activityLog.service.cognito': 'Реєстрація й коди',
+  'activityTab.subject.label': 'Чиї дії',
   'activityTab.subject.account': 'Власні дії',
   'activityTab.subject.place': 'Усе в його Місці',
   'activityTab.openInLog': 'Відкрити в Журналі активності',
   'activityTab.ownerActivity': 'Активність Власника',
   'activityTab.sentryErrors': 'Помилки в Sentry',
   'activityTab.ownerSentryErrors': 'Помилки Власника в Sentry',
-  'activityTab.kept':
+  'activityTab.kept.account':
+    'Показано всі власні дії, які журнал зберігає (90 днів). Щоб звузити, відкрийте їх у Журналі активності.',
+  'activityTab.kept.place':
     'Показано все, що журнал зберігає (90 днів). Щоб звузити, відкрийте його в Журналі активності.',
   // Дії — за `routeKey` API Gateway; маршрут без запису тут показується як є.
   'activity.route.POST /auth/phone/send-code': 'Надсилання коду на телефон',
   'activity.route.POST /auth/phone/verify-code': 'Перевірка коду з телефону',
+  'activity.route.POST /auth/email-availability': 'Перевірка, чи вільна пошта',
+  'activity.route.POST /auth/sign-out-everywhere': 'Вихід на всіх пристроях',
   'activity.route.POST /client/profile': 'Створення профілю Клієнта',
   'activity.route.PATCH /client/profile': 'Зміна профілю Клієнта',
   'activity.route.DELETE /client/account': 'Видалення акаунта Клієнта',
+  'activity.route.POST /client/images/folder': 'Створення папки для фото Клієнта',
+  'activity.route.POST /client/images/upload-signature': 'Підготовка до завантаження фото Клієнта',
+  'activity.route.DELETE /client/images': 'Видалення фото Клієнта',
+  'activity.route.POST /client/search': 'Пошук Салонів і Майстрів Клієнтом',
   'activity.route.POST /client/appointments': 'Запис Клієнта в Салон',
   'activity.route.POST /client/masters/{masterId}/appointments':
     'Запис Клієнта до Незалежного майстра',
   'activity.route.PATCH /client/appointments/{appointmentId}/cancel': 'Скасування Запису Клієнтом',
   'activity.route.PATCH /client/appointments/{appointmentId}/reschedule':
     'Перенесення Запису Клієнтом',
+  'activity.route.POST /client/appointments/{appointmentId}/reschedule/available-dates':
+    'Пошук вільних дат для перенесення Запису Клієнтом',
+  'activity.route.POST /client/appointments/{appointmentId}/reschedule/available-slots':
+    'Пошук вільного часу для перенесення Запису Клієнтом',
   'activity.route.POST /client/appointments/{appointmentId}/review': 'Відгук Клієнта на Запис',
   'activity.route.POST /client/notifications/devices': 'Реєстрація пристрою Клієнта для push',
+  'activity.route.POST /client/notifications/devices/unregister':
+    'Скасування реєстрації пристрою Клієнта для push',
+  'activity.route.PATCH /client/notifications/{notificationId}/read':
+    'Позначення сповіщення Клієнта як прочитаного',
+  'activity.route.PATCH /client/notifications/read-all':
+    'Позначення всіх сповіщень Клієнта як прочитаних',
   'activity.route.POST /salon/register': 'Реєстрація Салону',
+  'activity.route.POST /salon/salons': 'Додавання ще одного Салону Власником',
+  'activity.route.DELETE /salon/salons/{salonId}': 'Видалення одного із Салонів Власником',
+  'activity.route.DELETE /salon/account': 'Видалення акаунта Власника чи Адміністратора',
   'activity.route.PATCH /salon/profile': 'Зміна профілю Салону',
+  'activity.route.PATCH /salon/profile/information': 'Зміна даних Салону',
   'activity.route.PUT /salon/profile/hours': 'Зміна Годин роботи',
+  'activity.route.PUT /salon/client-visibility': 'Зміна Видимості й Прихованих цін Салону',
+  'activity.route.PUT /salon/salons/{salonId}/notifications': 'Зміна сповіщень Салону для Власника',
+  'activity.route.PUT /salon/owner-master': 'Вибір Салону, де Власник приймає Клієнтів',
+  'activity.route.POST /salon/short-link': 'Створення короткого посилання Салону',
+  'activity.route.POST /salon/short-link/regenerate': 'Заміна короткого посилання Салону',
+  'activity.route.PUT /salon/short-link/handle': 'Зміна @handle Салону',
+  'activity.route.POST /salon/images/folder': 'Створення папки для аватарів Майстрів салону',
+  'activity.route.POST /salon/images/upload-signature':
+    'Підготовка до завантаження зображення Салоном',
+  'activity.route.DELETE /salon/images/{type}': 'Видалення зображення Салоном',
+  'activity.route.POST /salon/certificates': 'Додавання сертифіката Салону',
+  'activity.route.PATCH /salon/certificates/{certificateId}': 'Зміна сертифіката Салону',
+  'activity.route.DELETE /salon/certificates/{certificateId}': 'Видалення сертифіката Салону',
+  'activity.route.DELETE /salon/certificates/{certificateId}/image':
+    'Видалення скану сертифіката Салону',
+  'activity.route.POST /salon/administrators/invites': 'Запрошення Адміністратора',
+  'activity.route.DELETE /salon/administrators/invites/{inviteId}':
+    'Відкликання запрошення Адміністратора',
+  'activity.route.POST /salon/administrator-invites/{inviteId}/accept':
+    'Прийняття запрошення Адміністратором',
+  'activity.route.PUT /salon/administrators/{adminId}/assignments/{salonId}':
+    'Призначення Адміністратора до Салону чи зміна його прав',
+  'activity.route.DELETE /salon/administrators/{adminId}/assignments/{salonId}':
+    'Зняття Адміністратора із Салону',
+  'activity.route.DELETE /salon/administrator/assignments/{salonId}':
+    'Вихід Адміністратора із Салону',
+  'activity.route.PATCH /salon/administrator/profile': 'Зміна профілю Адміністратора',
   'activity.route.POST /salon/services': 'Створення послуги Каталогу',
   'activity.route.PATCH /salon/services/{serviceId}': 'Зміна послуги Каталогу',
+  'activity.route.DELETE /salon/services/{serviceId}': 'Деактивація послуги Каталогу Салоном',
+  'activity.route.POST /salon/masters/invites': 'Надсилання Інвайту Майстру',
+  'activity.route.DELETE /salon/masters/invites/{inviteId}': 'Відкликання Інвайту Салоном',
+  'activity.route.PATCH /salon/masters/{masterId}': 'Зміна даних Майстра Салоном',
+  'activity.route.DELETE /salon/masters/{masterId}': 'Вилучення Майстра зі Списку майстрів Салоном',
+  'activity.route.PUT /salon/masters/{masterId}/hours': 'Зміна тижневих годин Майстра Салоном',
+  'activity.route.PUT /salon/masters/{masterId}/schedule-pattern': 'Зміна Ротації Майстра Салоном',
+  'activity.route.POST /salon/masters/{masterId}/time-off': 'Створення Відсутності Майстра Салоном',
+  'activity.route.DELETE /salon/masters/{masterId}/time-off/{groupId}':
+    'Видалення Відсутності Майстра Салоном',
+  'activity.route.PUT /salon/masters/{masterId}/delay': 'Зміна Затримки Майстра',
+  'activity.route.POST /salon/masters/{masterId}/services':
+    'Додавання Копії послуги Майстру Салоном',
+  'activity.route.PATCH /salon/masters/{masterId}/services/{serviceId}':
+    'Зміна Копії послуги Майстра Салоном',
+  'activity.route.DELETE /salon/masters/{masterId}/services/{serviceId}':
+    'Прибирання Копії послуги Майстра Салоном',
+  'activity.route.POST /salon/masters/{masterId}/commission-proposal':
+    'Пропозиція нової Комісії від Салону',
+  'activity.route.DELETE /salon/masters/{masterId}/commission-proposal':
+    'Відкликання пропозиції Комісії Салоном',
+  'activity.route.POST /salon/masters/{masterId}/commission-proposal/{proposalId}/accept':
+    'Прийняття нової Комісії Салоном',
+  'activity.route.POST /salon/masters/{masterId}/commission-proposal/{proposalId}/decline':
+    'Відхилення нової Комісії Салоном',
+  'activity.route.POST /salon/masters/{masterId}/payouts': 'Фіксація виплати Майстру',
+  'activity.route.POST /salon/masters/{masterId}/payouts/{payoutId}/void':
+    'Анулювання виплати Майстру',
+  'activity.route.POST /salon/masters/{masterId}/short-link':
+    'Створення короткого посилання Салону на Майстра',
+  'activity.route.POST /salon/masters/{masterId}/short-link/regenerate':
+    'Заміна короткого посилання Салону на Майстра',
+  'activity.route.PUT /salon/masters/{masterId}/short-link/handle':
+    'Зміна @handle посилання Салону на Майстра',
   'activity.route.POST /salon/appointments': 'Створення Запису Салоном',
   'activity.route.POST /salon/appointments/manual-slot': 'Ручний запис Салону',
   'activity.route.PATCH /salon/appointments/{appointmentId}': 'Зміна Запису Салоном',
   'activity.route.PATCH /salon/appointments/{appointmentId}/reschedule':
     'Перенесення Запису Салоном',
+  'activity.route.PUT /salon/appointments/{appointmentId}/payment':
+    'Збереження Оплати Запису Салоном',
+  'activity.route.DELETE /salon/appointments/{appointmentId}/payment':
+    'Скасування Оплати Запису Салоном',
   'activity.route.POST /salon/notifications/devices': 'Реєстрація пристрою Салону для push',
+  'activity.route.POST /salon/notifications/devices/unregister':
+    'Скасування реєстрації пристрою Салону для push',
+  'activity.route.PATCH /salon/notifications/{notificationId}/read':
+    'Позначення сповіщення Салону як прочитаного',
+  'activity.route.PATCH /salon/notifications/read-all':
+    'Позначення всіх сповіщень Салону як прочитаних',
   'activity.route.POST /master/create-account': 'Реєстрація Майстра',
+  'activity.route.DELETE /master/account': 'Видалення акаунта Майстра',
   'activity.route.PATCH /master/profile': 'Зміна профілю Майстра',
+  'activity.route.PUT /master/client-visibility':
+    'Зміна Видимості й Прихованих цін Незалежного майстра',
+  'activity.route.POST /master/short-link': 'Створення короткого посилання Майстра',
+  'activity.route.POST /master/short-link/regenerate': 'Заміна короткого посилання Майстра',
+  'activity.route.PUT /master/short-link/handle': 'Зміна @handle Майстра',
+  'activity.route.POST /master/images/folder': 'Створення папки для фото Майстра',
+  'activity.route.POST /master/images/upload-signature':
+    'Підготовка до завантаження зображення Майстром',
+  'activity.route.DELETE /master/images/{type}': 'Видалення зображення Майстром',
+  'activity.route.POST /master/certificates': 'Додавання сертифіката Майстра',
+  'activity.route.PATCH /master/certificates/{certificateId}': 'Зміна сертифіката Майстра',
+  'activity.route.DELETE /master/certificates/{certificateId}': 'Видалення сертифіката Майстра',
+  'activity.route.DELETE /master/certificates/{certificateId}/image':
+    'Видалення скану сертифіката Майстра',
+  'activity.route.POST /master/services': 'Створення послуги Незалежним майстром',
+  'activity.route.PATCH /master/services/{serviceId}': 'Зміна послуги Незалежним майстром',
   'activity.route.PUT /master/hours': 'Зміна тижневих годин Майстра',
   'activity.route.PUT /master/schedule-pattern': 'Зміна Ротації Майстра',
   'activity.route.POST /master/time-off': 'Створення Відсутності Майстра',
@@ -607,8 +897,105 @@ export const UK_TRANSLATIONS = {
   'activity.route.PATCH /master/appointments/{appointmentId}': 'Зміна Запису Майстром',
   'activity.route.PATCH /master/appointments/{appointmentId}/reschedule':
     'Перенесення Запису Майстром',
+  'activity.route.PUT /master/appointments/{appointmentId}/payment':
+    'Збереження Оплати Запису Незалежним майстром',
+  'activity.route.DELETE /master/appointments/{appointmentId}/payment':
+    'Скасування Оплати Запису Незалежним майстром',
   'activity.route.POST /master/invites/{inviteId}/accept': 'Прийняття Інвайту Майстром',
+  'activity.route.POST /master/invites/{inviteId}/decline': 'Відхилення Інвайту Майстром',
+  'activity.route.PATCH /worker/account': 'Зміна власних даних Майстром салону',
+  'activity.route.PATCH /worker/account/hours': 'Зміна тижневих годин Майстром салону',
+  'activity.route.DELETE /worker/account': 'Вихід Майстра салону зі Списку майстрів',
+  'activity.route.POST /worker/commission-proposal': 'Пропозиція нової Комісії від Майстра салону',
+  'activity.route.DELETE /worker/commission-proposal':
+    'Відкликання пропозиції Комісії Майстром салону',
+  'activity.route.POST /worker/commission-proposal/{proposalId}/accept':
+    'Прийняття нової Комісії Майстром салону',
+  'activity.route.POST /worker/commission-proposal/{proposalId}/decline':
+    'Відхилення нової Комісії Майстром салону',
+  'activity.route.POST /master/payouts/{payoutId}/confirm': 'Підтвердження виплати Майстром салону',
+  'activity.route.POST /master/payouts/{payoutId}/dispute': 'Оскарження виплати Майстром салону',
   'activity.route.POST /master/notifications/devices': 'Реєстрація пристрою Майстра для push',
+  'activity.route.POST /master/notifications/devices/unregister':
+    'Скасування реєстрації пристрою Майстра для push',
+  'activity.route.PATCH /master/notifications/{notificationId}/read':
+    'Позначення сповіщення Майстра як прочитаного',
+  'activity.route.PATCH /master/notifications/read-all':
+    'Позначення всіх сповіщень Майстра як прочитаних',
+  'activity.route.PATCH /admin/salons/{salonId}/profile':
+    'Зміна профілю Салону Адміністратором платформи',
+  'activity.route.PUT /admin/salons/{salonId}/hours':
+    'Зміна Годин роботи Адміністратором платформи',
+  'activity.route.POST /admin/salons/{salonId}/block': 'Блокування Салону',
+  'activity.route.POST /admin/salons/{salonId}/unblock': 'Зняття Блокування Салону',
+  'activity.route.PUT /admin/salons/{salonId}/sms-notifications': 'Зміна SMS-сповіщень клієнтам',
+  'activity.route.DELETE /admin/salons/{salonId}/images':
+    'Видалення фото Салону Адміністратором платформи',
+  'activity.route.DELETE /admin/salons/{salonId}/certificates/{certificateId}':
+    'Видалення сертифіката Салону Адміністратором платформи',
+  'activity.route.POST /admin/salons/{salonId}/services':
+    'Створення послуги Каталогу Адміністратором платформи',
+  'activity.route.PATCH /admin/salons/{salonId}/services/{serviceId}':
+    'Зміна послуги Каталогу Адміністратором платформи',
+  'activity.route.DELETE /admin/salons/{salonId}/services/{serviceId}':
+    'Деактивація послуги Каталогу Адміністратором платформи',
+  'activity.route.PATCH /admin/salons/{salonId}/masters/{masterId}':
+    'Зміна даних Майстра салону Адміністратором платформи',
+  'activity.route.DELETE /admin/salons/{salonId}/masters/{masterId}':
+    'Вилучення Майстра зі Списку майстрів Адміністратором платформи',
+  'activity.route.PUT /admin/salons/{salonId}/masters/{masterId}/hours':
+    'Зміна тижневих годин Майстра салону Адміністратором платформи',
+  'activity.route.PUT /admin/salons/{salonId}/masters/{masterId}/schedule-pattern':
+    'Зміна Ротації Майстра салону Адміністратором платформи',
+  'activity.route.POST /admin/salons/{salonId}/masters/{masterId}/time-off':
+    'Створення Відсутності Майстра салону Адміністратором платформи',
+  'activity.route.DELETE /admin/salons/{salonId}/masters/{masterId}/time-off/{groupId}':
+    'Видалення Відсутності Майстра салону Адміністратором платформи',
+  'activity.route.POST /admin/salons/{salonId}/masters/{masterId}/services':
+    'Додавання Копії послуги Майстру Адміністратором платформи',
+  'activity.route.PATCH /admin/salons/{salonId}/masters/{masterId}/services/{serviceId}':
+    'Зміна Копії послуги Майстра Адміністратором платформи',
+  'activity.route.DELETE /admin/salons/{salonId}/masters/{masterId}/services/{serviceId}':
+    'Прибирання Копії послуги Майстра Адміністратором платформи',
+  'activity.route.PATCH /admin/masters/{masterId}':
+    'Зміна профілю Майстра Адміністратором платформи',
+  'activity.route.POST /admin/masters/{masterId}/block': 'Блокування Майстра',
+  'activity.route.POST /admin/masters/{masterId}/unblock': 'Зняття Блокування Майстра',
+  'activity.route.DELETE /admin/masters/{masterId}/avatar':
+    'Видалення аватара Майстра Адміністратором платформи',
+  'activity.route.DELETE /admin/masters/{masterId}/images':
+    'Видалення фото Майстра Адміністратором платформи',
+  'activity.route.DELETE /admin/masters/{masterId}/certificates/{certificateId}':
+    'Видалення сертифіката Майстра Адміністратором платформи',
+  'activity.route.POST /admin/masters/{masterId}/services':
+    'Створення послуги Незалежного майстра Адміністратором платформи',
+  'activity.route.PATCH /admin/masters/{masterId}/services/{serviceId}':
+    'Зміна послуги Незалежного майстра Адміністратором платформи',
+  'activity.route.DELETE /admin/masters/{masterId}/services/{serviceId}':
+    'Деактивація послуги Незалежного майстра Адміністратором платформи',
+  'activity.route.PUT /admin/masters/{masterId}/hours':
+    'Зміна тижневих годин Незалежного майстра Адміністратором платформи',
+  'activity.route.PUT /admin/masters/{masterId}/schedule-pattern':
+    'Зміна Ротації Незалежного майстра Адміністратором платформи',
+  'activity.route.POST /admin/masters/{masterId}/time-off':
+    'Створення Відсутності Незалежного майстра Адміністратором платформи',
+  'activity.route.DELETE /admin/masters/{masterId}/time-off/{groupId}':
+    'Видалення Відсутності Незалежного майстра Адміністратором платформи',
+  'activity.route.PATCH /admin/appointments/{appointmentId}':
+    'Зміна статусу Запису Адміністратором платформи',
+  'activity.route.PATCH /admin/appointments/{appointmentId}/reschedule':
+    'Перенесення Запису Адміністратором платформи',
+  'activity.route.POST /admin/salons/{salonId}/appointments/cancel-upcoming':
+    'Масове скасування Записів Салону',
+  'activity.route.POST /admin/masters/{masterId}/appointments/cancel-upcoming':
+    'Масове скасування Записів Незалежного майстра',
+  'activity.route.POST /admin/appointments/day': 'Збирання Записів платформи за день',
+  'activity.route.POST /admin/reviews/{reviewId}/hide': 'Приховання відгуку',
+  'activity.route.POST /admin/reviews/{reviewId}/unhide': 'Повернення відгуку',
+  'activity.route.POST /admin/clients/{clientId}/block': 'Блокування Клієнта',
+  'activity.route.POST /admin/clients/{clientId}/unblock': 'Зняття Блокування Клієнта',
+  'activity.route.PUT /admin/settings/ukrainian-phones': 'Зміна налаштування «Українські номери»',
+  'activity.route.POST /admin/stats/detailed': 'Обчислення Детальної статистики',
   // Cognito-тригери — за власною назвою дії, не за маршрутом.
   'activity.route.auth.sign-up': 'Реєстрація акаунта',
   'activity.route.auth.code-sent': 'Надсилання коду на пошту',
@@ -620,20 +1007,28 @@ export const UK_TRANSLATIONS = {
   'services.new': 'Нова послуга',
   'services.empty': 'У Каталозі послуг ще нічого немає.',
   'services.copiesNote':
-    'Ціна й тривалість Каталогу — лише відправна точка: Клієнт бачить ціну й тривалість Копії майстра, і зміни Каталогу на Копії не переносяться.',
+    'Ціна й тривалість Каталогу — лише відправна точка: Запис створюється за ціною й тривалістю Копії майстра, і зміни Каталогу на Копії не переносяться.',
   'services.column.duration': 'Тривалість',
   'services.column.masterCopies': 'Майстрів із Копією',
+  'services.copies.off': 'Копію деактивовано',
   'services.column.bookings': 'Записів',
   'services.column.bookingsHint': 'Записи на послугу за весь час, крім скасованих і тих, де Клієнт не з’явився',
-  'services.value.minutes': '{{count}} хв',
-  'services.value.perHour': '/ год',
+  'services.value.minutes': '{{count}}\u00a0хв',
+  'services.value.perHour': '/\u00a0год',
+  'services.value.priceUnit.PER_HOUR': 'за годину',
+  'services.value.priceUnit.PER_SERVICE': 'за послугу',
   'services.active.yes': 'Активна',
   'services.active.no': 'Деактивована',
+  'services.hiddenFromClients': 'Прихована від Клієнтів',
   'services.deactivate': 'Деактивувати',
   'services.activate': 'Активувати',
   'services.deactivated': 'Послугу деактивовано.',
   'services.activated': 'Послугу активовано.',
+  'services.changedMeanwhile':
+    'Послугу тим часом змінили. Рядок оновлено — натисніть «Активувати» ще раз.',
+  'services.alreadyActive': 'Послугу тим часом уже активували. Рядок оновлено.',
   'services.auditField': 'Послуга',
+  'services.auditFieldNamed': 'Послуга «{{name}}»',
   'services.field.name': 'Назва',
   'services.field.description': 'Опис',
   'services.field.category': 'Категорія послуги',
@@ -647,8 +1042,10 @@ export const UK_TRANSLATIONS = {
   'services.form.editTitle': 'Редагування послуги',
   'services.form.mdlOnly': 'Нову послугу можна оцінити лише в MDL — те саме правило, що й для бізнесу.',
   'services.form.perHourHint': 'Ціна цієї послуги — за годину.',
+  'services.form.storedByFirstTry':
+    'Послугу збережено ще з першої спроби, з тими даними. Відредагуйте її, якщо потрібно.',
   'services.form.copiesWarning':
-    'Копії майстрів не змінюються: нова ціна чи тривалість лишиться тільки в Каталозі. Майстрів із Копією цієї послуги: {{count}} — їхні ціни й тривалість редагуються окремо, у кожного Майстра салону.',
+    'Копії майстрів не змінюються: нова ціна чи тривалість лишиться тільки в Каталозі. Майстрів із Копією цієї послуги: {{count}}. Ціна й тривалість Копії редагуються окремо, на картці кожного такого Майстра.',
 
   // Копії майстра
   'audit.action.salon.master.service.create': 'Додавання Копії послуги Майстру',
@@ -658,14 +1055,21 @@ export const UK_TRANSLATIONS = {
   'copies.new.none': 'Майстер уже має Копії всіх послуг Каталогу.',
   'copies.empty': 'У Майстра ще немає жодної Копії послуги.',
   'copies.note':
-    'Ціна й тривалість Копії — саме те, що бачить і бронює Клієнт. Каталог послуг Салону звідси не змінюється.',
+    'Запис створюється за ціною й тривалістю Копії. Каталог послуг Салону звідси не змінюється.',
   'copies.column.catalogDuration': 'Тривалість у Каталозі',
   'copies.column.catalogPrice': 'Ціна в Каталозі',
   'copies.notOffered.catalogInactive': 'Послугу деактивовано в Каталозі — Клієнти її не бачать.',
   'copies.notOffered.catalogMissing': 'Послуги вже немає в Каталозі — Клієнти її не бачать.',
+  'copies.hiddenInCatalog':
+    'Послугу приховано від Клієнтів у Каталозі — Клієнти її не бачать, записує лише бізнес.',
   'copies.remove': 'Прибрати',
-  'copies.remove.confirmText': 'Власна ціна Майстра зникне разом із Копією.',
+  'copies.remove.title': 'Прибрати Копію послуги',
+  'copies.remove.message':
+    'Копію послуги «{{name}}» ({{price}}, {{duration}}) буде прибрано. Власна ціна й тривалість Майстра зникнуть разом із нею.',
+  'copies.upcoming':
+    'Майбутніх Записів на цю послугу: {{count}}. Вони лишаються чинними, але Клієнт, Салон і Майстер не зможуть перенести їх, не змінивши Майстра чи послугу. З панелі їх перенести можна.',
   'copies.removed': 'Копію прибрано.',
+  'copies.gone': 'Копію послуги «{{name}}» уже прибрано.',
   'copies.field.service': 'Послуга Каталогу',
   'copies.field.servicePlaceholder': 'Оберіть послугу Каталогу',
   'copies.form.newTitle': 'Нова Копія послуги',
@@ -700,7 +1104,8 @@ export const UK_TRANSLATIONS = {
   'master.field.locationLatitude': 'Широта',
   'master.field.locationLongitude': 'Довгота',
   'master.field.locationAccuracy': 'Точність координат',
-  'master.edit.accountReadonly': 'Email, телефон і пароль акаунта змінює лише сам Майстер.',
+  'master.edit.accountReadonly':
+    'З цим email Майстер входить в акаунт. Змінити його не можна ні тут, ні в застосунку.',
   'master.edit.conflict': 'Дані змінились, поки ви редагували. Перезавантажте форму — незбережені зміни буде втрачено.',
   'master.history.empty': 'Дій над цим Майстром ще не було.',
   'audit.action.master.profile.update': 'Зміна профілю Майстра',
@@ -712,9 +1117,10 @@ export const UK_TRANSLATIONS = {
   'audit.action.master.time-off.create': 'Створення Відсутності Незалежного майстра',
   'audit.action.master.time-off.remove': 'Видалення Відсутності Незалежного майстра',
   'services.ownCatalogNote':
-    'Ціна й тривалість тут — саме ті, які бачить і бронює Клієнт: Копій майстра в Незалежного майстра немає.',
+    'Запис створюється за ціною й тривалістю звідси: Копій майстра в Незалежного майстра немає.',
   'error.MASTER_DELETED': 'Майстра видалено — змінювати його не можна.',
-  'error.MASTER_ON_ROSTER': 'Це Майстер салону — його дані редагуються в його картці в Списку майстрів Салону.',
+  'error.MASTER_ON_ROSTER':
+    'Тепер це Майстер салону, тому ця картка застаріла. Оновіть сторінку — відкриється його картка в Списку майстрів Салону.',
 
   // Категорії послуг — carried over from the mobile app's dictionaries
   'category.beard_and_mustache': 'Барберинг',
@@ -756,45 +1162,76 @@ export const UK_TRANSLATIONS = {
   'error.CONFLICT': 'Дані змінилися або конфліктують із наявними. Оновіть сторінку й спробуйте ще раз.',
   'error.EDIT_CONFLICT': 'Дані змінились. Перезавантажте форму й спробуйте ще раз.',
   'error.SALON_DELETED': 'Салон видалено — змінювати його не можна.',
+  'error.CLIENT_DELETED': 'Клієнта видалено — змінювати його не можна.',
   'error.ACTIVITY_PERIOD_TOO_LONG':
     'Без акаунта чи Місця журнал показує щонайбільше 31 день. Звузьте період або задайте акаунт чи Місце.',
+  'error.COLLABORATION_ENDED': 'Співпрацю завершено — Комісію змінити не можна.',
+  'error.COMMISSION_PROPOSAL_CHANGED':
+    'Не вдалося відкликати: на пропозицію вже відповіли, її відкликали чи замінили або змінились дані Майстра.',
   'error.OWNER_MASTER_PROTECTED': 'Власника-майстра не можна вилучити зі Списку майстрів його Салону.',
   'error.MASTER_HAS_ACTIVE_APPOINTMENTS': 'У Майстра є активні Записи в цьому Салоні — спершу їх треба скасувати.',
   'error.ROSTER_HOURS_OUTSIDE_SALON_HOURS': 'Робочий графік Майстра салону виходить за нові Години роботи.',
   'error.MASTER_HOURS_OUTSIDE_SALON_HOURS': 'Години Майстра виходять за Години роботи Салону.',
   'error.VALIDATION_ERROR': 'Дані не пройшли перевірку.',
   'error.INTERNAL_SERVER_ERROR': 'Помилка на сервері. Спробуйте пізніше.',
+  'error.HTTP_429': 'Забагато запитів. Спробуйте пізніше.',
   'error.NETWORK_ERROR': 'Немає зв’язку із сервером. Перевірте з’єднання.',
+  'error.MAY_BE_DONE':
+    'Відповідь не надійшла. Можливо, зміну вже збережено: перевірте, перш ніж повторювати.',
+  'error.PAGE_NOT_LOADED':
+    'Сторінку не вдалося відкрити. Перевірте з’єднання і спробуйте ще раз. Якщо не допоможе, оновіть сторінку.',
 
   'appointments.action.cancel': 'Скасувати Запис',
   'appointments.action.cancel.title': 'Скасувати Запис',
-  'appointments.action.cancel.message':
-    'Запис буде скасовано, слот звільниться, а Клієнт ({{client}}) отримає звичайне сповіщення про скасування.',
+  'appointments.action.cancel.message': 'Запис буде скасовано, слот звільниться.',
   'appointments.action.cancel.confirm': 'Скасувати Запис',
+  'appointments.action.cancel.done': 'Запис скасовано.',
   'appointments.action.complete': 'Завершено',
   'appointments.action.complete.title': 'Позначити як завершений',
   'appointments.action.complete.message':
-    'Візит Клієнта {{client}} буде закрито як завершений. Скасувати цю дію не можна, а слот лишиться зайнятим.',
+    'Візит буде позначено як завершений. Скасувати цю дію не можна, а слот лишиться зайнятим.',
   'appointments.action.complete.confirm': 'Позначити завершеним',
+  'appointments.action.complete.done': 'Візит позначено як завершений.',
   'appointments.action.noShow': 'Не з’явився',
   'appointments.action.noShow.title': 'Позначити «не з’явився»',
   'appointments.action.noShow.message':
-    'Візит Клієнта {{client}} буде закрито як «не з’явився». Скасувати цю дію не можна, а слот лишиться зайнятим.',
+    'Візит буде позначено як «не з’явився». Скасувати цю дію не можна, а слот лишиться зайнятим.',
   'appointments.action.noShow.confirm': 'Позначити «не з’явився»',
+  'appointments.action.noShow.done': 'Візит позначено як «не з’явився».',
   'appointments.action.reschedule': 'Перенести',
   'appointments.action.closed': 'Запис уже закритий — діяти над ним не можна.',
+  'appointments.notice.app': 'Клієнт отримає сповіщення в застосунку.',
+  'appointments.notice.sms':
+    'Клієнт без акаунта: йому може прийти лише SMS, якщо Салон їх надсилає.',
+  'appointments.notice.none':
+    'Клієнт без акаунта й сповіщення не отримає: попередьте його телефоном.',
+  'appointments.notice.reason': 'Причину видно лише в Журналі дій, її нікому не надсилають.',
   'appointments.reschedule.title': 'Перенести Запис',
   'appointments.reschedule.current': 'Зараз: {{when}}',
   'appointments.reschedule.day': 'День',
   'appointments.reschedule.noSlots': 'Цього дня Майстер не працює або вільних слотів немає.',
   'appointments.reschedule.slotsFailed': 'Не вдалося прочитати вільні слоти цього дня.',
+  'appointments.reschedule.dayPassed': 'Цей день уже минув.',
+  'appointments.reschedule.dayTooFar': 'Записи приймають до {{date}} включно.',
+  'appointments.reschedule.now': 'зараз',
+  'appointments.reschedule.hour.booked': '{{time}}, зайнято',
+  'appointments.reschedule.hour.tooShort': '{{time}}, замало часу',
+  'appointments.reschedule.hour.now': '{{time}}, зараз',
+  'appointments.reschedule.legend.booked': 'Закреслені години зайняті.',
+  'appointments.reschedule.legend.tooShort':
+    'Сірі незакреслені: до наступного Запису замало часу для цього візиту ({{minutes}}\u00a0хв).',
   'appointments.reschedule.confirm': 'Перенести',
+  'appointments.reschedule.done': 'Запис перенесено на {{when}}.',
   'reasonDialog.reasonOptional': 'Причина (необов’язково)',
-  'error.APPOINTMENT_ALREADY_CANCELLED': 'Запис уже скасовано. Оновіть сторінку.',
+  'error.APPOINTMENT_ALREADY_CANCELLED': 'Запис уже скасовано.',
+  'error.APPOINTMENT_CHANGED': 'Запис тим часом змінився. Тепер показано його теперішній стан.',
   'error.APPOINTMENT_NOT_CANCELLABLE': 'Скасувати можна лише заброньований Запис.',
+  'error.APPOINTMENT_NOT_EDITABLE':
+    'Позначити «Завершено» чи «Не з’явився» можна після початку візиту.',
   'error.APPOINTMENT_NOT_RESCHEDULABLE': 'Перенести можна лише заброньований Запис.',
   'error.APPOINTMENT_STATUS_TRANSITION_NOT_ALLOWED': 'Запис уже закритий — змінити його статус не можна.',
   'error.APPOINTMENT_IN_THE_PAST': 'Перенести Запис у минуле не можна.',
+  'error.BOOKING_DATE_TOO_FAR': 'Дата надто далека: можна щонайбільше на рік уперед.',
   'error.APPOINTMENT_UNCHANGED': 'Це той самий час, на який Запис уже стоїть.',
   'error.SLOT_UNAVAILABLE': 'Цей слот уже зайнятий. Оберіть інший.',
   'error.OUTSIDE_WORKING_HOURS': 'Цей час поза Робочим графіком Майстра.',
@@ -809,21 +1246,27 @@ export const UK_TRANSLATIONS = {
 
   'upcoming.warning':
     'Майбутніх Записів: {{count}}. Профіль недоступний — якщо їх не скасувати, Клієнти прийдуть до зачинених дверей.',
+  'upcoming.warning.blocked':
+    'Майбутніх Записів: {{count}}. Вони лишаються чинними, а Клієнтів про Блокування не сповіщено. Якщо Клієнтів не можна прийняти, скасуйте ці Записи.',
   'upcoming.cancelAll': 'Скасувати всі майбутні Записи',
   'upcoming.title': 'Масове скасування Записів',
   'upcoming.message':
-    'Усі майбутні Записи профілю «{{name}}» — зараз їх {{count}} — буде скасовано, слоти звільняться, а кожен Клієнт отримає звичайне сповіщення про скасування. Відмінити цю дію не можна.',
+    'Усі майбутні Записи профілю «{{name}}» — зараз їх {{count}} — буде скасовано, слоти звільняться. Клієнти з акаунтом отримають сповіщення в застосунку, без акаунта — щонайбільше SMS. Відмінити цю дію не можна.',
+  'upcoming.message.unnamed':
+    'Усі майбутні Записи цього профілю — зараз їх {{count}} — буде скасовано, слоти звільняться. Клієнти з акаунтом отримають сповіщення в застосунку, без акаунта — щонайбільше SMS. Відмінити цю дію не можна.',
   'upcoming.confirm': 'Скасувати всі',
   'upcoming.done': 'Скасовано Записів: {{cancelled}}.',
   'upcoming.partial':
     'Скасовано Записів: {{cancelled}}. Лишилось: {{remaining}} — запустіть дію ще раз.',
   'upcoming.none': 'Майбутніх Записів не залишилось.',
+  'upcoming.notBlocked': 'Записи не скасовано: Блокування вже знято.',
+  'upcoming.counting': 'Рахуємо майбутні Записи…',
+  'upcoming.failed': 'Не вдалося дізнатися, скільки в профілю майбутніх Записів.',
   'block.upcoming':
     'Майбутніх Записів: {{count}}. Блокування їх не скасовує — зробити це можна окремою дією після нього.',
-  'block.upcomingCancel': 'Скасувати їх окремою дією',
 
   'reviews.scope.hint':
-    'Стрічка відгуків читається по одному профілю: оберіть Салон або Незалежного майстра. Наскрізного перегляду «всі відгуки платформи» немає — у таблиці немає індексу за часом для відгуків, а Scan на цьому шляху заборонений.',
+    'Стрічка відгуків читається по одному профілю: оберіть Салон або Незалежного майстра. Списку всіх відгуків платформи немає.',
   'reviews.scope.salon': 'Салон',
   'reviews.scope.salonPlaceholder': 'Оберіть Салон',
   'reviews.scope.master': 'Незалежний майстер',
@@ -832,6 +1275,8 @@ export const UK_TRANSLATIONS = {
   'reviews.filter.from': 'З дати',
   'reviews.filter.to': 'По дату',
   'reviews.filter.rating': 'Оцінка',
+  'reviews.filter.rating.salon': 'Оцінка Салону',
+  'reviews.filter.rating.master': 'Оцінка Майстра',
   'reviews.filter.state': 'Стан',
   'reviews.filter.reset': 'Скинути фільтри',
   'reviews.column.when': 'Час',
@@ -846,16 +1291,25 @@ export const UK_TRANSLATIONS = {
   'reviews.action.hide': 'Приховати',
   'reviews.action.unhide': 'Повернути',
   'reviews.empty': 'Відгуків немає.',
+  'reviews.emptyFiltered': 'Відгуків за цими фільтрами немає.',
   'reviews.emptyPage': 'На цій сторінці нічого не знайшлось — спробуйте показати давніші.',
   'reviews.readonly': 'Текст і оцінку відгуку змінити неможливо: платформа може лише прибрати відгук із вітрини.',
   'reviews.hide.title': 'Приховати відгук',
   'reviews.hide.message':
-    'Відгук Клієнта «{{client}}» зникне з усіх клієнтських стрічок, а рейтинг Салону й Майстра буде перераховано без нього. Клієнт не зможе залишити новий відгук на той самий Запис.',
+    'Відгук Клієнта «{{client}}» зникне з усіх клієнтських стрічок, а рейтинг Салону й Майстра буде перераховано без нього. Клієнт не зможе залишити новий відгук на той самий Запис. Власник і Адміністратори, яким відкрито профіль Салону, отримають сповіщення з причиною — саме так, як ви її напишете. Окремо Майстра й Клієнта не сповіщають.',
+  'reviews.hide.message.independentMaster':
+    'Відгук Клієнта «{{client}}» зникне з усіх клієнтських стрічок, а рейтинг Майстра буде перераховано без нього. Клієнт не зможе залишити новий відгук на той самий Запис. Майстер отримає сповіщення з причиною — саме так, як ви її напишете. Клієнта не сповіщають.',
+  'reviews.hide.done': 'Відгук приховано.',
   'reviews.hide.confirm': 'Приховати',
+  'reviews.hide.already': 'Відгук уже приховано.',
   'reviews.unhide.title': 'Повернути відгук',
   'reviews.unhide.message':
     'Відгук Клієнта «{{client}}» повернеться в клієнтські стрічки, а рейтинг Салону й Майстра буде перераховано разом із ним.',
+  'reviews.unhide.message.independentMaster':
+    'Відгук Клієнта «{{client}}» повернеться в клієнтські стрічки, а рейтинг Майстра буде перераховано разом із ним.',
+  'reviews.unhide.done': 'Відгук повернуто.',
   'reviews.unhide.confirm': 'Повернути',
+  'reviews.unhide.already': 'Відгук уже повернуто.',
   'reviews.auditField': 'Відгук',
   'reviews.field.hiddenAt': 'Приховано о',
   'reviews.field.hiddenReason': 'Причина приховання',
@@ -866,8 +1320,8 @@ export const UK_TRANSLATIONS = {
   'error.REVIEW_MODERATION_RETRY_LATER': 'Рейтинг змінювався під час дії, тож нічого не записано. Спробуйте ще раз.',
 
   'media.irreversible':
-    'Видалення тут незворотне: файл знищується в Cloudinary, і повернути його неможливо. Завантажити щось замість власника адмінка не може.',
-  'media.readonly': 'Додати фото чи сертифікат може лише власник профілю — ендпоінта завантаження не існує.',
+    'Видалення тут незворотне: файл знищується назавжди, і повернути його неможливо. Завантажити щось замість власника адмінка не може.',
+  'media.readonly': 'Додати фото чи сертифікат може лише власник профілю, у застосунку.',
   'media.deletedProfile': 'Профіль видалено: вміст лишається видимим, але змінювати його вже не можна.',
   'media.avatar': 'Аватар',
   'media.gallery': 'Галерея фото',
@@ -875,6 +1329,9 @@ export const UK_TRANSLATIONS = {
   'media.certificates': 'Сертифікати',
   'media.certificates.empty': 'Сертифікатів немає.',
   'common.loading': 'Завантаження…',
+  'announce.loaded': 'Дані завантажено.',
+  'common.close': 'Закрити',
+  'common.retry': 'Спробувати ще раз',
   'media.unavailable': 'Зображення недоступне',
   'media.certificate.noScan': 'Без скана',
   'media.certificate.issued': 'Видано {{issued}}',
@@ -882,15 +1339,25 @@ export const UK_TRANSLATIONS = {
   'media.certificate.credentialId': 'Номер: {{value}}',
   'media.certificate.verification': 'Посилання на перевірку',
   'media.delete': 'Видалити',
+  'media.photo.number': 'Фото {{number}} з {{total}}',
+  'media.photo.delete': 'Видалити фото {{number}} з {{total}}',
   'media.photo.title': 'Видалити фото',
   'media.photo.message':
-    'Фото зникне з галереї профілю, а файл буде знищено в Cloudinary назавжди. Власник отримає сповіщення з причиною.',
+    'Фото зникне з галереї профілю, а файл буде знищено назавжди. Власник отримає сповіщення з причиною.',
+  'media.photo.gone': 'Фото вже видалено.',
   'media.avatar.title': 'Видалити аватар',
   'media.avatar.message':
-    'Аватар зникне з профілю, а файл буде знищено в Cloudinary назавжди. Власник отримає сповіщення з причиною.',
+    'Аватар зникне з профілю, а файл буде знищено назавжди. Власник отримає сповіщення з причиною.',
+  'media.avatar.gone': 'Аватар уже видалено.',
+  'media.certificate.delete': 'Видалити сертифікат «{{name}}»',
+  'media.certificate.deleteNumbered': 'Видалити сертифікат «{{name}}» ({{number}} з {{total}})',
   'media.certificate.title': 'Видалити сертифікат',
   'media.certificate.message':
-    'Сертифікат «{{name}}» буде видалено разом зі сканом, а файл знищено в Cloudinary назавжди. Власник отримає сповіщення з причиною.',
+    'Сертифікат «{{name}}» буде видалено разом зі сканом, а файл знищено назавжди. Власник отримає сповіщення з причиною.',
+  'media.certificate.message.noScan':
+    'Сертифікат «{{name}}» буде видалено назавжди. Власник отримає сповіщення з причиною.',
+  'media.certificate.gone': 'Сертифікат уже видалено.',
+  'media.removed': 'Файл видалено.',
   'media.auditField': 'Вміст профілю',
   'media.field.image': 'Фото',
   'media.field.avatar': 'Аватар',
@@ -908,6 +1375,7 @@ export const UK_TRANSLATIONS = {
   'clients.column.registeredAt': 'Зареєстрований',
   'client.backToList': 'До списку Клієнтів',
   'client.notFound': 'Клієнта не знайдено.',
+  'client.deletedName': 'Видалений клієнт',
   'client.deletedBanner': 'Акаунт видалено {{date}}. Картка доступна лише для перегляду.',
   'client.deletedBannerNoDate': 'Акаунт видалено. Картка доступна лише для перегляду.',
   'client.blockedBanner': 'Клієнта заблоковано {{date}}. Причина: {{reason}}',
@@ -920,12 +1388,15 @@ export const UK_TRANSLATIONS = {
   'client.field.blockedAt': 'Заблокований',
   'client.field.blockedReason': 'Причина Блокування',
   'client.appointments.column.venue': 'Заклад',
+  'client.appointments.empty': 'Записів немає.',
   'client.history.empty': 'Дій над цим Клієнтом ще не було.',
   'audit.targetType.client': 'Клієнт',
   'audit.action.client.block': 'Блокування Клієнта',
   'audit.action.client.unblock': 'Зняття Блокування Клієнта',
   'platformAppointments.hint':
     'Оберіть Салон, Майстра чи Клієнта, щоб побачити їхні Записи за період. Без них — усі Записи платформи за один день.',
+  'platformAppointments.periodClock':
+    'Дні періоду — за часом Кишинева, а час Запису — за годинником його закладу.',
   'platformAppointments.scope.salon': 'Салон',
   'platformAppointments.scope.salonPlaceholder': 'Будь-який Салон',
   'platformAppointments.scope.master': 'Майстер',
@@ -935,19 +1406,22 @@ export const UK_TRANSLATIONS = {
   'platformAppointments.scope.clientPlaceholder': 'Будь-який Клієнт',
   'platformAppointments.filter.day': 'День',
   'platformAppointments.day.hint':
-    'Записи всієї платформи за день збирає окреме обчислення: воно читає всю таблицю, як Детальна статистика, і може тривати кілька хвилин. День — за часом Кишинева; Записи, зроблені чи змінені після збирання, з’являться після наступного.',
+    'Записи всієї платформи за день збирає окреме обчислення: воно, як і Детальна статистика, опрацьовує всі дані платформи й може тривати кілька хвилин. День — за часом Кишинева; Записи, зроблені чи змінені після збирання, з’являться після наступного.',
   'platformAppointments.day.run': 'Зібрати Записи за день',
   'platformAppointments.day.rerun': 'Зібрати знову',
   'platformAppointments.day.never': 'Записи за цей день ще не збирали.',
   'platformAppointments.day.builtAt': 'Зібрано {{time}}',
-  'platformAppointments.day.progress': 'Прочитано {{scanned}} з ≈ {{estimated}} рядків таблиці…',
-  'platformAppointments.day.progressCount': 'Прочитано {{scanned}} рядків таблиці…',
+  'platformAppointments.day.progress': 'Опрацьовано даних: {{scanned}} з ≈ {{estimated}}…',
+  'platformAppointments.day.progressCount': 'Опрацьовано даних: {{scanned}}…',
+  'platformAppointments.day.progressName': 'Збирання Записів за день',
+  'platformAppointments.day.running': 'Збирання Записів за день триває.',
+  'platformAppointments.day.succeeded': 'Записи за день зібрано.',
   'platformAppointments.day.failed.TIMED_OUT':
     'Останнє збирання не встигло за 15 хвилин. Спробуйте ще раз.',
   'platformAppointments.day.failed.FAILED': 'Останнє збирання не вдалося. Спробуйте ще раз.',
   'platformAppointments.day.previousResult': 'Нижче — Записи попереднього збирання.',
   'platformAppointments.day.followFailed':
-    'Не вдалося дізнатися, як іде збирання. Натисніть кнопку ще раз, щоб стежити за ним знову.',
+    'Не вдалося дізнатися, як іде збирання. Можливо, воно вже завершилося.',
   'platformAppointments.day.loadFailed': 'Не вдалося завантажити Записи за цей день.',
   'platformAppointments.day.empty': 'Цього дня Записів немає.',
   // ── Налаштування платформи ─────────────────────────────────────────────────────────────────

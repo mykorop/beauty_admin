@@ -47,4 +47,13 @@ describe('I18nService', () => {
     expect(i18n.errorMessage('FORBIDDEN')).toBe('Недостатньо прав для цієї дії.');
     expect(i18n.errorMessage('SOME_NEW_DOMAIN_LAW')).toBe('SOME_NEW_DOMAIN_LAW');
   });
+
+  it('words a 5xx without the backend’s envelope as its 500, in the language of the panel', () => {
+    const i18n = TestBed.inject(I18nService);
+
+    expect(i18n.errorMessage('HTTP_503')).toBe('Помилка на сервері. Спробуйте пізніше.');
+    i18n.setLanguage('ro');
+    expect(i18n.errorMessage('HTTP_503')).toBe('Eroare de server. Încercați mai târziu.');
+    expect(i18n.errorMessage('HTTP_429')).toBe('Prea multe cereri. Încercați mai târziu.');
+  });
 });

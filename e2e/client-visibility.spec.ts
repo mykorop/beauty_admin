@@ -113,7 +113,21 @@ const chosen = (clientVisibility: string, pricesHidden: boolean) => ({
   clientVisibilityUpdatedBy: OLENA,
 });
 
+const deleted = { status: 'deleted', deletedAt: '2026-12-01T09:00:00.000Z' };
+const blocked = {
+  status: 'blocked',
+  blockedAt: '2026-12-01T09:00:00.000Z',
+  blockedReason: 'Скарги клієнтів',
+};
+/** A profile clients neither find nor book, whatever its Видимість says: the hint would be false. */
+const OUT_OF_REACH = [
+  { state: 'Видалений', fields: deleted, choice: 'public', label: 'Публічний' },
+  { state: 'Заблокований', fields: blocked, choice: 'link', label: 'За посиланням' },
+  { state: 'Заблокований', fields: blocked, choice: 'hidden', label: 'Прихований' },
+] as const;
+
 const visibility = (page: Page) => page.getByTestId('client-visibility');
+const visibilityField = (page: Page) => page.getByTestId('field-clientVisibility');
 const prices = (page: Page) => page.getByTestId('field-pricesHidden');
 const changed = (page: Page) => page.getByTestId('field-clientVisibilityLastChange');
 const decidedBySalon = (page: Page) => page.getByTestId('client-visibility-decided-by-salon');
@@ -137,10 +151,27 @@ test.describe('Видимість on a Салон’s card', () => {
       await signIn(page, ADMIN, '/salons/s1/profile');
 
       await expect(visibility(page)).toHaveText(label);
-      await expect(page.getByTestId('field-clientVisibility')).toContainText(hint);
+      await expect(visibilityField(page)).toContainText(hint);
       await expect(prices(page)).toHaveText('Ні');
       // The profile's state is untouched by it: Видимість is not Блокування nor deletion.
       await expect(page.getByTestId('card-status')).toHaveText('Активний');
+    });
+  }
+
+  for (const { state, fields, choice, label } of OUT_OF_REACH) {
+    test(`shows «${label}» of a ${state} one without its hint`, async ({ page, mockBackend }) => {
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/salons/s1': apiOk(salon({ ...chosen(choice, true), ...fields })),
+        'GET /admin/salons/s1/appointments/upcoming-count': apiOk({ count: 0 }),
+      });
+      await signIn(page, ADMIN, '/salons/s1/profile');
+
+      await expect(page.getByTestId('card-status')).toHaveText(state);
+      // The value alone: the whole field, so that no hint hides beside it.
+      await expect(visibilityField(page)).toHaveText(label);
+      await expect(prices(page)).toHaveText('Так');
+      await expect(changed(page)).toContainText('Olena Popa');
     });
   }
 
@@ -221,6 +252,20 @@ test.describe('Видимість on a Незалежний майстер’s c
     await expect(decidedBySalon(page)).toHaveCount(0);
   });
 
+  for (const { state, fields, choice, label } of OUT_OF_REACH) {
+    test(`shows «${label}» of a ${state} one without its hint`, async ({ page, mockBackend }) => {
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/masters/m1': apiOk(master({ ...chosen(choice, false), ...fields })),
+        'GET /admin/masters/m1/appointments/upcoming-count': apiOk({ count: 0 }),
+      });
+      await signIn(page, ADMIN, '/independent-masters/m1/profile');
+
+      await expect(page.getByTestId('card-status')).toHaveText(state);
+      await expect(visibilityField(page)).toHaveText(label);
+    });
+  }
+
   test('shows a dash when admin-api does not say', async ({ page, mockBackend }) => {
     await mockBackend(ADMIN, { 'GET /admin/me': ME, 'GET /admin/masters/m1': apiOk(master()) });
     await signIn(page, ADMIN, '/independent-masters/m1/profile');
@@ -277,6 +322,23 @@ test.describe('Видимість on a Майстер салону’s card', ()
     await expect(decidedBySalon(page)).toBeVisible();
   });
 
+  for (const { state, fields, choice, label } of OUT_OF_REACH) {
+    test(`shows «${label}» without its hint while his Салон is ${state}`, async ({
+      page,
+      mockBackend,
+    }) => {
+      await mockBackend(ADMIN, {
+        'GET /admin/me': ME,
+        'GET /admin/salons/s1': apiOk(salon({ ...chosen(choice, false), ...fields })),
+        'GET /admin/salons/s1/masters/m1': apiOk(rosterLink()),
+      });
+      await signIn(page, ADMIN, '/salons/s1/masters/m1/profile');
+
+      await expect(visibilityField(page)).toHaveText(label);
+      await expect(decidedBySalon(page)).toBeVisible();
+    });
+  }
+
   test('says nothing of it once the collaboration has ended', async ({ page, mockBackend }) => {
     await mockBackend(ADMIN, {
       'GET /admin/me': ME,
@@ -286,7 +348,7 @@ test.describe('Видимість on a Майстер салону’s card', ()
     await signIn(page, ADMIN, '/salons/s1/masters/m1/profile');
 
     await expect(page.getByTestId('field-commission')).toHaveText('40%');
-    await expect(page.getByTestId('field-clientVisibility')).toHaveCount(0);
+    await expect(visibilityField(page)).toHaveCount(0);
     await expect(prices(page)).toHaveCount(0);
   });
 });

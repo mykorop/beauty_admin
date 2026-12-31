@@ -1,5 +1,6 @@
 import type { MasterService, MasterServicePatch } from '../../core/api/salon-master-services.client';
 import type { SalonService } from '../../core/api/salon-services.client';
+import type { TranslationKey } from '../../i18n/translations';
 
 /** The Копія form as typed: numbers may be emptied. */
 export type MasterServiceFormValue = {
@@ -76,9 +77,27 @@ export function servicesWithoutCopy(
 }
 
 /**
- * Whether a Клієнт can book the Копія: its own switch AND the Каталог's — the same rule the
- * backend's offer reads apply. A Копія whose Каталог service is gone is offered by nobody.
+ * Whether the Копія is offered: its own switch AND the Каталог's — the same rule the backend's
+ * offer reads apply. A Копія whose Каталог service is gone is offered by nobody.
  */
 export function isOffered(copy: MasterService): boolean {
   return copy.isActive && copy.catalog?.isActive === true;
+}
+
+/**
+ * Why no Клієнт sees a Копія that is on: its послуга is switched off in the Каталог, gone from it,
+ * or hidden there. A Копія that is off says so itself. A Прихована послуга is still booked by the
+ * business, but never with a Майстер whose співпраця has ended: on his card it gets no reason.
+ */
+export function unseenReason(
+  copy: MasterService,
+  collaborationEnded: boolean,
+): TranslationKey | null {
+  if (!copy.isActive) {
+    return null;
+  }
+  if (!isOffered(copy)) {
+    return copy.catalog ? 'copies.notOffered.catalogInactive' : 'copies.notOffered.catalogMissing';
+  }
+  return copy.catalog?.hiddenFromClients && !collaborationEnded ? 'copies.hiddenInCatalog' : null;
 }

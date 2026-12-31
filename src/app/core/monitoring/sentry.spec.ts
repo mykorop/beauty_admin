@@ -1,9 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import type { ErrorEvent } from '@sentry/angular';
+import type { BrowserOptions, ErrorEvent, Event } from '@sentry/angular';
 import { environment } from '../../../environments/environment';
 import type { Environment } from '../../../environments/environment.model';
 import { ApiError, NETWORK_ERROR_CODE } from '../api/api-error';
 import { isReportable, sentryOptions } from './sentry';
+
+type Integration = Extract<BrowserOptions['integrations'], unknown[]>[number];
 
 const DSN = 'https://public-key@o1.ingest.de.sentry.io/2';
 
@@ -22,6 +24,27 @@ describe('sentryOptions', () => {
     expect(options?.dsn).toBe(DSN);
     expect(options?.environment).toBe('staging');
     expect(options?.sendDefaultPii).toBeFalse();
+  });
+
+  it('sends no event and no span with the text of a search', () => {
+    const options = sentryOptions(build({ sentry: withDsn(DSN) }));
+    const integrations = options?.integrations as Integration[];
+    const searched = '/clients?q=Rusu';
+
+    const event = integrations.reduce<Event>(
+      (sent, { processEvent }) => (processEvent?.(sent, {}, {} as never) as Event) ?? sent,
+      { message: searched },
+    );
+    const span = options?.beforeSendSpan?.({
+      span_id: 's1',
+      trace_id: 't1',
+      start_timestamp: 1,
+      description: searched,
+      data: {},
+    });
+
+    expect(event.message).toBe('/clients');
+    expect(span?.description).toBe('/clients');
   });
 
   it('carries the trace into admin-api and nowhere else', () => {

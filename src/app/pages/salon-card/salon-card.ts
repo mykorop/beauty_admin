@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { map, type Observable } from 'rxjs';
 import { salonPath } from '../../core/api/admin-api-url';
+import type { ProfileReadOptions } from '../../core/api/profile.client';
 import { type Salon, SalonsClient } from '../../core/api/salons.client';
 import type { CardScope } from '../../shared/profile-card/card-scope';
 import {
@@ -11,6 +12,7 @@ import {
   type ProfileCardKind,
 } from '../../shared/profile-card/profile-card.model';
 import { profileHeader } from '../../shared/profile-status';
+import { ownerBlockNotes } from './owner-block-notes';
 
 /**
  * The scope of a Салон's card. Exported, because it is also how a Майстер салону's card names the
@@ -23,6 +25,7 @@ export function salonScope(salon: Salon): CardScope {
     base,
     timezone: salon.timezone,
     writable: salon.status !== 'deleted',
+    collaborationEnded: false,
     capabilities: {
       avatar: false,
       roster: { salonId: salon.salonId },
@@ -50,12 +53,12 @@ export class SalonCardAdapter implements CardAdapter<string, Salon, null> {
     return this.salons.get(salonId).pipe(map((salon) => ({ profile: salon, context: null })));
   }
 
-  reload({ profile }: Loaded<Salon, null>): Observable<Salon> {
-    return this.salons.get(profile.salonId);
+  reload({ profile }: Loaded<Salon, null>, options?: ProfileReadOptions): Observable<Salon> {
+    return this.salons.get(profile.salonId, options);
   }
 
   header({ profile }: Loaded<Salon, null>): CardHeader {
-    return profileHeader(profile, profile.name);
+    return { ...profileHeader(profile, profile.name), blockNotes: ownerBlockNotes(profile) };
   }
 
   scope({ profile }: Loaded<Salon, null>): CardScope {
@@ -126,6 +129,7 @@ export const SALON_CARD: ProfileCardKind<string, Salon, null> = {
     deletedBanner: 'salon.deletedBanner',
     deletedBannerNoDate: 'salon.deletedBannerNoDate',
     blockedBanner: 'salon.blockedBanner',
+    blockMessages: { block: 'block.message.salon', unblock: 'unblock.message.salon' },
   },
 };
 

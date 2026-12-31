@@ -1,11 +1,16 @@
+import type { HttpContext } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { map } from 'rxjs';
+import { catchError, EMPTY, map, Subject, tap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SalonsClient, type SalonDayHours } from '../../core/api/salons.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { ButtonDirective } from 'primeng/button';
+import { announceLoads } from '../../shared/announcer';
+import { EditFocus } from '../../shared/edit-focus';
 import { loadedCard } from '../../shared/profile-card/loaded-card';
+import { masterCardLink } from '../../shared/profile-card-link';
+import { LoadFailed, retriedOn } from '../../shared/load-failed';
 import { WEEK_ORDER, weekdayName } from '../../shared/weekday';
 import { SALON_CARD } from './salon-card';
 import { WeekHoursEditor, type WeekHoursSaveRequest } from '../../shared/working-schedule/week-hours.editor';
@@ -13,11 +18,19 @@ import { WeekHoursEditor, type WeekHoursSaveRequest } from '../../shared/working
 /** Години роботи of the Салон by day of week: read first, edited on demand — never a Видалений one. */
 @Component({
   selector: 'app-salon-hours-tab',
-  imports: [ButtonDirective, WeekHoursEditor, TranslatePipe],
+  imports: [ButtonDirective, EditFocus, LoadFailed, WeekHoursEditor, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (editing() && days(); as stored) {
-      <app-week-hours-editor [stored]="stored" [save]="save" (saved)="days.set($event)" (closed)="editing.set(false)" />
+      <app-week-hours-editor
+        appEditFocus="hours-edit"
+        [stored]="stored"
+        [save]="save"
+        [reload]="reload"
+        [masterScheduleLink]="masterScheduleLink"
+        (saved)="days.set($event)"
+        (closed)="editing.set(false)"
+      />
     } @else if (week(); as week) {
       @if (scope().writable) {
         <div class="mb-3 flex max-w-xl justify-end">
@@ -26,6 +39,7 @@ import { WeekHoursEditor, type WeekHoursSaveRequest } from '../../shared/working
             type="button"
             size="small"
             icon="pi pi-pencil"
+            id="hours-edit"
             data-testid="hours-edit"
             [label]="'hours.edit.open' | t"
             (click)="editing.set(true)"
@@ -53,7 +67,11 @@ import { WeekHoursEditor, type WeekHoursSaveRequest } from '../../shared/working
         </tbody>
       </table></div>
     } @else if (failed()) {
-      <p class="text-muted" data-testid="hours-failed">{{ 'card.failed' | t }}</p>
+      <app-load-failed testId="hours-failed" (retry)="retries.next()" />
+    } @else {
+      <p class="content-state text-muted" role="status" data-testid="hours-loading">
+        {{ 'common.loading' | t }}
+      </p>
     }
   `,
 })
@@ -65,10 +83,26 @@ export class SalonHoursTab {
   protected readonly scope = this.card.scope;
   protected readonly days = signal<SalonDayHours[] | null>(null);
   protected readonly failed = signal(false);
+  protected readonly retries = new Subject<void>();
   protected readonly editing = signal(false);
 
-  protected readonly save = (request: WeekHoursSaveRequest) =>
-    this.client.updateHours(this.card.profile().salonId, request).pipe(map((hours) => hours.days));
+  protected readonly save = (request: WeekHoursSaveRequest, context: HttpContext) =>
+    this.client
+      .updateHours(this.card.profile().salonId, request, context)
+      .pipe(map((hours) => hours.days));
+
+  protected readonly masterScheduleLink = (masterId: string) => [
+    ...masterCardLink(masterId, this.card.profile().salonId),
+    'schedule',
+  ];
+
+  /** The week as it is stored now, for the table as well. A refused read is already a toast. */
+  protected readonly reload = () =>
+    this.client.hours(this.card.profile().salonId).pipe(
+      map((hours) => hours.days),
+      tap((days) => this.days.set(days)),
+      catchError(() => EMPTY),
+    );
 
   protected readonly week = computed(() => {
     const days = this.days();
@@ -84,13 +118,10 @@ export class SalonHoursTab {
   });
 
   constructor() {
+    announceLoads(() => (this.failed() ? 'card.failed' : this.days() && 'announce.loaded'));
     this.client
       .hours(this.card.profile().salonId)
-      .pipe(takeUntilDestroyed())
-      .subscribe({
-        next: (hours) => this.days.set(hours.days),
-        // The interceptor has already worded the refusal as a toast.
-        error: () => this.failed.set(true),
-      });
+      .pipe(retriedOn(this.retries, this.failed), takeUntilDestroyed())
+      .subscribe((hours) => this.days.set(hours.days));
   }
 }

@@ -56,6 +56,15 @@ describe('master profile patch', () => {
     expect(patch).toEqual({ name: 'Ion Popa Jr', bufferMinutes: 15 });
   });
 
+  it('tells a change of each of its fields made by somebody else since it was filled', () => {
+    const form = formOf();
+    for (const field of Object.keys(form) as (keyof typeof form)[]) {
+      const theirs = typeof form[field] === 'number' ? 99 : 'theirs';
+      const changed = Object.keys(buildMasterProfilePatch(master({ [field]: theirs }), form));
+      expect(changed).toEqual([field]);
+    }
+  });
+
   it('treats a value typed over and put back as no change, trimming what was typed', () => {
     expect(buildMasterProfilePatch(master(), formOf({ name: '  Ion Popa  ' }))).toEqual({});
   });

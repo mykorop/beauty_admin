@@ -1,5 +1,6 @@
 import type { BrowserContext, Route } from '@playwright/test';
 import { environment } from '../../src/environments/environment.e2e';
+import { CITIES, CITIES_ROUTE } from './cities';
 
 export type MockResponse = {
   /** Defaults to 200. */
@@ -40,6 +41,9 @@ export function apiError(status: number, code: string, message = code, details?:
   return { status, body: { success: false, error: { code, message, ...(details === undefined ? {} : { details }) } } };
 }
 
+/** The request reaches the backend, and the line breaks before its answer is back: status 0. */
+export const NO_ANSWER: MockResponse = { status: 0, body: null };
+
 /** An answer the spec lets go of itself: see `holdResponse`. */
 export type HeldResponse = {
   /** The route entry, or what a function entry returns for the call it holds. */
@@ -79,9 +83,39 @@ export function holdResponse(response: MockResponse): HeldResponse {
 }
 
 /**
+ * A route entry whose first call is answered at once and every later one held: what a screen opens
+ * on, then what it asks for after that. `answer` is asked when the request arrives, so a held
+ * answer says what was true then.
+ */
+export function holdAfterFirst(answer: (url: URL, call: number) => MockResponse): {
+  readonly respond: (url: URL) => MockResponse | Promise<MockResponse>;
+  /** The later calls, in the order they reached the mock. */
+  readonly held: readonly (HeldResponse & { readonly url: URL })[];
+} {
+  const held: (HeldResponse & { readonly url: URL })[] = [];
+  let calls = 0;
+  return {
+    held,
+    respond: (url) => {
+      const call = calls++;
+      const response = answer(url, call);
+      if (call === 0) {
+        return response;
+      }
+      const later = { ...holdResponse(response), url };
+      held.push(later);
+      return later.respond();
+    },
+  };
+}
+
+/**
  * Intercepts every call to `admin-api` and answers it from `routes`. An unknown path is recorded
  * and answered with 599 rather than passed through: a spec that greens on data nobody mocked is
  * worse than a red one.
+ *
+ * The list of cities alone is answered to every spec that does not name it: each opening of a
+ * «Профіль» for editing may read it, and hardly any spec is about it.
  */
 export async function installApiMock(context: BrowserContext, routes: MockRoutes): Promise<ApiMock> {
   const mock: ApiMock = { unmatched: [], authorizations: [], clientHeaders: [], bodies: {} };
@@ -90,7 +124,7 @@ export async function installApiMock(context: BrowserContext, routes: MockRoutes
     const request = route.request();
     const url = new URL(request.url());
     const key = `${request.method()} ${url.pathname}`;
-    const matched = routes[key];
+    const matched = routes[key] ?? (key === CITIES_ROUTE ? apiOk(CITIES) : undefined);
 
     if (matched === undefined) {
       mock.unmatched.push(key);
@@ -108,6 +142,10 @@ export async function installApiMock(context: BrowserContext, routes: MockRoutes
     (mock.bodies[key] ??= []).push(body);
     const entry = typeof matched === 'function' ? await matched(url, body) : matched;
     try {
+      if (entry.status === NO_ANSWER.status) {
+        await route.abort('connectionreset');
+        return;
+      }
       await route.fulfill({
         status: entry.status ?? 200,
         contentType: 'application/json',

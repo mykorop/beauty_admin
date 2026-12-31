@@ -10,6 +10,8 @@
 @import './schedules.css';
 @import './appointments.css';
 @import './moderation.css';
+@import './scroll-cue.css';
+@import './table-headings.css';
 
 @theme inline {
   --color-canvas: var(--bm-bg);
@@ -77,6 +79,35 @@ body {
     font-size: 0.75rem;
     margin-top: 0.5rem;
   }
+  /* The loading sign of `index.html`. It waits 0.3 s, so a quick start does not flash it. */
+  .panel-loading {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 1.5rem;
+    text-align: center;
+    animation: panel-loading-appear 0s 0.3s both;
+  }
+  .panel-loading-spinner {
+    width: 2rem;
+    height: 2rem;
+    border: 3px solid var(--bm-border);
+    border-top-color: var(--bm-accent);
+    border-radius: 50%;
+    animation: panel-loading-spin 1s linear infinite;
+  }
+  @keyframes panel-loading-appear {
+    from {
+      visibility: hidden;
+    }
+  }
+  @keyframes panel-loading-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
   .login-page {
     display: grid;
     min-height: 100%;
@@ -105,14 +136,50 @@ body {
   .login-card .p-inputtext {
     min-height: 2.75rem;
   }
-  .login-card .p-inputotp {
+  /* PrimeNG draws a wrong value as marked from its first letter; here it is marked once left. */
+  .login-card .p-inputtext:focus:not(.p-invalid) {
+    border-color: var(--p-inputtext-focus-border-color);
+  }
+  /* The code is one field over six drawn boxes: a digit takes the width of a box and of the gap. */
+  .login-code {
+    --code-box: min(2.75rem, 11vw);
+    --code-step: calc(var(--code-box) + 0.5rem);
+    position: relative;
+    width: fit-content;
+    overflow: clip;
+    border-radius: 0.375rem;
+  }
+  .login-code-boxes {
+    display: flex;
     gap: 0.5rem;
   }
-  .login-card .p-inputotp-input {
-    width: min(2.75rem, 11vw);
+  .login-code-boxes > span {
+    width: var(--code-box);
   }
-  .login-card .p-password {
-    display: flex;
+  .login-code > input {
+    position: absolute;
+    inset: 0;
+    /* One step more than the boxes: with no room for the caret after the last digit the browser
+       scrolls the digits out of their boxes. */
+    width: calc(100% + var(--code-step));
+    padding-left: calc((var(--code-box) - 1ch) / 2);
+    /* DM Sans, the Romanian font, has no digits of one width. */
+    font-family:
+      system-ui,
+      -apple-system,
+      'Segoe UI',
+      sans-serif;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: calc(var(--code-step) - 1ch);
+    outline: none;
+  }
+  .login-code:focus-within {
+    outline: 3px solid var(--bm-accent);
+    outline-offset: 3px;
+  }
+  /* Edge draws an eye of its own in a password field, beside the panel's button. */
+  .login-card input::-ms-reveal {
+    display: none;
   }
   .login-card .p-button {
     min-height: 2.75rem;
@@ -123,6 +190,22 @@ body {
     grid-template-columns: 15rem minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     height: 100dvh;
+  }
+  /* The first stop of Tab, drawn only there. Fixed, so that the window does not scroll up to it. */
+  .skip-link {
+    position: fixed;
+    top: 0.75rem;
+    left: 0.75rem;
+    z-index: 10;
+    border: 1px solid var(--bm-input-border);
+    border-radius: 0.375rem;
+    padding: 0.625rem 1rem;
+    background: var(--bm-raised);
+    color: var(--bm-text);
+    font-size: 0.875rem;
+  }
+  .skip-link:not(:focus) {
+    clip-path: inset(50%);
   }
   .shell-sidebar {
     grid-row: 1 / -1;
@@ -227,12 +310,19 @@ body {
     overflow-wrap: anywhere;
   }
   .shell-workspace {
+    /* Holds the `sr-only` texts, which are placed absolutely: without it they stretch the document,
+       and the whole panel scrolls away. */
+    position: relative;
     min-width: 0;
     min-height: 0;
     overflow: auto;
     padding: 1.5rem;
     background: var(--bm-bg);
     color: var(--bm-text);
+  }
+  /* Inside: the window ends where the workspace does and would cut the rest of the frame. */
+  .shell-workspace:focus-visible {
+    outline-offset: -3px;
   }
   .dashboard {
     display: block;
@@ -271,8 +361,9 @@ body {
   a.metric-tile::after {
     content: '↗';
     position: absolute;
-    top: 0.5rem;
-    right: 0.625rem;
+    /* Above the digits: at 1280 px «1 539» reaches under the arrow. */
+    top: 0.125rem;
+    right: 0.5rem;
     color: var(--bm-accent);
   }
   a.metric-tile:hover {
@@ -287,6 +378,11 @@ body {
   }
   .metric-tile .metric-count {
     padding-right: 0.75rem;
+  }
+  /* «Заблокированных» is wider than a tile when the four groups share a row. */
+  .metric-tile .metric-label {
+    overflow-wrap: anywhere;
+    hyphens: auto;
   }
   .dashboard .p-selectbutton {
     flex-wrap: wrap;
@@ -338,6 +434,10 @@ body {
     outline: 3px solid var(--bm-accent);
     outline-offset: 3px;
   }
+  /* The focus lands on the text part of a select, while the whole control draws the ring. */
+  .p-select-label:focus-visible {
+    outline: none;
+  }
   .p-select-option-selected {
     font-weight: 600;
     text-decoration: underline;
@@ -355,6 +455,10 @@ body {
   .profile-table td,
   .profile-table th {
     overflow-wrap: break-word;
+  }
+  /* Inside: the frame of the table cuts what is drawn around a heading. */
+  .profile-table .p-datatable-sortable-column:focus-visible {
+    outline-offset: -3px;
   }
   .profile-table a {
     color: var(--bm-accent);
@@ -375,6 +479,35 @@ body {
   .p-select-option {
     white-space: normal;
     overflow-wrap: anywhere;
+  }
+  /* After loading PrimeNG keeps the emptied spinner of a `[pButton]` in the button and gives it
+     `p-hidden`, a class it has no rule for: the empty element still took the gap before the text. */
+  .p-button-icon.p-hidden {
+    display: none;
+  }
+  .profile-picker-panel {
+    width: 28rem;
+  }
+  .profile-picker-panel .p-select-list {
+    width: 100%;
+    gap: 0;
+    padding-block: 0.25rem 0;
+  }
+  /* The height ProfilePicker tells the scroller: a row of another one leaves its end empty. */
+  .profile-picker-panel .p-select-option {
+    height: 48px;
+    padding-block: 0;
+  }
+  .option-details {
+    color: var(--bm-muted);
+  }
+  .p-select-option-selected .option-details {
+    color: inherit;
+  }
+  /* What a list says under its options, as it says it instead of them when it has none. */
+  .picker-note {
+    padding: 0.5rem 0.875rem;
+    border-top: 1px solid var(--bm-border);
   }
   .p-toast {
     max-width: calc(100vw - 2rem);

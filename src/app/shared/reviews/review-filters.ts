@@ -1,5 +1,6 @@
 import { REVIEW_STATES, type ReviewState, type ReviewsQuery, type ReviewsScope } from '../../core/api/reviews.client';
-import { addCalendarDays, parseCalendarDay } from '../calendar-day';
+import { addCalendarDays } from '../calendar-day';
+import { readPeriod } from '../period';
 import { zonedDayStart } from '../platform-clock';
 
 /** The filters of a reviews feed, as the address holds them; days are `YYYY-MM-DD`, both inclusive. */
@@ -17,12 +18,9 @@ type ParamReader = { get(name: string): string | null };
 
 /** Anything a hand-edited address got wrong reads as "not set" rather than as a refusal. */
 export function parseReviewFilters(params: ParamReader): ReviewFilters {
-  const from = parseCalendarDay(params.get('from'));
-  const to = parseCalendarDay(params.get('to'));
   const rating = Number(params.get('rating'));
   return {
-    from,
-    to: from && to && to < from ? null : to,
+    ...readPeriod(params),
     rating: Number.isInteger(rating) && rating >= 1 && rating <= 5 ? rating : null,
     state: REVIEW_STATES.find((value) => value === params.get('state')) ?? null,
   };

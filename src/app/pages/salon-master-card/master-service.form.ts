@@ -9,13 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import {
-  FormControl,
-  FormGroup,
-  ReactiveFormsModule,
-  type ValidatorFn,
-  Validators,
-} from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ButtonDirective } from 'primeng/button';
 import { Checkbox } from 'primeng/checkbox';
 import { InputText } from 'primeng/inputtext';
@@ -29,8 +23,22 @@ import {
 import type { SalonService } from '../../core/api/salon-services.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { AnswerInView } from '../../shared/answer-in-view';
+import { chosenLabel } from '../../shared/chosen-label';
 import { concurrentEdit } from '../../shared/concurrent-edit';
-import { SAVED_TOAST } from '../../shared/done-toast';
+import { type DoneToast, doneToasts, SAVED_TOAST } from '../../shared/done-toast';
+import { FieldError } from '../../shared/field-error';
+import {
+  REASON_MAX_LENGTH,
+  SERVICE_DURATION_MINUTES,
+  SERVICE_PRICE,
+} from '../../shared/field-limits';
+import { numberWithin } from '../../shared/field-rules';
+import { HeldChoice } from '../../shared/held-choice';
+import { isMarked } from '../../shared/marked-field';
+import { NumberField } from '../../shared/number-field';
+import { shownName, ShownNamePipe } from '../../shared/shown-name';
+import { serviceOptions } from './master-service-options';
 import {
   buildMasterServicePatch,
   EMPTY_MASTER_SERVICE_FORM_VALUE,
@@ -39,12 +47,12 @@ import {
   toNewMasterService,
 } from './master-service-patch';
 
-const numberValidators = (min: number, max: number): ValidatorFn[] => [
-  Validators.required,
-  Validators.min(min),
-  Validators.max(max),
-  Validators.pattern(/^\d+$/),
-];
+/** How it is told that somebody else has removed the Копія first. */
+export const copyGoneToast = (copy: MasterService): DoneToast => ({
+  key: 'copies.gone',
+  params: { name: shownName(copy.name) },
+  warn: true,
+});
 
 /**
  * One Копія майстра: a new one, taken from the Каталог послуг and starting from its ціна and
@@ -56,11 +64,16 @@ const numberValidators = (min: number, max: number): ValidatorFn[] => [
   selector: 'app-master-service-form',
   imports: [
     ReactiveFormsModule,
+    AnswerInView,
     ButtonDirective,
     Checkbox,
+    FieldError,
+    HeldChoice,
     InputText,
     Message,
+    NumberField,
     Select,
+    ShownNamePipe,
     TranslatePipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -77,19 +90,60 @@ const numberValidators = (min: number, max: number): ValidatorFn[] => [
 
       <label class="pt-2 text-muted" for="copy-service">{{ 'copies.field.service' | t }}</label>
       @if (current(); as copy) {
-        <p class="pt-2 font-medium" data-testid="copy-service-name">{{ copy.name || '—' }}</p>
+        <p class="pt-2 font-medium" data-testid="copy-service-name">{{ copy.name | shownName }}</p>
       } @else {
+        <!-- PrimeNG never makes the list narrower than the field, so «w-0» makes it exactly as wide. -->
         <p-select
           inputId="copy-service"
           data-testid="copy-service"
           formControlName="serviceId"
+          panelStyleClass="w-0"
           optionLabel="label"
           optionValue="value"
+          filterBy="name,category"
+          tooltipPosition="top"
           [filter]="true"
+          [resetFilterOnHide]="true"
+          [ariaLabel]="'copies.field.service' | t"
+          [ariaFilterLabel]="'list.search' | t: { field: ('copies.field.service' | t) }"
           [options]="serviceOptions()"
           [placeholder]="'copies.field.servicePlaceholder' | t"
+          [tooltip]="chosenLabel()"
+          [readonly]="edit.busy()"
+          [invalid]="invalid('serviceId')"
+          [pt]="{
+            label: {
+              'aria-describedby': 'copy-service-error',
+              'aria-invalid': invalid('serviceId'),
+            },
+          }"
           (onChange)="startFromCatalog($event.value)"
-        />
+        >
+          <ng-template #selectedItem let-option>
+            <span class="block truncate">{{ option.name }}</span>
+            <!-- Which one of that name: the tooltip says it to a pointer, this to a screen reader. -->
+            <span class="sr-only"> · {{ option.details }}</span>
+          </ng-template>
+          <ng-template #item let-option>
+            <span class="flex w-full min-w-0 flex-col">
+              <span class="truncate">{{ option.name }}</span>
+              <span class="option-details text-xs">{{ option.details }}</span>
+            </span>
+          </ng-template>
+        </p-select>
+        @if (invalid('serviceId')) {
+          <app-field-error
+            class="field-hint"
+            id="copy-service-error"
+            key="field.error.choice"
+            [refusal]="edit.refusal('serviceId')"
+          />
+        }
+      }
+      @if (catalogValues()?.hiddenFromClients) {
+        <p class="field-hint text-xs text-muted" data-testid="copy-hidden">
+          {{ 'services.hiddenFromClients' | t }}
+        </p>
       }
 
       <label class="pt-2 text-muted" for="copy-duration">{{
@@ -101,14 +155,22 @@ const numberValidators = (min: number, max: number): ValidatorFn[] => [
           class="w-full"
           id="copy-duration"
           data-testid="copy-duration"
-          type="number"
-          min="1"
-          max="720"
-          step="1"
+          appNumberField="whole"
           formControlName="durationMinutes"
+          aria-describedby="copy-duration-error"
+          [readonly]="edit.busy()"
           [invalid]="invalid('durationMinutes')"
           [attr.aria-invalid]="invalid('durationMinutes')"
         />
+        @if (invalid('durationMinutes')) {
+          <app-field-error
+            class="mt-1"
+            id="copy-duration-error"
+            key="field.error.wholeNumber"
+            [params]="limits.durationMinutes"
+            [refusal]="edit.refusal('durationMinutes')"
+          />
+        }
         @if (catalogValues(); as catalog) {
           <p class="mt-1 text-xs text-muted" data-testid="copy-catalog-duration">
             {{ 'copies.form.inCatalog' | t }}:
@@ -125,18 +187,26 @@ const numberValidators = (min: number, max: number): ValidatorFn[] => [
             class="flex-1"
             id="copy-price"
             data-testid="copy-price"
-            type="number"
-            min="0"
-            step="1"
+            appNumberField="whole"
             formControlName="price"
+            aria-describedby="copy-price-error"
+            [readonly]="edit.busy()"
             [invalid]="invalid('price')"
             [attr.aria-invalid]="invalid('price')"
           />
           <span class="text-muted" data-testid="copy-currency">{{ currency() }}</span>
         </div>
+        @if (invalid('price')) {
+          <app-field-error
+            class="mt-1"
+            id="copy-price-error"
+            key="field.error.price"
+            [refusal]="edit.refusal('price')"
+          />
+        }
         @if (catalogValues(); as catalog) {
           <p class="mt-1 text-xs text-muted" data-testid="copy-catalog-price">
-            {{ 'copies.form.inCatalog' | t }}: {{ catalog.price }} {{ currency() }}
+            {{ 'copies.form.inCatalog' | t }}: {{ catalog.price }}&nbsp;{{ currency() }}
           </p>
         }
         @if (perHour()) {
@@ -147,11 +217,23 @@ const numberValidators = (min: number, max: number): ValidatorFn[] => [
       @if (current()) {
         <label class="pt-2 text-muted" for="copy-active">{{ 'services.field.isActive' | t }}</label>
         <p-checkbox
+          class="md:mt-2.5"
           inputId="copy-active"
           data-testid="copy-active"
           formControlName="isActive"
           [binary]="true"
+          [appHeldChoice]="edit.busy()"
         />
+        @if (switchedOff() && upcoming() > 0) {
+          <p-message
+            class="field-wide"
+            severity="warn"
+            icon="pi pi-exclamation-triangle"
+            data-testid="copy-upcoming"
+          >
+            {{ 'copies.upcoming' | t: { count: upcoming() } }}
+          </p-message>
+        }
       }
 
       <label class="pt-2 text-muted" for="copy-reason">{{ 'salon.edit.reason' | t }}</label>
@@ -159,9 +241,20 @@ const numberValidators = (min: number, max: number): ValidatorFn[] => [
         pInputText
         id="copy-reason"
         data-testid="copy-reason"
-        maxlength="500"
+        aria-describedby="copy-reason-error"
         [formControl]="edit.reason"
+        [readonly]="edit.busy()"
+        [invalid]="edit.reasonMarked()"
+        [attr.aria-invalid]="edit.reasonMarked()"
       />
+      @if (edit.reasonMarked()) {
+        <app-field-error
+          class="field-hint"
+          id="copy-reason-error"
+          key="field.error.optionalText"
+          [params]="limits.reason"
+        />
+      }
 
       <p class="field-wide text-xs text-muted" data-testid="copy-client-note">
         {{ 'copies.form.clientNote' | t }}
@@ -169,6 +262,7 @@ const numberValidators = (min: number, max: number): ValidatorFn[] => [
 
       @if (edit.conflict()) {
         <p-message
+          appAnswerInView
           class="field-wide"
           severity="warn"
           icon="pi pi-exclamation-triangle"
@@ -181,6 +275,7 @@ const numberValidators = (min: number, max: number): ValidatorFn[] => [
               type="button"
               size="small"
               severity="warn"
+              id="edit-reload"
               data-testid="edit-reload"
               [label]="'salon.edit.reload' | t"
               [loading]="edit.busy()"
@@ -216,37 +311,40 @@ const numberValidators = (min: number, max: number): ValidatorFn[] => [
 export class MasterServiceForm implements OnInit {
   private readonly client = inject(SalonMasterServicesClient);
   private readonly i18n = inject(I18nService);
+  private readonly tell = doneToasts();
 
   readonly salonId = input.required<string>();
   readonly masterId = input.required<string>();
   /** The Копія to edit; `null` opens the form on a new one. */
   readonly copy = input.required<MasterService | null>();
+  /** Записи still ahead that the Копія leaves behind when it is switched off; 0 when unknown too. */
+  readonly upcoming = input(0);
   /** Каталог services the master holds no Копія of — what a new one can be taken from. */
   readonly available = input.required<readonly SalonService[]>();
 
   /** The saved Копія, or `null` when cancelled — either way the tab goes back to the table. */
   readonly closed = output<MasterService | null>();
-  /** The Копія was removed meanwhile — found by a save or a conflict reload: the id of what is gone. */
+  /** What a conflict reload brought: the table's too, even if the form is cancelled after it. */
+  readonly reloaded = output<MasterService>();
+  /** The Копія was removed meanwhile — found by a save or a conflict reload, and told: its id. */
   readonly gone = output<string>();
+
+  protected readonly limits = {
+    durationMinutes: SERVICE_DURATION_MINUTES,
+    reason: { max: REASON_MAX_LENGTH },
+  };
 
   /** What the form is open on: the input, until a conflict reload brings a fresher one. */
   protected readonly current = signal<MasterService | null>(null);
 
   protected readonly form = new FormGroup({
     serviceId: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    durationMinutes: new FormControl<number | null>(null, numberValidators(1, 720)),
-    price: new FormControl<number | null>(null, numberValidators(0, Number.MAX_SAFE_INTEGER)),
+    durationMinutes: new FormControl<number | null>(null, numberWithin(SERVICE_DURATION_MINUTES)),
+    price: new FormControl<number | null>(null, numberWithin(SERVICE_PRICE)),
     isActive: new FormControl(true, { nonNullable: true }),
   });
 
-  protected readonly serviceOptions = computed(() =>
-    this.available().map((service) => ({
-      value: service.serviceId,
-      label: service.isActive
-        ? service.name
-        : `${service.name} · ${this.i18n.t('services.active.no')}`,
-    })),
-  );
+  protected readonly serviceOptions = computed(() => serviceOptions(this.available(), this.i18n));
 
   private readonly value = toSignal(this.form.valueChanges, {
     initialValue: this.form.getRawValue(),
@@ -257,6 +355,9 @@ export class MasterServiceForm implements OnInit {
     const serviceId = this.value().serviceId;
     return this.available().find((service) => service.serviceId === serviceId) ?? null;
   });
+  protected readonly chosenLabel = computed(() =>
+    chosenLabel(this.serviceOptions(), this.value().serviceId ?? null),
+  );
   protected readonly catalogValues = computed(
     () => (this.current() ? this.current()?.catalog : this.chosen()) ?? null,
   );
@@ -273,23 +374,30 @@ export class MasterServiceForm implements OnInit {
     form: this.form,
     current: this.current,
     changes: buildMasterServicePatch,
-    save: (patch, reason) => {
+    save: (patch, reason, context) => {
       const copy = this.current();
       if (copy) {
-        return this.client.update(this.salonId(), this.masterId(), copy.serviceId, {
-          updatedAt: copy.updatedAt,
-          patch: patch ?? {},
-          reason,
-        });
+        return this.client.update(
+          this.salonId(),
+          this.masterId(),
+          copy.serviceId,
+          { updatedAt: copy.updatedAt, patch: patch ?? {}, reason },
+          context,
+        );
       }
       const fresh = toNewMasterService(this.form.getRawValue());
-      return fresh && this.client.add(this.salonId(), this.masterId(), { ...fresh, reason });
+      return (
+        fresh && this.client.add(this.salonId(), this.masterId(), { ...fresh, reason }, context)
+      );
     },
     reload: (copy) =>
       this.client
         .list(this.salonId(), this.masterId())
         .pipe(map(({ items }) => items.find((item) => item.serviceId === copy.serviceId) ?? null)),
-    fill: (copy) => this.resetTo(copy),
+    fill: (copy) => {
+      this.resetTo(copy);
+      this.reloaded.emit(copy);
+    },
     saved: (copy) => this.closed.emit(copy),
     // The POST never overwrites: a Копія added meanwhile comes back as stored, not as typed.
     toast: (saved, typed) => {
@@ -299,16 +407,30 @@ export class MasterServiceForm implements OnInit {
         ? { key: 'copies.form.alreadyHeld', warn: true }
         : SAVED_TOAST;
     },
-    gone: (copy) => this.gone.emit(copy.serviceId),
+    // Told here, not by the tab: a reload may be answered when the tab, and this form, have been left.
+    gone: (copy) => {
+      this.tell(copyGoneToast(copy));
+      this.gone.emit(copy.serviceId);
+    },
+    reasonOnceLeft: ({ code }) => {
+      const copy = this.current();
+      if (!copy || code !== 'NOT_FOUND') {
+        return null;
+      }
+      const { key, params } = copyGoneToast(copy);
+      return this.i18n.t(key, params);
+    },
   });
+
+  /** The Копія was on, and the form is about to switch it off. */
+  protected readonly switchedOff = computed(() => this.edit.changes()?.isActive === false);
 
   ngOnInit(): void {
     this.resetTo(this.copy());
   }
 
   protected invalid(control: keyof typeof this.form.controls): boolean {
-    const field = this.form.controls[control];
-    return field.invalid && field.dirty;
+    return isMarked(this.form.controls[control]);
   }
 
   /** Choosing a service fills in what the Каталог holds; the administrator types over it. */

@@ -1,7 +1,8 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import type { Observable } from 'rxjs';
 import { adminApiUrl } from './admin-api-url';
+import { CHANGES_NOTHING } from './admin-api.interceptor';
 import type { TableRun } from './table-run.model';
 
 /** How many profiles of one kind there are, split the way their table splits them. */
@@ -98,7 +99,10 @@ export const ATTENTION_FLAGS = [
 ] as const;
 export type AttentionFlag = (typeof ATTENTION_FLAGS)[number];
 
-/** What an incomplete profile lacks: `specialization` and `avatar` are asked only of a Майстер. */
+/**
+ * What an incomplete profile lacks: `specialization` is asked only of a Незалежний майстер. `avatar`
+ * is no longer asked of anybody, but a result stored earlier can still name it.
+ */
 export type ProfileGap = 'description' | 'photos' | 'specialization' | 'avatar';
 
 /**
@@ -133,8 +137,6 @@ export type DetailedStats = {
   /** When the table was read: «зараз» for everything the figures call past or ahead. */
   builtAt: string;
   timeZone: string;
-  /** When the exchange rates the values were converted at were fetched; `null` for the defaults. */
-  ratesUpdatedAt: string | null;
   scannedItems: number;
   /** The platform's calendar date at `builtAt`. */
   today: string;
@@ -154,8 +156,8 @@ export class StatsClient {
   private readonly http = inject(HttpClient);
 
   /**
-   * Базові показники. The backend tallies them from the very listings the three tables are served
-   * from, so `refresh` rebuilds those — the dashboard and the lists come back fresh together.
+   * Базові показники. This route tallies them from its own copy of the three listings, and
+   * `refresh` rebuilds that copy alone: the lists behind the tables keep the age they had.
    */
   basic(options: { refresh?: boolean } = {}): Observable<BasicStats> {
     return this.http.get<BasicStats>(adminApiUrl('/admin/stats/basic'), {
@@ -173,6 +175,8 @@ export class StatsClient {
    * answers with the run to follow. While one is under way, the backend hands back that one.
    */
   startDetailed(): Observable<TableRun> {
-    return this.http.post<TableRun>(adminApiUrl('/admin/stats/detailed'), null);
+    return this.http.post<TableRun>(adminApiUrl('/admin/stats/detailed'), null, {
+      context: new HttpContext().set(CHANGES_NOTHING, true),
+    });
   }
 }

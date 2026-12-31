@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test';
 import { apiError, apiOk, type MockRoutes } from './fixtures/api-mock';
-import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { ADMIN, expect, signIn, switchLanguage, test } from './fixtures/app.fixture';
+import { expectMarked, expectUnmarked, paste } from './fixtures/field';
+import { expectFieldsNameTheirDay, expectSplitDayWarned } from './fixtures/schedule-fields';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 const PUT = 'PUT /admin/salons/s1/hours';
@@ -59,6 +61,15 @@ const routes = (put: MockRoutes[string]) => ({
   [PUT]: put,
 });
 
+/** The new week leaves these masters of the Ростер outside it, each on the day named. */
+const rosterRefusal = (...masters: Record<string, unknown>[]) =>
+  apiError(
+    409,
+    'ROSTER_HOURS_OUTSIDE_SALON_HOURS',
+    'A roster master works outside the new salon hours',
+    { masters },
+  );
+
 /** Rows are Monday first: row 0 is Monday, row 6 Sunday. */
 const row = (page: Page, index: number) => page.getByTestId('hours-edit-day').nth(index);
 
@@ -95,6 +106,8 @@ test.describe('salon hours editing', () => {
           closed(5),
           closed(6),
         ],
+        // What the form was filled with, just as it was read.
+        seenHours: STORED.days,
         reason: 'Owner asked by phone',
       },
     ]);
@@ -111,6 +124,82 @@ test.describe('salon hours editing', () => {
 
     await expect(page.getByTestId('hours-day').nth(1)).toContainText('Зачинено');
     expect((mock.bodies[PUT][0] as { salonHours: unknown[] }).salonHours[2]).toEqual(closed(2));
+  });
+
+  test('names every field by its day, and describes it by the windows the day is stored with', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, routes(apiOk(STORED)));
+    await signIn(page, ADMIN, '/salons/s1/hours');
+    await page.getByTestId('hours-edit').click();
+
+    await expectFieldsNameTheirDay(page);
+
+    const monday = page.getByLabel('понеділок, Відкриття', { exact: true });
+    await expect(monday).toHaveValue('09:00');
+    await expect(monday).toHaveAccessibleDescription('');
+    const split =
+      'Задано кілька вікон (09:00 – 13:00, 14:00 – 19:00). Вони збережуться, доки ви не зміните цей день; після зміни лишиться одне вікно.';
+    const tuesday = row(page, 1);
+    for (const field of ['hours-open', 'hours-start', 'hours-end']) {
+      await expect(tuesday.getByTestId(field)).toHaveAccessibleDescription(split);
+    }
+  });
+
+  test('warns that saving a changed day of two windows leaves one, typed back or not', async ({
+    page,
+    mockBackend,
+  }) => {
+    const twoWindows = (dayOfWeek: number) => ({ dayOfWeek, isOpen: true, slots: LUNCH_BREAK });
+    const rest = [twoWindows(3), closed(4), closed(5), closed(6)];
+    const stored = [closed(0), open(1), twoWindows(2), ...rest];
+    const saved = [closed(0), open(1), open(2, '09:00', '19:00'), ...rest];
+    const mock = await mockBackend(ADMIN, {
+      ...routes(apiOk({ days: saved })),
+      'GET /admin/salons/s1/hours': apiOk({ days: stored }),
+    });
+    await signIn(page, ADMIN, '/salons/s1/hours');
+    await page.getByTestId('hours-edit').click();
+
+    await expectSplitDayWarned(page, row(page, 1), '09:00 – 13:00, 14:00 – 19:00');
+    // Wednesday, which nobody touched, keeps both of its windows.
+    await expect(row(page, 2).getByTestId('hours-split')).toContainText('Вони збережуться');
+    await page.getByTestId('hours-save').click();
+
+    await expect(page.getByTestId('hours-form')).toHaveCount(0);
+    await expect(page.getByTestId('hours-day').nth(1)).toContainText('09:00 – 19:00');
+    expect(mock.bodies[PUT]).toEqual([{ salonHours: saved, seenHours: stored }]);
+  });
+
+  test('says under a day which hour it misses, and lets the day be closed without it', async ({
+    page,
+    mockBackend,
+  }) => {
+    const stored = [0, 1, 2, 3, 4, 5, 6].map((day) => (day === 2 ? STORED.days[2] : closed(day)));
+    const mock = await mockBackend(ADMIN, routes(apiOk({ days: stored })));
+    await signIn(page, ADMIN, '/salons/s1/hours');
+    await page.getByTestId('hours-edit').click();
+    const start = row(page, 0).getByTestId('hours-start');
+    const save = page.getByTestId('hours-save');
+
+    await start.fill('');
+    await expectMarked(start, 'Вкажіть початок і кінець.');
+    await expect(start).toHaveAccessibleName('понеділок, Відкриття');
+    await expect(save).toBeDisabled();
+
+    // Closed, the day goes without hours, so none can be missing.
+    await row(page, 0).getByTestId('hours-open').uncheck();
+    await expect(page.getByTestId('hours-error')).toHaveCount(0);
+    await expect(save).toBeEnabled();
+    await row(page, 0).getByTestId('hours-open').check();
+    await expectMarked(start, 'Вкажіть початок і кінець.');
+    await expect(save).toBeDisabled();
+
+    await row(page, 0).getByTestId('hours-open').uncheck();
+    await save.click();
+    await expect(page.getByTestId('hours-day').nth(0)).toContainText('Зачинено');
+    expect(mock.bodies[PUT]).toEqual([{ salonHours: stored, seenHours: STORED.days }]);
   });
 
   test('words a refused week by the domain rule it broke, and keeps the form as typed', async ({
@@ -144,14 +233,67 @@ test.describe('salon hours editing', () => {
     await expect(page.locator('.p-toast-message')).toHaveCount(0);
   });
 
-  test('names the master whose Робочий графік falls outside the new week', async ({ page, mockBackend }) => {
+  test('names each master whose Робочий графік falls outside the new week, with his hours and a link to them', async ({
+    page,
+    mockBackend,
+  }) => {
+    const mock = await mockBackend(ADMIN, {
+      ...routes(
+        rosterRefusal(
+          { masterId: 'm1', masterName: 'Ion Ceban', dayOfWeek: 1, slots: open(1).slots },
+          // The Власник-майстер: his card is under the id of the Салон.
+          { masterId: 's1', masterName: 'Ana Rusu', dayOfWeek: 2, slots: LUNCH_BREAK },
+          { masterId: 'm3', masterName: 'Vlad Popa', dayOfWeek: 4, slots: open(4).slots },
+        ),
+      ),
+      'GET /admin/salons/s1/hours': apiOk({ days: [...STORED.days, open(4)] }),
+    });
+    await signIn(page, ADMIN, '/salons/s1/hours');
+
+    await page.getByTestId('hours-edit').click();
+    await row(page, 0).getByTestId('hours-start').fill('10:00');
+    // Thursday, when one of them works, closes altogether.
+    await row(page, 3).getByTestId('hours-open').uncheck();
+    await page.getByTestId('hours-save').click();
+
+    const refusals = page.getByTestId('hours-refusal');
+    const links = page.getByTestId('hours-refusal-schedule');
+    const outside = (master: string, day: string) =>
+      `Робочий графік Майстра ${master} виходить за нові Години роботи (${day}). Спершу змініть його графік. Відкрити Робочий графік`;
+    await expect(refusals).toHaveText([
+      outside('Ion Ceban', 'понеділок, 09:00 – 18:00'),
+      outside('Ana Rusu', 'вівторок, 09:00 – 13:00, 14:00 – 19:00'),
+      outside('Vlad Popa', 'четвер, 09:00 – 18:00'),
+    ]);
+    const [{ salonHours }] = mock.bodies[PUT] as { salonHours: unknown[] }[];
+    expect(salonHours[4]).toEqual(closed(4));
+    for (const [index, masterId] of ['m1', 's1', 'm3'].entries()) {
+      const link = refusals.nth(index).getByRole('link');
+      await expect(link).toHaveAttribute('href', `/salons/s1/masters/${masterId}/schedule`);
+      await expect(link).toHaveAttribute('target', '_blank');
+    }
+
+    // Read out of its row, a link still says whose Робочий графік it opens.
+    for (const [language, label] of [
+      ['Русский', 'Открыть Рабочий график'],
+      ['Română', 'Deschide programul Maestrului'],
+      ['Українська', 'Відкрити Робочий графік'],
+    ]) {
+      await switchLanguage(page, language);
+      await expect(links).toHaveText([label, label, label]);
+      for (const [index, master] of ['Ion Ceban', 'Ana Rusu', 'Vlad Popa'].entries()) {
+        await expect(links.nth(index)).toHaveAccessibleName(`${label}: ${master}`);
+      }
+    }
+  });
+
+  test('names a master in the way by the day alone when the backend does not tell his hours', async ({
+    page,
+    mockBackend,
+  }) => {
     await mockBackend(
       ADMIN,
-      routes(
-        apiError(409, 'ROSTER_HOURS_OUTSIDE_SALON_HOURS', 'A roster master works outside the new salon hours', {
-          masters: [{ masterId: 'm1', masterName: 'Ion Ceban', dayOfWeek: 4 }],
-        }),
-      ),
+      routes(rosterRefusal({ masterId: 'm1', masterName: 'Ion Ceban', dayOfWeek: 4 })),
     );
     await signIn(page, ADMIN, '/salons/s1/hours');
 
@@ -160,8 +302,78 @@ test.describe('salon hours editing', () => {
     await page.getByTestId('hours-save').click();
 
     await expect(page.getByTestId('hours-refusal')).toHaveText([
-      'Робочий графік Майстра Ion Ceban виходить за нові Години роботи (четвер). Спершу змініть його графік.',
+      'Робочий графік Майстра Ion Ceban виходить за нові Години роботи (четвер). Спершу змініть його графік. Відкрити Робочий графік',
     ]);
+    await expect(page.getByTestId('hours-refusal-schedule')).toHaveAttribute(
+      'href',
+      '/salons/s1/masters/m1/schedule',
+    );
+  });
+
+  test('keeps the typed week while the master in the way is changed in a new tab, then saves it', async ({
+    page,
+    mockBackend,
+  }) => {
+    const rest = [closed(2), closed(3), closed(4), closed(5), closed(6)];
+    const saved = [closed(0), open(1, '10:00', '18:00'), ...rest];
+    let masterWeek = [closed(0), open(1), ...rest];
+    const inTheWay = {
+      masterId: 'm1',
+      masterName: 'Ion Ceban',
+      dayOfWeek: 1,
+      slots: open(1).slots,
+    };
+    const mock = await mockBackend(ADMIN, {
+      ...routes(() =>
+        masterWeek[1].slots[0].start === '09:00' ? rosterRefusal(inTheWay) : apiOk({ days: saved }),
+      ),
+      'GET /admin/salons/s1/hours': apiOk({ days: [closed(0), open(1), ...rest] }),
+      'GET /admin/salons/s1/masters/m1': apiOk({
+        masterId: 'm1',
+        masterName: 'Ion Ceban',
+        isOwner: false,
+        status: 'ACTIVE',
+      }),
+      'GET /admin/salons/s1/masters/m1/schedule': () =>
+        apiOk({
+          weeklyHours: masterWeek,
+          schedulePattern: null,
+          timeOff: [],
+          appointments: [],
+          todayDate: '2026-12-23',
+          timezone: 'Europe/Chisinau',
+        }),
+      'PUT /admin/salons/s1/masters/m1/hours': (_url, body) => {
+        masterWeek = (body as { masterHours: typeof masterWeek }).masterHours;
+        return apiOk({ days: masterWeek });
+      },
+    });
+    await signIn(page, ADMIN, '/salons/s1/hours');
+
+    await page.getByTestId('hours-edit').click();
+    await row(page, 0).getByTestId('hours-start').fill('10:00');
+    await page.getByTestId('hours-save').click();
+    const opened = page.waitForEvent('popup');
+    await page.getByTestId('hours-refusal-schedule').click();
+
+    // Signed in already, and on the Робочий графік itself.
+    const masterTab = await opened;
+    await expect(masterTab).toHaveURL('/salons/s1/masters/m1/schedule');
+    await expect(masterTab.getByTestId('card-title')).toHaveText('Ion Ceban');
+    await masterTab.getByTestId('hours-edit').click();
+    await row(masterTab, 0).getByTestId('hours-start').fill('10:00');
+    await masterTab.getByTestId('hours-save').click();
+    await expect(masterTab.getByTestId('hours-form')).toHaveCount(0);
+
+    await expect(page).toHaveURL('/salons/s1/hours');
+    await expect(row(page, 0).getByTestId('hours-start')).toHaveValue('10:00');
+    await page.getByTestId('hours-save').click();
+
+    await expect(page.getByTestId('hours-form')).toHaveCount(0);
+    await expect(page.getByTestId('hours-day').nth(0)).toContainText('10:00 – 18:00');
+    // The same week both times.
+    const sent = mock.bodies[PUT] as { salonHours: unknown }[];
+    expect(sent.map(({ salonHours }) => salonHours)).toEqual([saved, saved]);
   });
 
   test('names the Записи of the whole Ростер the new week leaves standing, and saves it over them once confirmed', async ({
@@ -218,9 +430,18 @@ test.describe('salon hours editing', () => {
     await expect(page.locator('.p-toast-message')).toHaveCount(0);
     await expect(row(page, 0).getByTestId('hours-end')).toHaveValue('14:00');
 
+    // Over a reason too long for the Журнал nothing is confirmed either, and it says why.
+    const reason = page.getByTestId('hours-reason');
+    await paste(reason, 'a'.repeat(501));
+    await expectMarked(reason, 'Не більше 500 символів.');
+    await expect(page.getByTestId('hours-save')).toBeDisabled();
+    await expect(page.getByTestId('hours-confirm')).toBeDisabled();
+    await reason.fill('');
+    await expectUnmarked(reason);
+    await expect(page.getByTestId('hours-confirm')).toBeEnabled();
+
     // The same conflict in another language.
-    await page.getByTestId('language-switcher').click();
-    await page.getByRole('option', { name: 'Română' }).click();
+    await switchLanguage(page, 'Română');
     await expect(conflict).toContainText('în afara orelor de lucru: 3');
     await page.getByTestId('hours-confirm').click();
 
@@ -228,8 +449,8 @@ test.describe('salon hours editing', () => {
     await expect(page.getByTestId('hours-day').nth(0)).toContainText('09:00 – 14:00');
     await expect(page.locator('.p-toast-message')).toContainText('Programul de lucru a fost salvat.');
     expect(mock.bodies[PUT]).toEqual([
-      { salonHours: week },
-      { salonHours: week, allowExistingAppointments: true },
+      { salonHours: week, seenHours: STORED.days },
+      { salonHours: week, seenHours: STORED.days, allowExistingAppointments: true },
     ]);
   });
 

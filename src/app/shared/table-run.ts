@@ -19,7 +19,7 @@ export function runProgress(run: TableRun): number | null {
 }
 
 /** What the backend answers about a run: the latest run, beside whatever result its kind keeps. */
-type TableRunState = { run: TableRun | null };
+export type TableRunState = { run: TableRun | null };
 
 /**
  * A run of work the backend does over the whole table, followed from the screen that asked for it
@@ -27,7 +27,9 @@ type TableRunState = { run: TableRun | null };
  * followed the same way, so the way lives here once: read the latest state, start a run (the
  * backend hands back the one already under way instead of starting a second), and poll while it
  * reads — waiting out a slow answer rather than cancelling it, and stopping on the first refusal
- * instead of toasting one every two seconds.
+ * instead of toasting one every two seconds. After a refusal the run may still be reading or may
+ * have ended: `checkAgain` reads its state and starts nothing, while a start would read the whole
+ * table once more if it had ended.
  *
  * What the state holds beside the run, and how the screen words it, stay the screen's own.
  *
@@ -36,18 +38,33 @@ type TableRunState = { run: TableRun | null };
  */
 export class TableRunFollower<State extends TableRunState> {
   readonly state = signal<State | null>(null);
-  /** The state could not be read at all; the interceptor has already worded why. */
-  readonly loadFailed = signal(false);
-  /** Polling stopped on a refusal — the run may still be reading; a press follows it again. */
-  readonly followFailed = signal(false);
+  /** The last read of the state was refused; the interceptor has already worded why. */
+  private readonly readFailed = signal(false);
+  /** The first answer is still out: nothing is known of a run yet, so none is started. */
+  readonly loading = computed(() => this.state() === null && !this.readFailed());
+  /** The state could not be read at all. */
+  readonly loadFailed = computed(() => this.readFailed() && this.state() === null);
+  /** Polling stopped on a refusal; `state` is what was read before it. */
+  readonly followFailed = computed(() => this.readFailed() && this.state() !== null);
   private readonly starting = signal(false);
-  /** Polling is under way. */
+  /** Polling is under way, or `checkAgain` waits for its answer. */
   private readonly following = signal(false);
 
   readonly run = computed(() => this.state()?.run ?? null);
   readonly running = computed(() => this.run()?.status === 'running');
-  /** The button waits: a start is on its way, or a run it follows is still reading. */
-  readonly busy = computed(() => this.starting() || (this.running() && this.following()));
+  /** A run was seen reading since the last `load`. */
+  private readonly seenRunning = signal(false);
+  /** A run followed here has succeeded: news, unlike a success the first read already found. */
+  readonly justSucceeded = computed(() => this.seenRunning() && this.run()?.status === 'succeeded');
+  /**
+   * A read has brought what there is. Not once a run was seen reading: from then on the news is the
+   * run's own, and `TableRunProgress` tells it.
+   */
+  readonly loaded = computed(() => this.state() !== null && !this.seenRunning());
+  /** The button waits: a start is on its way, or the state is being polled or checked again. */
+  readonly busy = computed(() => this.starting() || this.following());
+  /** `checkAgain` is on its way; until it is answered, the failure it was asked over stands. */
+  readonly checking = computed(() => this.following() && this.readFailed());
   readonly progress = computed(() => {
     const run = this.run();
     return run && this.running() ? runProgress(run) : null;
@@ -75,19 +92,19 @@ export class TableRunFollower<State extends TableRunState> {
     this.loadSubscription?.unsubscribe();
     this.stopFollowing();
     this.state.set(null);
-    this.loadFailed.set(false);
-    this.followFailed.set(false);
+    this.seenRunning.set(false);
+    this.readFailed.set(false);
     this.loadSubscription = this.backend
       .read()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (state) => {
-          this.state.set(state);
+          this.setState(state);
           if (state.run?.status === 'running') {
             this.follow();
           }
         },
-        error: () => this.loadFailed.set(true),
+        error: () => this.readFailed.set(true),
       });
   }
 
@@ -104,20 +121,29 @@ export class TableRunFollower<State extends TableRunState> {
           if (generation !== this.generation) {
             return;
           }
-          this.loadFailed.set(false);
+          this.readFailed.set(false);
           // The last result stays on screen while the new run reads.
-          this.state.update((state) => ({ ...(state as State), run }));
+          this.setState({ ...(this.state() as State), run });
           this.follow();
         },
         error: () => this.starting.set(false),
       });
   }
 
-  private follow(): void {
+  /**
+   * Reads the state again after a read that failed, and follows the run on if it still reads.
+   * Starts nothing. What is on screen stays until the answer, and stays if this one fails too.
+   */
+  checkAgain(): void {
+    if (!this.following()) {
+      this.follow(0);
+    }
+  }
+
+  private follow(firstReadIn = TABLE_RUN_POLL_MS): void {
     this.stopFollowing();
     this.following.set(true);
-    this.followFailed.set(false);
-    this.followSubscription = timer(TABLE_RUN_POLL_MS, TABLE_RUN_POLL_MS)
+    this.followSubscription = timer(firstReadIn, TABLE_RUN_POLL_MS)
       .pipe(
         // A slow answer is waited for rather than cancelled by the next tick.
         exhaustMap(() => this.backend.read()),
@@ -125,14 +151,24 @@ export class TableRunFollower<State extends TableRunState> {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: (state) => this.state.set(state),
-        // One toast, not one every two seconds: polling stops, and a press picks the run up again.
+        next: (state) => {
+          this.readFailed.set(false);
+          this.setState(state);
+        },
+        // One toast, not one every two seconds: polling stops, and `checkAgain` resumes it.
         error: () => {
           this.following.set(false);
-          this.followFailed.set(true);
+          this.readFailed.set(true);
         },
         complete: () => this.following.set(false),
       });
+  }
+
+  private setState(state: State): void {
+    this.state.set(state);
+    if (state.run?.status === 'running') {
+      this.seenRunning.set(true);
+    }
   }
 
   private stopFollowing(): void {

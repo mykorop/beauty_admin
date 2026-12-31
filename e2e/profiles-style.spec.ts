@@ -1,6 +1,7 @@
 import type { Page, TestInfo } from '@playwright/test';
-import { apiError, apiOk } from './fixtures/api-mock';
-import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
+import { apiError, apiOk, holdResponse } from './fixtures/api-mock';
+import { ADMIN, expect, LANGUAGES, signIn, test } from './fixtures/app.fixture';
+import { expectKeyboardKept } from './fixtures/dialog-keyboard';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
 const DATE = '2026-09-23T09:00:00.000Z';
@@ -36,6 +37,30 @@ const salon = {
   shortLinks: { random: null, handle: null },
   createdAt: DATE,
   updatedAt: DATE,
+};
+/** Every mark and right its Профіль can show, with names that wrap. */
+const networkSalon = {
+  ...salon,
+  isPrimary: true,
+  otherSalons: [
+    { salonId: 's2', name: salon.name, isPrimary: false, blocked: true },
+    { salonId: 's3', name: 'Botanica', isPrimary: false, blocked: false },
+  ],
+  administrators: [
+    {
+      administratorId: 'adm-1',
+      firstName: 'Олександра',
+      lastName: 'Константинопольська',
+      rights: {
+        calendar: 'edit',
+        masters: 'view',
+        services: 'view',
+        profile: 'edit',
+        finance: 'view',
+      },
+      clientPhones: true,
+    },
+  ],
 };
 
 const service = {
@@ -222,7 +247,7 @@ for (const sample of samples) {
     }, info) => {
       await mockBackend(ADMIN, {
         'GET /admin/me': ME,
-        'GET /admin/salons/s1': apiOk(salon),
+        'GET /admin/salons/s1': apiOk(networkSalon),
         'GET /admin/salons/s1/appointments/upcoming-count': apiOk({ count: 2 }),
         'GET /admin/masters/m1': apiOk(independentMaster),
         'GET /admin/clients/c1': apiOk(client),
@@ -350,7 +375,127 @@ for (const sample of samples) {
   });
 }
 
-test('chained reason dialogs return focus to the original profile action', async ({
+/** The longest value of the state filter, the one a dashboard tile's «усього» opens a list with. */
+const ALL_STATES = {
+  uk: 'Усі, разом із Видаленими',
+  ru: 'Все, включая Удалённых',
+  ro: 'Toate, inclusiv starea „Șters”',
+};
+for (const language of LANGUAGES) {
+  test(`the state filter shows its longest value whole, ${language.code}`, async ({
+    page,
+    mockBackend,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.addInitScript(
+      (code) => localStorage.setItem('bookme.admin.language', code),
+      language.code,
+    );
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons': apiOk({ builtAt: DATE, items: [salon] }),
+      'GET /admin/masters': apiOk({ builtAt: DATE, items: [independentMaster] }),
+      'GET /admin/clients': apiOk({ builtAt: DATE, items: [client] }),
+    });
+    await signIn(page, ADMIN, '/salons?status=all');
+    for (const [url, filter] of [
+      ['/salons', 'salons-status-filter'],
+      ['/independent-masters', 'masters-status-filter'],
+      ['/clients', 'clients-status-filter'],
+    ]) {
+      if (url !== '/salons') await page.goto(`${url}?status=all`);
+      const label = page.getByTestId(filter).locator('.p-select-label');
+      await expect(label).toHaveText(ALL_STATES[language.code]);
+      await page.evaluate(() => document.fonts.ready);
+      const { roomWidth, textWidth } = await label.evaluate((node) => ({
+        roomWidth: node.clientWidth,
+        textWidth: node.scrollWidth,
+      }));
+      expect(textWidth, `the value of ${filter} is cut`).toBeLessThanOrEqual(roomWidth);
+    }
+  });
+}
+
+/** 23.12.2026 as the lists word a registration date; uk and ru end it with a suffix of the year. */
+const REGISTRATION_DATE = { uk: '23 груд. 2026 р.', ru: '23 дек. 2026 г.', ro: '23 dec. 2026' };
+for (const language of LANGUAGES) {
+  test(`the registration date of a profile stays on one line, ${language.code}`, async ({
+    page,
+    mockBackend,
+  }) => {
+    await page.addInitScript(
+      (code) => localStorage.setItem('bookme.admin.language', code),
+      language.code,
+    );
+    // The long names and emails of the samples and the wide «Видалений» leave the date little room.
+    const deletedRow = { status: 'deleted', createdAt: '2026-12-23T10:00:00.000Z' };
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons': apiOk({ builtAt: DATE, items: [{ ...salon, ...deletedRow }] }),
+      'GET /admin/masters': apiOk({
+        builtAt: DATE,
+        items: [{ ...independentMaster, ...deletedRow }],
+      }),
+      'GET /admin/clients': apiOk({ builtAt: DATE, items: [{ ...client, ...deletedRow }] }),
+    });
+    await signIn(page, ADMIN, '/salons?status=deleted');
+    for (const [url, row] of [
+      ['/salons', 'salon-row'],
+      ['/independent-masters', 'master-row'],
+      ['/clients', 'client-row'],
+    ]) {
+      if (url !== '/salons') await page.goto(`${url}?status=deleted`);
+      const date = page
+        .getByTestId(row)
+        .getByRole('cell', { name: REGISTRATION_DATE[language.code], exact: true });
+      await expect(date).toHaveCount(1);
+      await page.evaluate(() => document.fonts.ready);
+      for (const viewport of [1280, 1440]) {
+        await page.setViewportSize({ width: viewport, height: 900 });
+        const lines = await date.evaluate((cell) => {
+          const text = document.createRange();
+          text.selectNodeContents(cell);
+          return new Set([...text.getClientRects()].map((line) => line.top)).size;
+        });
+        expect(lines, `lines of the date on ${url} at ${viewport}px`).toBe(1);
+      }
+    }
+  });
+}
+
+test('the dialogs of a Блокування and of the масове скасування after it each return focus to their own button', async ({
+  page,
+  mockBackend,
+}) => {
+  await mockBackend(ADMIN, {
+    'GET /admin/me': ME,
+    'GET /admin/salons/s1': apiOk(salon),
+    'GET /admin/salons/s1/appointments/upcoming-count': apiOk({ count: 2 }),
+    'POST /admin/salons/s1/block': apiOk({
+      ...salon,
+      status: 'blocked',
+      blockedAt: DATE,
+      blockedReason: 'Fraud reports',
+    }),
+  });
+  await signIn(page, ADMIN, '/salons/s1/profile');
+  const block = page.getByTestId('block-open');
+  await block.click();
+  await expect(page.getByTestId('block-upcoming')).toBeVisible();
+  await page.getByTestId('reason-input').fill('Fraud reports');
+  await page.getByTestId('reason-confirm').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(block).toBeFocused();
+
+  const cancelAll = page.getByTestId('upcoming-cancel-open');
+  await cancelAll.press('Enter');
+  await expect(page.getByRole('dialog', { name: 'Масове скасування Записів' })).toBeVisible();
+  await expect(page.getByTestId('reason-input')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(cancelAll).toBeFocused();
+});
+
+test('a click on the text of a reason dialog leaves the keyboard in it', async ({
   page,
   mockBackend,
 }) => {
@@ -360,13 +505,82 @@ test('chained reason dialogs return focus to the original profile action', async
     'GET /admin/salons/s1/appointments/upcoming-count': apiOk({ count: 2 }),
   });
   await signIn(page, ADMIN, '/salons/s1/profile');
-  await page.getByTestId('block-open').click();
-  await page.getByTestId('block-upcoming-cancel').click();
-  await expect(page.getByRole('dialog', { name: 'Масове скасування Записів' })).toBeVisible();
-  await expect(page.getByTestId('reason-input')).toHaveCount(1);
-  await expect(page.getByTestId('reason-input')).toBeFocused();
+  const opener = page.getByTestId('block-open');
+  const dialog = page.getByRole('dialog');
+  const message = page.getByTestId('reason-message');
+  const reason = page.getByTestId('reason-input');
+  const close = dialog.locator('.p-dialog-header').getByRole('button', { name: 'Закрити' });
+
+  for (const part of [
+    dialog.locator('.p-dialog-title'),
+    message,
+    dialog.locator('.p-dialog-footer'),
+  ]) {
+    await opener.press('Enter');
+    await expect(reason).toBeFocused();
+    // Without a reason «Заблокувати» is disabled, so «Закрити» is the last control.
+    await expectKeyboardKept(dialog, part, {
+      first: close,
+      last: page.getByTestId('reason-cancel'),
+    });
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(opener).toBeFocused();
+  }
+
+  await opener.press('Enter');
+  await expect(reason).toBeFocused();
+  await reason.fill('Agreed with the owner');
+  await expectKeyboardKept(dialog, message, {
+    first: close,
+    last: page.getByTestId('reason-confirm'),
+  });
+
+  // The text can still be selected, and the dialog gets no focus frame from a click.
+  await message.dblclick({ position: { x: 20, y: 8 } });
+  expect(await page.evaluate(() => getSelection()!.toString().trim())).not.toBe('');
+  await expect(dialog).toBeFocused();
+  await expect(dialog).toHaveCSS('outline-style', 'none');
+});
+
+test('a click on the text of a busy reason dialog leaves the keyboard in it', async ({
+  page,
+  mockBackend,
+}) => {
+  const held = holdResponse(apiError(500, 'INTERNAL_SERVER_ERROR'));
+  await mockBackend(ADMIN, {
+    'GET /admin/me': ME,
+    'GET /admin/salons/s1': apiOk(salon),
+    'GET /admin/salons/s1/appointments/upcoming-count': apiOk({ count: 2 }),
+    'POST /admin/salons/s1/block': held.respond,
+  });
+  await signIn(page, ADMIN, '/salons/s1/profile');
+  const opener = page.getByTestId('block-open');
+  const dialog = page.getByRole('dialog');
+  const reason = page.getByTestId('reason-input');
+  const confirm = page.getByTestId('reason-confirm');
+  await opener.press('Enter');
+  await reason.fill('Agreed with the owner');
+  await confirm.click();
+  await held.requested;
+  await expect(confirm).toBeDisabled();
+
+  for (const part of [
+    dialog.locator('.p-dialog-title'),
+    page.getByTestId('reason-message'),
+    dialog.locator('.p-dialog-footer'),
+  ]) {
+    await expectKeyboardKept(dialog, part, { first: reason, last: reason });
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeFocused();
+  }
+
+  await held.release();
+  await expect(confirm).toBeEnabled();
+  await expect(reason).toHaveValue('Agreed with the owner');
   await page.keyboard.press('Escape');
-  await expect(page.getByTestId('block-open')).toBeFocused();
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
 });
 
 test('review reason dialogs return focus inside the themed tab', async ({

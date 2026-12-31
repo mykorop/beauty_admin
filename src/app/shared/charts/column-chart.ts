@@ -10,7 +10,14 @@ import {
   signal,
 } from '@angular/core';
 import { TranslatePipe } from '../../i18n/translate.pipe';
-import { labelledIndexes, layoutColumns, niceScale, segmentPath } from './column-chart.layout';
+import {
+  clamp,
+  labelledIndexes,
+  layoutColumns,
+  niceScale,
+  placeTooltip,
+  segmentPath,
+} from './column-chart.layout';
 
 /** One position on the x axis: its key, its axis label and the fuller name its tooltip gives it. */
 export type ChartPoint = { key: string; label: string; title: string };
@@ -37,9 +44,13 @@ const MARGIN = { top: 8, right: 8, bottom: 24, left: 52 };
 /** Room an x-axis label needs, so a narrow chart gets fewer of them rather than a crowd. */
 const X_LABEL_SPACING = 80;
 const MAX_X_LABELS = 10;
-/** Preferred gap from the column; on narrow charts the tooltip stays inside the plot's width. */
-const TOOLTIP_OFFSET = 12;
 const TOOLTIP_WIDTH = 240;
+/**
+ * A stack also names its series beside each value: room for the widest row, the Russian «999 999 MDL
+ * Забронированная наперёд», and some to spare, as Cyrillic is drawn in the font of the reader's
+ * system.
+ */
+const STACKED_TOOLTIP_WIDTH = 300;
 
 /**
  * A column chart — stacked when it is given more than one series — drawn as plain SVG.
@@ -73,7 +84,7 @@ const TOOLTIP_WIDTH = 240;
         {{ 'chart.empty' | t }}
       </p>
     } @else if (showTable()) {
-      <div class="max-h-80 overflow-auto rounded border border-divider">
+      <div class="scroll-cue max-h-80 overflow-auto rounded border border-divider">
         <table
           class="w-full text-left text-xs tabular-nums"
           [attr.data-testid]="testId() + '-table'"
@@ -99,10 +110,12 @@ const TOOLTIP_WIDTH = 240;
               <tr class="border-t border-divider">
                 <td class="px-2 py-1">{{ point.title }}</td>
                 @for (item of series(); track item.key) {
-                  <td class="px-2 py-1 text-right">{{ formatValue()(item.values[index]) }}</td>
+                  <td class="px-2 py-1 text-right whitespace-nowrap">
+                    {{ formatValue()(item.values[index]) }}
+                  </td>
                 }
                 @if (stacked()) {
-                  <td class="px-2 py-1 text-right font-medium">
+                  <td class="px-2 py-1 text-right font-medium whitespace-nowrap">
                     {{ formatValue()(totals()[index]) }}
                   </td>
                 }
@@ -113,8 +126,10 @@ const TOOLTIP_WIDTH = 240;
       </div>
     } @else {
       <div class="relative">
+        <!-- The scroll margin is the room of the tallest tooltip under the chart, five states and
+             their total, so that focus scrolls it into view as well. -->
         <svg
-          class="block max-w-full select-none rounded"
+          class="block max-w-full scroll-mb-48 select-none rounded"
           role="img"
           tabindex="0"
           [attr.width]="width()"
@@ -188,16 +203,19 @@ const TOOLTIP_WIDTH = 240;
         @if (tooltip(); as tip) {
           <div
             role="status"
-            class="chart-tooltip pointer-events-none absolute top-0 z-10 rounded-md border border-control bg-raised px-3 py-2 text-xs shadow-md"
+            class="chart-tooltip pointer-events-none absolute z-10 rounded-md border border-control bg-raised px-3 py-2 text-xs shadow-md"
             [style.left.px]="tip.left"
-            [style.width.px]="tooltipWidth"
+            [style.top.px]="tip.top"
+            [style.width.px]="tooltipWidth()"
             [attr.data-testid]="testId() + '-tooltip'"
           >
             <p class="mb-1 text-muted">{{ tip.title }}</p>
             @for (row of tip.rows; track row.key) {
-              <p class="flex items-center gap-2">
-                <span class="inline-block h-0.5 w-3" [style.background]="row.color"></span>
-                <span class="font-semibold tabular-nums text-ink">{{ row.value }}</span>
+              <p class="flex items-center gap-2" [attr.data-testid]="testId() + '-tooltip-row'">
+                <span class="inline-block h-0.5 w-3 shrink-0" [style.background]="row.color"></span>
+                <span class="whitespace-nowrap font-semibold tabular-nums text-ink">{{
+                  row.value
+                }}</span>
                 @if (stacked()) {
                   <span class="text-muted">{{ row.label }}</span>
                 }
@@ -215,19 +233,21 @@ const TOOLTIP_WIDTH = 240;
     }
 
     @if (!empty()) {
+      @let toggleText = (showTable() ? 'chart.table.hide' : 'chart.table.show') | t;
       <button
         type="button"
         class="chart-table-toggle mt-1 text-xs"
         [attr.data-testid]="testId() + '-table-toggle'"
+        [attr.aria-label]="toggleText + ': ' + name()"
         (click)="showTable.set(!showTable())"
       >
-        {{ (showTable() ? 'chart.table.hide' : 'chart.table.show') | t }}
+        {{ toggleText }}
       </button>
     }
   `,
 })
 export class ColumnChart {
-  /** What the chart shows — its accessible name and its table's caption. */
+  /** What the chart shows: its accessible name, its table's caption, a part of the button's name. */
   readonly name = input.required<string>();
   readonly points = input.required<readonly ChartPoint[]>();
   readonly series = input.required<readonly ChartSeries[]>();
@@ -240,13 +260,15 @@ export class ColumnChart {
 
   protected readonly margin = MARGIN;
   protected readonly ink = INK;
-  protected readonly tooltipWidth = TOOLTIP_WIDTH;
 
   protected readonly width = signal(640);
   protected readonly hovered = signal<number | null>(null);
   protected readonly showTable = signal(false);
 
   protected readonly stacked = computed(() => this.series().length > 1);
+  protected readonly tooltipWidth = computed(() =>
+    this.stacked() ? STACKED_TOOLTIP_WIDTH : TOOLTIP_WIDTH,
+  );
   protected readonly svgHeight = computed(() => MARGIN.top + this.plotHeight() + MARGIN.bottom);
 
   private readonly stacks = computed(() =>
@@ -316,11 +338,6 @@ export class ColumnChart {
     }
     const format = this.formatValue();
     const { band } = this.layout();
-    const center = MARGIN.left + (index + 0.5) * band;
-    // Beside the column, on whichever side has the room: to its right on the left half of the chart,
-    // to its left on the right half.
-    const flipped = center > this.width() / 2;
-    const offset = band / 2 + TOOLTIP_OFFSET;
     return {
       title: point.title,
       // Top of the stack first, the way the column reads.
@@ -333,10 +350,10 @@ export class ColumnChart {
         }))
         .reverse(),
       total: this.stacked() ? format(this.totals()[index]) : null,
-      left: clamp(
-        flipped ? center - offset - TOOLTIP_WIDTH : center + offset,
-        0,
-        this.width() - TOOLTIP_WIDTH,
+      ...placeTooltip(
+        { center: MARGIN.left + (index + 0.5) * band, width: band },
+        { width: this.width(), height: this.svgHeight() },
+        this.tooltipWidth(),
       ),
     };
   });
@@ -381,8 +398,4 @@ export class ColumnChart {
     event.preventDefault();
     this.hovered.set(clamp(next, 0, last));
   }
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), Math.max(min, max));
 }

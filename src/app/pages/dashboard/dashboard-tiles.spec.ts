@@ -1,4 +1,7 @@
 import type { BasicStats } from '../../core/api/stats.client';
+import { LANGUAGE_LOCALES } from '../../i18n/language.model';
+import { TRANSLATIONS } from '../../i18n/translations';
+import { countFormat } from '../../shared/count';
 import { applyProfileTableState, type ProfileStatusFilter } from '../../shared/profile-table/profile-table-state';
 import { DEFAULT_TABLE_STATE } from '../salons/salons-table-state';
 import { dashboardGroups, STATS_COUNTERS, type StatsGroupKey } from './dashboard-tiles';
@@ -57,6 +60,24 @@ describe('dashboard tiles', () => {
   it('labels every group and every figure', () => {
     expect(groupOf('independentMasters').labelKey).toBe('dashboard.group.independentMasters');
     expect(tileOf('clients', 'blocked').labelKey).toBe('dashboard.counter.blocked');
+  });
+
+  it('words the states of the Салони on their own: Romanian «saloane» are feminine', () => {
+    const inRomanian = (key: StatsGroupKey) =>
+      groupOf(key).tiles.map((tile) => TRANSLATIONS.ro[tile.labelKey]);
+
+    expect(inRomanian('salons')).toEqual(['Total', 'Active', 'Blocate', 'Șterse']);
+    for (const key of ['independentMasters', 'salonMasters', 'clients'] as const) {
+      expect(inRomanian(key)).withContext(key).toEqual(['Total', 'Activi', 'Blocați', 'Șterși']);
+    }
+  });
+
+  it('holds a figure over 999 as a number, which each language then writes its own way', () => {
+    const { count } = tileOf('clients', 'total');
+
+    expect(count).toBe(1204);
+    expect(countFormat(LANGUAGE_LOCALES.ru)(count)).toBe('1\u00a0204');
+    expect(countFormat(LANGUAGE_LOCALES.ro)(count)).toBe('1.204');
   });
 
   /**

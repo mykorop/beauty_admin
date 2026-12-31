@@ -3,6 +3,8 @@ import type { TranslationKey } from './uk';
 export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'app.title': 'BookMe · Админка',
 
+  'shell.skipToContent': 'Перейти к содержимому',
+
   'nav.menu': 'Навигация',
   'nav.dashboard': 'Дашборд',
   'nav.salons': 'Салоны',
@@ -23,7 +25,12 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
 
   'login.title': 'Вход для администратора',
   'login.email': 'Email',
+  'login.email.missing': 'Укажите email.',
+  'login.email.invalid': 'Проверьте email: адрес неполный или с ошибкой.',
   'login.password': 'Пароль',
+  'login.password.show': 'Показать пароль',
+  'login.password.hide': 'Скрыть пароль',
+  'login.password.missing': 'Укажите пароль.',
   'login.submit': 'Войти',
   'login.totp.title': 'Двухфакторная проверка',
   'login.totp.hint': 'Введите 6-значный код из приложения-аутентификатора.',
@@ -32,6 +39,8 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'login.totp.back': 'Назад',
   'login.error.credentials': 'Неверный email или пароль.',
   'login.error.totpInvalid': 'Неверный код. Попробуйте ещё раз.',
+  'login.error.totpUsed':
+    'Этот код уже использован. Дождитесь следующего в приложении-аутентификаторе.',
   'login.error.totpExpired': 'Время на ввод кода истекло. Войдите ещё раз.',
   'login.error.notAdmin': 'У этого аккаунта нет доступа к админке. Вы вышли из системы.',
   'login.error.mfaRequired':
@@ -40,6 +49,8 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'login.error.tooManyAttempts': 'Слишком много попыток. Попробуйте позже.',
   'login.error.generic': 'Не удалось войти. Попробуйте ещё раз.',
   'login.sessionExpired': 'Сессия истекла. Войдите ещё раз, чтобы вернуться на ту же страницу.',
+  'login.sessionExpiredUndone':
+    'Сессия истекла, и последнее действие не выполнено. Войдите ещё раз, чтобы вернуться на ту же страницу и повторить действие.',
 
   'stub.comingSoon': 'Этот раздел ещё в разработке.',
 
@@ -51,6 +62,10 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'dashboard.counter.active': 'Активных',
   'dashboard.counter.blocked': 'Заблокированных',
   'dashboard.counter.deleted': 'Удалённых',
+  'dashboard.counter.salons.total': 'Всего',
+  'dashboard.counter.salons.active': 'Активных',
+  'dashboard.counter.salons.blocked': 'Заблокированных',
+  'dashboard.counter.salons.deleted': 'Удалённых',
   'dashboard.salonMastersHint':
     'Мастера салона видно в Списке мастеров его Салона — отдельного списка платформы нет. Владельцы-мастера здесь не считаются: они учтены как свои Салоны.',
   'dashboard.failed': 'Не удалось загрузить показатели. Нажмите «Обновить».',
@@ -59,18 +74,20 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'stats.detailed.title': 'Детальная статистика',
   'stats.detailed.run': 'Посчитать',
   'stats.detailed.never':
-    'Детальную статистику ещё не считали. «Посчитать» прочитает всю таблицу с живыми данными — это может занять несколько минут.',
-  'stats.detailed.progress': 'Прочитано {{scanned}} из ≈ {{estimated}} строк таблицы…',
-  'stats.detailed.progressCount': 'Прочитано {{scanned}} строк таблицы…',
+    'Детальную статистику ещё не считали. «Посчитать» соберёт данные всей платформы — это может занять несколько минут.',
+  'stats.detailed.progress': 'Обработано {{scanned}} из ≈ {{estimated}}…',
+  'stats.detailed.progressCount': 'Обработано {{scanned}}…',
+  'stats.detailed.progressName': 'Расчёт детальной статистики',
+  'stats.detailed.running': 'Идёт расчёт детальной статистики.',
+  'stats.detailed.succeeded': 'Детальная статистика готова.',
   'stats.detailed.builtAt': 'Построено {{time}}',
-  'stats.detailed.rates': 'Курс валют от {{date}}',
-  'stats.detailed.ratesDefault': 'Курс валют — стандартный: сохранённого курса нет',
   'stats.detailed.failed.TIMED_OUT': 'Последний расчёт не уложился в 15 минут. Попробуйте ещё раз.',
   'stats.detailed.failed.FAILED': 'Последний расчёт не удался. Попробуйте ещё раз.',
   'stats.detailed.previousResult': 'Ниже — результат предыдущего расчёта.',
   'stats.detailed.followFailed':
-    'Не удалось узнать, как идёт расчёт. Нажмите «Посчитать», чтобы снова следить за ним.',
+    'Не удалось узнать, как идёт расчёт. Возможно, он уже завершился.',
   'stats.detailed.loadFailed': 'Не удалось загрузить детальную статистику.',
+  'tableRun.checkAgain': 'Проверить ещё раз',
   'stats.period.label': 'Период',
   'stats.period.30': '30 дней',
   'stats.period.90': '90 дней',
@@ -85,6 +102,8 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'stats.growth.masters': 'Мастера',
   'stats.growth.clients': 'Клиенты',
   'stats.growth.total': '+{{count}}',
+  'stats.growth.firstWeek':
+    'Первая неделя показана целиком, с {{week}}, а число с «+» считает только дни периода, с {{start}}',
   'stats.growth.undated': 'Профилей без даты регистрации — на графиках их нет: {{count}}',
   'stats.appointments.title': 'Записи по дням',
   'stats.appointments.total': 'Записей за период, включая забронированные наперёд',
@@ -92,7 +111,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'stats.appointments.series.completed': 'Завершено',
   'stats.appointments.series.pastBooked': 'Прошедшие «забронировано»',
   'stats.appointments.series.upcoming': 'Забронировано наперёд',
-  'stats.appointments.series.noShow': 'Не пришёл',
+  'stats.appointments.series.noShow': 'Не явился',
   'stats.appointments.series.cancelled': 'Отменено',
   'stats.appointments.pastBookedHint':
     'Прошедшие «забронировано» — Записи, время которых прошло, а статус никто не изменил: чаще всего Клиент пришёл, а Запись просто не закрыли.',
@@ -102,10 +121,10 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'stats.value.ahead': 'Забронировано наперёд',
   'stats.value.series.past': 'Прошедшая',
   'stats.value.series.ahead': 'Забронированная наперёд',
-  'stats.value.amount': '{{amount}} MDL',
+  'stats.value.amount': '{{amount}}\u00a0MDL',
   'stats.value.notRevenue':
-    'Сумма цен услуг в Записях, кроме отменённых и тех, где Клиент не пришёл, в MDL по текущему курсу. Это не выручка: платформа не проводит платежей.',
-  'stats.value.unconverted': 'Записей с ценой, которую не удалось перевести в MDL, — в сумме их нет: {{count}}',
+    'Сумма цен услуг в Записях, кроме отменённых и тех, где Клиент не пришёл, в MDL. Это не выручка: платформа не проводит платежей.',
+  'stats.value.unconverted': 'Записей без цены в MDL — в сумме их нет: {{count}}',
   'stats.tops.title': 'Топ за 30 дней',
   'stats.tops.hint':
     'По числу Записей, которые состоялись или ещё состоятся, — без отменённых и тех, где Клиент не пришёл. Удалённые и Заблокированные профили в топ не попадают.',
@@ -124,7 +143,6 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'stats.quality.kind.salon': 'Салон',
   'stats.quality.kind.master': 'Мастер',
   'stats.quality.none': 'Ни одного отзыва с оценкой ≤ 2 за эти дни.',
-  'stats.quality.openFeed': 'Открыть ленту модерации',
   'stats.attention.title': 'Требуют внимания',
   'stats.attention.hint':
     'Активные Салоны и Независимые мастера, с которыми что-то не так, и Мастера салона, застрявшие в Удалённом Салоне. Показаны профили с любым из выбранных признаков; без выбора — все.',
@@ -157,11 +175,28 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'chart.table.point': 'Дата',
   'chart.table.total': 'Всего',
 
-  'list.updatedAt': 'Обновлено в {{time}}',
+  'list.updatedAt': 'Обновлено {{time}}',
   'list.refresh': 'Обновить',
   'list.total': 'Найдено: {{count}}',
   'list.empty': 'Ничего не найдено.',
   'list.failed': 'Не удалось загрузить список. Нажмите «Обновить».',
+  'list.options': 'Список вариантов',
+  'list.options.failed': 'Список не загрузился. Закройте его и откройте ещё раз.',
+  'list.search': 'Поиск: {{field}}',
+  'list.page.first': 'Первая страница',
+  'list.page.previous': 'Предыдущая страница',
+  'list.page.next': 'Следующая страница',
+  'list.page.last': 'Последняя страница',
+  'list.page.size': 'Строк на странице',
+  'dateField.placeholder': 'дд.мм.гггг',
+  'dateField.calendar': 'Календарь: {{field}}',
+  'dateField.choose': 'Выбор даты',
+  'dateField.month': 'Выбрать месяц',
+  'dateField.year': 'Выбрать год',
+  'dateField.prevYear': 'Предыдущий год',
+  'dateField.nextYear': 'Следующий год',
+  'dateField.prevDecade': 'Предыдущее десятилетие',
+  'dateField.nextDecade': 'Следующее десятилетие',
   'salons.search': 'Название, email или телефон',
   'salons.filter.status': 'Состояние',
   'salons.filter.city': 'Город',
@@ -176,8 +211,12 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'profile.status.active': 'Активный',
   'profile.status.blocked': 'Заблокирован',
   'profile.status.deleted': 'Удалён',
+  'profile.unknown.salon': 'Неизвестный Салон',
+  'profile.unknown.master': 'Неизвестный Мастер',
+  'profile.unknown.client': 'Неизвестный Клиент',
 
-  'card.failed': 'Не удалось загрузить данные. Обновите страницу.',
+  'card.tabs': 'Разделы карточки',
+  'card.failed': 'Не удалось загрузить данные.',
   'salon.backToList': 'К списку Салонов',
   'salon.notFound': 'Салон не найден.',
   'salon.deletedBanner': 'Салон удалён {{date}}. Карточка доступна только для просмотра.',
@@ -190,11 +229,13 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'salon.tab.appointments': 'Записи',
   'salon.tab.reviews': 'Отзывы',
   'salon.tab.media': 'Фото и сертификаты',
-  'salon.tab.invites': 'Инвайты',
+  'salon.tab.invites': 'Приглашения',
   'salon.tab.history': 'История',
   'salon.tab.activity': 'Активность',
   'salon.field.name': 'Название',
   'salon.field.owner': 'Владелец салона',
+  'salon.field.otherSalons': 'Другие Салоны Владельца',
+  'salon.field.administrators': 'Администраторы',
   'salon.field.description': 'Описание',
   'salon.field.address': 'Адрес',
   'salon.field.coordinates': 'Координаты',
@@ -211,7 +252,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'salon.field.hours': 'Часы работы',
   'salon.field.hours.isOpen': 'открыто',
   'salon.field.hours.slots': 'окна',
-  'salon.field.accountEmail': 'Email аккаунта',
+  'salon.field.accountEmail': 'Email аккаунта Владельца',
   'salon.field.addressStreet': 'Улица',
   'salon.field.addressHouseNumber': 'Дом',
   'salon.field.addressCityCode': 'Код населённого пункта (CUATM)',
@@ -222,35 +263,84 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'salon.field.locationLatitude': 'Широта',
   'salon.field.locationLongitude': 'Долгота',
   'salon.field.locationAccuracy': 'Точность координат',
-  'salon.value.minutes': '{{count}} мин',
-  'salon.value.days': '{{count}} дн.',
+  'salon.value.minutes': '{{count}}\u00a0мин',
+  'salon.value.days': '{{count}}\u00a0дн.',
   'salon.value.reviews': 'отзывов: {{count}}',
+  'salon.value.localityCentre': 'приблизительно: центр населённого пункта',
+  'salon.value.primary': 'Основной салон',
+  'administrators.rights.summary.edit': 'Редактирует: {{modules}}',
+  'administrators.rights.summary.view': 'Видит: {{modules}}',
+  'administrators.rights.summary.none': 'Без доступа к модулям',
+  'administrators.rights.clientPhones': 'Видит телефоны клиентов',
+  'administrators.rights.module.calendar': 'Календарь и записи',
+  'administrators.rights.module.masters': 'Мастера',
+  'administrators.rights.module.services': 'Услуги',
+  'administrators.rights.module.profile': 'Профиль салона',
+  'administrators.rights.module.finance': 'Финансы',
   'salon.datesInVenueZone': 'Дата и время показаны в часовом поясе заведения ({{timezone}}).',
   'salon.edit.open': 'Редактировать',
   'salon.edit.save': 'Сохранить',
   'salon.edit.cancel': 'Отмена',
   'salon.edit.reason': 'Причина изменения (необязательно)',
-  'salon.edit.accountReadonly': 'Email, телефон и пароль аккаунта меняет только Владелец салона.',
-  'salon.edit.cityCodeHint': 'Сейчас: {{city}}. Семь цифр; индекс должен принадлежать этому населённому пункту.',
+  'salon.edit.phoneHint': 'Контактный номер профиля; новый номер становится неподтверждённым.',
+  'salon.edit.accountReadonly':
+    'С этим email Владелец входит в аккаунт. Изменить его нельзя ни здесь, ни в приложении.',
+  'salon.edit.cityCodeHint':
+    'Сейчас: {{city}}. Семь цифр; индекс должен принадлежать населённому пункту с этим кодом.',
+  'salon.edit.cityCodeNamed':
+    '{{code}}: {{city}}. Индекс должен принадлежать этому населённому пункту.',
   'salon.edit.brandColorHint': 'HEX, например #aa3366. Пусто — без цвета.',
   'salon.edit.conflict':
     'Данные изменились, пока вы редактировали. Перезагрузите форму — несохранённые изменения будут потеряны.',
+  'salon.edit.changedMeanwhile': 'Данные тем временем изменил кто-то другой.',
   'salon.edit.reload': 'Перезагрузить',
   'salon.edit.saved': 'Изменения сохранены.',
+  'salon.edit.notSaved': 'Изменения не сохранены.',
+  'salon.edit.savedAddressNotFound':
+    'Изменения сохранены, но адрес на карте не найден: координаты — центр населённого пункта.',
+  'field.error.requiredText': 'Обязательное поле, до {{max}} символов.',
+  'field.error.optionalText': 'Не более {{max}} символов.',
+  'field.error.cityCode': 'Семь цифр кода CUATM, например 0100000.',
+  'field.error.postalCode': 'Индекс в виде MD-2012.',
+  'field.error.phone': 'Укажите полный молдавский или украинский номер, например +373 60 123 456.',
+  'field.error.wholeNumber': 'Целое число без точки и запятой, от {{min}} до {{max}}.',
+  'field.error.price': 'Целое число без точки и запятой, не меньше 0.',
+  'field.error.percent': 'Число от 0 до 100.',
+  'field.error.brandColor': 'Цвет в виде #aa3366 или пусто.',
+  'field.error.choice': 'Выберите значение из списка.',
+  'field.error.date': 'Укажите существующую дату в виде 28.12.2026.',
+  'field.error.checkValue': 'Проверьте значение.',
+  'field.error.noInvisibleChars': 'Невидимые символы и переносы строк не допускаются.',
+  'field.error.noLinks': 'Ссылки в названии или имени не допускаются.',
+  'field.error.noBrandName': 'Нельзя использовать «BookMe» в названии или имени.',
+  'field.error.noPhoneInName': 'Номер телефона в названии или имени не допускается.',
+  'field.error.noHtmlTags': 'HTML-теги не допускаются.',
+  'field.error.onlySocialLinks': 'Разрешены только ссылки на Instagram, Facebook или TikTok.',
+  'field.error.noBrandInLink': 'BookMe нельзя использовать в ссылке или нике.',
+  'field.error.noControlCharsInAddress':
+    'Переносы строк, табуляция и другие управляющие символы в адресе не допускаются.',
+  'field.error.noLinksInAddress': 'Ссылки и никнеймы в адресе не допускаются.',
+  'field.error.noBrandInAddress': 'Нельзя использовать «BookMe» в адресе.',
+  'field.error.noPhoneInAddress': 'Номер телефона в адресе не допускается.',
+  'field.error.cityCodeUnlisted': 'Такого кода нет в списке населённых пунктов.',
+  'field.error.postalCodeOfAnotherCity': 'Индекс не принадлежит этому населённому пункту.',
   'hours.closed': 'Закрыто',
   'hours.notSet': 'Не задано',
   'hours.edit.open': 'Редактировать',
   'hours.edit.dayOpen': 'Открыто',
   'hours.edit.from': 'Открытие',
   'hours.edit.to': 'Закрытие',
+  'hours.edit.missingHour': 'Укажите начало и конец.',
   'hours.edit.splitDay':
-    'Владелец задал несколько окон ({{slots}}). Они сохранятся, пока вы не измените этот день; после изменения останется одно окно.',
+    'Задано несколько окон ({{slots}}). Они сохранятся, пока вы не измените этот день; после изменения останется одно окно.',
+  'hours.edit.splitDay.changed': 'После сохранения вместо {{slots}} будет одно окно.',
   'hours.edit.saved': 'Часы работы сохранены.',
   'hours.refusal.noOpenDay': 'В неделе должен быть хотя бы один открытый день.',
   'hours.refusal.shortWindow': '{{day}}: окно должно длиться не менее 60 минут.',
   'hours.refusal.startAfterEnd': '{{day}}: открытие должно быть раньше закрытия.',
   'hours.refusal.masterOutside':
     'Рабочий график Мастера {{master}} выходит за новые Часы работы ({{day}}). Сначала измените его график.',
+  'hours.refusal.openSchedule': 'Открыть Рабочий график',
   'hours.edit.bounds': 'Часы работы Салона: {{bounds}}',
   'hours.edit.outsideBounds': 'вне Часов работы Салона',
   'hours.refusal.outsideBounds': '{{day}}: {{slot}} выходит за Часы работы Салона ({{bounds}}).',
@@ -264,6 +354,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'schedule.calendar.note': 'То, что увидит Клиент: рабочие дни, Отсутствия, Записи',
   'schedule.calendar.prev': 'Предыдущий месяц',
   'schedule.calendar.next': 'Следующий месяц',
+  'schedule.calendar.loading': 'Загрузка: {{month}}',
   'schedule.calendar.closed': 'Не работает',
   'schedule.calendar.dayOff': 'Отсутствие: выходной',
   'schedule.calendar.blocked': 'Отсутствие: заблокировано',
@@ -274,7 +365,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'schedule.calendar.cancelled': 'Отменено: {{count}}',
   'rotation.title': 'Ротация',
   'rotation.none': 'Ротации нет — Мастер работает по обычной неделе.',
-  'rotation.summary': 'Цикл {{length}} дн., рабочие дни цикла: {{days}}. Отсчёт от {{date}}.',
+  'rotation.summary': 'Цикл {{length}}\u00a0дн., рабочие дни цикла: {{days}}. Отсчёт от {{date}}',
   'rotation.set': 'Задать',
   'rotation.change': 'Изменить',
   'rotation.remove': 'Убрать Ротацию',
@@ -283,6 +374,9 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'rotation.workingDays': 'Рабочие дни цикла',
   'rotation.hint':
     'День 1 — дата отсчёта. Нужен хотя бы один рабочий и хотя бы один выходной день. Ротация только убирает дни из недельных часов и никогда не открывает новых.',
+  'rotation.issue': 'Укажите дату и отметьте хотя бы один рабочий и один выходной день.',
+  'rotation.noWorkingDay':
+    'С таким циклом у Мастера нет ни одного рабочего дня: все рабочие дни цикла выпадают на нерабочие дни недели. Клиент сможет записаться только в Особые часы.',
   'rotation.saved': 'Ротация сохранена.',
   'rotation.removed': 'Ротация убрана.',
   'timeOff.title': 'Отсутствия',
@@ -291,10 +385,13 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'timeOff.create': 'Создать',
   'timeOff.from': 'С даты',
   'timeOff.to': 'По дату',
-  'timeOff.window': 'Часы, которые Мастер работает',
+  'timeOff.window': 'Часы, в которые Мастер работает',
   'timeOff.window.hint':
-    'Это окно, которое остаётся рабочим, а не время отсутствия. Особые часы подаются только на дни, когда Мастер работает по неделе.',
+    'Это окно, которое остаётся рабочим, а не время отсутствия. Особые часы действуют только в дни, когда Мастер работает по недельным часам.',
+  'timeOff.window.from': 'начало',
+  'timeOff.window.to': 'конец',
   'timeOff.reason': 'Причина Отсутствия — её видят Мастер и Салон (необязательно)',
+  'timeOff.reason.independent': 'Причина Отсутствия — её видит Мастер (необязательно)',
   'timeOff.reason.column': 'Причина',
   'timeOff.period': 'Период',
   'timeOff.type': 'Тип',
@@ -306,21 +403,32 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'timeOff.skipped': 'кроме: {{dates}}',
   'timeOff.empty': 'В этом месяце Отсутствий нет.',
   'timeOff.remove': 'Удалить',
-  'timeOff.remove.confirmText': 'Исчезнут все даты этого периода.',
+  'timeOff.remove.confirmText':
+    'Исчезнут все даты этого периода. Эти дни снова станут доступны для Записей.',
   'timeOff.created': 'Отсутствие создано.',
   'timeOff.removed': 'Отсутствие удалено.',
   'timeOff.issue.dates': 'Укажите обе даты.',
   'timeOff.issue.reversed': 'Начало периода должно быть не позже конца.',
   'timeOff.issue.past': 'Период уже закончился.',
   'timeOff.issue.tooLong': 'Одно Отсутствие может охватывать не более 90 дней.',
+  'timeOff.issue.noWorkedDay':
+    'Мастер не работает по недельным часам ни в один из выбранных дней. Особые часы можно задать только на рабочие дни недели.',
+  'timeOff.issue.shortWindow': 'Окно должно длиться не менее 60 минут.',
   'timeOff.issue.window': 'Начало окна должно быть раньше конца.',
+  'timeOff.refusal.tooFar': 'Период должен закончиться до {{date}} включительно.',
+  'timeOff.overlap':
+    'На эти дни уже подано: {{absences}}. На общих днях ({{dates}}) останется только новое Отсутствие. Заменённое не вернётся, даже если его удалить.',
+  'timeOff.overlap.confirm': 'Заменить',
   'timeOff.conflict':
     'В этом периоде уже есть активные Записи: {{count}} ({{dates}}). Отсутствие ничего не отменяет — Записи останутся, новых на эти дни не будет.',
+  'timeOff.conflict.hours':
+    'Вне этого окна уже есть активные Записи: {{count}} ({{dates}}). Особые часы ничего не отменяют — эти Записи останутся. Новые Записи Клиенты смогут создать на эти дни только в пределах окна.',
   'timeOff.conflict.confirm': 'Всё равно создать',
   'audit.action.salon.master.schedule-pattern.update': 'Изменение Ротации Мастера',
   'audit.action.salon.master.time-off.create': 'Создание Отсутствия Мастера',
   'audit.action.salon.master.time-off.remove': 'Удаление Отсутствия Мастера',
   'error.TIME_OFF_HAS_APPOINTMENTS': 'В этом периоде уже есть активные Записи.',
+  'error.TIME_OFF_OVERLAPS': 'На эти дни уже подано другое Отсутствие.',
   'scheduleChange.conflict':
     'Забронированные Записи окажутся вне рабочего времени: {{count}} ({{dates}}). Изменение ничего не отменяет — Записи останутся, Клиенты не получат уведомлений.',
   'scheduleChange.conflict.confirm': 'Всё равно сохранить',
@@ -336,17 +444,24 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'audit.action.salon.hours.update': 'Изменение Часов работы',
   'audit.value.yes': 'да',
   'audit.value.no': 'нет',
+  'audit.value.locationAccuracy.address': 'точный адрес',
+  'audit.value.locationAccuracy.locality': 'центр населённого пункта',
+  'audit.value.proposedBy.admin': 'Администрация',
+  'audit.value.proposedBy.salon': 'Салон',
+  'audit.value.proposedBy.master': 'Мастер',
   'audit.targetType.salon': 'Салон',
   'audit.targetType.appointment': 'Запись',
   'roster.column.master': 'Мастер',
   'roster.column.status': 'Статус линка',
   'roster.column.services': 'Услуги',
+  'roster.services.notOffered': 'недоступна для записи',
   'roster.ownerMaster': 'Владелец-мастер',
   'roster.status.ACTIVE': 'Активен',
   'roster.status.INACTIVE': 'Сотрудничество завершено',
   'roster.status.PENDING': 'Ожидает (устаревшее состояние)',
   'roster.empty': 'В Списке мастеров пока никого нет.',
-  'roster.inviteOnly': 'Мастер попадает в Список мастеров, только приняв Инвайт от Салона — добавить его отсюда нельзя.',
+  'roster.inviteOnly':
+    'Мастер попадает в Список мастеров, только приняв Приглашение от Салона — добавить его отсюда нельзя.',
   'invites.column.email': 'Email',
   'invites.column.status': 'Статус',
   'invites.column.createdAt': 'Отправлено',
@@ -358,9 +473,16 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'invites.status.REVOKED': 'Отменено',
   'invites.deliveryFailed': 'Письмо не доставлено',
   'invites.respondedAt': 'Ответ: {{date}}',
-  'invites.empty': 'Салон ещё не отправлял Инвайтов.',
+  'invites.empty': 'Приглашений за последние дни нет.',
   'invites.readonly':
-    'Только просмотр: Инвайты отправляет и отзывает Владелец салона. Строки исчезают вскоре после истечения срока действия.',
+    'Только просмотр: Приглашения отправляет и отзывает Владелец салона. Строка исчезает через 7 дней после отправки, иногда на день-два позже.',
+  'periodNote.tooLong': 'Показано по {{to}}: период может охватывать не более 92 дней.',
+  'periodNote.reversed': 'Показано по {{to}}: конец периода был раньше начала ({{from}}).',
+  'periodNote.endLeftOut': 'Конец периода ({{to}}) раньше начала, поэтому он не учтён.',
+  'periodNote.startLeftOut': 'Начало периода ({{from}}) позже конца, поэтому оно не учтено.',
+  'periodNote.bothLeftOut':
+    'Конец периода ({{to}}) раньше начала ({{from}}), поэтому обе даты не учтены.',
+  'clock.platformNote': 'Дата и время — по времени Кишинёва.',
   'appointments.filter.from': 'С даты',
   'appointments.filter.to': 'По дату',
   'appointments.filter.status': 'Статус',
@@ -374,10 +496,11 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'appointments.status.BOOKED': 'Забронировано',
   'appointments.status.COMPLETED': 'Завершено',
   'appointments.status.CANCELLED': 'Отменено',
-  'appointments.status.NO_SHOW': 'Не пришёл',
+  'appointments.status.NO_SHOW': 'Не явился',
   'appointments.manual': 'Ручная запись',
   'appointments.stale': 'Время прошло, а Запись всё ещё забронирована',
   'appointments.empty': 'За этот период Записей нет.',
+  'appointments.emptyFiltered': 'По этим фильтрам Записей нет.',
   'appointments.readonly':
     'Запись создаёт Клиент или бизнес — из админки создать Запись невозможно; действовать над существующей можно в её карточке.',
   'appointments.details.open': 'Детали Записи',
@@ -401,31 +524,72 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'salonMaster.tab.reviews': 'Отзывы',
   'salonMaster.backToRoster': 'К Списку мастеров',
   'salonMaster.inSalon': 'Мастер салона',
+  'salonMaster.formerInSalon': 'Бывший мастер салона',
+  'salonMaster.presentCard': 'Карточка Мастера',
   'salonMaster.notFound': 'Такого Мастера в Списке мастеров этого Салона нет.',
   'salonMaster.salonDeletedBanner':
     'Салон удалён — данные Мастера салона доступны только для просмотра; его можно только исключить из Списка мастеров.',
+  'salonMaster.salonDeletedBannerNoRemoval':
+    'Салон удалён — данные Мастера салона доступны только для просмотра.',
+  'salonMaster.horizonDecidedBySalon':
+    'Определяет Салон: у Мастера салона нет собственного горизонта.',
+  'salonMaster.commission.proposed':
+    'Комиссия {{percent}} предложена Мастеру. Пока он не согласится, действует {{current}}.',
+  'salonMaster.commission.waiting.admin':
+    'Администрация предложила {{percent}} ({{date}}), ждёт согласия Мастера',
+  'salonMaster.commission.waiting.salon':
+    'Салон предложил {{percent}} ({{date}}), ждёт согласия Мастера',
+  'salonMaster.commission.waiting.master': 'Мастер просит {{percent}} ({{date}}), отвечает Салон',
+  'salonMaster.commission.withdraw': 'Отозвать',
+  'salonMaster.commission.withdrawn': 'Предложение отозвано. Действует {{current}}.',
+  'salonMaster.edit.commissionHint':
+    'Новую Комиссию должен одобрить Мастер; до этого действует текущая.',
+  'salonMaster.edit.replacesProposal': 'Новое предложение заменит это.',
+  'salonMaster.edit.salonMayWithdraw': 'Отозвать его может Салон в бизнес-приложении.',
+  'salonMaster.edit.replacesRequest': 'Новое предложение заменит его просьбу.',
   'salonMaster.edit.statusHint':
-    'Статус линка здесь не меняется: сотрудничество начинается с Инвайта и заканчивается исключением из Списка мастеров.',
+    'Статус линка здесь не меняется: сотрудничество начинается с Приглашения и заканчивается исключением из Списка мастеров.',
   'salonMaster.remove.open': 'Исключить из Списка мастеров',
   'salonMaster.remove.title': 'Исключение из Списка мастеров',
   'salonMaster.remove.message':
-    '{{master}} перестанет быть Мастером салона «{{salon}}» и станет Независимым мастером. Мастер получит уведомление. Вернуться в Список мастеров можно только через новый Инвайт.',
+    '{{master}} перестанет быть Мастером салона «{{salon}}» и станет Независимым мастером. Мастер получит уведомление. Вернуться в Список мастеров можно только через новое Приглашение.',
   'salonMaster.remove.confirm': 'Исключить',
+  'salonMaster.remove.hasAppointments':
+    'У Мастера есть активные Записи в этом Салоне: {{count}} ({{dates}}). Сначала их нужно отменить.',
+  'salonMaster.remove.openAppointments': 'Открыть эти Записи',
   'salonMaster.remove.done': 'Мастер исключён из Списка мастеров.',
+  'salonMaster.remove.already': 'Сотрудничество с Мастером уже завершено.',
   'block.open': 'Заблокировать',
   'block.title': 'Блокировка профиля',
-  'block.message':
-    'Профиль «{{name}}» исчезнет из клиентского поиска и не будет принимать новые Записи. Существующие Записи останутся в силе — отменить их можно отдельным действием. Владелец сможет войти в приложение и увидит причину.',
+  'block.message.salon':
+    'Клиенты не найдут Салон «{{name}}» ни в поиске, ни по ссылке и не смогут записаться к нему или перенести Запись. Существующие Записи остаются в силе — отменить их можно отдельным действием. Владелец, Администраторы и Мастера Салона смогут войти, просматривать данные и отменять Записи, но не создавать и не переносить их и не менять профиль (кроме Видимости и Скрытых цен), услуги, Часы работы и Рабочий график. Владелец и Администраторы, которым открыт профиль Салона, получат уведомление с причиной — ровно так, как вы её напишете. Мастеров и Клиентов не уведомляют.',
+  'block.message.salon.primary':
+    'Это Основной салон Владельца: те же ограничения будут действовать для него и в других его Салонах ({{count}}). Сами эти Салоны не блокируются: Клиенты, Мастера и Администраторы пользуются ими, как и раньше.',
+  'block.message.master':
+    'Клиенты не найдут Мастера «{{name}}» ни в поиске, ни по ссылке и не смогут записаться к нему или перенести Запись. Существующие Записи остаются в силе — отменить их можно отдельным действием. Мастер сможет войти, просматривать данные и отменять Записи, но не создавать и не переносить их и не менять профиль (кроме Видимости, Скрытых цен и языка), услуги и Рабочий график. Он получит уведомление с причиной — ровно так, как вы её напишете. Клиентов не уведомляют.',
+  'block.message.client':
+    'Клиент «{{name}}» не сможет создавать новые Записи и переносить существующие. Существующие Записи остаются в силе, отменить их он сможет. Войти в приложение он тоже сможет. Он получит уведомление с причиной — ровно так, как вы её напишете. Салоны и Мастеров не уведомляют.',
   'block.confirm': 'Заблокировать',
   'block.done': 'Профиль заблокирован.',
+  'block.already': 'Профиль уже заблокирован. Действующая причина — на карточке.',
   'unblock.open': 'Снять Блокировку',
   'unblock.title': 'Снятие Блокировки',
-  'unblock.message':
-    'Профиль «{{name}}» вернётся в поиск и снова будет принимать Записи. Владелец получит уведомление с причиной.',
+  'unblock.message.salon':
+    'Салон «{{name}}» снова сможет принимать Записи. Будет ли он в поиске и смогут ли Клиенты записываться онлайн, решает его Видимость. Владелец и Администраторы, которым открыт профиль Салона, получат уведомление с причиной — ровно так, как вы её напишете.',
+  'unblock.message.salon.primaryBlocked':
+    'Владелец по-прежнему не сможет создавать и переносить Записи и менять профиль (кроме Видимости и Скрытых цен), услуги, Часы работы и Рабочий график в этом Салоне: его Основной салон «{{name}}» Заблокирован.',
+  'unblock.message.master':
+    'Мастер «{{name}}» снова сможет принимать Записи. Будет ли он в поиске и смогут ли Клиенты записываться онлайн, решает его Видимость. Он получит уведомление с причиной — ровно так, как вы её напишете.',
+  'unblock.message.client':
+    'Клиент «{{name}}» снова сможет создавать и переносить Записи. Он получит уведомление с причиной — ровно так, как вы её напишете.',
   'unblock.confirm': 'Снять Блокировку',
   'unblock.done': 'Блокировка снята.',
+  'unblock.already': 'Блокировка уже снята.',
   'error.PROFILE_ALREADY_BLOCKED': 'Профиль уже заблокирован. Обновите страницу.',
   'error.PROFILE_NOT_BLOCKED': 'Профиль не заблокирован. Обновите страницу.',
+  'error.BLOCK_CHANGED': 'Блокировка профиля тем временем изменилась. Обновите страницу.',
+  'error.BLOCKED_ANEW':
+    'Профиль тем временем разблокировали и заблокировали снова. Новая причина — на карточке.',
   'audit.action.salon.block': 'Блокировка Салона',
   'audit.action.salon.unblock': 'Снятие Блокировки Салона',
   'audit.action.master.block': 'Блокировка Мастера',
@@ -448,12 +612,19 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'master.field.blockedAt': 'Заблокирован',
   'master.field.blockedReason': 'Причина Блокировки',
   'reasonDialog.reason': 'Причина (обязательно)',
-  'reasonDialog.cancel': 'Отмена',
+  'reasonDialog.cancel': 'Закрыть',
+  'unsavedChanges.title': 'Есть несохранённые изменения',
+  'unsavedChanges.text': 'Введённое в форме будет потеряно.',
+  'unsavedChanges.stay': 'Остаться',
+  'unsavedChanges.leave': 'Уйти без сохранения',
   'master.field.name': 'Имя',
   'master.field.email': 'Email аккаунта',
   'master.field.specialization': 'Специализация',
   'master.field.status': 'Статус линка',
   'master.field.commissionPercent': 'Комиссия',
+  'master.field.commissionProposal': 'Предложенная Комиссия',
+  'master.field.commissionProposal.proposedBy': 'Кто предлагает',
+  'master.field.commissionProposal.proposedAt': 'Предложено',
   'master.field.bookingHorizon': 'Горизонт бронирования',
   'master.field.joinedAt': 'Присоединился',
   'master.field.schedulePattern': 'Ротация',
@@ -472,6 +643,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'audit.action.salon.master.remove': 'Исключение Мастера из Списка мастеров',
   'audit.action.salon.master.hours.update': 'Изменение недельных часов Мастера',
   'audit.targetType.master': 'Мастер',
+  'audit.inSalon': 'Салон «{{name}}»',
   'auditLog.filter.from': 'От',
   'auditLog.filter.to': 'До',
   'auditLog.filter.targetType': 'Тип сущности',
@@ -486,6 +658,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
 
   // ── Журнал активности ───────────────────────────────────────────────────────────────────
   'activityLog.periodToday': 'Показан сегодняшний день. Задайте период, чтобы увидеть другие дни.',
+  'activityLog.searchedTo': 'Просмотрено всё начиная с {{moment}}.',
   'activityLog.column.actor': 'Кто',
   'activityLog.column.place': 'Место',
   'activityLog.column.outcome': 'Результат',
@@ -503,7 +676,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'activityLog.unverified': 'не проверено',
   'activityLog.place.salon': 'Салон',
   'activityLog.place.master': 'Мастер',
-  'activityLog.durationMs': '{{ms}} мс',
+  'activityLog.durationMs': '{{ms}}\u00a0мс',
   'activityLog.field.errorCode': 'Код ошибки',
   'activityLog.field.errorMessage': 'Текст ошибки',
   'activityLog.field.validation': 'Не прошли проверку',
@@ -541,10 +714,13 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'activityLog.effect.result.sent': 'Отправлено',
   'activityLog.effect.result.failed': 'Не отправлено',
   'activityLog.effect.result.invalid-token': 'Недействительный токен',
+  'activityLog.effect.result.skipped': 'Пропущено',
+  'activityLog.effect.code.recipient-deleted': 'аккаунт удалён',
   'activityLog.effect.noAccount': 'без аккаунта',
   'activityLog.effect.openHistory': 'Открыть «Историю»',
   'activityLog.effect.openAuditLog': 'Открыть в Журнале действий',
   'activityLog.effectsOmitted': 'Ещё доставок, которых запись не перечисляет: {{count}}',
+  'activityLog.field.service': 'Сервис',
   'activityLog.field.requestId': 'requestId',
   'activityLog.copy': 'Копировать',
   'activityLog.copied': 'requestId скопирован.',
@@ -555,8 +731,12 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'activityLog.periodKept': 'Показано всё, что журнал хранит (90 дней). Задайте период, чтобы сузить.',
   'activityLog.filter.account': 'Аккаунт',
   'activityLog.filter.accountPlaceholder': 'id или email',
+  'activityLog.filter.accountRefused':
+    'Не применено: здесь нужен id или email. По имени ищите в «Клиентах» или «Независимых мастерах», Владельца и Мастера салона — через его Салон: в карточке есть «Активность».',
   'activityLog.filter.place': 'Место',
   'activityLog.filter.placePlaceholder': 'id Салона или Независимого мастера',
+  'activityLog.filter.placeRefused':
+    'Не применено: здесь нужен id. По названию или имени ищите в «Салонах» или «Независимых мастерах»: в карточке есть «Активность».',
   'activityLog.filter.role': 'Роль',
   'activityLog.filter.outcome': 'Результат',
   'activityLog.filter.service': 'Сервис',
@@ -566,39 +746,152 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'activityLog.service.master-api': 'Бизнес-приложение: Мастер',
   'activityLog.service.admin-api': 'Админка',
   'activityLog.service.cognito': 'Регистрация и коды',
+  'activityTab.subject.label': 'Чьи действия',
   'activityTab.subject.account': 'Собственные действия',
   'activityTab.subject.place': 'Всё в его Месте',
   'activityTab.openInLog': 'Открыть в Журнале активности',
   'activityTab.ownerActivity': 'Активность Владельца',
   'activityTab.sentryErrors': 'Ошибки в Sentry',
   'activityTab.ownerSentryErrors': 'Ошибки Владельца в Sentry',
-  'activityTab.kept':
+  'activityTab.kept.account':
+    'Показаны все собственные действия, которые журнал хранит (90 дней). Чтобы сузить, откройте их в Журнале активности.',
+  'activityTab.kept.place':
     'Показано всё, что журнал хранит (90 дней). Чтобы сузить, откройте его в Журнале активности.',
   // Дії — за `routeKey` API Gateway; маршрут без запису тут показується як є.
   'activity.route.POST /auth/phone/send-code': 'Отправка кода на телефон',
   'activity.route.POST /auth/phone/verify-code': 'Проверка кода с телефона',
+  'activity.route.POST /auth/email-availability': 'Проверка, свободна ли почта',
+  'activity.route.POST /auth/sign-out-everywhere': 'Выход на всех устройствах',
   'activity.route.POST /client/profile': 'Создание профиля Клиента',
   'activity.route.PATCH /client/profile': 'Изменение профиля Клиента',
   'activity.route.DELETE /client/account': 'Удаление аккаунта Клиента',
+  'activity.route.POST /client/images/folder': 'Создание папки для фото Клиента',
+  'activity.route.POST /client/images/upload-signature': 'Подготовка к загрузке фото Клиента',
+  'activity.route.DELETE /client/images': 'Удаление фото Клиента',
+  'activity.route.POST /client/search': 'Поиск Салонов и Мастеров Клиентом',
   'activity.route.POST /client/appointments': 'Запись Клиента в Салон',
   'activity.route.POST /client/masters/{masterId}/appointments':
     'Запись Клиента к Независимому мастеру',
   'activity.route.PATCH /client/appointments/{appointmentId}/cancel': 'Отмена Записи Клиентом',
   'activity.route.PATCH /client/appointments/{appointmentId}/reschedule': 'Перенос Записи Клиентом',
+  'activity.route.POST /client/appointments/{appointmentId}/reschedule/available-dates':
+    'Поиск свободных дат для переноса Записи Клиентом',
+  'activity.route.POST /client/appointments/{appointmentId}/reschedule/available-slots':
+    'Поиск свободного времени для переноса Записи Клиентом',
   'activity.route.POST /client/appointments/{appointmentId}/review': 'Отзыв Клиента о Записи',
   'activity.route.POST /client/notifications/devices': 'Регистрация устройства Клиента для push',
+  'activity.route.POST /client/notifications/devices/unregister':
+    'Отмена регистрации устройства Клиента для push',
+  'activity.route.PATCH /client/notifications/{notificationId}/read':
+    'Отметка уведомления Клиента как прочитанного',
+  'activity.route.PATCH /client/notifications/read-all':
+    'Отметка всех уведомлений Клиента как прочитанных',
   'activity.route.POST /salon/register': 'Регистрация Салона',
+  'activity.route.POST /salon/salons': 'Добавление ещё одного Салона Владельцем',
+  'activity.route.DELETE /salon/salons/{salonId}': 'Удаление одного из Салонов Владельцем',
+  'activity.route.DELETE /salon/account': 'Удаление аккаунта Владельца или Администратора',
   'activity.route.PATCH /salon/profile': 'Изменение профиля Салона',
+  'activity.route.PATCH /salon/profile/information': 'Изменение данных Салона',
   'activity.route.PUT /salon/profile/hours': 'Изменение Часов работы',
+  'activity.route.PUT /salon/client-visibility': 'Изменение Видимости и Скрытых цен Салона',
+  'activity.route.PUT /salon/salons/{salonId}/notifications':
+    'Изменение уведомлений Салона для Владельца',
+  'activity.route.PUT /salon/owner-master': 'Выбор Салона, где Владелец принимает Клиентов',
+  'activity.route.POST /salon/short-link': 'Создание короткой ссылки Салона',
+  'activity.route.POST /salon/short-link/regenerate': 'Замена короткой ссылки Салона',
+  'activity.route.PUT /salon/short-link/handle': 'Изменение @handle Салона',
+  'activity.route.POST /salon/images/folder': 'Создание папки для аватаров Мастеров салона',
+  'activity.route.POST /salon/images/upload-signature': 'Подготовка к загрузке изображения Салоном',
+  'activity.route.DELETE /salon/images/{type}': 'Удаление изображения Салоном',
+  'activity.route.POST /salon/certificates': 'Добавление сертификата Салона',
+  'activity.route.PATCH /salon/certificates/{certificateId}': 'Изменение сертификата Салона',
+  'activity.route.DELETE /salon/certificates/{certificateId}': 'Удаление сертификата Салона',
+  'activity.route.DELETE /salon/certificates/{certificateId}/image':
+    'Удаление скана сертификата Салона',
+  'activity.route.POST /salon/administrators/invites': 'Приглашение Администратора',
+  'activity.route.DELETE /salon/administrators/invites/{inviteId}':
+    'Отзыв приглашения Администратора',
+  'activity.route.POST /salon/administrator-invites/{inviteId}/accept':
+    'Принятие приглашения Администратором',
+  'activity.route.PUT /salon/administrators/{adminId}/assignments/{salonId}':
+    'Назначение Администратора в Салон или изменение его прав',
+  'activity.route.DELETE /salon/administrators/{adminId}/assignments/{salonId}':
+    'Снятие Администратора с Салона',
+  'activity.route.DELETE /salon/administrator/assignments/{salonId}':
+    'Выход Администратора из Салона',
+  'activity.route.PATCH /salon/administrator/profile': 'Изменение профиля Администратора',
   'activity.route.POST /salon/services': 'Создание услуги Каталога',
   'activity.route.PATCH /salon/services/{serviceId}': 'Изменение услуги Каталога',
+  'activity.route.DELETE /salon/services/{serviceId}': 'Деактивация услуги Каталога Салоном',
+  'activity.route.POST /salon/masters/invites': 'Отправка Приглашения Мастеру',
+  'activity.route.DELETE /salon/masters/invites/{inviteId}': 'Отзыв Приглашения Салоном',
+  'activity.route.PATCH /salon/masters/{masterId}': 'Изменение данных Мастера Салоном',
+  'activity.route.DELETE /salon/masters/{masterId}':
+    'Исключение Мастера из Списка мастеров Салоном',
+  'activity.route.PUT /salon/masters/{masterId}/hours': 'Изменение недельных часов Мастера Салоном',
+  'activity.route.PUT /salon/masters/{masterId}/schedule-pattern':
+    'Изменение Ротации Мастера Салоном',
+  'activity.route.POST /salon/masters/{masterId}/time-off': 'Создание Отсутствия Мастера Салоном',
+  'activity.route.DELETE /salon/masters/{masterId}/time-off/{groupId}':
+    'Удаление Отсутствия Мастера Салоном',
+  'activity.route.PUT /salon/masters/{masterId}/delay': 'Изменение Задержки Мастера',
+  'activity.route.POST /salon/masters/{masterId}/services':
+    'Добавление Копии услуги Мастеру Салоном',
+  'activity.route.PATCH /salon/masters/{masterId}/services/{serviceId}':
+    'Изменение Копии услуги Мастера Салоном',
+  'activity.route.DELETE /salon/masters/{masterId}/services/{serviceId}':
+    'Удаление Копии услуги Мастера Салоном',
+  'activity.route.POST /salon/masters/{masterId}/commission-proposal':
+    'Предложение новой Комиссии от Салона',
+  'activity.route.DELETE /salon/masters/{masterId}/commission-proposal':
+    'Отзыв предложения Комиссии Салоном',
+  'activity.route.POST /salon/masters/{masterId}/commission-proposal/{proposalId}/accept':
+    'Принятие новой Комиссии Салоном',
+  'activity.route.POST /salon/masters/{masterId}/commission-proposal/{proposalId}/decline':
+    'Отклонение новой Комиссии Салоном',
+  'activity.route.POST /salon/masters/{masterId}/payouts': 'Фиксация выплаты Мастеру',
+  'activity.route.POST /salon/masters/{masterId}/payouts/{payoutId}/void':
+    'Аннулирование выплаты Мастеру',
+  'activity.route.POST /salon/masters/{masterId}/short-link':
+    'Создание короткой ссылки Салона на Мастера',
+  'activity.route.POST /salon/masters/{masterId}/short-link/regenerate':
+    'Замена короткой ссылки Салона на Мастера',
+  'activity.route.PUT /salon/masters/{masterId}/short-link/handle':
+    'Изменение @handle ссылки Салона на Мастера',
   'activity.route.POST /salon/appointments': 'Создание Записи Салоном',
   'activity.route.POST /salon/appointments/manual-slot': 'Ручная запись Салона',
   'activity.route.PATCH /salon/appointments/{appointmentId}': 'Изменение Записи Салоном',
   'activity.route.PATCH /salon/appointments/{appointmentId}/reschedule': 'Перенос Записи Салоном',
+  'activity.route.PUT /salon/appointments/{appointmentId}/payment':
+    'Сохранение Оплаты Записи Салоном',
+  'activity.route.DELETE /salon/appointments/{appointmentId}/payment':
+    'Отмена Оплаты Записи Салоном',
   'activity.route.POST /salon/notifications/devices': 'Регистрация устройства Салона для push',
+  'activity.route.POST /salon/notifications/devices/unregister':
+    'Отмена регистрации устройства Салона для push',
+  'activity.route.PATCH /salon/notifications/{notificationId}/read':
+    'Отметка уведомления Салона как прочитанного',
+  'activity.route.PATCH /salon/notifications/read-all':
+    'Отметка всех уведомлений Салона как прочитанных',
   'activity.route.POST /master/create-account': 'Регистрация Мастера',
+  'activity.route.DELETE /master/account': 'Удаление аккаунта Мастера',
   'activity.route.PATCH /master/profile': 'Изменение профиля Мастера',
+  'activity.route.PUT /master/client-visibility':
+    'Изменение Видимости и Скрытых цен Независимого мастера',
+  'activity.route.POST /master/short-link': 'Создание короткой ссылки Мастера',
+  'activity.route.POST /master/short-link/regenerate': 'Замена короткой ссылки Мастера',
+  'activity.route.PUT /master/short-link/handle': 'Изменение @handle Мастера',
+  'activity.route.POST /master/images/folder': 'Создание папки для фото Мастера',
+  'activity.route.POST /master/images/upload-signature':
+    'Подготовка к загрузке изображения Мастером',
+  'activity.route.DELETE /master/images/{type}': 'Удаление изображения Мастером',
+  'activity.route.POST /master/certificates': 'Добавление сертификата Мастера',
+  'activity.route.PATCH /master/certificates/{certificateId}': 'Изменение сертификата Мастера',
+  'activity.route.DELETE /master/certificates/{certificateId}': 'Удаление сертификата Мастера',
+  'activity.route.DELETE /master/certificates/{certificateId}/image':
+    'Удаление скана сертификата Мастера',
+  'activity.route.POST /master/services': 'Создание услуги Независимым мастером',
+  'activity.route.PATCH /master/services/{serviceId}': 'Изменение услуги Независимым мастером',
   'activity.route.PUT /master/hours': 'Изменение недельных часов Мастера',
   'activity.route.PUT /master/schedule-pattern': 'Изменение Ротации Мастера',
   'activity.route.POST /master/time-off': 'Создание Отсутствия Мастера',
@@ -607,8 +900,105 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'activity.route.POST /master/appointments/manual-slot': 'Ручная запись Мастера',
   'activity.route.PATCH /master/appointments/{appointmentId}': 'Изменение Записи Мастером',
   'activity.route.PATCH /master/appointments/{appointmentId}/reschedule': 'Перенос Записи Мастером',
-  'activity.route.POST /master/invites/{inviteId}/accept': 'Принятие Инвайта Мастером',
+  'activity.route.PUT /master/appointments/{appointmentId}/payment':
+    'Сохранение Оплаты Записи Независимым мастером',
+  'activity.route.DELETE /master/appointments/{appointmentId}/payment':
+    'Отмена Оплаты Записи Независимым мастером',
+  'activity.route.POST /master/invites/{inviteId}/accept': 'Принятие Приглашения Мастером',
+  'activity.route.POST /master/invites/{inviteId}/decline': 'Отклонение Приглашения Мастером',
+  'activity.route.PATCH /worker/account': 'Изменение своих данных Мастером салона',
+  'activity.route.PATCH /worker/account/hours': 'Изменение недельных часов Мастером салона',
+  'activity.route.DELETE /worker/account': 'Выход Мастера салона из Списка мастеров',
+  'activity.route.POST /worker/commission-proposal': 'Предложение новой Комиссии от Мастера салона',
+  'activity.route.DELETE /worker/commission-proposal': 'Отзыв предложения Комиссии Мастером салона',
+  'activity.route.POST /worker/commission-proposal/{proposalId}/accept':
+    'Принятие новой Комиссии Мастером салона',
+  'activity.route.POST /worker/commission-proposal/{proposalId}/decline':
+    'Отклонение новой Комиссии Мастером салона',
+  'activity.route.POST /master/payouts/{payoutId}/confirm': 'Подтверждение выплаты Мастером салона',
+  'activity.route.POST /master/payouts/{payoutId}/dispute': 'Оспаривание выплаты Мастером салона',
   'activity.route.POST /master/notifications/devices': 'Регистрация устройства Мастера для push',
+  'activity.route.POST /master/notifications/devices/unregister':
+    'Отмена регистрации устройства Мастера для push',
+  'activity.route.PATCH /master/notifications/{notificationId}/read':
+    'Отметка уведомления Мастера как прочитанного',
+  'activity.route.PATCH /master/notifications/read-all':
+    'Отметка всех уведомлений Мастера как прочитанных',
+  'activity.route.PATCH /admin/salons/{salonId}/profile':
+    'Изменение профиля Салона Администратором платформы',
+  'activity.route.PUT /admin/salons/{salonId}/hours':
+    'Изменение Часов работы Администратором платформы',
+  'activity.route.POST /admin/salons/{salonId}/block': 'Блокировка Салона',
+  'activity.route.POST /admin/salons/{salonId}/unblock': 'Снятие Блокировки Салона',
+  'activity.route.PUT /admin/salons/{salonId}/sms-notifications':
+    'Изменение SMS-уведомлений клиентам',
+  'activity.route.DELETE /admin/salons/{salonId}/images':
+    'Удаление фото Салона Администратором платформы',
+  'activity.route.DELETE /admin/salons/{salonId}/certificates/{certificateId}':
+    'Удаление сертификата Салона Администратором платформы',
+  'activity.route.POST /admin/salons/{salonId}/services':
+    'Создание услуги Каталога Администратором платформы',
+  'activity.route.PATCH /admin/salons/{salonId}/services/{serviceId}':
+    'Изменение услуги Каталога Администратором платформы',
+  'activity.route.DELETE /admin/salons/{salonId}/services/{serviceId}':
+    'Деактивация услуги Каталога Администратором платформы',
+  'activity.route.PATCH /admin/salons/{salonId}/masters/{masterId}':
+    'Изменение данных Мастера салона Администратором платформы',
+  'activity.route.DELETE /admin/salons/{salonId}/masters/{masterId}':
+    'Исключение Мастера из Списка мастеров Администратором платформы',
+  'activity.route.PUT /admin/salons/{salonId}/masters/{masterId}/hours':
+    'Изменение недельных часов Мастера салона Администратором платформы',
+  'activity.route.PUT /admin/salons/{salonId}/masters/{masterId}/schedule-pattern':
+    'Изменение Ротации Мастера салона Администратором платформы',
+  'activity.route.POST /admin/salons/{salonId}/masters/{masterId}/time-off':
+    'Создание Отсутствия Мастера салона Администратором платформы',
+  'activity.route.DELETE /admin/salons/{salonId}/masters/{masterId}/time-off/{groupId}':
+    'Удаление Отсутствия Мастера салона Администратором платформы',
+  'activity.route.POST /admin/salons/{salonId}/masters/{masterId}/services':
+    'Добавление Копии услуги Мастеру Администратором платформы',
+  'activity.route.PATCH /admin/salons/{salonId}/masters/{masterId}/services/{serviceId}':
+    'Изменение Копии услуги Мастера Администратором платформы',
+  'activity.route.DELETE /admin/salons/{salonId}/masters/{masterId}/services/{serviceId}':
+    'Удаление Копии услуги Мастера Администратором платформы',
+  'activity.route.PATCH /admin/masters/{masterId}':
+    'Изменение профиля Мастера Администратором платформы',
+  'activity.route.POST /admin/masters/{masterId}/block': 'Блокировка Мастера',
+  'activity.route.POST /admin/masters/{masterId}/unblock': 'Снятие Блокировки Мастера',
+  'activity.route.DELETE /admin/masters/{masterId}/avatar':
+    'Удаление аватара Мастера Администратором платформы',
+  'activity.route.DELETE /admin/masters/{masterId}/images':
+    'Удаление фото Мастера Администратором платформы',
+  'activity.route.DELETE /admin/masters/{masterId}/certificates/{certificateId}':
+    'Удаление сертификата Мастера Администратором платформы',
+  'activity.route.POST /admin/masters/{masterId}/services':
+    'Создание услуги Независимого мастера Администратором платформы',
+  'activity.route.PATCH /admin/masters/{masterId}/services/{serviceId}':
+    'Изменение услуги Независимого мастера Администратором платформы',
+  'activity.route.DELETE /admin/masters/{masterId}/services/{serviceId}':
+    'Деактивация услуги Независимого мастера Администратором платформы',
+  'activity.route.PUT /admin/masters/{masterId}/hours':
+    'Изменение недельных часов Независимого мастера Администратором платформы',
+  'activity.route.PUT /admin/masters/{masterId}/schedule-pattern':
+    'Изменение Ротации Независимого мастера Администратором платформы',
+  'activity.route.POST /admin/masters/{masterId}/time-off':
+    'Создание Отсутствия Независимого мастера Администратором платформы',
+  'activity.route.DELETE /admin/masters/{masterId}/time-off/{groupId}':
+    'Удаление Отсутствия Независимого мастера Администратором платформы',
+  'activity.route.PATCH /admin/appointments/{appointmentId}':
+    'Изменение статуса Записи Администратором платформы',
+  'activity.route.PATCH /admin/appointments/{appointmentId}/reschedule':
+    'Перенос Записи Администратором платформы',
+  'activity.route.POST /admin/salons/{salonId}/appointments/cancel-upcoming':
+    'Массовая отмена Записей Салона',
+  'activity.route.POST /admin/masters/{masterId}/appointments/cancel-upcoming':
+    'Массовая отмена Записей Независимого мастера',
+  'activity.route.POST /admin/appointments/day': 'Сбор Записей платформы за день',
+  'activity.route.POST /admin/reviews/{reviewId}/hide': 'Скрытие отзыва',
+  'activity.route.POST /admin/reviews/{reviewId}/unhide': 'Возврат отзыва',
+  'activity.route.POST /admin/clients/{clientId}/block': 'Блокировка Клиента',
+  'activity.route.POST /admin/clients/{clientId}/unblock': 'Снятие Блокировки Клиента',
+  'activity.route.PUT /admin/settings/ukrainian-phones': 'Изменение настройки «Украинские номера»',
+  'activity.route.POST /admin/stats/detailed': 'Подсчёт Детальной статистики',
   // Cognito-тригери — за власною назвою дії, не за маршрутом.
   'activity.route.auth.sign-up': 'Регистрация аккаунта',
   'activity.route.auth.code-sent': 'Отправка кода на почту',
@@ -620,20 +1010,28 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'services.new': 'Новая услуга',
   'services.empty': 'В Каталоге услуг пока ничего нет.',
   'services.copiesNote':
-    'Цена и длительность Каталога — лишь отправная точка: Клиент видит цену и длительность Копии мастера, и изменения Каталога на Копии не переносятся.',
+    'Цена и длительность Каталога — лишь отправная точка: Запись создаётся по цене и длительности Копии мастера, и изменения Каталога на Копии не переносятся.',
   'services.column.duration': 'Длительность',
   'services.column.masterCopies': 'Мастеров с Копией',
+  'services.copies.off': 'Копия деактивирована',
   'services.column.bookings': 'Записей',
   'services.column.bookingsHint': 'Записи на услугу за всё время, кроме отменённых и тех, где Клиент не пришёл',
-  'services.value.minutes': '{{count}} мин',
-  'services.value.perHour': '/ час',
+  'services.value.minutes': '{{count}}\u00a0мин',
+  'services.value.perHour': '/\u00a0час',
+  'services.value.priceUnit.PER_HOUR': 'в час',
+  'services.value.priceUnit.PER_SERVICE': 'за услугу',
   'services.active.yes': 'Активна',
   'services.active.no': 'Деактивирована',
+  'services.hiddenFromClients': 'Скрыта от Клиентов',
   'services.deactivate': 'Деактивировать',
   'services.activate': 'Активировать',
   'services.deactivated': 'Услуга деактивирована.',
   'services.activated': 'Услуга активирована.',
+  'services.changedMeanwhile':
+    'Услугу тем временем изменили. Строка обновлена — нажмите «Активировать» ещё раз.',
+  'services.alreadyActive': 'Услугу тем временем уже активировали. Строка обновлена.',
   'services.auditField': 'Услуга',
+  'services.auditFieldNamed': 'Услуга «{{name}}»',
   'services.field.name': 'Название',
   'services.field.description': 'Описание',
   'services.field.category': 'Категория услуги',
@@ -647,8 +1045,10 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'services.form.editTitle': 'Редактирование услуги',
   'services.form.mdlOnly': 'Новую услугу можно оценить только в MDL — то же правило, что и для бизнеса.',
   'services.form.perHourHint': 'Цена этой услуги — за час.',
+  'services.form.storedByFirstTry':
+    'Услуга сохранена ещё с первой попытки, с теми данными. Отредактируйте её, если нужно.',
   'services.form.copiesWarning':
-    'Копии мастеров не меняются: новая цена или длительность останется только в Каталоге. Мастеров с Копией этой услуги: {{count}} — их цены и длительность редактируются отдельно, у каждого Мастера салона.',
+    'Копии мастеров не меняются: новая цена или длительность останется только в Каталоге. Мастеров с Копией этой услуги: {{count}}. Цена и длительность Копии редактируются отдельно, на карточке каждого такого Мастера.',
 
   // Копії майстра
   'audit.action.salon.master.service.create': 'Добавление Копии услуги Мастеру',
@@ -658,14 +1058,21 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'copies.new.none': 'У Мастера уже есть Копии всех услуг Каталога.',
   'copies.empty': 'У Мастера ещё нет ни одной Копии услуги.',
   'copies.note':
-    'Цена и длительность Копии — именно то, что видит и бронирует Клиент. Каталог услуг Салона отсюда не меняется.',
+    'Запись создаётся по цене и длительности Копии. Каталог услуг Салона отсюда не меняется.',
   'copies.column.catalogDuration': 'Длительность в Каталоге',
   'copies.column.catalogPrice': 'Цена в Каталоге',
   'copies.notOffered.catalogInactive': 'Услуга деактивирована в Каталоге — Клиенты её не видят.',
   'copies.notOffered.catalogMissing': 'Услуги уже нет в Каталоге — Клиенты её не видят.',
+  'copies.hiddenInCatalog':
+    'Услуга скрыта от Клиентов в Каталоге — Клиенты её не видят, записывает только бизнес.',
   'copies.remove': 'Убрать',
-  'copies.remove.confirmText': 'Собственная цена Мастера исчезнет вместе с Копией.',
+  'copies.remove.title': 'Убрать Копию услуги',
+  'copies.remove.message':
+    'Копия услуги «{{name}}» ({{price}}, {{duration}}) будет убрана. Собственные цена и длительность Мастера исчезнут вместе с ней.',
+  'copies.upcoming':
+    'Будущих Записей на эту услугу: {{count}}. Они остаются в силе, но Клиент, Салон и Мастер не смогут перенести их, не сменив Мастера или услугу. Из панели их перенести можно.',
   'copies.removed': 'Копия убрана.',
+  'copies.gone': 'Копия услуги «{{name}}» уже убрана.',
   'copies.field.service': 'Услуга Каталога',
   'copies.field.servicePlaceholder': 'Выберите услугу Каталога',
   'copies.form.newTitle': 'Новая Копия услуги',
@@ -701,7 +1108,8 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'master.field.locationLatitude': 'Широта',
   'master.field.locationLongitude': 'Долгота',
   'master.field.locationAccuracy': 'Точность координат',
-  'master.edit.accountReadonly': 'Email, телефон и пароль аккаунта меняет только сам Мастер.',
+  'master.edit.accountReadonly':
+    'С этим email Мастер входит в аккаунт. Изменить его нельзя ни здесь, ни в приложении.',
   'master.edit.conflict':
     'Данные изменились, пока вы редактировали. Перезагрузите форму — несохранённые изменения будут потеряны.',
   'master.history.empty': 'Действий над этим Мастером ещё не было.',
@@ -714,9 +1122,10 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'audit.action.master.time-off.create': 'Создание Отсутствия Независимого мастера',
   'audit.action.master.time-off.remove': 'Удаление Отсутствия Независимого мастера',
   'services.ownCatalogNote':
-    'Цена и длительность здесь — именно те, которые видит и бронирует Клиент: Копий мастера у Независимого мастера нет.',
+    'Запись создаётся по цене и длительности отсюда: Копий мастера у Независимого мастера нет.',
   'error.MASTER_DELETED': 'Мастер удалён — изменять его нельзя.',
-  'error.MASTER_ON_ROSTER': 'Это Мастер салона — его данные редактируются в его карточке в Списке мастеров Салона.',
+  'error.MASTER_ON_ROSTER':
+    'Теперь это Мастер салона, поэтому эта карточка устарела. Обновите страницу — откроется его карточка в Списке мастеров Салона.',
 
   // Категорії послуг — carried over from the mobile app's dictionaries
   'category.beard_and_mustache': 'Барберинг',
@@ -758,45 +1167,77 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'error.CONFLICT': 'Данные изменились или конфликтуют с существующими. Обновите страницу и попробуйте ещё раз.',
   'error.EDIT_CONFLICT': 'Данные изменились. Перезагрузите форму и попробуйте ещё раз.',
   'error.SALON_DELETED': 'Салон удалён — изменять его нельзя.',
+  'error.CLIENT_DELETED': 'Клиент удалён — изменять его нельзя.',
   'error.ACTIVITY_PERIOD_TOO_LONG':
     'Без аккаунта или Места журнал показывает не больше 31 дня. Сузьте период или задайте аккаунт или Место.',
+  'error.COLLABORATION_ENDED': 'Сотрудничество завершено — изменить Комиссию нельзя.',
+  'error.COMMISSION_PROPOSAL_CHANGED':
+    'Не удалось отозвать: на предложение уже ответили, его отозвали или заменили либо изменились данные Мастера.',
   'error.OWNER_MASTER_PROTECTED': 'Владельца-мастера нельзя исключить из Списка мастеров его Салона.',
   'error.MASTER_HAS_ACTIVE_APPOINTMENTS': 'У Мастера есть активные Записи в этом Салоне — сначала их нужно отменить.',
   'error.ROSTER_HOURS_OUTSIDE_SALON_HOURS': 'Рабочий график Мастера салона выходит за новые Часы работы.',
   'error.MASTER_HOURS_OUTSIDE_SALON_HOURS': 'Часы Мастера выходят за Часы работы Салона.',
   'error.VALIDATION_ERROR': 'Данные не прошли проверку.',
   'error.INTERNAL_SERVER_ERROR': 'Ошибка на сервере. Попробуйте позже.',
+  'error.HTTP_429': 'Слишком много запросов. Попробуйте позже.',
   'error.NETWORK_ERROR': 'Нет связи с сервером. Проверьте соединение.',
+  'error.MAY_BE_DONE':
+    'Ответ не пришёл. Возможно, изменение уже сохранено: проверьте, прежде чем повторять.',
+  'error.PAGE_NOT_LOADED':
+    'Не удалось открыть страницу. Проверьте соединение и попробуйте ещё раз. Если не поможет, обновите страницу.',
 
   'appointments.action.cancel': 'Отменить Запись',
   'appointments.action.cancel.title': 'Отменить Запись',
-  'appointments.action.cancel.message':
-    'Запись будет отменена, слот освободится, а Клиент ({{client}}) получит обычное уведомление об отмене.',
+  'appointments.action.cancel.message': 'Запись будет отменена, слот освободится.',
   'appointments.action.cancel.confirm': 'Отменить Запись',
-  'appointments.action.complete': 'Завершён',
-  'appointments.action.complete.title': 'Отметить как завершённый',
+  'appointments.action.cancel.done': 'Запись отменена.',
+  'appointments.action.complete': 'Завершено',
+  'appointments.action.complete.title': 'Отметить как завершённую',
   'appointments.action.complete.message':
-    'Визит Клиента {{client}} будет закрыт как завершённый. Отменить это действие нельзя, а слот останется занятым.',
-  'appointments.action.complete.confirm': 'Отметить завершённым',
-  'appointments.action.noShow': 'Не пришёл',
-  'appointments.action.noShow.title': 'Отметить «не пришёл»',
+    'Визит будет отмечен как завершённый. Отменить это действие нельзя, а слот останется занятым.',
+  'appointments.action.complete.confirm': 'Отметить завершённой',
+  'appointments.action.complete.done': 'Визит отмечен как завершённый.',
+  'appointments.action.noShow': 'Не явился',
+  'appointments.action.noShow.title': 'Отметить неявку',
   'appointments.action.noShow.message':
-    'Визит Клиента {{client}} будет закрыт как «не пришёл». Отменить это действие нельзя, а слот останется занятым.',
-  'appointments.action.noShow.confirm': 'Отметить «не пришёл»',
+    'Визит будет отмечен как «не явился». Отменить это действие нельзя, а слот останется занятым.',
+  'appointments.action.noShow.confirm': 'Отметить неявку',
+  'appointments.action.noShow.done': 'Визит отмечен как «не явился».',
   'appointments.action.reschedule': 'Перенести',
   'appointments.action.closed': 'Запись уже закрыта — действовать над ней нельзя.',
+  'appointments.notice.app': 'Клиент получит уведомление в приложении.',
+  'appointments.notice.sms':
+    'Клиент без аккаунта: ему может прийти только SMS, если Салон их отправляет.',
+  'appointments.notice.none':
+    'Клиент без аккаунта и уведомления не получит: предупредите его по телефону.',
+  'appointments.notice.reason': 'Причину видно только в Журнале действий, её никому не отправляют.',
   'appointments.reschedule.title': 'Перенести Запись',
   'appointments.reschedule.current': 'Сейчас: {{when}}',
   'appointments.reschedule.day': 'День',
   'appointments.reschedule.noSlots': 'В этот день Мастер не работает или свободных слотов нет.',
   'appointments.reschedule.slotsFailed': 'Не удалось прочитать свободные слоты этого дня.',
+  'appointments.reschedule.dayPassed': 'Этот день уже прошёл.',
+  'appointments.reschedule.dayTooFar': 'Записи принимают до {{date}} включительно.',
+  'appointments.reschedule.now': 'сейчас',
+  'appointments.reschedule.hour.booked': '{{time}}, занято',
+  'appointments.reschedule.hour.tooShort': '{{time}}, мало времени',
+  'appointments.reschedule.hour.now': '{{time}}, сейчас',
+  'appointments.reschedule.legend.booked': 'Зачёркнутые часы заняты.',
+  'appointments.reschedule.legend.tooShort':
+    'Серые незачёркнутые: до следующей Записи мало времени для этого визита ({{minutes}}\u00a0мин).',
   'appointments.reschedule.confirm': 'Перенести',
+  'appointments.reschedule.done': 'Запись перенесена на {{when}}.',
   'reasonDialog.reasonOptional': 'Причина (необязательно)',
-  'error.APPOINTMENT_ALREADY_CANCELLED': 'Запись уже отменена. Обновите страницу.',
+  'error.APPOINTMENT_ALREADY_CANCELLED': 'Запись уже отменена.',
+  'error.APPOINTMENT_CHANGED':
+    'Запись тем временем изменилась. Теперь показано её текущее состояние.',
   'error.APPOINTMENT_NOT_CANCELLABLE': 'Отменить можно только забронированную Запись.',
+  'error.APPOINTMENT_NOT_EDITABLE':
+    'Отметить «Завершено» или «Не явился» можно после начала визита.',
   'error.APPOINTMENT_NOT_RESCHEDULABLE': 'Перенести можно только забронированную Запись.',
   'error.APPOINTMENT_STATUS_TRANSITION_NOT_ALLOWED': 'Запись уже закрыта — изменить её статус нельзя.',
   'error.APPOINTMENT_IN_THE_PAST': 'Перенести Запись в прошлое нельзя.',
+  'error.BOOKING_DATE_TOO_FAR': 'Дата слишком далеко: можно не дальше чем на год вперёд.',
   'error.APPOINTMENT_UNCHANGED': 'Это то же время, на которое Запись уже стоит.',
   'error.SLOT_UNAVAILABLE': 'Этот слот уже занят. Выберите другой.',
   'error.OUTSIDE_WORKING_HOURS': 'Это время вне Рабочего графика Мастера.',
@@ -811,21 +1252,27 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
 
   'upcoming.warning':
     'Будущих Записей: {{count}}. Профиль недоступен — если их не отменить, Клиенты придут к закрытым дверям.',
+  'upcoming.warning.blocked':
+    'Будущих Записей: {{count}}. Они остаются в силе, а Клиенты о Блокировке не уведомлены. Если Клиентов принять нельзя, отмените эти Записи.',
   'upcoming.cancelAll': 'Отменить все будущие Записи',
   'upcoming.title': 'Массовая отмена Записей',
   'upcoming.message':
-    'Все будущие Записи профиля «{{name}}» — сейчас их {{count}} — будут отменены, слоты освободятся, а каждый Клиент получит обычное уведомление об отмене. Отменить это действие нельзя.',
+    'Все будущие Записи профиля «{{name}}» — сейчас их {{count}} — будут отменены, слоты освободятся. Клиенты с аккаунтом получат уведомление в приложении, без аккаунта — в лучшем случае SMS. Отменить это действие нельзя.',
+  'upcoming.message.unnamed':
+    'Все будущие Записи этого профиля — сейчас их {{count}} — будут отменены, слоты освободятся. Клиенты с аккаунтом получат уведомление в приложении, без аккаунта — в лучшем случае SMS. Отменить это действие нельзя.',
   'upcoming.confirm': 'Отменить все',
   'upcoming.done': 'Отменено Записей: {{cancelled}}.',
   'upcoming.partial':
     'Отменено Записей: {{cancelled}}. Осталось: {{remaining}} — запустите действие ещё раз.',
   'upcoming.none': 'Будущих Записей не осталось.',
+  'upcoming.notBlocked': 'Записи не отменены: Блокировка уже снята.',
+  'upcoming.counting': 'Считаем будущие Записи…',
+  'upcoming.failed': 'Не удалось узнать, сколько у профиля будущих Записей.',
   'block.upcoming':
     'Будущих Записей: {{count}}. Блокировка их не отменяет — сделать это можно отдельным действием после неё.',
-  'block.upcomingCancel': 'Отменить их отдельным действием',
 
   'reviews.scope.hint':
-    'Лента отзывов читается по одному профилю: выберите Салон или Независимого мастера. Сквозного просмотра «все отзывы платформы» нет — в таблице нет индекса по времени для отзывов, а Scan на этом пути запрещён.',
+    'Лента отзывов читается по одному профилю: выберите Салон или Независимого мастера. Списка всех отзывов платформы нет.',
   'reviews.scope.salon': 'Салон',
   'reviews.scope.salonPlaceholder': 'Выберите Салон',
   'reviews.scope.master': 'Независимый мастер',
@@ -834,6 +1281,8 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'reviews.filter.from': 'С даты',
   'reviews.filter.to': 'По дату',
   'reviews.filter.rating': 'Оценка',
+  'reviews.filter.rating.salon': 'Оценка Салона',
+  'reviews.filter.rating.master': 'Оценка Мастера',
   'reviews.filter.state': 'Состояние',
   'reviews.filter.reset': 'Сбросить фильтры',
   'reviews.column.when': 'Время',
@@ -848,16 +1297,25 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'reviews.action.hide': 'Скрыть',
   'reviews.action.unhide': 'Вернуть',
   'reviews.empty': 'Отзывов нет.',
+  'reviews.emptyFiltered': 'Отзывов по этим фильтрам нет.',
   'reviews.emptyPage': 'На этой странице ничего не нашлось — попробуйте показать более ранние.',
   'reviews.readonly': 'Текст и оценку отзыва изменить невозможно: платформа может лишь убрать отзыв с витрины.',
   'reviews.hide.title': 'Скрыть отзыв',
   'reviews.hide.message':
-    'Отзыв Клиента «{{client}}» исчезнет из всех клиентских лент, а рейтинг Салона и Мастера будет пересчитан без него. Клиент не сможет оставить новый отзыв на ту же Запись.',
+    'Отзыв Клиента «{{client}}» исчезнет из всех клиентских лент, а рейтинг Салона и Мастера будет пересчитан без него. Клиент не сможет оставить новый отзыв на ту же Запись. Владелец и Администраторы, которым открыт профиль Салона, получат уведомление с причиной — ровно так, как вы её напишете. Отдельно Мастера и Клиента не уведомляют.',
+  'reviews.hide.message.independentMaster':
+    'Отзыв Клиента «{{client}}» исчезнет из всех клиентских лент, а рейтинг Мастера будет пересчитан без него. Клиент не сможет оставить новый отзыв на ту же Запись. Мастер получит уведомление с причиной — ровно так, как вы её напишете. Клиента не уведомляют.',
+  'reviews.hide.done': 'Отзыв скрыт.',
   'reviews.hide.confirm': 'Скрыть',
+  'reviews.hide.already': 'Отзыв уже скрыт.',
   'reviews.unhide.title': 'Вернуть отзыв',
   'reviews.unhide.message':
     'Отзыв Клиента «{{client}}» вернётся в клиентские ленты, а рейтинг Салона и Мастера будет пересчитан вместе с ним.',
+  'reviews.unhide.message.independentMaster':
+    'Отзыв Клиента «{{client}}» вернётся в клиентские ленты, а рейтинг Мастера будет пересчитан вместе с ним.',
+  'reviews.unhide.done': 'Отзыв возвращён.',
   'reviews.unhide.confirm': 'Вернуть',
+  'reviews.unhide.already': 'Отзыв уже возвращён.',
   'reviews.auditField': 'Отзыв',
   'reviews.field.hiddenAt': 'Скрыт в',
   'reviews.field.hiddenReason': 'Причина скрытия',
@@ -868,8 +1326,8 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'error.REVIEW_MODERATION_RETRY_LATER': 'Рейтинг менялся во время действия, поэтому ничего не записано. Попробуйте ещё раз.',
 
   'media.irreversible':
-    'Удаление здесь необратимо: файл уничтожается в Cloudinary, и вернуть его невозможно. Загрузить что-либо вместо владельца админка не может.',
-  'media.readonly': 'Добавить фото или сертификат может только владелец профиля — эндпоинта загрузки не существует.',
+    'Удаление здесь необратимо: файл уничтожается навсегда, и вернуть его невозможно. Загрузить что-либо вместо владельца админка не может.',
+  'media.readonly': 'Добавить фото или сертификат может только владелец профиля, в приложении.',
   'media.deletedProfile': 'Профиль удалён: содержимое остаётся видимым, но изменять его уже нельзя.',
   'media.avatar': 'Аватар',
   'media.gallery': 'Галерея фото',
@@ -877,6 +1335,9 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'media.certificates': 'Сертификаты',
   'media.certificates.empty': 'Сертификатов нет.',
   'common.loading': 'Загрузка…',
+  'announce.loaded': 'Данные загружены.',
+  'common.close': 'Закрыть',
+  'common.retry': 'Попробовать ещё раз',
   'media.unavailable': 'Изображение недоступно',
   'media.certificate.noScan': 'Без скана',
   'media.certificate.issued': 'Выдан {{issued}}',
@@ -884,15 +1345,25 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'media.certificate.credentialId': 'Номер: {{value}}',
   'media.certificate.verification': 'Ссылка на проверку',
   'media.delete': 'Удалить',
+  'media.photo.number': 'Фото {{number}} из {{total}}',
+  'media.photo.delete': 'Удалить фото {{number}} из {{total}}',
   'media.photo.title': 'Удалить фото',
   'media.photo.message':
-    'Фото исчезнет из галереи профиля, а файл будет уничтожен в Cloudinary навсегда. Владелец получит уведомление с причиной.',
+    'Фото исчезнет из галереи профиля, а файл будет уничтожен навсегда. Владелец получит уведомление с причиной.',
+  'media.photo.gone': 'Фото уже удалено.',
   'media.avatar.title': 'Удалить аватар',
   'media.avatar.message':
-    'Аватар исчезнет из профиля, а файл будет уничтожен в Cloudinary навсегда. Владелец получит уведомление с причиной.',
+    'Аватар исчезнет из профиля, а файл будет уничтожен навсегда. Владелец получит уведомление с причиной.',
+  'media.avatar.gone': 'Аватар уже удалён.',
+  'media.certificate.delete': 'Удалить сертификат «{{name}}»',
+  'media.certificate.deleteNumbered': 'Удалить сертификат «{{name}}» ({{number}} из {{total}})',
   'media.certificate.title': 'Удалить сертификат',
   'media.certificate.message':
-    'Сертификат «{{name}}» будет удалён вместе со сканом, а файл уничтожен в Cloudinary навсегда. Владелец получит уведомление с причиной.',
+    'Сертификат «{{name}}» будет удалён вместе со сканом, а файл уничтожен навсегда. Владелец получит уведомление с причиной.',
+  'media.certificate.message.noScan':
+    'Сертификат «{{name}}» будет удалён навсегда. Владелец получит уведомление с причиной.',
+  'media.certificate.gone': 'Сертификат уже удалён.',
+  'media.removed': 'Файл удалён.',
   'media.auditField': 'Содержимое профиля',
   'media.field.image': 'Фото',
   'media.field.avatar': 'Аватар',
@@ -910,6 +1381,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'clients.column.registeredAt': 'Зарегистрирован',
   'client.backToList': 'К списку Клиентов',
   'client.notFound': 'Клиент не найден.',
+  'client.deletedName': 'Удалённый клиент',
   'client.deletedBanner': 'Аккаунт удалён {{date}}. Карточка доступна только для просмотра.',
   'client.deletedBannerNoDate': 'Аккаунт удалён. Карточка доступна только для просмотра.',
   'client.blockedBanner': 'Клиент заблокирован {{date}}. Причина: {{reason}}',
@@ -922,12 +1394,15 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'client.field.blockedAt': 'Заблокирован',
   'client.field.blockedReason': 'Причина Блокировки',
   'client.appointments.column.venue': 'Заведение',
+  'client.appointments.empty': 'Записей нет.',
   'client.history.empty': 'Действий над этим Клиентом ещё не было.',
   'audit.targetType.client': 'Клиент',
   'audit.action.client.block': 'Блокировка Клиента',
   'audit.action.client.unblock': 'Снятие Блокировки Клиента',
   'platformAppointments.hint':
     'Выберите Салон, Мастера или Клиента, чтобы увидеть их Записи за период. Без них — все Записи платформы за один день.',
+  'platformAppointments.periodClock':
+    'Дни периода — по времени Кишинёва, а время Записи — по часам её заведения.',
   'platformAppointments.scope.salon': 'Салон',
   'platformAppointments.scope.salonPlaceholder': 'Любой Салон',
   'platformAppointments.scope.master': 'Мастер',
@@ -937,19 +1412,22 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'platformAppointments.scope.clientPlaceholder': 'Любой Клиент',
   'platformAppointments.filter.day': 'День',
   'platformAppointments.day.hint':
-    'Записи всей платформы за день собирает отдельный расчёт: он читает всю таблицу, как Детальная статистика, и может занять несколько минут. День — по времени Кишинёва; Записи, созданные или изменённые после сбора, появятся после следующего.',
+    'Записи всей платформы за день собирает отдельный расчёт: он, как и Детальная статистика, обрабатывает все данные платформы и может занять несколько минут. День — по времени Кишинёва; Записи, созданные или изменённые после сбора, появятся после следующего.',
   'platformAppointments.day.run': 'Собрать Записи за день',
   'platformAppointments.day.rerun': 'Собрать заново',
   'platformAppointments.day.never': 'Записи за этот день ещё не собирали.',
   'platformAppointments.day.builtAt': 'Собрано {{time}}',
-  'platformAppointments.day.progress': 'Прочитано {{scanned}} из ≈ {{estimated}} строк таблицы…',
-  'platformAppointments.day.progressCount': 'Прочитано {{scanned}} строк таблицы…',
+  'platformAppointments.day.progress': 'Обработано данных: {{scanned}} из ≈ {{estimated}}…',
+  'platformAppointments.day.progressCount': 'Обработано данных: {{scanned}}…',
+  'platformAppointments.day.progressName': 'Сбор Записей за день',
+  'platformAppointments.day.running': 'Идёт сбор Записей за день.',
+  'platformAppointments.day.succeeded': 'Записи за день собраны.',
   'platformAppointments.day.failed.TIMED_OUT':
     'Последний сбор не уложился в 15 минут. Попробуйте ещё раз.',
   'platformAppointments.day.failed.FAILED': 'Последний сбор не удался. Попробуйте ещё раз.',
   'platformAppointments.day.previousResult': 'Ниже — Записи предыдущего сбора.',
   'platformAppointments.day.followFailed':
-    'Не удалось узнать, как идёт сбор. Нажмите кнопку ещё раз, чтобы снова следить за ним.',
+    'Не удалось узнать, как идёт сбор. Возможно, он уже завершился.',
   'platformAppointments.day.loadFailed': 'Не удалось загрузить Записи за этот день.',
   'platformAppointments.day.empty': 'В этот день Записей нет.',
   // ── Настройки платформы ────────────────────────────────────────────────────────────────────

@@ -7,18 +7,25 @@ import {
   input,
   untracked,
 } from '@angular/core';
+import { outputFromObservable } from '@angular/core/rxjs-interop';
 import { Tag } from 'primeng/tag';
 import {
   APPOINTMENT_STATUS_SEVERITY,
+  type AppointmentStatus,
   type VenueAppointment,
 } from '../../core/api/appointments.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
 import { AppointmentDetailsPanel } from '../../shared/appointments/appointment-details';
+import { AppointmentDetailsFailed } from '../../shared/appointments/appointment-details-failed';
 import { isStaleBooking } from '../../shared/appointments/appointment-filters';
-import { AppointmentInteraction } from '../../shared/appointments/appointment-interaction';
+import {
+  AppointmentInteraction,
+  provideAppointmentInteraction,
+} from '../../shared/appointments/appointment-interaction';
 import { appointmentStatusLabel, formatPrice } from '../../shared/appointments/appointment-wording';
+import { ShownNamePipe, shownNames } from '../../shared/shown-name';
 import { formatVenueDateTime } from '../../shared/venue-date';
 
 /**
@@ -30,15 +37,18 @@ import { formatVenueDateTime } from '../../shared/venue-date';
  *
  * Which Запис is open, its read and where an action's answer lands belong to
  * `AppointmentInteraction`, exactly as on a card's Записи tab: a Запис just cancelled under a
- * «заброньовано» filter stays under the card still showing it instead of vanishing. Every list
- * handed in is a new one — another window, another day, a new gathering, another status — and
- * starts from what it says; the same list handed in again, as a poll of the same gathering hands
- * it, is not handed in anew.
+ * «заброньовано» filter stays under the card still showing it instead of vanishing. A list handed
+ * in is a new one — another window, another day, another status — and starts from what it says.
+ * Only the day gathered again under the same status (`cutBy`) is the list shown, read anew: the
+ * Запис open in it stays open with its dialog, if the day still has it. Another day never comes that
+ * way: its section takes this table away while it reads. The same list handed in again, as a poll of
+ * the same gathering hands it, is not handed in anew. Whoever cuts the lists from rows of its own
+ * keeps in them what `takenIn` tells.
  */
 @Component({
   selector: 'app-platform-appointments-table',
-  imports: [AppointmentDetailsPanel, Tag, TranslatePipe],
-  providers: [AppointmentInteraction],
+  imports: [AppointmentDetailsFailed, AppointmentDetailsPanel, ShownNamePipe, Tag, TranslatePipe],
+  providers: [provideAppointmentInteraction('soonestFirst')],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="profile-table-scroll" tabindex="0" role="region" [attr.aria-label]="'nav.appointments' | t">
@@ -87,30 +97,31 @@ import { formatVenueDateTime } from '../../shared/venue-date';
                 }
               </td>
               <td class="px-4 py-3" data-testid="appointment-row-venue">
-                {{ row.appointment.venueName || '—' }}
+                {{ row.appointment.venueName | shownName }}
                 @if (!row.appointment.salonId) {
                   <p class="text-xs text-muted">{{ 'appointments.details.independent' | t }}</p>
                 }
               </td>
               <td class="px-4 py-3" data-testid="appointment-row-client">
-                {{ row.appointment.clientName || '—' }}
+                {{ row.appointment.clientName | shownName }}
               </td>
               <td class="px-4 py-3" data-testid="appointment-row-master">
-                {{ row.appointment.masterName || '—' }}
+                {{ row.appointment.masterName | shownName }}
               </td>
               <td class="px-4 py-3" data-testid="appointment-row-services">
                 {{ row.services }}
                 @if (row.appointment.isManual) {
-                  <p-tag
-                    class="ml-2"
-                    severity="warn"
-                    data-testid="appointment-row-manual"
-                    [value]="'appointments.manual' | t"
-                  />
+                  <div class="mt-1">
+                    <p-tag
+                      severity="warn"
+                      data-testid="appointment-row-manual"
+                      [value]="'appointments.manual' | t"
+                    />
+                  </div>
                 }
               </td>
               <td class="px-4 py-3 whitespace-nowrap" data-testid="appointment-row-price">
-                {{ row.price }} {{ row.appointment.currency }}
+                {{ row.price }}&nbsp;{{ row.appointment.currency }}
               </td>
               <td class="px-4 py-3">
                 <p-tag
@@ -129,10 +140,8 @@ import { formatVenueDateTime } from '../../shared/venue-date';
                 <td class="px-4 py-4" colspan="7">
                   @if (interaction.opened()?.details; as details) {
                     <app-appointment-details [details]="details" />
-                  } @else if (interaction.opened()?.failed) {
-                    <p class="text-muted" data-testid="appointment-details-failed">
-                      {{ 'card.failed' | t }}
-                    </p>
+                  } @else if (interaction.opened()?.failure) {
+                    <app-appointment-details-failed />
                   } @else {
                     <p class="text-muted" data-testid="appointment-details-loading">
                       {{ 'appointments.details.loading' | t }}
@@ -162,11 +171,20 @@ import { formatVenueDateTime } from '../../shared/venue-date';
 })
 export class PlatformAppointmentsTable {
   readonly appointments = input.required<VenueAppointment[]>();
-  /** What an empty list says — «за цей період» or «цього дня». */
-  readonly emptyKey = input<TranslationKey>('appointments.empty');
+  /** What an empty list says — none «за цей період», «цього дня» or «за цими фільтрами». */
+  readonly emptyKey = input.required<TranslationKey>();
+  /**
+   * The status the rows are cut by, `null` for all of them, on a screen that reads its rows again: a
+   * list handed in under the same one is then the list shown, read anew. Left out, every list handed
+   * in is a new one.
+   */
+  readonly cutBy = input<AppointmentStatus | null>();
 
   protected readonly interaction: AppointmentInteraction<VenueAppointment> =
     inject(AppointmentInteraction);
+
+  /** Each Запис read or answered in full since, as the list has taken it in. */
+  readonly takenIn = outputFromObservable(this.interaction.takenIn);
 
   private readonly i18n = inject(I18nService);
 
@@ -178,7 +196,7 @@ export class PlatformAppointmentsTable {
       appointment,
       // Each row on the clock its own Запис was booked under: this list spans venues.
       when: formatVenueDateTime(appointment.startTime, locale, appointment.timezone),
-      services: appointment.serviceNames.join(', ') || '—',
+      services: shownNames(appointment.serviceNames),
       price: formatPrice(money, appointment.totalPrice),
       status: appointmentStatusLabel(this.i18n, appointment.status),
       statusSeverity: APPOINTMENT_STATUS_SEVERITY[appointment.status] ?? 'secondary',
@@ -188,11 +206,17 @@ export class PlatformAppointmentsTable {
   });
 
   constructor() {
-    // Every list handed in is a new one: the Запис open in the last closes, and nothing asked
-    // there reaches this one. A poll of the same gathering hands the same list, so it is not seen.
+    // In a new list the Запис open in the last closes, and nothing asked there reaches this one. A
+    // poll of the same gathering hands the same list, so it is not seen.
+    let shownCutBy: AppointmentStatus | null | undefined;
     effect(() => {
       const appointments = this.appointments();
-      untracked(() => this.interaction.show(appointments));
+      const cutBy = this.cutBy();
+      const readAgain = cutBy !== undefined && cutBy === shownCutBy;
+      shownCutBy = cutBy;
+      untracked(() =>
+        readAgain ? this.interaction.refresh(appointments) : this.interaction.show(appointments),
+      );
     });
   }
 }

@@ -47,6 +47,19 @@ export function weeksFrom<T extends { day: string }>(
   return start === null ? [...weeks] : weeks.filter(({ day }) => addCalendarDays(day, 6) >= start);
 }
 
+/**
+ * The Monday of the first week drawn, when it comes before the period: `weeksFrom` keeps that week
+ * whole while the totals count the days of the period alone. Told by the dates and not by the sums,
+ * so what the screen says about it does not come and go with the data.
+ */
+export function firstWeekBeforePeriod(
+  weeks: readonly { day: string }[],
+  start: string | null,
+): string | null {
+  const first = weeks.at(0)?.day;
+  return start !== null && first !== undefined && first < start ? first : null;
+}
+
 export function growthTotals(days: readonly GrowthDay[]): Omit<GrowthDay, 'day'> {
   return days.reduce(
     (totals, day) => ({

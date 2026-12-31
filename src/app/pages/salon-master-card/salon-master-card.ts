@@ -1,7 +1,9 @@
 import { inject, Injectable } from '@angular/core';
 import { forkJoin, map, type Observable } from 'rxjs';
+import type { ProfileReadOptions } from '../../core/api/profile.client';
 import { type SalonMaster, SalonMastersClient } from '../../core/api/salon-masters.client';
 import { type Salon, SalonsClient } from '../../core/api/salons.client';
+import { profileCardLink } from '../../shared/profile-card-link';
 import type { CardScope } from '../../shared/profile-card/card-scope';
 import {
   type CardAdapter,
@@ -15,6 +17,20 @@ import { salonScope } from '../salon-card/salon-card';
 
 /** A Майстер салону is named by the pair: the same Майстер inside another Салон is another card. */
 export type SalonMasterIds = { salonId: string; masterId: string };
+
+/**
+ * Whether he can be taken off the Ростер. The backend refuses the others as well: the
+ * Власник-майстер with `OWNER_MASTER_PROTECTED`, an ended collaboration with `NOT_FOUND`.
+ */
+export const canRemoveFromRoster = (master: Pick<SalonMaster, 'isOwner' | 'status'>): boolean =>
+  !master.isOwner && master.status !== 'INACTIVE';
+
+/**
+ * Whether he has left the Салон, his collaboration ended. An `INACTIVE` Власник-майстер has not: he
+ * is only off booking.
+ */
+export const hasLeftSalon = (master: Pick<SalonMaster, 'isOwner' | 'status'>): boolean =>
+  !master.isOwner && master.status === 'INACTIVE';
 
 /**
  * How a Майстер салону's card reads and describes him — always inside his Салон: opened from the
@@ -33,8 +49,11 @@ export class SalonMasterCardAdapter implements CardAdapter<SalonMasterIds, Salon
   }
 
   /** The link alone: its Салон stays as the card read it. */
-  reload({ profile, context }: Loaded<SalonMaster, Salon>): Observable<SalonMaster> {
-    return this.masters.get(context.salonId, profile.masterId);
+  reload(
+    { profile, context }: Loaded<SalonMaster, Salon>,
+    options?: ProfileReadOptions,
+  ): Observable<SalonMaster> {
+    return this.masters.get(context.salonId, profile.masterId, options);
   }
 
   header({ profile, context }: Loaded<SalonMaster, Salon>): CardHeader {
@@ -47,8 +66,13 @@ export class SalonMasterCardAdapter implements CardAdapter<SalonMasterIds, Salon
       },
       active: profile.status === 'ACTIVE',
       owner: profile.isOwner,
-      context: { kind: 'salon', salonId: context.salonId, name: context.name },
-      deleted: context.status === 'deleted' ? { at: null } : null,
+      context: {
+        kind: 'salon',
+        salonId: context.salonId,
+        name: context.name,
+        presentCard: this.presentCard(profile),
+      },
+      deleted: context.status === 'deleted' ? this.inDeletedSalon(profile) : null,
       blocked: null,
     };
   }
@@ -62,6 +86,7 @@ export class SalonMasterCardAdapter implements CardAdapter<SalonMasterIds, Salon
       timezone: salon.timezone,
       // The link has no Видалений of its own: his Салон's is the one that makes it read-only.
       writable: salon.writable,
+      collaborationEnded: profile.status === 'INACTIVE',
       capabilities: {
         avatar: false,
         roster: null,
@@ -73,9 +98,25 @@ export class SalonMasterCardAdapter implements CardAdapter<SalonMasterIds, Salon
       },
       audit: { type: 'master', id: profile.masterId },
       reviews: { about: { salonId: context.salonId, masterId: profile.masterId } },
-      // What he did; his Салон's Місце is the Салон card's to show.
+      // What he did; his Салон's Місце is the Салон card's to show, and what the Адміністратор
+      // платформи changed of him, his «Історія»'s.
       activity: { subjects: [{ kind: 'account', id: profile.masterId }], owner: null },
     };
+  }
+
+  /**
+   * A Майстер who has left has a card elsewhere: his own, which sends the reader on to his present
+   * Салон if he has joined one.
+   */
+  private presentCard(master: SalonMaster): string[] | null {
+    return hasLeftSalon(master) ? profileCardLink('independentMaster', master.masterId) : null;
+  }
+
+  /** The card's own banner offers the removal, so a Майстер who cannot be removed gets another. */
+  private inDeletedSalon(master: SalonMaster): CardHeader['deleted'] {
+    return canRemoveFromRoster(master)
+      ? { at: null }
+      : { at: null, bannerKey: 'salonMaster.salonDeletedBannerNoRemoval' };
   }
 }
 
@@ -113,13 +154,18 @@ export const SALON_MASTER_CARD: ProfileCardKind<SalonMasterIds, SalonMaster, Sal
       load: () => import('../../shared/reviews/reviews.tab').then((m) => m.ReviewsTab),
     },
     {
+      path: 'history',
+      labelKey: 'salon.tab.history',
+      load: () => import('../../shared/audit/audit-history').then((m) => m.AuditHistory),
+    },
+    {
       path: 'activity',
       labelKey: 'salon.tab.activity',
       load: () => import('../../shared/activity/activity.tab').then((m) => m.ActivityTab),
     },
   ],
   back: {
-    link: ({ context }) => `/salons/${encodeURIComponent(context.salonId)}/roster`,
+    link: ({ salonId }) => `/salons/${salonId}/roster`,
     labelKey: 'salonMaster.backToRoster',
   },
   copy: {
@@ -127,6 +173,8 @@ export const SALON_MASTER_CARD: ProfileCardKind<SalonMasterIds, SalonMaster, Sal
     deletedBanner: 'salonMaster.salonDeletedBanner',
     deletedBannerNoDate: 'salonMaster.salonDeletedBanner',
     blockedBanner: null,
+    blockMessages: null,
+    historyEmpty: 'master.history.empty',
   },
 };
 

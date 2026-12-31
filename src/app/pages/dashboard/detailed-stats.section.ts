@@ -1,15 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Button } from 'primeng/button';
 import { Message } from 'primeng/message';
-import { ProgressBar } from 'primeng/progressbar';
 import { SelectButton } from 'primeng/selectbutton';
 import { Tag } from 'primeng/tag';
+import { map } from 'rxjs';
 import {
   ATTENTION_FLAGS,
   type AppointmentsDay,
-  type AttentionFlag,
   type DetailedStats,
   type DetailedStatsState,
   type GrowthDay,
@@ -19,12 +19,17 @@ import {
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
+import { announceLoads } from '../../shared/announcer';
 import { formatBuiltAt } from '../../shared/built-at';
 import { calendarDayAsUtcDate } from '../../shared/calendar-day';
+import { countFormat } from '../../shared/count';
 import { PLATFORM_TIME_ZONE } from '../../shared/platform-clock';
 import { profileCardLink } from '../../shared/profile-card-link';
 import { formatRating } from '../../shared/rating';
+import { shownName } from '../../shared/shown-name';
 import { TableRunFollower } from '../../shared/table-run';
+import { TableRunProgress } from '../../shared/table-run-progress';
+import { TableRunRecheck } from '../../shared/table-run-recheck';
 import { formatVenueDate } from '../../shared/venue-date';
 import {
   CHART_SERIES_COLORS,
@@ -33,17 +38,23 @@ import {
   ColumnChart,
 } from '../../shared/charts/column-chart';
 import {
+  GROWTH_STEPS,
+  parseStatsChoice,
+  type StatsChoice,
+  toQueryParams,
+} from './detailed-stats-choice';
+import {
   appointmentTotals,
   attentionCounts,
   attentionFiltered,
   attentionLink,
   daysFrom,
+  firstWeekBeforePeriod,
   lowRatedFeed,
   weeksFrom,
   growthTotals,
   periodStart,
   STATS_PERIODS,
-  type StatsPeriod,
   valueTotals,
 } from './detailed-stats-view';
 
@@ -67,8 +78,6 @@ const APPOINTMENT_SERIES = [
 
 const VALUE_SERIES = ['past', 'ahead'] as const;
 
-type GrowthStep = 'day' | 'week';
-
 /**
  * «Детальна статистика» — the lower half of the dashboard: a button that has the backend read the
  * whole table (ADR-0003), a bar that follows it, and the last result — the three charts of growth,
@@ -76,8 +85,10 @@ type GrowthStep = 'day' | 'week';
  *
  * The backend works in the background and one run at a time, so this polls until the run ends; a
  * dashboard opened while one is under way picks it up and follows it too. The last result stays on
- * screen at full contrast while a new one is read, and stays for good if the new one fails. The period and
- * the growth step only slice the result already here — neither asks the backend anything.
+ * screen at full contrast while a new one is read, and stays for good if the new one fails. The
+ * period, the growth step and the filters of «Потребують уваги» live in the address, so Back, a
+ * reload and a link bring them back; they only slice the result already here and ask the backend
+ * nothing.
  */
 @Component({
   selector: 'app-detailed-stats',
@@ -86,9 +97,10 @@ type GrowthStep = 'day' | 'week';
     ColumnChart,
     FormsModule,
     Message,
-    ProgressBar,
     RouterLink,
     SelectButton,
+    TableRunProgress,
+    TableRunRecheck,
     Tag,
     TranslatePipe,
   ],
@@ -98,6 +110,8 @@ type GrowthStep = 'day' | 'week';
 export class DetailedStatsSection {
   private readonly client = inject(StatsClient);
   private readonly i18n = inject(I18nService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   /** The last run and the last result, read on landing and followed while a run reads. */
   protected readonly runs = new TableRunFollower<DetailedStatsState>({
@@ -105,29 +119,18 @@ export class DetailedStatsSection {
     start: () => this.client.startDetailed(),
   });
 
-  protected readonly period = signal<StatsPeriod>('90');
-  protected readonly growthStep = signal<GrowthStep>('day');
+  private readonly choice = toSignal(this.route.queryParamMap.pipe(map(parseStatsChoice)), {
+    initialValue: parseStatsChoice(this.route.snapshot.queryParamMap),
+  });
+  protected readonly period = computed(() => this.choice().period);
+  protected readonly growthStep = computed(() => this.choice().step);
   /** The «Потребують уваги» filters chosen; none chosen shows everyone. */
-  protected readonly attentionChosen = signal<AttentionFlag[]>([]);
+  protected readonly attentionChosen = computed(() => this.choice().attention);
 
   protected readonly result = computed(() => this.runs.state()?.result ?? null);
   protected readonly neverRun = computed(
     () => this.runs.state() !== null && !this.runs.run() && !this.result(),
   );
-
-  protected readonly progressText = computed(() => {
-    const run = this.runs.run();
-    if (!run) {
-      return '';
-    }
-    const count = this.formats().count;
-    return run.estimatedItems
-      ? this.i18n.t('stats.detailed.progress', {
-          scanned: count(run.scannedItems),
-          estimated: count(run.estimatedItems),
-        })
-      : this.i18n.t('stats.detailed.progressCount', { scanned: count(run.scannedItems) });
-  });
 
   protected readonly failureKey = computed(() => {
     const run = this.runs.run();
@@ -140,20 +143,6 @@ export class DetailedStatsSection {
     formatBuiltAt(this.result()?.builtAt, this.i18n.locale()),
   );
 
-  protected readonly ratesNote = computed(() => {
-    const result = this.result();
-    if (!result) {
-      return null;
-    }
-    return result.ratesUpdatedAt
-      ? this.i18n.t('stats.detailed.rates', {
-          date: new Intl.DateTimeFormat(this.i18n.locale(), { dateStyle: 'medium' }).format(
-            new Date(result.ratesUpdatedAt),
-          ),
-        })
-      : this.i18n.t('stats.detailed.ratesDefault');
-  });
-
   protected readonly periodOptions = computed(() =>
     STATS_PERIODS.map((value) => ({
       value,
@@ -162,7 +151,7 @@ export class DetailedStatsSection {
   );
 
   protected readonly stepOptions = computed(() =>
-    (['day', 'week'] as const).map((value) => ({
+    GROWTH_STEPS.map((value) => ({
       value,
       label: this.i18n.t(`stats.step.${value}` as TranslationKey),
     })),
@@ -171,7 +160,6 @@ export class DetailedStatsSection {
   /** Everything the formatters of this section depend on is the language, so they follow it. */
   private readonly formats = computed(() => {
     const locale = this.i18n.locale();
-    const count = new Intl.NumberFormat(locale);
     const money = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
     const compact = new Intl.NumberFormat(locale, {
       notation: 'compact',
@@ -199,7 +187,7 @@ export class DetailedStatsSection {
     const rating = (value: number | null, reviews: number) =>
       value === null ? '—' : formatRating(locale, value, reviews);
     return {
-      count: (value: number) => count.format(value),
+      count: countFormat(locale),
       compact: (value: number) => compact.format(value),
       percent: (value: number) => percent.format(value),
       mdl: (value: number) => this.i18n.t('stats.value.amount', { amount: money.format(value) }),
@@ -208,6 +196,7 @@ export class DetailedStatsSection {
         label: short.format(calendarDayAsUtcDate(day)),
         title: long.format(calendarDayAsUtcDate(day)),
       }),
+      date: (day: string) => date.format(calendarDayAsUtcDate(day)),
       /** A window of calendar days, as one range: «25 серпня – 23 вересня 2026 р.». */
       window: ({ from, to }: StatsWindow) =>
         date.formatRange(calendarDayAsUtcDate(from), calendarDayAsUtcDate(to)),
@@ -238,7 +227,15 @@ export class DetailedStatsSection {
   });
 
   constructor() {
+    announceLoads(() => (this.runs.loaded() ? 'announce.loaded' : null));
     this.runs.load();
+  }
+
+  protected choose(change: Partial<StatsChoice>): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: toQueryParams({ ...this.choice(), ...change }),
+    });
   }
 
   /** The series of a stacked chart: one per key, in its fixed order, each on the next colour slot. */
@@ -281,6 +278,7 @@ export class DetailedStatsSection {
       ];
       return { kind, label, total: formats.count(growthSums[kind]), series };
     });
+    const firstWeek = weekly ? firstWeekBeforePeriod(growthDays, start) : null;
 
     const appointmentDays = daysFrom(result.appointments.daily, start);
     const appointmentSums = appointmentTotals(appointmentDays, result.today);
@@ -297,6 +295,13 @@ export class DetailedStatsSection {
     return {
       growthPoints,
       growth,
+      growthFirstWeekNote:
+        firstWeek && start
+          ? this.i18n.t('stats.growth.firstWeek', {
+              week: formats.date(firstWeek),
+              start: formats.date(start),
+            })
+          : null,
       growthUndated: result.growth.undated,
       appointmentPoints: appointmentDays.map(({ day }) => formats.dayPoint(day)),
       appointmentSeries,
@@ -330,7 +335,7 @@ export class DetailedStatsSection {
           titleKey: 'stats.tops.salons' as TranslationKey,
           rows: tops.salons.map((salon) => ({
             key: salon.salonId,
-            name: salon.name || salon.salonId,
+            name: shownName(salon.name, salon.salonId),
             city: salon.city,
             appointments: formats.count(salon.appointments),
             link: profileCardLink('salon', salon.salonId) as string[] | null,
@@ -341,7 +346,7 @@ export class DetailedStatsSection {
           titleKey: 'stats.tops.independentMasters' as TranslationKey,
           rows: tops.independentMasters.map((master) => ({
             key: master.masterId,
-            name: master.name || master.masterId,
+            name: shownName(master.name, master.masterId),
             city: master.city,
             appointments: formats.count(master.appointments),
             link: profileCardLink('independentMaster', master.masterId) as string[] | null,
@@ -367,7 +372,7 @@ export class DetailedStatsSection {
         lowRated: formats.count(quality.lowRated),
         profiles: quality.lowRatedProfiles.map((profile) => ({
           key: `${profile.kind}:${profile.id}`,
-          name: profile.name || profile.id,
+          name: shownName(profile.name, profile.id),
           kindKey: `stats.quality.kind.${profile.kind}` as TranslationKey,
           lowRated: formats.count(profile.lowRated),
           feed: lowRatedFeed(profile, quality.window),
@@ -384,9 +389,12 @@ export class DetailedStatsSection {
         })),
         rows: attentionFiltered(attention.items, this.attentionChosen()).map((item) => ({
           key: `${item.kind}:${item.salonId ?? ''}:${item.id}`,
-          name: item.name || item.id,
+          name: shownName(item.name, item.id),
           kindKey: `stats.attention.kind.${item.kind}` as TranslationKey,
-          salonName: item.kind === 'salonMaster' ? item.salonName || item.salonId : null,
+          salonName:
+            item.kind === 'salonMaster'
+              ? shownName(item.salonName, item.salonId ?? undefined)
+              : null,
           city: item.city || '—',
           link: attentionLink(item),
           registered: formats.platformDay(item.createdAt),

@@ -1,14 +1,22 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  type Signal,
+  viewChild,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Select } from 'primeng/select';
-import { catchError, map, of } from 'rxjs';
+import { map } from 'rxjs';
 import { MastersClient } from '../../core/api/masters.client';
 import { ReviewsClient, type ReviewsScope } from '../../core/api/reviews.client';
 import { SalonsClient } from '../../core/api/salons.client';
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import { PLATFORM_TIME_ZONE } from '../../shared/platform-clock';
+import { nameInRows } from '../../shared/profile-picker/name-in-rows';
+import { pickerList } from '../../shared/profile-picker/picker-list';
+import { ProfilePicker } from '../../shared/profile-picker/profile-picker';
 import { entityReviewsFeed } from '../../shared/reviews/reviews.feed';
 import { ReviewsTable } from '../../shared/reviews/reviews.table';
 
@@ -27,7 +35,7 @@ import { ReviewsTable } from '../../shared/reviews/reviews.table';
  */
 @Component({
   selector: 'app-reviews-page',
-  imports: [FormsModule, ReviewsTable, Select, TranslatePipe],
+  imports: [ProfilePicker, ReviewsTable, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'moderation-page' },
   templateUrl: './reviews.page.html',
@@ -54,6 +62,8 @@ export class ReviewsPage {
   );
 
   private readonly reviews = inject(ReviewsClient);
+  private readonly salonsClient = inject(SalonsClient);
+  private readonly mastersClient = inject(MastersClient);
 
   /** `null` until a profile is chosen: the table would be refused without one. */
   protected readonly chosen = computed(() => {
@@ -61,36 +71,22 @@ export class ReviewsPage {
     return scope.salonId || scope.masterId ? entityReviewsFeed(this.reviews, scope) : null;
   });
 
-  // A list that failed to load leaves the other picker — and a scope already in the address —
-  // standing: it is a convenience over the feed, not the feed itself.
-  private readonly salons = toSignal(
-    inject(SalonsClient)
+  // Each a list of its own: one that did not load leaves the other picker, and a scope already in
+  // the address, standing.
+  protected readonly salons = pickerList(() =>
+    this.salonsClient
       .list()
-      .pipe(
-        map((list) => list.items),
-        catchError(() => of([])),
-      ),
-    { initialValue: [] },
+      .pipe(map((list) => list.items.map((salon) => ({ ...salon, id: salon.salonId })))),
   );
-  private readonly masters = toSignal(
-    inject(MastersClient)
+  protected readonly masters = pickerList(() =>
+    this.mastersClient
       .list()
-      .pipe(
-        map((list) => list.items),
-        catchError(() => of([])),
-      ),
-    { initialValue: [] },
+      .pipe(map((list) => list.items.map((master) => ({ ...master, id: master.masterId })))),
   );
 
-  protected readonly salonOptions = computed(() =>
-    this.salons().map((salon) => ({ value: salon.salonId, label: salon.name || salon.salonId })),
-  );
-  protected readonly masterOptions = computed(() =>
-    this.masters().map((master) => ({
-      value: master.masterId,
-      label: master.name || master.masterId,
-    })),
-  );
+  private readonly table = viewChild(ReviewsTable);
+  protected readonly salonNameInRows = this.nameInReviews('salon');
+  protected readonly masterNameInRows = this.nameInReviews('master');
 
   /**
    * One profile at a time: picking a Салон clears the Майстер and the other way round. The pair
@@ -105,5 +101,21 @@ export class ReviewsPage {
       relativeTo: this.route,
       queryParams: { salonId: scope.salonId || null, masterId: scope.masterId || null },
     });
+  }
+
+  /**
+   * What the відгуки of the chosen profile call it. It goes by the id of each: right after another
+   * profile is chosen the table still holds the rows of the one before.
+   */
+  private nameInReviews(kind: 'salon' | 'master'): Signal<string> {
+    const id = `${kind}Id` as const;
+    const name = `${kind}Name` as const;
+    const chosen = computed(() => this.scope()[id] ?? null);
+    return nameInRows(chosen, () =>
+      this.table()
+        ?.items()
+        ?.filter((review) => review[id] === chosen())
+        .map((review) => review[name] ?? ''),
+    );
   }
 }

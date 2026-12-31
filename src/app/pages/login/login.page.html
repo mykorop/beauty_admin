@@ -21,65 +21,106 @@
 
     @if (step() === 'password') {
       <h1 class="mb-4 text-xl font-semibold text-ink">{{ 'login.title' | t }}</h1>
-      <form class="flex flex-col gap-4" [formGroup]="passwordForm" (ngSubmit)="submitPassword()">
-        <label class="flex flex-col gap-1 text-sm text-ink">
-          {{ 'login.email' | t }}
+      <!-- A line under each field is kept free for its text: one that comes as the field is left must
+           not move «Увійти» away from the pointer that is pressing it. -->
+      <form
+        #passwordFields
+        class="flex flex-col gap-2"
+        [formGroup]="passwordForm"
+        (ngSubmit)="submitPassword(passwordFields)"
+      >
+        <div class="flex flex-col gap-1 text-sm text-ink">
+          <label for="login-email">{{ 'login.email' | t }}</label>
           <input
             pInputText
+            id="login-email"
             type="email"
-            [invalid]="passwordForm.controls.email.touched && passwordForm.controls.email.invalid"
-            [attr.aria-invalid]="
-              passwordForm.controls.email.touched && passwordForm.controls.email.invalid
-            "
+            [invalid]="invalid('email')"
+            [attr.aria-invalid]="invalid('email')"
+            aria-describedby="login-email-error"
             formControlName="email"
             autocomplete="username"
             data-testid="login-email"
           />
-        </label>
-        <label class="flex flex-col gap-1 text-sm text-ink">
-          {{ 'login.password' | t }}
-          <p-password
-            formControlName="password"
-            [feedback]="false"
-            [toggleMask]="true"
-            autocomplete="current-password"
-            inputStyleClass="w-full"
-            styleClass="w-full"
-            data-testid="login-password"
-          />
-        </label>
+          <div class="min-h-4">
+            @if (invalid('email')) {
+              <app-field-error
+                id="login-email-error"
+                [key]="
+                  passwordForm.controls.email.value ? 'login.email.invalid' : 'login.email.missing'
+                "
+              />
+            }
+          </div>
+        </div>
+        <div class="flex flex-col gap-1 text-sm text-ink">
+          <label for="login-password">{{ 'login.password' | t }}</label>
+          <div class="relative" data-testid="login-password">
+            <input
+              #awaitedField
+              pInputText
+              id="login-password"
+              class="w-full pr-11"
+              [type]="passwordShown() ? 'text' : 'password'"
+              [invalid]="invalid('password')"
+              [attr.aria-invalid]="invalid('password')"
+              aria-describedby="login-password-error"
+              formControlName="password"
+              autocomplete="current-password"
+            />
+            <p-button
+              type="button"
+              class="absolute inset-y-0 right-0"
+              severity="secondary"
+              [text]="true"
+              [icon]="passwordShown() ? 'pi pi-eye-slash' : 'pi pi-eye'"
+              [ariaLabel]="(passwordShown() ? 'login.password.hide' : 'login.password.show') | t"
+              (onClick)="passwordShown.set(!passwordShown())"
+            />
+          </div>
+          <div class="min-h-4">
+            @if (invalid('password')) {
+              <app-field-error id="login-password-error" key="login.password.missing" />
+            }
+          </div>
+        </div>
         <p-button
           type="submit"
           styleClass="w-full"
           [label]="'login.submit' | t"
           [loading]="busy()"
-          [disabled]="passwordForm.invalid || busy()"
+          [disabled]="busy()"
           data-testid="login-submit"
         />
       </form>
     } @else {
       <h1 class="mb-2 text-xl font-semibold text-ink">{{ 'login.totp.title' | t }}</h1>
-      <p class="mb-4 text-sm text-muted">{{ 'login.totp.hint' | t }}</p>
+      <p id="login-totp-hint" class="mb-4 text-sm text-muted">{{ 'login.totp.hint' | t }}</p>
       <form class="flex flex-col gap-4" [formGroup]="totpForm" (ngSubmit)="submitTotp()">
-        <p-inputotp
-          role="group"
-          formControlName="code"
-          [length]="totpLength"
-          [invalid]="!!errorMessage()"
-          [integerOnly]="true"
-          [autofocus]="true"
-          [attr.aria-label]="'login.totp.code' | t"
-          [pt]="{
-            pcInputText: {
-              root: {
-                'aria-label': ('login.totp.code' | t),
-                'aria-invalid': !!errorMessage(),
-                autocomplete: 'one-time-code',
-              },
-            },
-          }"
-          data-testid="login-totp"
-        />
+        <!-- The digits are the text of the one field; the boxes under it only look like fields. -->
+        <div class="login-code" data-testid="login-totp">
+          <div #boxes class="login-code-boxes" aria-hidden="true">
+            @for (box of codeBoxes; track box) {
+              <span class="p-inputtext" [class.p-invalid]="codeAskedAgain()"></span>
+            }
+          </div>
+          <input
+            #awaitedField
+            type="text"
+            formControlName="code"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            [attr.maxlength]="totpLength"
+            [attr.aria-label]="'login.totp.code' | t"
+            [attr.aria-invalid]="codeAskedAgain()"
+            aria-describedby="login-totp-hint"
+            (input)="keepDigits($event)"
+            (compositionend)="keepDigits($event)"
+            (paste)="pasteCode($event)"
+            (click)="caretPastClickedDigit($event, boxes)"
+            (keydown.enter)="sendWithEnter($event)"
+          />
+        </div>
         <p-button
           type="submit"
           styleClass="w-full"

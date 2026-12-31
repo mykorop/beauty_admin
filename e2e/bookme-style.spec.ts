@@ -1,4 +1,4 @@
-import type { Page, TestInfo } from '@playwright/test';
+import type { Locator, Page, TestInfo } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { apiError, apiOk, installApiMock } from './fixtures/api-mock';
 import { installCognitoMock } from './fixtures/cognito-mock';
@@ -152,8 +152,10 @@ test('password, TOTP and refusal retain the brand and visible input states', asy
   await page.setViewportSize({ width: 390, height: 844 });
   await mockBackend(ADMIN, {});
   await page.goto('/login');
-  await expect(page.getByText('BookMe Admin', { exact: true })).toBeVisible();
-  await expect(page.locator('.bookme-brand')).toHaveCSS(
+  // In the form: the loading sign shows the same name before it.
+  const form = page.getByRole('main');
+  await expect(form.getByText('BookMe Admin', { exact: true })).toBeVisible();
+  await expect(form.locator('.bookme-brand')).toHaveCSS(
     'font-family',
     '"Instrument Serif", Georgia, serif',
   );
@@ -168,11 +170,146 @@ test('password, TOTP and refusal retain the brand and visible input states', asy
   await capture(page, info, 'login-totp-390');
   await submitTotp(page, '000000');
   await expect(page.getByTestId('login-error')).toBeVisible();
+  const boxes = page.getByTestId('login-totp').locator('[aria-hidden="true"] > *');
+  await expect(boxes).toHaveCount(6);
+  for (const box of await boxes.all()) {
+    await expect(box).toHaveCSS('border', '1px solid rgb(252, 165, 165)');
+  }
   await capture(page, info, 'login-error-390');
   await fitsViewport(page);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/login');
   await capture(page, info, 'login-password-1440');
+});
+
+/**
+ * How far the digit in each box of the code is from the middle of the box, in pixels. Read off a
+ * screenshot, because the text of a field has no rectangle of its own; a box without a digit is NaN.
+ */
+async function digitsOffCentre(code: Locator): Promise<number[]> {
+  const png = (await code.screenshot()).toString('base64');
+  return code.evaluate(async (row, data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(image, 0, 0);
+
+    const { left } = row.getBoundingClientRect();
+    return Array.from(row.querySelectorAll('[aria-hidden="true"] > *'), (element) => {
+      const box = element.getBoundingClientRect();
+      const lit: number[] = [];
+      // Well inside the border, which is as light as a digit.
+      const inset = 6;
+      for (let x = Math.ceil(box.left - left) + inset; x < box.right - left - inset; x++) {
+        const column = context.getImageData(x, inset, 1, canvas.height - 2 * inset).data;
+        if (column.some((value, index) => index % 4 === 0 && value > 128)) lit.push(x);
+      }
+      return (lit[0] + lit[lit.length - 1] + 1) / 2 - (box.left - left + box.width / 2);
+    });
+  }, png);
+}
+
+for (const language of ['uk', 'ru', 'ro']) {
+  test(`the sign-in code sits in its six boxes in ${language}`, async ({
+    page,
+    mockBackend,
+  }, info) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.addInitScript(
+      (code) => localStorage.setItem('bookme.admin.language', code),
+      language,
+    );
+    await mockBackend(ADMIN, {});
+    await page.goto('/login');
+    await submitPassword(page, ADMIN.email);
+    const code = page.getByTestId('login-totp');
+    // «1» is the narrow digit of a font whose digits differ in width.
+    await code.locator('input').fill('181118');
+
+    for (const { box, ...size } of [
+      { width: 1440, height: 1000, box: 44 },
+      { width: 390, height: 844, box: 42.9 },
+    ]) {
+      await page.setViewportSize(size);
+      await page.evaluate(() => document.fonts.ready);
+      // Six boxes of one width with 8px between them.
+      expect((await code.boundingBox())!.width).toBeCloseTo(6 * box + 5 * 8, 0);
+      const offCentre = await digitsOffCentre(code);
+      expect(offCentre).toHaveLength(6);
+      for (const distance of offCentre) expect(Math.abs(distance)).toBeLessThan(3);
+      await expect(code).toHaveCSS('outline', 'rgb(245, 158, 12) solid 3px');
+      await fitsViewport(page);
+      await capture(page, info, `login-totp-${language}-${size.width}`);
+    }
+  });
+}
+
+/** One 3px accent frame: around the whole control, not around its text part as well. */
+async function hasOneFocusFrame(select: Locator) {
+  await expect(select.getByRole('combobox')).toBeFocused();
+  await expect(select).toHaveCSS('outline', 'rgb(245, 158, 12) solid 3px');
+  await expect(select.getByRole('combobox')).toHaveCSS('outline-style', 'none');
+}
+
+test('a select reached by keyboard shows one focus frame around the whole control', async ({
+  page,
+  mockBackend,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mockBackend(ADMIN, {
+    'GET /admin/me': ME,
+    'GET /admin/masters': apiOk({ builtAt: '2026-09-20T10:00:00.000Z', items: [] }),
+  });
+  await page.goto('/independent-masters?status=active');
+  await expect(page.getByTestId('login-email')).toBeVisible();
+  await page.keyboard.press('Tab');
+  await hasOneFocusFrame(page.getByTestId('language-switcher'));
+
+  await submitPassword(page, ADMIN.email);
+  await submitTotp(page, '123456');
+  // A chosen «Стан» also has the clear «×», which the second frame used to cut through.
+  const state = page.getByTestId('masters-status-filter');
+  await expect(state.getByRole('combobox')).toHaveText('Активний');
+  await page.getByTestId('masters-search').focus();
+  await page.keyboard.press('Tab');
+  await hasOneFocusFrame(state);
+});
+
+test('a column heading reached by keyboard draws its focus frame inside itself', async ({
+  page,
+  mockBackend,
+}) => {
+  const list = apiOk({ builtAt: '2026-09-20T10:00:00.000Z', items: [] });
+  await mockBackend(ADMIN, {
+    'GET /admin/me': ME,
+    'GET /admin/salons': list,
+    'GET /admin/masters': list,
+    'GET /admin/clients': list,
+  });
+  await signIn(page, ADMIN, '/salons');
+  for (const [path, count] of [
+    ['/salons', 7],
+    ['/independent-masters', 7],
+    ['/clients', 5],
+  ] as const) {
+    if (path !== '/salons') await page.goto(path);
+    const headings = page.getByRole('columnheader');
+    await expect(headings).toHaveCount(count);
+    await page.keyboard.press('Tab');
+    await headings.first().focus();
+    for (let index = 0; index < count; index += 1) {
+      const heading = headings.nth(index);
+      await expect(heading).toBeFocused();
+      await expect(heading).toHaveCSS('outline', 'rgb(245, 158, 12) solid 3px');
+      // The frame of the table cuts what is drawn around a heading.
+      await expect(heading).toHaveCSS('outline-offset', '-3px');
+      await page.keyboard.press('Tab');
+    }
+  }
 });
 
 for (const sample of samples) {

@@ -1,43 +1,41 @@
 <div class="content-filters mb-4 flex flex-wrap items-end gap-3">
   @if (shows('from')) {
-    <label class="flex flex-col gap-1 text-xs text-muted">
-      {{ 'reviews.filter.from' | t }}
-      <input
-        pInputText
-        type="date"
-        data-testid="reviews-filter-from"
-        [max]="filters().to ?? ''"
-        [value]="filters().from ?? ''"
-        (change)="setFilter({ from: $any($event.target).value })"
-      />
-    </label>
+    <app-date-field
+      class="text-xs"
+      fieldId="reviews-filter-from"
+      [label]="'reviews.filter.from' | t"
+      [max]="filters().to"
+      [day]="filters().from"
+      (dayChange)="setFilter({ from: $event })"
+    />
   }
   @if (shows('to')) {
+    <app-date-field
+      class="text-xs"
+      fieldId="reviews-filter-to"
+      [label]="'reviews.filter.to' | t"
+      [min]="filters().from"
+      [day]="filters().to"
+      (dayChange)="setFilter({ to: $event })"
+    />
+  }
+  @if (shows('rating') && feed().ratingLabelKey; as labelKey) {
     <label class="flex flex-col gap-1 text-xs text-muted">
-      {{ 'reviews.filter.to' | t }}
-      <input
-        pInputText
-        type="date"
-        data-testid="reviews-filter-to"
-        [min]="filters().from ?? ''"
-        [value]="filters().to ?? ''"
-        (change)="setFilter({ to: $any($event.target).value })"
+      {{ labelKey | t }}
+      <!-- text-[1rem]: the options keep their size, and the field the height of the dates. -->
+      <p-select
+        data-testid="reviews-filter-rating"
+        class="w-40 text-[1rem]"
+        optionLabel="label"
+        optionValue="value"
+        [options]="ratingOptions"
+        [showClear]="true"
+        [placeholder]="'reviews.filter.rating' | t"
+        [ariaLabel]="labelKey | t"
+        [ngModel]="filters().rating"
+        (ngModelChange)="setFilter({ rating: $event })"
       />
     </label>
-  }
-  @if (shows('rating')) {
-    <p-select
-      data-testid="reviews-filter-rating"
-      class="w-40"
-      optionLabel="label"
-      optionValue="value"
-      [options]="ratingOptions"
-      [showClear]="true"
-      [placeholder]="'reviews.filter.rating' | t"
-      [ariaLabel]="'reviews.filter.rating' | t"
-      [ngModel]="filters().rating"
-      (ngModelChange)="setFilter({ rating: $event })"
-    />
   }
   @if (shows('state')) {
     <p-select
@@ -76,6 +74,11 @@
     (onClick)="reviews.reload()"
   />
 </div>
+@if (shows('to')) {
+  <app-period-note [note]="periodNote()" />
+}
+<!-- What the host has to say of the whole list, such as whose clock it is on. -->
+<ng-content />
 
 @if (rows(); as rows) {
   <div
@@ -96,7 +99,7 @@
           <th class="px-3 py-2"></th>
         </tr>
       </thead>
-      <tbody>
+      <tbody #list>
         @for (row of rows; track row.review.reviewId) {
           <tr
             class="border-t border-divider align-top"
@@ -105,7 +108,15 @@
           >
             <td class="px-3 py-3 whitespace-nowrap" data-testid="review-when">{{ row.when }}</td>
             <td class="px-3 py-3">
-              <span data-testid="review-client">{{ row.review.clientName || '—' }}</span>
+              <span data-testid="review-client">{{ authorOf(row.review) | shownName }}</span>
+              @for (profile of row.rated; track profile.kind) {
+                <p class="mt-1 text-xs text-muted" [attr.data-testid]="'review-' + profile.kind">
+                  {{ profile.labelKey | t }}:
+                  <a class="font-medium hover:underline" [routerLink]="profile.link">{{
+                    profile.name
+                  }}</a>
+                </p>
+              }
               <p class="mt-2 text-xs text-muted" data-testid="review-appointment">
                 {{ 'appointments.auditField' | t }}: {{ row.review.appointmentId }}
               </p>
@@ -140,7 +151,7 @@
                 [attr.data-testid]="row.hidden ? 'review-unhide' : 'review-hide'"
                 [severity]="row.hidden ? 'primary' : 'danger'"
                 [label]="(row.hidden ? 'reviews.action.unhide' : 'reviews.action.hide') | t"
-                [disabled]="moderation.busy()"
+                [disabled]="moderation.busy() || reviews.loading()"
                 (click)="moderation.ask(row.review)"
               ></button>
             </td>
@@ -148,7 +159,7 @@
         } @empty {
           <tr>
             <td colspan="7" class="py-8 text-center text-muted" data-testid="reviews-empty">
-              {{ (reviews.hasMore() ? 'reviews.emptyPage' : 'reviews.empty') | t }}
+              {{ emptyKey() | t }}
             </td>
           </tr>
         }
@@ -166,6 +177,8 @@
         severity="secondary"
         size="small"
         data-testid="reviews-more"
+        [appFocusAddedRow]="list"
+        [feed]="reviews"
         [label]="'history.more' | t"
         [loading]="reviews.loading()"
         (click)="reviews.loadMore()"
@@ -193,9 +206,6 @@
     (visibleChange)="$event || moderation.dismiss()"
     (confirmed)="moderation.confirm($event)"
   >
-    {{
-      (asked.hiddenAt ? 'reviews.unhide.message' : 'reviews.hide.message')
-        | t: { client: asked.clientName || '—' }
-    }}
+    {{ messageKey(asked) | t: { client: (authorOf(asked) | shownName) } }}
   </app-reason-dialog>
 }

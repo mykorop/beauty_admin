@@ -1,9 +1,9 @@
-import { HttpClient, HttpContext } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import type { Observable } from 'rxjs';
-import { SILENT_ERROR_CODES } from './admin-api.interceptor';
 import { adminApiUrl, clientPath } from './admin-api-url';
 import type { AppointmentStatus, VenueAppointment } from './appointments.client';
+import { profileReadContext, type ProfileReadOptions } from './profile.client';
 import type { ReviewsPage } from './reviews.client';
 
 /** A Клієнт wears the same three states as a Салон and a Майстер. */
@@ -15,7 +15,10 @@ export type ClientStatus = 'active' | 'blocked' | 'deleted';
  */
 export type ClientListItem = {
   clientId: string;
-  /** `firstName lastName`; empty on a profile that never filled them in. */
+  /**
+   * `firstName lastName`; empty on a profile that never filled them in. A Видалений has Ukrainian
+   * words here instead: show it through `clientName`.
+   */
   name: string;
   email: string;
   phone: string;
@@ -36,6 +39,7 @@ export type ClientList = {
  */
 export type Client = {
   clientId: string;
+  /** As in `ClientListItem`. */
   name: string;
   firstName: string;
   lastName: string;
@@ -74,10 +78,8 @@ export class ClientsClient {
   }
 
   /** A missing client is the card's own screen, not a toast: `NOT_FOUND` is left to the caller. */
-  get(clientId: string): Observable<Client> {
-    return this.http.get<Client>(clientUrl(clientId), {
-      context: new HttpContext().set(SILENT_ERROR_CODES, ['NOT_FOUND']),
-    });
+  get(clientId: string, options?: ProfileReadOptions): Observable<Client> {
+    return this.http.get<Client>(clientUrl(clientId), { context: profileReadContext(options) });
   }
 
   /**

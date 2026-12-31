@@ -9,40 +9,40 @@
 <div class="content-filters mb-5 flex flex-wrap items-end gap-3">
   <label class="flex flex-col gap-1 text-xs text-muted">
     {{ 'reviews.scope.salon' | t }}
-    <p-select
+    <app-profile-picker
       data-testid="reviews-scope-salon"
       class="w-72"
-      optionLabel="label"
-      optionValue="value"
-      [options]="salonOptions()"
-      [filter]="true"
-      [showClear]="true"
+      [list]="salons"
       [placeholder]="'reviews.scope.salonPlaceholder' | t"
-      [ariaLabel]="'reviews.scope.salon' | t"
-      [ngModel]="scope().salonId ?? null"
-      (ngModelChange)="pick({ salonId: $event, masterId: null })"
+      [nameInRows]="salonNameInRows()"
+      [unknownLabel]="'profile.unknown.salon' | t"
+      [label]="'reviews.scope.salon' | t"
+      [chosen]="scope().salonId ?? null"
+      (picked)="pick({ salonId: $event, masterId: null })"
     />
   </label>
   <label class="flex flex-col gap-1 text-xs text-muted">
     {{ 'reviews.scope.master' | t }}
-    <p-select
+    <app-profile-picker
       data-testid="reviews-scope-master"
       class="w-72"
-      optionLabel="label"
-      optionValue="value"
-      [options]="masterOptions()"
-      [filter]="true"
-      [showClear]="true"
+      [list]="masters"
       [placeholder]="'reviews.scope.masterPlaceholder' | t"
-      [ariaLabel]="'reviews.scope.master' | t"
-      [ngModel]="scope().masterId ?? null"
-      (ngModelChange)="pick({ masterId: $event, salonId: null })"
+      [nameInRows]="masterNameInRows()"
+      [unknownLabel]="'profile.unknown.master' | t"
+      [label]="'reviews.scope.master' | t"
+      [chosen]="scope().masterId ?? null"
+      (picked)="pick({ masterId: $event, salonId: null })"
     />
   </label>
 </div>
 
 @if (chosen(); as chosen) {
-  <app-reviews [feed]="chosen" [timezone]="platformTimeZone" />
+  <app-reviews [feed]="chosen" [timezone]="platformTimeZone">
+    <p class="mb-4 text-sm text-muted" data-testid="platform-clock-note">
+      {{ 'clock.platformNote' | t }}
+    </p>
+  </app-reviews>
 } @else {
   <p class="content-state text-muted" data-testid="reviews-scope-empty">{{ 'reviews.scope.empty' | t }}</p>
 }

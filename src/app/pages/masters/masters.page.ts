@@ -18,6 +18,7 @@ import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
 import { PROFILE_STATUS_SEVERITY } from '../../shared/profile-status';
 import { ProfileTablePage, type ProfileList } from '../../shared/profile-table/profile-table.page';
+import { ShownNamePipe } from '../../shared/shown-name';
 import { specializationLabel } from '../../shared/specialization';
 import { DEFAULT_MASTERS_TABLE_STATE, MASTER_SORT_FIELDS, type MasterSortField } from './masters-table-state';
 
@@ -27,7 +28,19 @@ import { DEFAULT_MASTERS_TABLE_STATE, MASTER_SORT_FIELDS, type MasterSortField }
  */
 @Component({
   selector: 'app-masters-page',
-  imports: [Button, FormsModule, IconField, InputIcon, InputText, RouterLink, Select, TableModule, Tag, TranslatePipe],
+  imports: [
+    Button,
+    FormsModule,
+    IconField,
+    InputIcon,
+    InputText,
+    RouterLink,
+    Select,
+    ShownNamePipe,
+    TableModule,
+    Tag,
+    TranslatePipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './masters.page.html',
 })

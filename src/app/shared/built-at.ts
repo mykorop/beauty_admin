@@ -1,5 +1,5 @@
 /**
- * «Оновлено о …» — when `admin-api` built the cached listing the screen is reading, as the reader
+ * «Оновлено …» — when `admin-api` built the cached listing the screen is reading, as the reader
  * sees it.
  *
  * Every cached listing carries a `builtAt`, and the three tables and the dashboard all print it the

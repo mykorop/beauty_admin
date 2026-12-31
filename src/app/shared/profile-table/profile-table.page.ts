@@ -4,9 +4,17 @@ import { ActivatedRoute, Router } from '@angular/router';
 import type { TableLazyLoadEvent } from 'primeng/table';
 import { map, type Observable, type Subscription } from 'rxjs';
 import { I18nService } from '../../i18n/i18n.service';
+import { Announcer } from '../announcer';
 import { formatBuiltAt } from '../built-at';
+import { countFormat } from '../count';
+import { SCROLL_TO } from '../kept-scroll';
+import { PLATFORM_TIME_ZONE } from '../platform-clock';
+import { formatVenueDate } from '../venue-date';
+import { ListAddress } from './list-address';
+import { keepPaginatorFocus } from './paginator-focus';
 import {
   applyProfileTableState,
+  cityKeyIn,
   cityOptionsOf,
   PAGE_SIZES,
   parseProfileTableState,
@@ -16,6 +24,7 @@ import {
   type ProfileStatusFilter,
   type ProfileTableState,
 } from './profile-table-state';
+import { ShownDashboard } from './shown-dashboard';
 
 /** One whole listing as `admin-api` hands it over, with the moment it was built from the table. */
 export type ProfileList<Row> = { items: Row[]; builtAt: string };
@@ -56,6 +65,15 @@ export abstract class ProfileTablePage<Row extends ProfileRow, Sort extends keyo
   protected abstract fetch(options: { refresh: boolean }): Observable<ProfileList<Row>>;
   protected abstract idOf(row: Row): string;
 
+  /**
+   * Overridden by a page that shows a row otherwise than it came. What this answers is what the table
+   * draws, sorts by and searches in; it is asked again when the language changes. For a column that
+   * is only sorted by other words than the stored ones, `sortValue` is enough.
+   */
+  protected shownRow(row: Row): Row {
+    return row;
+  }
+
   /** Overridden by a page whose cell shows something other than the stored value. */
   protected sortValue(row: Row, field: Sort): unknown {
     return row[field];
@@ -65,22 +83,34 @@ export abstract class ProfileTablePage<Row extends ProfileRow, Sort extends keyo
   protected readonly router = inject(Router);
   protected readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly shownDashboard = inject(ShownDashboard);
+  private readonly announcer = inject(Announcer);
 
   protected readonly pageSizes = [...PAGE_SIZES];
 
   private readonly list = signal<ProfileList<Row> | null>(null);
+  /** A list has arrived, so there is something to count; it stays through a refused «Оновити». */
+  protected readonly loaded = computed(() => this.list() !== null);
   protected readonly loading = signal(false);
+  /** A load was refused with no list to show, as in `feed()`. */
   protected readonly failed = signal(false);
+
+  private readonly rows = computed(() =>
+    (this.list()?.items ?? []).map((row) => this.shownRow(row)),
+  );
 
   protected readonly state = computed(() => this.addressState());
   protected readonly view = computed(() =>
-    applyProfileTableState(this.list()?.items ?? [], this.state(), this.i18n.locale(), {
+    applyProfileTableState(this.rows(), this.state(), this.i18n.locale(), {
       idOf: (row) => this.idOf(row),
       sortValueOf: (row, field) => this.sortValue(row, field),
     }),
   );
   protected readonly first = computed(() => (this.view().page - 1) * this.state().size);
   protected readonly sortOrder = computed(() => (this.state().dir === 'asc' ? 1 : -1));
+
+  /** How many rows the search and the filters leave, written for «Знайдено: …». */
+  protected readonly total = computed(() => countFormat(this.i18n.locale())(this.view().total));
 
   protected readonly builtAt = computed(() => formatBuiltAt(this.list()?.builtAt, this.i18n.locale()));
 
@@ -92,24 +122,41 @@ export abstract class ProfileTablePage<Row extends ProfileRow, Sort extends keyo
     PROFILE_STATUS_FILTERS.map((status) => ({ value: status, label: this.i18n.t(`profile.status.${status}`) })),
   );
 
+  /** The option «Місто» stands on; the address may name it by an old spelling. */
+  protected readonly city = computed(() => {
+    const { city } = this.state();
+    return city === null ? null : cityKeyIn(this.list()?.items ?? [], city);
+  });
+
   protected readonly cityOptions = computed(() => {
     const options = cityOptionsOf(this.list()?.items ?? [], this.i18n.locale());
     // A city from the address stays selectable even when no profile of the current list is in it.
-    const selected = this.state().city;
+    const selected = this.city();
     return selected && !options.some((option) => option.key === selected)
       ? [...options, { key: selected, label: selected }]
       : options;
+  });
+
+  /** The state, anew only for what decides how many rows are found: not for sorting or paging. */
+  private readonly asked = computed(() => this.state(), {
+    equal: (left, right) =>
+      left.q === right.q && left.status === right.status && left.city === right.city,
   });
 
   /** The search box's own text: the address follows it after a pause, not on every keystroke. */
   protected readonly searchText = signal('');
   /** The `q` of the navigation this page started last, until the address echoes it back. */
   private ownSearch: string | null = null;
+  /** The step the address is at was made by the search being typed, so its next pause rewrites it. */
+  private atSearchStep = false;
   private readonly addressState: () => ProfileTableState<Sort>;
   private loadSubscription: Subscription | undefined;
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly config: ProfileTableConfig<Sort>) {
+    keepPaginatorFocus();
+    // Follows the address from here on, for the way back of the cards opened from this list.
+    inject(ListAddress);
     const parse = (params: { get(name: string): string | null }): ProfileTableState<Sort> => {
       const state = parseProfileTableState(params, config.sortFields, config.defaults);
       // An address is user input, and a page without the control cannot honour — or undo — this one.
@@ -131,9 +178,19 @@ export abstract class ProfileTablePage<Row extends ProfileRow, Sort extends keyo
       }
       clearTimeout(this.searchTimer);
       this.searchTimer = undefined;
+      this.atSearchStep = false;
       untracked(() => this.searchText.set(q));
     });
     this.destroyRef.onDestroy(() => clearTimeout(this.searchTimer));
+
+    // Every answer, search and filter is told to a screen reader by what it has found, also when
+    // that is as many as before. A refused «Оновити» finds nothing new, and the toast tells it.
+    effect(() => {
+      this.asked();
+      if (this.list() || this.failed()) {
+        untracked(() => this.announcer.say(this.foundText(), this));
+      }
+    });
   }
 
   /**
@@ -144,12 +201,9 @@ export abstract class ProfileTablePage<Row extends ProfileRow, Sort extends keyo
     this.load(false);
   }
 
+  /** The day of a row on the platform's clock: a list spans venues, so it is on none of theirs. */
   protected formatDate(iso: string): string {
-    const date = new Date(iso);
-    if (Number.isNaN(date.getTime())) {
-      return '—';
-    }
-    return new Intl.DateTimeFormat(this.i18n.locale(), { dateStyle: 'medium' }).format(date);
+    return formatVenueDate(iso, this.i18n.locale(), PLATFORM_TIME_ZONE);
   }
 
   protected refresh(): void {
@@ -161,7 +215,10 @@ export abstract class ProfileTablePage<Row extends ProfileRow, Sort extends keyo
     clearTimeout(this.searchTimer);
     this.searchTimer = setTimeout(() => {
       this.searchTimer = undefined;
-      this.patch({}, { replaceUrl: true });
+      // Letters typed and taken back within one pause searched for nothing.
+      if (this.searchText() !== this.state().q) {
+        this.patch({}, { bySearch: true });
+      }
     }, SEARCH_DEBOUNCE_MS);
   }
 
@@ -180,15 +237,31 @@ export abstract class ProfileTablePage<Row extends ProfileRow, Sort extends keyo
     const sort = this.config.sortFields.find((field) => field === event.sortField) ?? current.sort;
     const dir = event.sortOrder === 1 ? 'asc' : 'desc';
     const sortChanged = sort !== current.sort || dir !== current.dir;
-    this.patch({
-      sort,
-      dir,
-      size,
-      page: sortChanged || size !== current.size ? 1 : Math.floor((event.first ?? 0) / size) + 1,
-    });
+    this.patch(
+      {
+        sort,
+        dir,
+        size,
+        page: sortChanged || size !== current.size ? 1 : Math.floor((event.first ?? 0) / size) + 1,
+      },
+      // The paginator stands under the rows; those it brings are read from the first.
+      sortChanged ? {} : { info: SCROLL_TO.top },
+    );
   }
 
-  private patch(change: Partial<ProfileTableState<Sort>>, options: { replaceUrl?: boolean } = {}): void {
+  private foundText(): string {
+    if (this.failed()) {
+      return this.i18n.t('list.failed');
+    }
+    return this.view().total === 0
+      ? this.i18n.t('list.empty')
+      : this.i18n.t('list.total', { count: this.total() });
+  }
+
+  private patch(
+    change: Partial<ProfileTableState<Sort>>,
+    { bySearch = false, info }: { bySearch?: boolean; info?: unknown } = {},
+  ): void {
     const current = this.state();
     // The shown page, not the requested one: "?page=9" of two pages must not survive a click on "next".
     // Every navigation carries the box's text, so a filter picked mid-typing does not drop it.
@@ -200,11 +273,24 @@ export abstract class ProfileTablePage<Row extends ProfileRow, Sort extends keyo
     clearTimeout(this.searchTimer);
     this.searchTimer = undefined;
     this.ownSearch = next.q;
+    // Back undoes one step a person made, never one letter: the pauses of one search share its step.
+    // An emptied box is a step of its own, for Back to bring the search back.
+    const searched = bySearch && q !== '';
+    const replaceUrl = searched && this.atSearchStep;
+    this.atSearchStep = searched;
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: toProfileQueryParams(next, this.config.defaults),
-      replaceUrl: options.replaceUrl,
+      replaceUrl,
+      info,
     });
+  }
+
+  /** «Оновити» asks once; an opening may ask twice, not to contradict the dashboard before it. */
+  private ask(refresh: boolean): Observable<ProfileList<Row>> {
+    return refresh
+      ? this.fetch({ refresh })
+      : this.shownDashboard.rebuiltIfOlder((options) => this.fetch(options));
   }
 
   private load(refresh: boolean): void {
@@ -212,7 +298,7 @@ export abstract class ProfileTablePage<Row extends ProfileRow, Sort extends keyo
     this.failed.set(false);
     // A refresh outruns whatever load is still in flight; the older answer must not land after it.
     this.loadSubscription?.unsubscribe();
-    this.loadSubscription = this.fetch({ refresh })
+    this.loadSubscription = this.ask(refresh)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (list) => {
@@ -221,7 +307,7 @@ export abstract class ProfileTablePage<Row extends ProfileRow, Sort extends keyo
         },
         // The interceptor has already worded the refusal as a toast; a stale list stays on screen.
         error: () => {
-          this.failed.set(true);
+          this.failed.set(!this.loaded());
           this.loading.set(false);
         },
       });

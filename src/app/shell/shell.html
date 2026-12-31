@@ -1,4 +1,8 @@
 <div class="admin-shell">
+  <!-- By hand: followed as a link, it would leave the page for the dashboard (`<base href="/">`). -->
+  <a class="skip-link" href="#main-content" (click)="$event.preventDefault(); content.focus()">{{
+    'shell.skipToContent' | t
+  }}</a>
   <aside class="shell-sidebar">
     <div class="shell-brand-row">
       <div>
@@ -18,6 +22,7 @@
       </button>
     </div>
     <nav
+      #menu
       id="main-navigation"
       class="shell-nav"
       [class.is-open]="navigationOpen()"
@@ -27,6 +32,7 @@
       @for (section of sections; track section.path) {
         <a
           [routerLink]="['/', section.path]"
+          [info]="scrollTo.top"
           routerLinkActive="is-current"
           ariaCurrentWhenActive="page"
           (click)="closeNavigation()"
@@ -48,8 +54,8 @@
     </span>
     <div class="shell-account">
       <app-language-switcher />
-      @if (admin(); as admin) {
-        <span class="shell-email" data-testid="admin-email">{{ admin.email }}</span>
+      @if (adminEmail(); as email) {
+        <span class="shell-email" data-testid="admin-email">{{ email }}</span>
       }
       <p-button
         data-testid="sign-out"
@@ -63,7 +69,10 @@
     </div>
   </header>
 
-  <main class="shell-workspace" tabindex="-1">
-    <router-outlet />
+  <main #content id="main-content" class="shell-workspace" tabindex="-1">
+    <div appKeptScroll>
+      <router-outlet />
+    </div>
   </main>
 </div>
+<app-unsaved-changes-dialog />

@@ -1,19 +1,42 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { MessageService } from 'primeng/api';
 import { ButtonDirective } from 'primeng/button';
 import { Tag } from 'primeng/tag';
-import { finalize, forkJoin, type Observable } from 'rxjs';
+import {
+  catchError,
+  forkJoin,
+  map,
+  type Observable,
+  startWith,
+  Subject,
+  switchMap,
+  throwError,
+} from 'rxjs';
 import { ApiError, EDIT_CONFLICT_CODE } from '../../core/api/api-error';
 import { type Dictionaries, DictionariesClient } from '../../core/api/dictionaries.client';
 import { ServiceCatalogClient } from '../../core/api/service-catalog.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { announceLoads } from '../announcer';
+import type { DoneToast } from '../done-toast';
+import { EditFocus } from '../edit-focus';
 import { type NameListItem, NameList } from '../name-list/name-list';
+import { LoadFailed, retriedOn } from '../load-failed';
+import { listLevel } from '../profile-card/card-lifetime';
 import { cardScope } from '../profile-card/loaded-card';
+import { type SentSave, sentSaves } from '../sent-save';
 import { serviceCategoryLabel } from '../service-category';
+import { shownName, ShownNamePipe } from '../shown-name';
 import { ServiceCatalogForm } from './service-catalog.form';
 import type { CatalogService, ServiceBookingCounts } from './service-catalog.model';
+
+/** What «Активувати» or «Деактивувати» brought: the service as it is now, and how that is told. */
+type ToggleOutcome = {
+  service: CatalogService;
+  toast: DoneToast;
+  /** Somebody saved the service first, so the press changed nothing. */
+  refusal?: ApiError;
+};
 
 /**
  * A Каталог послуг: every service, deactivated ones included. Created, edited and deactivated here
@@ -28,16 +51,29 @@ import type { CatalogService, ServiceBookingCounts } from './service-catalog.mod
  */
 @Component({
   selector: 'app-service-catalog',
-  imports: [ButtonDirective, NameList, ServiceCatalogForm, Tag, TranslatePipe],
+  imports: [
+    ButtonDirective,
+    EditFocus,
+    LoadFailed,
+    NameList,
+    ServiceCatalogForm,
+    ShownNamePipe,
+    Tag,
+    TranslatePipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (editing(); as editing) {
       @if (dictionaries(); as dictionaries) {
         <app-service-catalog-form
+          [appEditFocus]="
+            editing.service ? 'service-edit-' + editing.service.serviceId : 'service-new'
+          "
           [service]="editing.service"
           [dictionaries]="dictionaries"
-          [copies]="copies()"
           (closed)="close($event)"
+          (reloaded)="put($event)"
+          (mayBeStored)="readAnew()"
         />
       }
     } @else if (rows(); as rows) {
@@ -48,6 +84,7 @@ import type { CatalogService, ServiceBookingCounts } from './service-catalog.mod
             type="button"
             size="small"
             icon="pi pi-plus"
+            id="service-new"
             data-testid="service-new"
             [label]="'services.new' | t"
             (click)="editing.set({ service: null })"
@@ -82,7 +119,7 @@ import type { CatalogService, ServiceBookingCounts } from './service-catalog.mod
             @for (row of rows; track row.service.serviceId) {
               <tr class="border-b border-divider last:border-0" data-testid="service-row">
                 <td class="px-4 py-3 font-medium" data-testid="service-row-name">
-                  {{ row.service.name || '—' }}
+                  {{ row.service.name | shownName }}
                 </td>
                 <td class="px-4 py-3" data-testid="service-row-category">{{ row.category }}</td>
                 <td class="px-4 py-3" data-testid="service-row-duration">
@@ -98,13 +135,22 @@ import type { CatalogService, ServiceBookingCounts } from './service-catalog.mod
                   {{ row.service.currency }}
                 </td>
                 <td class="px-4 py-3">
-                  <p-tag
-                    data-testid="service-row-active"
-                    [severity]="row.service.isActive ? 'success' : 'secondary'"
-                    [value]="
-                      (row.service.isActive ? 'services.active.yes' : 'services.active.no') | t
-                    "
-                  />
+                  <div class="flex flex-wrap gap-1">
+                    <p-tag
+                      data-testid="service-row-active"
+                      [severity]="row.service.isActive ? 'success' : 'secondary'"
+                      [value]="
+                        (row.service.isActive ? 'services.active.yes' : 'services.active.no') | t
+                      "
+                    />
+                    @if (row.service.hiddenFromClients) {
+                      <p-tag
+                        severity="warn"
+                        data-testid="service-row-hidden"
+                        [value]="'services.hiddenFromClients' | t"
+                      />
+                    }
+                  </div>
                 </td>
                 @if (copies()) {
                   <td class="px-4 py-3" data-testid="service-row-copies">
@@ -125,6 +171,7 @@ import type { CatalogService, ServiceBookingCounts } from './service-catalog.mod
                       size="small"
                       icon="pi pi-pencil"
                       data-testid="service-edit"
+                      [id]="'service-edit-' + row.service.serviceId"
                       [text]="true"
                       [label]="'salon.edit.open' | t"
                       [disabled]="busy()"
@@ -177,15 +224,20 @@ import type { CatalogService, ServiceBookingCounts } from './service-catalog.mod
         {{ (copies() ? 'services.copiesNote' : 'services.ownCatalogNote') | t }}
       </p>
     } @else if (failed()) {
-      <p class="text-muted" data-testid="services-failed">{{ 'card.failed' | t }}</p>
+      <app-load-failed testId="services-failed" (retry)="retries.next()" />
+    } @else {
+      <p class="content-state text-muted" role="status" data-testid="services-loading">
+        {{ 'common.loading' | t }}
+      </p>
     }
   `,
 })
 export class ServiceCatalogTab {
   private readonly i18n = inject(I18nService);
-  private readonly messages = inject(MessageService);
   private readonly catalog = inject(ServiceCatalogClient);
   private readonly scope = cardScope();
+  private readonly level = listLevel();
+  private readonly send = sentSaves(this.level);
 
   protected readonly writable = computed(() => this.scope().writable);
   /** Копії майстрів can exist in this Каталог: the column and the cascade note belong to it. */
@@ -195,7 +247,9 @@ export class ServiceCatalogTab {
   private readonly bookingCounts = signal<ServiceBookingCounts>({});
   protected readonly dictionaries = signal<Dictionaries | null>(null);
   protected readonly failed = signal(false);
-  protected readonly busy = signal(false);
+  protected readonly retries = new Subject<void>();
+  private readonly rereads = new Subject<void>();
+  protected readonly busy = this.level.state(false);
   /** The open form: on a service, or on a new one (`service: null`). */
   protected readonly editing = signal<{ service: CatalogService | null } | null>(null);
 
@@ -215,7 +269,8 @@ export class ServiceCatalogTab {
         price: format.format(service.price),
         copies: (service.masterCopies ?? []).map((holder): NameListItem => ({
           id: holder.masterId,
-          label: holder.masterName || '—',
+          label: shownName(holder.masterName),
+          note: holder.isActive === false ? this.i18n.t('services.copies.off') : undefined,
           link: ['/salons', salonId, 'masters', holder.masterId],
         })),
         // A service written since the list was read has had no Запис yet.
@@ -225,19 +280,23 @@ export class ServiceCatalogTab {
   });
 
   constructor() {
-    forkJoin({
-      catalog: this.catalog.list(this.scope()),
-      dictionaries: inject(DictionariesClient).get(),
-    })
-      .pipe(takeUntilDestroyed())
-      .subscribe({
-        next: ({ catalog, dictionaries }) => {
-          this.services.set(catalog.items);
-          this.bookingCounts.set(catalog.bookingCounts ?? {});
-          this.dictionaries.set(dictionaries);
-        },
-        // The interceptor has already worded the refusal as a toast.
-        error: () => this.failed.set(true),
+    announceLoads(() => (this.failed() ? 'card.failed' : this.services() && 'announce.loaded'));
+    const dictionaries = inject(DictionariesClient);
+    this.rereads
+      .pipe(
+        startWith(undefined),
+        switchMap(() =>
+          forkJoin({
+            catalog: this.catalog.list(this.scope()),
+            dictionaries: dictionaries.get(),
+          }).pipe(retriedOn(this.retries, this.failed)),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe(({ catalog, dictionaries }) => {
+        this.services.set(catalog.items);
+        this.bookingCounts.set(catalog.bookingCounts ?? {});
+        this.dictionaries.set(dictionaries);
       });
   }
 
@@ -248,56 +307,84 @@ export class ServiceCatalogTab {
     this.editing.set(null);
   }
 
-  protected deactivate(service: CatalogService): void {
-    this.toggle(this.catalog.deactivate(this.scope(), service.serviceId), 'services.deactivated');
+  /**
+   * With no table until the answer has come: one without the new service would have it created once
+   * more, and under another id.
+   */
+  protected readAnew(): void {
+    this.services.set(null);
+    this.failed.set(false);
+    this.rereads.next();
   }
 
-  protected activate(service: CatalogService): void {
-    this.toggle(
-      this.catalog.update(this.scope(), service.serviceId, {
-        updatedAt: service.updatedAt,
-        patch: { isActive: true },
-      }),
-      'services.activated',
+  protected deactivate({ serviceId }: CatalogService): void {
+    this.toggle((sent) =>
+      this.catalog
+        .deactivate(this.scope(), serviceId, sent.context())
+        .pipe(map((service) => ({ service, toast: { key: 'services.deactivated' } }))),
     );
   }
 
-  private toggle(
-    request: Observable<CatalogService>,
-    doneKey: 'services.deactivated' | 'services.activated',
-  ): void {
+  /**
+   * Refused when somebody saved the service since the row was read. There is no form here to
+   * reload, so the row itself takes what was saved, and the next press goes under its `updatedAt`.
+   * With the tab left there is no row to take it, and only the refusal is told.
+   */
+  protected activate({ serviceId, updatedAt }: CatalogService): void {
+    const scope = this.scope();
+    const rowStands = this.level.thisOpening();
+    this.toggle((sent) =>
+      this.catalog
+        .update(scope, serviceId, { updatedAt, patch: { isActive: true } }, sent.context())
+        .pipe(
+          map((service): ToggleOutcome => ({ service, toast: { key: 'services.activated' } })),
+          catchError((error: unknown) =>
+            rowStands() && error instanceof ApiError && error.code === EDIT_CONFLICT_CODE
+              ? this.catalog
+                  .get(scope, serviceId, sent.context())
+                  .pipe(map((service) => changedMeanwhile(service, error)))
+              : throwError(() => error),
+          ),
+        ),
+    );
+  }
+
+  /** Any other refusal the interceptor has already worded as a toast; the row stays as it was. */
+  private toggle(request: (sent: SentSave) => Observable<ToggleOutcome>): void {
     if (this.busy()) {
       return;
     }
+    const sent = this.send();
     this.busy.set(true);
-    request.pipe(finalize(() => this.busy.set(false))).subscribe({
-      next: (saved) => {
-        this.put(saved);
-        this.messages.add({ severity: 'success', summary: this.i18n.t(doneKey), life: 4000 });
+    sent.run(request(sent), {
+      next: ({ service, toast }) => {
+        this.put(service);
+        sent.tell(toast);
       },
-      // Already worded as a toast — all but a lost race, which the client leaves to a form; there
-      // is none here, so the row says it itself.
-      error: (error: unknown) => {
-        if (error instanceof ApiError && error.code === EDIT_CONFLICT_CODE) {
-          this.messages.add({
-            severity: 'warn',
-            summary: this.i18n.t('error.EDIT_CONFLICT'),
-            life: 6000,
-          });
-        }
-      },
+      late: ({ toast, refusal }) => (refusal ? sent.refuse(refusal) : sent.tell(toast)),
+      done: () => this.busy.set(false),
     });
   }
 
-  /** Replaces the saved service in place, or appends a new one. */
-  private put(saved: CatalogService): void {
-    this.services.update((services) => {
-      const known = services?.some((service) => service.serviceId === saved.serviceId);
-      return known
-        ? (services ?? []).map((service) =>
-            service.serviceId === saved.serviceId ? saved : service,
-          )
-        : [...(services ?? []), saved];
-    });
+  /** Replaces a service in place with what was saved or read anew, or appends a new one. */
+  protected put(saved: CatalogService): void {
+    const services = this.services();
+    if (!services) {
+      // The read on its way may have begun before this one was saved.
+      this.readAnew();
+      return;
+    }
+    const known = services.some((service) => service.serviceId === saved.serviceId);
+    this.services.set(
+      known
+        ? services.map((service) => (service.serviceId === saved.serviceId ? saved : service))
+        : [...services, saved],
+    );
   }
+}
+
+/** «Активувати» came too late: another press is asked for only while the service is still off. */
+function changedMeanwhile(service: CatalogService, refusal: ApiError): ToggleOutcome {
+  const key = service.isActive ? 'services.alreadyActive' : 'services.changedMeanwhile';
+  return { service, toast: { key, warn: true }, refusal };
 }

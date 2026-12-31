@@ -10,96 +10,80 @@
   <div class="appointment-filters mb-3 flex flex-wrap items-end gap-3">
     <label class="flex flex-col gap-1 text-xs text-muted">
       {{ 'platformAppointments.scope.salon' | t }}
-      <p-select
+      <app-profile-picker
         data-testid="appointments-scope-salon"
         class="w-64"
-        optionLabel="label"
-        optionValue="value"
-        [options]="salonOptions()"
-        [filter]="true"
-        [showClear]="true"
+        [list]="salons"
         [placeholder]="'platformAppointments.scope.salonPlaceholder' | t"
-        [ariaLabel]="'platformAppointments.scope.salon' | t"
-        [ngModel]="filters.salonId"
-        (ngModelChange)="pick({ salonId: $event })"
+        [nameInRows]="salonNameInRows()"
+        [unknownLabel]="'profile.unknown.salon' | t"
+        [label]="'platformAppointments.scope.salon' | t"
+        [chosen]="filters.salonId"
+        (picked)="pick({ salonId: $event })"
       />
     </label>
     <label class="flex flex-col gap-1 text-xs text-muted">
       {{ 'platformAppointments.scope.master' | t }}
-      <p-select
+      <app-profile-picker
         data-testid="appointments-scope-master"
         class="w-64"
-        optionLabel="label"
-        optionValue="value"
-        [options]="masterOptions()"
-        [filter]="true"
-        [showClear]="true"
+        [list]="masters"
         [placeholder]="
           (filters.salonId
             ? 'platformAppointments.scope.masterOfSalon'
             : 'platformAppointments.scope.masterIndependent'
           ) | t
         "
-        [ariaLabel]="'platformAppointments.scope.master' | t"
-        [ngModel]="filters.masterId"
-        (ngModelChange)="pick({ masterId: $event })"
+        [nameInRows]="masterNameInRows()"
+        [unknownLabel]="'profile.unknown.master' | t"
+        [label]="'platformAppointments.scope.master' | t"
+        [chosen]="filters.masterId"
+        (picked)="pick({ masterId: $event })"
       />
     </label>
     <label class="flex flex-col gap-1 text-xs text-muted">
       {{ 'platformAppointments.scope.client' | t }}
-      <p-select
+      <app-profile-picker
         data-testid="appointments-scope-client"
         class="w-80"
-        optionLabel="label"
-        optionValue="value"
-        [options]="clientOptions()"
-        [filter]="true"
-        [virtualScroll]="clientOptions().length > 100"
-        [virtualScrollItemSize]="38"
-        [showClear]="true"
+        [list]="clients"
         [placeholder]="'platformAppointments.scope.clientPlaceholder' | t"
-        [ariaLabel]="'platformAppointments.scope.client' | t"
-        [ngModel]="filters.clientId"
-        (ngModelChange)="pick({ clientId: $event })"
+        [nameInRows]="clientNameInRows()"
+        [unknownLabel]="'profile.unknown.client' | t"
+        [deletedName]="'client.deletedName' | t"
+        [label]="'platformAppointments.scope.client' | t"
+        [chosen]="filters.clientId"
+        (picked)="pick({ clientId: $event })"
       />
     </label>
   </div>
 
   <div class="appointment-filters mb-4 flex flex-wrap items-end gap-3">
     @if (filters.date; as date) {
-      <label class="flex flex-col gap-1 text-xs text-muted">
-        {{ 'platformAppointments.filter.day' | t }}
-        <input
-          pInputText
-          type="date"
-          data-testid="appointments-filter-date"
-          [value]="date"
-          (change)="setFilter({ date: $any($event.target).value })"
-        />
-      </label>
+      <app-date-field
+        class="text-xs"
+        fieldId="appointments-filter-date"
+        [label]="'platformAppointments.filter.day' | t"
+        [day]="date"
+        (dayChange)="setFilter({ date: $event })"
+      />
     } @else {
-      <label class="flex flex-col gap-1 text-xs text-muted">
-        {{ 'appointments.filter.from' | t }}
-        <input
-          pInputText
-          type="date"
-          data-testid="appointments-filter-from"
-          [max]="filters.to"
-          [value]="filters.from"
-          (change)="setFilter({ from: $any($event.target).value })"
-        />
-      </label>
-      <label class="flex flex-col gap-1 text-xs text-muted">
-        {{ 'appointments.filter.to' | t }}
-        <input
-          pInputText
-          type="date"
-          data-testid="appointments-filter-to"
-          [min]="filters.from"
-          [value]="filters.to"
-          (change)="setFilter({ to: $any($event.target).value })"
-        />
-      </label>
+      <app-date-field
+        class="text-xs"
+        fieldId="appointments-filter-from"
+        [label]="'appointments.filter.from' | t"
+        [max]="filters.to"
+        [day]="filters.from"
+        (dayChange)="setFilter({ from: $event })"
+      />
+      <app-date-field
+        class="text-xs"
+        fieldId="appointments-filter-to"
+        [label]="'appointments.filter.to' | t"
+        [min]="filters.from"
+        [day]="filters.to"
+        (dayChange)="setFilter({ to: $event })"
+      />
     }
     <p-select
       data-testid="appointments-filter-status"
@@ -114,12 +98,24 @@
       (ngModelChange)="setFilter({ status: $event })"
     />
   </div>
+  <app-period-note [note]="periodNote()" />
 
   @if (scoped()) {
+    <!-- The days are the platform's and each row is on its own clock; the day view has its own hint. -->
+    <p class="mb-4 max-w-3xl text-sm text-muted" data-testid="appointments-period-clock">
+      {{ 'platformAppointments.periodClock' | t }}
+    </p>
     @if (items(); as items) {
-      <app-platform-appointments-table [appointments]="items" />
+      <app-platform-appointments-table
+        [appointments]="items"
+        [emptyKey]="filters.status ? 'appointments.emptyFiltered' : 'appointments.empty'"
+      />
     } @else if (failed()) {
-      <p class="text-muted" data-testid="appointments-failed">{{ 'card.failed' | t }}</p>
+      <app-load-failed testId="appointments-failed" (retry)="retries.next()" />
+    } @else {
+      <p class="content-state text-muted" role="status" data-testid="appointments-loading">
+        {{ 'common.loading' | t }}
+      </p>
     }
   } @else if (filters.date; as date) {
     <app-appointments-day [date]="date" [status]="filters.status" />

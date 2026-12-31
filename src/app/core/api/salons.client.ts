@@ -7,6 +7,7 @@ import type { DayHours } from './master-schedule.model';
 import { adminApiUrl, salonPath } from './admin-api-url';
 import { withAllowedAppointments } from './allow-existing-appointments';
 import type { ProfileClientVisibility } from './client-visibility.model';
+import { profileReadContext, type ProfileReadOptions } from './profile.client';
 import { withReason } from './reason-body';
 
 export type SalonStatus = 'active' | 'blocked' | 'deleted';
@@ -32,10 +33,43 @@ export type SalonList = {
   builtAt: string;
 };
 
+/**
+ * How exact a point on the map is: that of the address itself, or only the centre of the locality,
+ * where the address was not found or the map did not answer.
+ */
+export type LocationAccuracy = 'address' | 'locality';
+
 export type ShortLink = { kind: 'random' | 'handle'; code: string; path: string };
 
 /** A Салон's Власник, as `admin-api` names him from his Основний салон — `''` where it has no value. */
 export type SalonOwner = { ownerId: string; name: string; email: string };
+
+/** Another Салон of the same Власник; a Видалений one is never among them. */
+export type OwnerSalon = {
+  salonId: string;
+  name: string;
+  /** The Основний салон of the Власник: the one created with the account, under its id. */
+  isPrimary: boolean;
+  blocked: boolean;
+};
+
+/** The parts of a Салон's work an Адміністратор is given rights to, in the business app's order. */
+export const SALON_MODULES = ['calendar', 'masters', 'services', 'profile', 'finance'] as const;
+
+export type SalonModule = (typeof SALON_MODULES)[number];
+
+/**
+ * An Адміністратор of a Салон, with the rights in it alone. `admin-api` answers an email and a phone
+ * too; the card shows neither, so neither is named here.
+ */
+export type SalonAdministrator = {
+  administratorId: string;
+  firstName: string;
+  lastName: string;
+  rights: Record<SalonModule, 'none' | 'view' | 'edit'>;
+  /** Whether the phone numbers of the Клієнти are shown to this person in this Салон. */
+  clientPhones: boolean;
+};
 
 /** The whole profile of one Салон, Deleted ones included. */
 export type Salon = {
@@ -47,6 +81,14 @@ export type Salon = {
    * «Активність Власника».
    */
   owner?: SalonOwner;
+  /**
+   * Its place among the Салони of its Власник, and its Адміністратори: read only. All three are
+   * absent from an older `admin-api`; that is not «none», so the card then says nothing of them.
+   */
+  isPrimary?: boolean;
+  /** The Основний салон first, then in the order they were added. */
+  otherSalons?: OwnerSalon[];
+  administrators?: SalonAdministrator[];
   description: string;
   addressStreet: string;
   addressHouseNumber: string;
@@ -57,6 +99,8 @@ export type Salon = {
   addressCountry: string;
   locationLatitude: string | null;
   locationLongitude: string | null;
+  /** `null` without coordinates; absent from an older `admin-api`, which says nothing of it. */
+  locationAccuracy?: LocationAccuracy | null;
   phone: string;
   email: string;
   /** Always a usable IANA zone — every date of the card is shown in it, not in the browser's. */
@@ -120,10 +164,8 @@ export class SalonsClient {
   }
 
   /** A missing salon is the card's own screen, not a toast: `NOT_FOUND` is left to the caller. */
-  get(salonId: string): Observable<Salon> {
-    return this.http.get<Salon>(salonUrl(salonId), {
-      context: new HttpContext().set(SILENT_ERROR_CODES, ['NOT_FOUND']),
-    });
+  get(salonId: string, options?: ProfileReadOptions): Observable<Salon> {
+    return this.http.get<Salon>(salonUrl(salonId), { context: profileReadContext(options) });
   }
 
   hours(salonId: string): Observable<SalonHours> {
@@ -138,32 +180,42 @@ export class SalonsClient {
   setSmsNotifications(
     salonId: string,
     request: { enabled: boolean; reason?: string },
+    context?: HttpContext,
   ): Observable<Salon> {
     const { enabled, reason } = request;
-    return this.http.put<Salon>(salonUrl(salonId, 'sms-notifications'), {
-      enabled,
-      ...withReason(reason),
-    });
+    return this.http.put<Salon>(
+      salonUrl(salonId, 'sms-notifications'),
+      { enabled, ...withReason(reason) },
+      { context },
+    );
   }
 
   /**
-   * The whole resulting week, all seven days. A week the domain refuses is worded by the form
-   * itself — rule by rule, master by master, and the Записи of the whole Ростер it would leave
-   * standing — so those codes are left to the caller.
+   * The whole resulting week, all seven days, and the one it is saved over, exactly as `hours` or
+   * the last save answered it: the backend refuses once another is stored. A week the domain refuses
+   * is worded by the form itself — rule by rule, master by master, and the Записи of the whole
+   * Ростер it would leave standing — so those codes are left to the caller.
    */
   updateHours(
     salonId: string,
-    request: { days: SalonDayHours[]; reason?: string; allowExistingAppointments?: boolean },
+    request: {
+      days: SalonDayHours[];
+      seenHours: SalonDayHours[];
+      reason?: string;
+      allowExistingAppointments?: boolean;
+    },
+    context = new HttpContext(),
   ): Observable<SalonHours> {
-    const { days, reason, allowExistingAppointments } = request;
+    const { days, seenHours, reason, allowExistingAppointments } = request;
     return this.http.put<SalonHours>(
       salonUrl(salonId, 'hours'),
       {
         salonHours: days,
+        seenHours,
         ...withReason(reason),
         ...withAllowedAppointments(allowExistingAppointments),
       },
-      { context: new HttpContext().set(SILENT_ERROR_CODES, HOURS_REFUSAL_CODES) },
+      { context: context.set(SILENT_ERROR_CODES, HOURS_REFUSAL_CODES) },
     );
   }
 }

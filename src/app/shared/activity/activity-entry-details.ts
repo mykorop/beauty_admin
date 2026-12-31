@@ -14,6 +14,7 @@ import {
   activityClientAppLabel,
   activityClientPlatformLabel,
   activityPathIdLabel,
+  activityServiceLabel,
   activityTriggerLabel,
 } from './activity-wording';
 
@@ -22,12 +23,16 @@ import {
  * fields that failed the check, when that was the reason — for an account's sign-up or a code
  * Cognito sent, what Cognito did it for and the domain of the address (never the address), what the
  * app sent (the body, redacted by the backend, marked when it was cut at 4 KB), the ids of the
- * request's address, each leading to its screen where the panel has one, the app, version and
- * platform the request came from — to tell an old build's failure from a new one's — what the
- * request caused (each push, SMS and email it tried, whom it went to and whether it did, and the
- * Журнал дій row it wrote, leading to the «Історія» where its old and new values are), the
- * `requestId` a developer finds the request's CloudWatch lines by, with a button to copy it, and —
- * where the build names a Sentry organisation — the request's trace and its failure's event there.
+ * request's address, each leading to its screen where the panel has one — a Салон and a Майстер by
+ * name, with the id support looks them up by beside it — the app, version and platform the request
+ * came from — to tell an old build's failure from a new one's — what the request caused (each push,
+ * SMS and email it tried, whom it went to and whether it did, and the
+ * Журнал дій row it wrote, leading to the «Історія» where its old and new values are), the service
+ * and the stage that wrote it, in words and by their own names, for a developer to know whose
+ * CloudWatch log groups to look in (two go by another: the routes under `/salon/masters` log as
+ * `salon-masters`, Cognito's triggers as `salon-api`), the `requestId` that finds the request's
+ * lines there, with a button to copy it, and — where the build names a Sentry organisation — the
+ * request's trace and its failure's event there.
  * Shared, like `AuditEntryDetails`, so the «Активність» tab of a card words an entry as the screen
  * does.
  */
@@ -93,7 +98,12 @@ import {
             @for (pathId of ids; track pathId.param) {
               <li data-testid="activity-path-id">
                 <span class="text-muted" [class.font-mono]="!pathId.kind">{{ pathIdLabel(pathId) }}</span>
-                @if (pathId.link; as link) {
+                @if (pathId.name; as name) {
+                  <a class="ml-2 hover:underline" [routerLink]="pathId.link">{{ name }}</a>
+                  <span class="ml-2 font-mono text-xs text-muted" data-testid="activity-id">{{
+                    pathId.id
+                  }}</span>
+                } @else if (pathId.link; as link) {
                   <a class="ml-2 font-mono hover:underline" [routerLink]="link">{{ pathId.id }}</a>
                 } @else {
                   <span class="ml-2 font-mono">{{ pathId.id }}</span>
@@ -136,12 +146,29 @@ import {
                   </span>
                   <p-tag data-testid="activity-effect-result" [severity]="line.severity" [value]="line.result" />
                   @if (line.code; as code) {
-                    <span class="font-mono text-muted" data-testid="activity-effect-code">{{ code }}</span>
+                    <span
+                      class="text-muted"
+                      data-testid="activity-effect-code"
+                      [class.font-mono]="!code.worded"
+                      >{{ code.text }}</span
+                    >
                   }
                 } @else if (line.kind === 'audit') {
                   <span>{{ line.action }}</span>
                   <span class="text-muted">{{ line.target }}</span>
-                  <span class="font-mono">{{ line.targetId }}</span>
+                  @if (line.named; as named) {
+                    <a
+                      class="hover:underline"
+                      data-testid="activity-effect-target"
+                      [routerLink]="named.link"
+                      >{{ named.name }}</a
+                    >
+                    <span class="font-mono text-xs text-muted" data-testid="activity-id">{{
+                      line.targetId
+                    }}</span>
+                  } @else {
+                    <span class="font-mono">{{ line.targetId }}</span>
+                  }
                   <a
                     class="hover:underline"
                     data-testid="activity-effect-history"
@@ -160,6 +187,13 @@ import {
           }
         </dd>
       }
+      <dt class="text-muted">{{ 'activityLog.field.service' | t }}</dt>
+      <dd data-testid="activity-service">
+        {{ serviceLabel() }}
+        <span class="font-mono text-muted" [class.ml-2]="serviceLabel()"
+          >{{ entry().service }} · {{ entry().stage }}</span
+        >
+      </dd>
       <dt class="text-muted">{{ 'activityLog.field.requestId' | t }}</dt>
       <dd class="flex flex-wrap items-center gap-2">
         <span class="font-mono" data-testid="activity-request-id">{{ entry().requestId }}</span>
@@ -240,6 +274,11 @@ export class ActivityEntryDetails {
   protected triggerLabel(triggerSource: string): string {
     return activityTriggerLabel(this.i18n, triggerSource);
   }
+
+  /** The service that wrote the entry, worded; `null` for one shown by its own name alone. */
+  protected readonly serviceLabel = computed(() =>
+    activityServiceLabel(this.i18n, this.entry().service),
+  );
 
   /**
    * The app the request came from, worded, with its version; `null` when it named none — and for an

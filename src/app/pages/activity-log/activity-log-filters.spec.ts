@@ -1,12 +1,17 @@
 import { activityLogLink } from '../../shared/activity/activity-subject';
 import {
   type ActivityLogFilters,
+  activityPeriodNote,
   changeFilters,
+  changeNote,
+  isPeriodTooLong,
   NO_ACTIVITY_LOG_FILTERS,
   openPeriod,
   parseActivityLogFilters,
+  takesTyped,
   toApiFilters,
   toQueryParams,
+  type TypedFilter,
 } from './activity-log-filters';
 
 const params = (values: Record<string, string>) => ({
@@ -123,6 +128,22 @@ describe('parseActivityLogFilters', () => {
   });
 });
 
+describe('activityPeriodNote', () => {
+  it('names both dates of a period that ends before it starts', () => {
+    expect(activityPeriodNote(params({ from: '2026-09-10', to: '2026-09-01' }))).toEqual({
+      kind: 'bothLeftOut',
+      from: '2026-09-10',
+      to: '2026-09-01',
+    });
+  });
+
+  it('has nothing to say of a period read as asked', () => {
+    expect(activityPeriodNote(params({ from: '2026-09-01', to: '2026-09-01' }))).toBeNull();
+    expect(activityPeriodNote(params({ from: '2026-09-10' }))).toBeNull();
+    expect(activityPeriodNote(params({}))).toBeNull();
+  });
+});
+
 describe('changeFilters', () => {
   it('sets one end and keeps the other', () => {
     expect(changeFilters(filters({ from: '2026-09-01' }), { to: '2026-09-21' })).toEqual(
@@ -163,6 +184,70 @@ describe('changeFilters', () => {
   });
 });
 
+describe('changeNote', () => {
+  const current = filters({ from: '2026-09-10', to: '2026-09-21' });
+
+  it('names the end a typed one went past', () => {
+    expect(changeNote(current, { to: '2026-09-01' })).toEqual({
+      kind: 'startLeftOut',
+      from: '2026-09-10',
+    });
+    expect(changeNote(current, { from: '2026-09-22' })).toEqual({
+      kind: 'endLeftOut',
+      to: '2026-09-21',
+    });
+  });
+
+  it('has nothing to say of any other change', () => {
+    expect(changeNote(current, { to: '2026-09-10' })).toBeNull();
+    expect(changeNote(current, { from: '' })).toBeNull();
+    expect(changeNote(current, { role: 'client' })).toBeNull();
+    expect(changeNote(filters({ from: '2026-09-10' }), { to: '2026-09-21' })).toBeNull();
+  });
+});
+
+describe('takesTyped', () => {
+  const ID = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
+  // Cognito's ids have the shape of a UUID and break its rules.
+  const COGNITO_ID = 'f3c4a8e2-00d1-7025-1b9f-8e2d4c6a0b13';
+  const takes = (name: TypedFilter, typed: string) =>
+    takesTyped(NO_ACTIVITY_LOG_FILTERS, name, typed);
+
+  it('takes an id in either field, spaces around it included', () => {
+    for (const id of [ID, COGNITO_ID, ID.toUpperCase(), `  ${ID} `]) {
+      expect(takes('account', id)).withContext(id).toBeTrue();
+      expect(takes('place', id)).withContext(id).toBeTrue();
+    }
+  });
+
+  it('takes an email for an account alone', () => {
+    expect(takes('account', ' Ana@Example.com ')).toBeTrue();
+    expect(takes('place', 'ana@example.com')).toBeFalse();
+    expect(takes('account', 'ana rusu@example.com')).toBeFalse();
+    expect(takes('account', `${'a'.repeat(250)}@example.com`)).toBeFalse();
+  });
+
+  it('refuses a name, in one word or two and in any alphabet', () => {
+    for (const typed of ['Мілана Шостак', 'Шостак', 'Popescu', 'salon-2', ID.slice(1), `${ID}0`]) {
+      expect(takes('account', typed)).withContext(typed).toBeFalse();
+      expect(takes('place', typed)).withContext(typed).toBeFalse();
+    }
+  });
+
+  it('takes an emptied field', () => {
+    expect(takes('account', '')).toBeTrue();
+    expect(takes('place', '   ')).toBeTrue();
+  });
+
+  it('takes back the id a link brought, whatever its shape', () => {
+    const linked = filters({ account: 'client-sub-1', place: 'salon-2' });
+
+    expect(takesTyped(linked, 'account', ' client-sub-1 ')).toBeTrue();
+    expect(takesTyped(linked, 'place', 'salon-2')).toBeTrue();
+    expect(takesTyped(linked, 'account', 'salon-2')).toBeFalse();
+  });
+});
+
 describe('openPeriod', () => {
   it('is today when nothing names a period', () => {
     expect(openPeriod(NO_ACTIVITY_LOG_FILTERS)).toBe('today');
@@ -177,6 +262,59 @@ describe('openPeriod', () => {
   it('is none once either end of a period is set', () => {
     expect(openPeriod(filters({ from: '2026-09-01' }))).toBeNull();
     expect(openPeriod(filters({ to: '2026-09-21', account: 'client-sub-1' }))).toBeNull();
+  });
+});
+
+describe('isPeriodTooLong', () => {
+  const tooLong = (overrides: Partial<ActivityLogFilters>) =>
+    isPeriodTooLong(filters(overrides), '2026-12-24');
+
+  it('lets 31 days be asked for, both ends counted, and not 32', () => {
+    expect(tooLong({ from: '2026-11-01', to: '2026-12-01' })).toBeFalse();
+    expect(tooLong({ from: '2026-11-01', to: '2026-12-02' })).toBeTrue();
+  });
+
+  it('counts a lone start up to today', () => {
+    expect(tooLong({ from: '2026-11-24' })).toBeFalse();
+    expect(tooLong({ from: '2026-11-23' })).toBeTrue();
+  });
+
+  it('counts a lone end back to the oldest day kept', () => {
+    // 90 days before today is 25 September.
+    expect(tooLong({ to: '2026-10-25' })).toBeFalse();
+    expect(tooLong({ to: '2026-10-26' })).toBeTrue();
+    expect(tooLong({ to: '2026-12-17' })).toBeTrue();
+  });
+
+  it('counts neither the days after today nor those no longer kept', () => {
+    expect(tooLong({ from: '2026-11-24', to: '2027-03-01' })).toBeFalse();
+    expect(tooLong({ from: '2026-01-01', to: '2026-10-25' })).toBeFalse();
+    expect(tooLong({ from: '2026-01-01', to: '2026-10-26' })).toBeTrue();
+  });
+
+  it('lets a period with no day to read be asked for', () => {
+    expect(tooLong({ from: '2026-01-01', to: '2026-06-30' })).toBeFalse();
+    expect(tooLong({ to: '2026-06-30' })).toBeFalse();
+    expect(tooLong({ from: '2027-03-01' })).toBeFalse();
+  });
+
+  it('is never so for today, the period with no end set', () => {
+    expect(tooLong({})).toBeFalse();
+    expect(tooLong({ role: 'client' })).toBeFalse();
+  });
+
+  it('is never so for an account or a Місце, and no other filter changes it', () => {
+    expect(tooLong({ from: '2026-01-01', account: 'client-sub-1' })).toBeFalse();
+    expect(tooLong({ to: '2026-12-17', place: 'salon-2' })).toBeFalse();
+    expect(
+      tooLong({
+        from: '2026-01-01',
+        role: 'client',
+        outcome: 'failed',
+        service: 'client-api',
+        route: 'POST /client/appointments',
+      }),
+    ).toBeTrue();
   });
 });
 
