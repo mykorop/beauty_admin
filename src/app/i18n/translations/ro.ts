@@ -475,7 +475,7 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'invites.respondedAt': 'Răspuns: {{date}}',
   'invites.empty': 'Nicio Invitație în ultimele zile.',
   'invites.readonly':
-    'Doar vizualizare: Invitațiile le trimite și le retrage Proprietarul salonului. Un rând dispare la 7 zile de la trimitere, uneori cu o zi-două mai târziu.',
+    'Doar vizualizare: Invitațiile le trimite și le retrage Salonul. Un rând dispare la 7 zile de la trimitere, uneori cu o zi-două mai târziu.',
   'periodNote.tooLong': 'Se afișează până la {{to}}: perioada poate acoperi cel mult 92 de zile.',
   'periodNote.reversed':
     'Se afișează până la {{to}}: sfârșitul perioadei era înaintea începutului ({{from}}).',
