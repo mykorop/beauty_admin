@@ -186,6 +186,54 @@ for (const { path, select, name, typed, option, opener } of [
   });
 }
 
+test('an Escape pressed just as a list finishes opening closes it for good', async ({
+  page,
+  mockBackend,
+}) => {
+  // The press that opened the list again came less than a frame before the end of its opening. No test
+  // hits that from outside, so the opening itself presses, ahead of what PrimeNG does at its end.
+  await page.addInitScript(() => {
+    const { animate } = Element.prototype;
+    const presses: string[] = [];
+    Object.assign(window, { presses });
+    Element.prototype.animate = function (...args) {
+      const animation = animate.apply(this, args);
+      if (this.matches('.p-overlay-content') && this.querySelector('[role="listbox"]')) {
+        animation.addEventListener('finish', () => {
+          const field = document.activeElement!;
+          presses.push(field.role ?? field.tagName);
+          field.dispatchEvent(
+            new KeyboardEvent('keydown', {
+              key: 'Escape',
+              code: 'Escape',
+              bubbles: true,
+              cancelable: true,
+            }),
+          );
+        });
+      }
+      return animation;
+    };
+  });
+  await mockBackend(ADMIN, ROUTES);
+  await signIn(page, ADMIN, '/salons');
+
+  // One with a search, which has the focus while the list is open, and one without.
+  for (const [testId, focused] of [
+    ['salons-city-filter', 'searchbox'],
+    ['language-switcher', 'combobox'],
+  ]) {
+    const field = page.getByTestId(testId);
+    await page.evaluate(() => void (window as unknown as { presses: string[] }).presses.splice(0));
+    await field.locator('.p-select-dropdown').click();
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { presses: string[] }).presses[0]))
+      .toBe(focused);
+    await expect(field.getByRole('listbox')).toHaveCount(0);
+    await expect(field.getByRole('combobox')).toBeFocused();
+  }
+});
+
 test('a search is named in the language just switched to', async ({ page, mockBackend }) => {
   await mockBackend(ADMIN, ROUTES);
   await signIn(page, ADMIN, '/salons');

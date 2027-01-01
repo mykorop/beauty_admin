@@ -40,7 +40,6 @@ export async function openList(select: Locator): Promise<void> {
   }).toPass(ALL);
 }
 
-/** An Escape pressed just as the opening of the list ends opens it again. */
 export async function closeList(select: Locator): Promise<void> {
   const list = select.getByRole('listbox');
   await expect(async () => {

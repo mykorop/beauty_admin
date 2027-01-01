@@ -24,6 +24,7 @@ import { tellPageNotLoaded } from './core/navigation/page-not-loaded';
 import { PageTitleStrategy } from './i18n/page-title.strategy';
 import { providePrimeNGTexts } from './i18n/primeng-texts';
 import { KeptFocus } from './shared/kept-focus';
+import { renderOnEscape } from './shared/list-escape';
 import { matchesSearch } from './shared/text-search';
 import { BookMePreset } from './theme/bookme-preset';
 
@@ -66,6 +67,7 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(() => inject(FilterService).register('contains', matchesSearch)),
     // Nothing injects it, so it is made here.
     provideAppInitializer(() => void inject(KeptFocus)),
+    provideAppInitializer(renderOnEscape),
     // One app-wide instance: the interceptor adds to it, the root `<p-toast>` renders it.
     MessageService,
     provideSentry(),
