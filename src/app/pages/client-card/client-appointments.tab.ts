@@ -15,6 +15,7 @@ import {
 import { ClientsClient } from '../../core/api/clients.client';
 import { I18nService } from '../../i18n/i18n.service';
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import type { TranslationKey } from '../../i18n/translations';
 import { announceLoads } from '../../shared/announcer';
 import { AppointmentDetailsPanel } from '../../shared/appointments/appointment-details';
 import { AppointmentDetailsFailed } from '../../shared/appointments/appointment-details-failed';
@@ -175,7 +176,7 @@ const statusOf = (params: ParamMap): AppointmentStatus | null =>
           } @empty {
             <tr>
               <td colspan="7" class="py-8 text-center text-muted" data-testid="appointments-empty">
-                {{ (status() ? 'appointments.emptyFiltered' : 'client.appointments.empty') | t }}
+                {{ emptyKey() | t }}
               </td>
             </tr>
           }
@@ -231,6 +232,14 @@ export class ClientAppointmentsTab {
     query: () => ({ status: this.status() }),
     read: ({ status }, cursor) => this.clients.appointments(this.clientId, { status, cursor }),
     list: this.interaction,
+  });
+
+  /** Why the list is empty: with pages left, only the ones read hold nothing of what was asked for. */
+  protected readonly emptyKey = computed((): TranslationKey => {
+    if (this.appointments.hasMore()) {
+      return 'appointments.emptyPage';
+    }
+    return this.status() ? 'appointments.emptyFiltered' : 'client.appointments.empty';
   });
 
   protected readonly statusOptions = computed(() =>

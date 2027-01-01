@@ -5,7 +5,8 @@ import { choose } from './fixtures/select';
 
 /**
  * What an empty list of Записи gives as the reason: the day or the period it shows, a Клієнт who
- * has none at all — or the filter chosen over it, when there may be Записи without it.
+ * has none at all — or the filter chosen over it, when there may be Записи without it. A list that is
+ * read page by page says neither before its last page.
  */
 
 type Wording = Record<(typeof LANGUAGES)[number]['code'], string>;
@@ -29,6 +30,11 @@ const NONE_FILTERED: Wording = {
   uk: 'За цими фільтрами Записів немає.',
   ru: 'По этим фильтрам Записей нет.',
   ro: 'Nicio programare pentru aceste filtre.',
+};
+const NONE_SO_FAR: Wording = {
+  uk: 'Поки що Записів не знайшлось — спробуйте показати давніші.',
+  ru: 'Пока Записей не нашлось — попробуйте показать более ранние.',
+  ro: 'Deocamdată nu s-a găsit nicio programare — încercați să afișați programări mai vechi.',
 };
 
 const DAY = '2026-09-23';
@@ -175,6 +181,40 @@ for (const { whose, path, none } of [
     });
   });
 }
+
+test('the Записи of a Клієнт say that none was found so far, while there are older ones to read', async ({
+  page,
+  mockBackend,
+}) => {
+  /** The cursor of the next page, by that of the page asked for: the last one answers none. */
+  const next: Record<string, string | null> = { '': 'page-2', 'page-2': 'page-3', 'page-3': null };
+  const asked: (string | null)[] = [];
+  await mockBackend(ADMIN, {
+    ...routes([]),
+    'GET /admin/clients/c1/appointments': (url) => {
+      const cursor = url.searchParams.get('cursor');
+      asked.push(cursor);
+      return apiOk({ items: [], nextCursor: next[cursor ?? ''] });
+    },
+  });
+  await signIn(page, ADMIN, '/clients/c1/appointments?status=COMPLETED');
+  const more = page.getByTestId('appointments-more');
+
+  await expectInEveryLanguage(page, NONE_SO_FAR);
+  await more.click();
+  await expect.poll(() => asked).toEqual([null, 'page-2']);
+  await expect(empty(page)).toHaveText(NONE_SO_FAR.ro);
+
+  // A press before the second page is answered is not taken.
+  await expect(async () => {
+    if ((await more.count()) > 0) {
+      await more.click({ timeout: 2_000 });
+    }
+    await expect(more).toHaveCount(0, { timeout: 2_000 });
+  }).toPass();
+  await expect(empty(page)).toHaveText(NONE_FILTERED.ro);
+  expect(asked).toEqual([null, 'page-2', 'page-3']);
+});
 
 test('the Записи of a Салон’s card say it is the filter for a Майстер who has none', async ({
   page,

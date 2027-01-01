@@ -504,6 +504,8 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'appointments.stale': 'Ora a trecut, dar programarea este încă rezervată',
   'appointments.empty': 'Nicio programare în această perioadă.',
   'appointments.emptyFiltered': 'Nicio programare pentru aceste filtre.',
+  'appointments.emptyPage':
+    'Deocamdată nu s-a găsit nicio programare — încercați să afișați programări mai vechi.',
   'appointments.readonly':
     'Programarea o creează Clientul sau afacerea — din panou nu se poate crea; asupra uneia existente se acționează din fișa ei.',
   'appointments.details.open': 'Detaliile programării',

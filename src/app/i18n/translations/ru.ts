@@ -500,6 +500,7 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'appointments.stale': 'Время прошло, а Запись всё ещё забронирована',
   'appointments.empty': 'За этот период Записей нет.',
   'appointments.emptyFiltered': 'По этим фильтрам Записей нет.',
+  'appointments.emptyPage': 'Пока Записей не нашлось — попробуйте показать более ранние.',
   'appointments.readonly':
     'Запись создаёт Клиент или бизнес — из админки создать Запись невозможно; действовать над существующей можно в её карточке.',
   'appointments.details.open': 'Детали Записи',

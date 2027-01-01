@@ -497,6 +497,7 @@ export const UK_TRANSLATIONS = {
   'appointments.stale': 'Час минув, а Запис досі заброньований',
   'appointments.empty': 'За цей період Записів немає.',
   'appointments.emptyFiltered': 'За цими фільтрами Записів немає.',
+  'appointments.emptyPage': 'Поки що Записів не знайшлось — спробуйте показати давніші.',
   'appointments.readonly':
     'Запис створює Клієнт або бізнес — з адмінки створити Запис неможливо; діяти над наявним можна в його картці.',
   'appointments.details.open': 'Деталі Запису',
