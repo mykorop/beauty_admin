@@ -261,6 +261,10 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
   without it a click on the dialog's text hands the keyboard to the page behind. The `pt` of
   `providePrimeNG` is no place for it: PrimeNG finds a dialog there by its class name, which a
   minified build shortens. In e2e `expectKeyboardKept` (`e2e/fixtures/dialog-keyboard.ts`) checks it.
+- A toast takes no focus. `App` draws it with `ToastMessage` (`src/app/shared/toast-message.ts`), since
+  PrimeNG gives its own «×» the attribute `autofocus`, by which Safari's engine moves the focus there,
+  out of an open dialog too. No template of the panel uses that attribute: a screen that opens on a
+  field focuses it itself.
 - The button that leaves a reason dialog without acting says «Закрити» (`reasonDialog.cancel`), so no
   title, message or action of such a dialog uses that verb (`translations.spec.ts` checks the keys with
   `.title`, `.message`, `.notice` or `.confirm`). A dialog over a Запис says which one it is, and
@@ -314,6 +318,23 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
   «Вийти» and before a card is left: a page with such a form takes `...EDITED_CARD` in
   `app.routes.ts`. In e2e answer it with `leaveUnsaved` or `stayUnsaved` (`e2e/fixtures/unsaved.ts`).
 - No component unit tests (see the spec): logic gets a Karma spec, screens get a Playwright spec.
+- The e2e suite runs in Chromium only, and Safari treats the focus in its own way. What touches it is
+  tried in Playwright's WebKit too, by hand. Get that browser once with `npx playwright install webkit`,
+  put this beside `playwright.config.ts` as `webkit.config.ts`, and do not commit it:
+
+  ```ts
+  import { devices } from '@playwright/test';
+  import base from './playwright.config';
+
+  export default { ...base, projects: [{ name: 'webkit', use: devices['Desktop Safari'] }] };
+  ```
+
+  Then `npx playwright test -c webkit.config.ts toast-focus`, or another spec. The whole suite is not
+  written for it: there, as in Safari, a click does not focus a button or a checkbox, so a test that
+  expects the focus back on one has to press it with the keyboard. WebKit is Safari's engine and not
+  Safari: what must be certain is looked at in Safari itself. For a toast over a dialog: reload a page,
+  open a dialog on it, have its action refused (offline will do), and press Escape while the toast is
+  on the screen. The dialog has to close. Only the first toast after a load tells.
 - The admin account and its TOTP are set up by hand — this panel can only answer a TOTP challenge,
   not enrol a device. From `bookme-backend`: `bash tools/create-admin.sh` (what it does and why:
   `bookme-backend/project-constitution/playbooks/admin.md`).
