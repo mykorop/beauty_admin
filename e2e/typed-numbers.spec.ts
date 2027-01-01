@@ -176,7 +176,7 @@ for (const browserLanguage of BROWSER_LANGUAGES) {
           field: PRICE,
           save: 'service-save',
           shown: typed,
-          says: 'Ціле число без крапки й коми, не менше 0.',
+          says: 'Ціле число без крапки й коми, від 0 до 10\u00a0000\u00a0000.',
         });
       }
 
@@ -202,9 +202,9 @@ test.describe('a number that is not one', () => {
     await typeOver(page, PRICE, '1.000');
 
     const says = {
-      uk: 'Ціле число без крапки й коми, не менше 0.',
-      ru: 'Целое число без точки и запятой, не меньше 0.',
-      ro: 'Un număr întreg, fără punct sau virgulă, cel puțin 0.',
+      uk: 'Ціле число без крапки й коми, від 0 до 10\u00a0000\u00a0000.',
+      ru: 'Целое число без точки и запятой, от 0 до 10\u00a0000\u00a0000.',
+      ro: 'Un număr întreg, fără punct sau virgulă, de la 0 la 10\u00a0000\u00a0000.',
     };
     for (const { code, name } of LANGUAGES) {
       await choose(page.getByTestId('language-switcher'), name);
@@ -266,7 +266,7 @@ test.describe('a number that is not one', () => {
       field: PRICE,
       save: 'service-save',
       shown: '1.500 MDL',
-      says: 'Ціле число без крапки й коми, не менше 0.',
+      says: 'Ціле число без крапки й коми, від 0 до 10\u00a0000\u00a0000.',
     });
 
     await paste(' 1\u00a0500 ');

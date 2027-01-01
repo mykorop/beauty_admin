@@ -18,6 +18,14 @@ export function isMarked(control: AbstractControl): boolean {
     : refusalIn(control) !== null || (control.invalid && control.dirty);
 }
 
+/**
+ * A value nobody typed breaks a rule of its field: one stored before there was the rule, or taken
+ * over from the Каталог. A field that shows it is marked and has its text from the start, but holds
+ * back no save of the others (`isMarked`). An empty field is not one: nobody came to it yet.
+ */
+export const openedWrong = (control: AbstractControl): boolean =>
+  control.invalid && control.pristine && control.value !== null;
+
 /** `isMarked`, followed as the field or the form is typed into, and as the backend refuses it. */
 export function markedIn(control: AbstractControl): Signal<boolean> {
   const changed = toSignal(control.events);

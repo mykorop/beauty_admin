@@ -36,6 +36,13 @@ export function readNumber(text: string, kind: NumberKind): number | null {
 export const writeNumber = (value: number, locale: string): string =>
   new Intl.NumberFormat(locale, { useGrouping: false, maximumFractionDigits: 20 }).format(value);
 
+/**
+ * A limit as the text under a `whole` field names it, its thousands set apart by a space in every
+ * language: typed just so, it is read. The point Romanian writes there would be refused.
+ */
+export const writeLimit = (limit: number): string =>
+  String(limit).replace(/\B(?=(?:\d{3})+$)/g, '\u00a0');
+
 /** Whether a field of the form holds a text that is no number: its value is `null`, as if empty. */
 export const holdsNoNumber = (form: AbstractControl): boolean =>
   form instanceof FormGroup &&

@@ -35,8 +35,8 @@ import {
 } from '../../shared/field-limits';
 import { numberWithin } from '../../shared/field-rules';
 import { HeldChoice } from '../../shared/held-choice';
-import { isMarked } from '../../shared/marked-field';
-import { NumberField } from '../../shared/number-field';
+import { isMarked, openedWrong } from '../../shared/marked-field';
+import { NumberField, writeLimit } from '../../shared/number-field';
 import { shownName, ShownNamePipe } from '../../shared/shown-name';
 import { serviceOptions } from './master-service-options';
 import {
@@ -200,7 +200,8 @@ export const copyGoneToast = (copy: MasterService): DoneToast => ({
           <app-field-error
             class="mt-1"
             id="copy-price-error"
-            key="field.error.price"
+            key="field.error.wholeNumber"
+            [params]="limits.price"
             [refusal]="edit.refusal('price')"
           />
         }
@@ -331,6 +332,7 @@ export class MasterServiceForm implements OnInit {
 
   protected readonly limits = {
     durationMinutes: SERVICE_DURATION_MINUTES,
+    price: { min: SERVICE_PRICE.min, max: writeLimit(SERVICE_PRICE.max) },
     reason: { max: REASON_MAX_LENGTH },
   };
 
@@ -430,7 +432,9 @@ export class MasterServiceForm implements OnInit {
   }
 
   protected invalid(control: keyof typeof this.form.controls): boolean {
-    return isMarked(this.form.controls[control]);
+    const field = this.form.controls[control];
+    // Before the price had a limit, a higher one could be stored: it is told as the form opens.
+    return isMarked(field) || (control === 'price' && openedWrong(field));
   }
 
   /** Choosing a service fills in what the Каталог holds; the administrator types over it. */

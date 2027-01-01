@@ -24,8 +24,8 @@ export const BUFFER_MINUTES = { min: 0, max: 120 };
 export const BOOKING_FORWARD_DAYS = { min: 0, max: 365 };
 /** Minutes a service may take. */
 export const SERVICE_DURATION_MINUTES = { min: 1, max: 720 };
-/** The backend sets no cap: only what a number still holds exactly. */
-export const SERVICE_PRICE = { min: 0, max: Number.MAX_SAFE_INTEGER };
+/** The backend holds the same limit: `SERVICE_PRICE_MAX` in `constants/service-limits.ts`. */
+export const SERVICE_PRICE = { min: 0, max: 10_000_000 };
 export const COMMISSION_PERCENT = { min: 0, max: 100 };
 
 /** The bounds of the cycle of a Ротація, in days. */

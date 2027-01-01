@@ -1,5 +1,5 @@
 import { FormControl, FormGroup, Validators } from '@angular/forms';
-import { isMarked, typedTogether } from './marked-field';
+import { isMarked, openedWrong, typedTogether } from './marked-field';
 
 const STORED = 'a name longer than the limit of today';
 
@@ -41,6 +41,28 @@ describe('isMarked', () => {
 
     type(form.controls.city, '');
     expect(isMarked(form)).toBeTrue();
+  });
+});
+
+describe('openedWrong', () => {
+  const price = (stored: number | null) =>
+    new FormControl<number | null>(stored, [Validators.required, Validators.max(10)]);
+
+  it('tells of a stored value that breaks a rule, until the field is typed into', () => {
+    const field = price(11);
+
+    expect(openedWrong(field)).toBeTrue();
+    expect(isMarked(field)).toBeFalse();
+    field.markAsDirty();
+    field.setValue(12);
+    expect(openedWrong(field)).toBeFalse();
+    expect(isMarked(field)).toBeTrue();
+  });
+
+  it('says nothing of a right value, nor of an empty field nobody came to', () => {
+    expect(openedWrong(price(10))).toBeFalse();
+    expect(price(null).invalid).toBeTrue();
+    expect(openedWrong(price(null))).toBeFalse();
   });
 });
 

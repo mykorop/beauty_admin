@@ -304,7 +304,6 @@ export const RO_TRANSLATIONS: Record<TranslationKey, string> = {
   'field.error.postalCode': 'Codul poștal în forma MD-2012.',
   'field.error.phone': 'Indicați un număr complet din Moldova sau Ucraina, de exemplu +373 60 123 456.',
   'field.error.wholeNumber': 'Un număr întreg, fără punct sau virgulă, de la {{min}} la {{max}}.',
-  'field.error.price': 'Un număr întreg, fără punct sau virgulă, cel puțin 0.',
   'field.error.percent': 'Un număr de la 0 la 100.',
   'field.error.brandColor': 'Culoarea în forma #aa3366 sau gol.',
   'field.error.choice': 'Alegeți o valoare din listă.',

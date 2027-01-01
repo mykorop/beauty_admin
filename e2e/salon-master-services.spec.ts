@@ -127,6 +127,9 @@ const WORDS = {
   },
 };
 
+/** What the price of a Копія takes. */
+const PRICE_LIMIT = 'Ціле число без крапки й коми, від 0 до 10\u00a0000\u00a0000.';
+
 const STEP = { timeout: 2_000 };
 const ALL = { timeout: 30_000 };
 
@@ -374,7 +377,7 @@ test.describe('salon master service copies', () => {
     await page.getByTestId('copy-edit').click();
 
     for (const [field, stored, wrong, says] of [
-      ['copy-price', '700', ['1.000', '150,50', ''], 'Ціле число без крапки й коми, не менше 0.'],
+      ['copy-price', '700', ['1.000', '150,50', '10000001', ''], PRICE_LIMIT],
       [
         'copy-duration',
         '45',
@@ -395,6 +398,73 @@ test.describe('salon master service copies', () => {
       await expect(input).toHaveAccessibleDescription('');
       await expect(page.getByTestId('copy-save')).toBeDisabled();
     }
+  });
+
+  test('saves a price of 10 000 000', async ({ page, mockBackend }) => {
+    const mock = await mockBackend(ADMIN, {
+      ...base([copy()]),
+      [`PATCH ${COPIES_PATH}/svc1`]: apiOk(copy({ price: 10_000_000 })),
+    });
+    await signIn(page, ADMIN, TAB);
+    await page.getByTestId('copy-edit').click();
+
+    await page.getByTestId('copy-price').fill('10000000');
+    await expectUnmarked(page.getByTestId('copy-price'));
+    await page.getByTestId('copy-save').click();
+
+    await expect(page.getByTestId('copy-form')).toHaveCount(0);
+    expect(mock.bodies[`PATCH ${COPIES_PATH}/svc1`]).toEqual([
+      { updatedAt: '2026-06-01T00:00:00.000Z', price: 10_000_000 },
+    ]);
+  });
+
+  test('says of a price stored above the limit what it takes, and saves the duration beside it', async ({
+    page,
+    mockBackend,
+  }) => {
+    const stored = copy({ price: 25_000_000 });
+    const mock = await mockBackend(ADMIN, {
+      ...base([stored]),
+      [`PATCH ${COPIES_PATH}/svc1`]: apiOk({ ...stored, durationMinutes: 60 }),
+    });
+    await signIn(page, ADMIN, TAB);
+    await page.getByTestId('copy-edit').click();
+
+    await expect(page.getByTestId('copy-price')).toHaveValue('25000000');
+    await expectMarked(page.getByTestId('copy-price'), PRICE_LIMIT);
+    await expectUnmarked(page.getByTestId('copy-duration'));
+
+    await page.getByTestId('copy-duration').fill('60');
+    await page.getByTestId('copy-save').click();
+    await expect(page.getByTestId('copy-form')).toHaveCount(0);
+    expect(mock.bodies[`PATCH ${COPIES_PATH}/svc1`]).toEqual([
+      { updatedAt: '2026-06-01T00:00:00.000Z', durationMinutes: 60 },
+    ]);
+  });
+
+  test('says at once that a new Копія starts from a price above the limit, and does not send it', async ({
+    page,
+    mockBackend,
+  }) => {
+    const mock = await mockBackend(
+      ADMIN,
+      base([copy()], [catalogService(), { ...BEARD, price: 25_000_000 }]),
+    );
+    await signIn(page, ADMIN, TAB);
+    await page.getByTestId('copy-new').click();
+    await expectUnmarked(page.getByTestId('copy-price'));
+
+    await choose(
+      page.getByTestId('copy-service'),
+      BEARD_OPTION.replace('250', '25\u00a0000\u00a0000'),
+      undefined,
+      'Beard trim',
+    );
+    await expectMarked(page.getByTestId('copy-price'), PRICE_LIMIT);
+
+    await page.getByTestId('copy-save').click();
+    await expect(page.getByTestId('copy-price')).toBeFocused();
+    expect(mock.bodies[`POST ${COPIES_PATH}`]).toBeUndefined();
   });
 
   test('adds a Копія from the Каталог, starting from its price and duration', async ({

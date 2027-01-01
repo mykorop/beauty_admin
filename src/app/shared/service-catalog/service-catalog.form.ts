@@ -34,8 +34,8 @@ import {
 } from '../field-limits';
 import { numberWithin, optionalText, requiredText } from '../field-rules';
 import { HeldChoice } from '../held-choice';
-import { isMarked } from '../marked-field';
-import { NumberField } from '../number-field';
+import { isMarked, openedWrong } from '../marked-field';
+import { NumberField, writeLimit } from '../number-field';
 import { cardScope } from '../profile-card/loaded-card';
 import { serviceCategoryLabel } from '../service-category';
 import {
@@ -218,7 +218,8 @@ const withStored = (values: readonly string[], stored: string | undefined): read
         <app-field-error
           class="field-hint"
           id="service-price-error"
-          key="field.error.price"
+          key="field.error.wholeNumber"
+          [params]="limits.price"
           [refusal]="edit.refusal('price')"
         />
       }
@@ -347,6 +348,7 @@ export class ServiceCatalogForm implements OnInit {
     name: { max: SERVICE_NAME_MAX_LENGTH },
     description: { max: BUSINESS_DESCRIPTION_MAX_LENGTH },
     durationMinutes: SERVICE_DURATION_MINUTES,
+    price: { min: SERVICE_PRICE.min, max: writeLimit(SERVICE_PRICE.max) },
     reason: { max: REASON_MAX_LENGTH },
   };
 
@@ -435,7 +437,9 @@ export class ServiceCatalogForm implements OnInit {
   }
 
   protected invalid(control: keyof typeof this.form.controls): boolean {
-    return isMarked(this.form.controls[control]);
+    const field = this.form.controls[control];
+    // Before the price had a limit, a higher one could be stored: it is told as the form opens.
+    return isMarked(field) || (control === 'price' && openedWrong(field));
   }
 
   protected cancel(): void {

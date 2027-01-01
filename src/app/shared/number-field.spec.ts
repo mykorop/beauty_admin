@@ -2,7 +2,7 @@ import { Component, provideZonelessChangeDetection } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { I18nService, LANGUAGE_STORAGE_KEY } from '../i18n/i18n.service';
-import { NumberField, readNumber, writeNumber } from './number-field';
+import { NumberField, readNumber, writeLimit, writeNumber } from './number-field';
 
 describe('readNumber', () => {
   const cases: [typed: string, whole: number | null, decimal: number | null][] = [
@@ -76,6 +76,20 @@ describe('readNumber', () => {
       expect(readNumber(typed, 'decimal')).toBe(decimal);
     });
   }
+});
+
+describe('writeLimit', () => {
+  it('sets the thousands apart by a space that no line ends at, and is read back', () => {
+    for (const [limit, written] of [
+      [0, '0'],
+      [720, '720'],
+      [1000, '1\u00a0000'],
+      [10_000_000, '10\u00a0000\u00a0000'],
+    ] as const) {
+      expect(writeLimit(limit)).toBe(written);
+      expect(readNumber(written, 'whole')).toBe(limit);
+    }
+  });
 });
 
 describe('writeNumber', () => {

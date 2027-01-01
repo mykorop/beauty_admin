@@ -300,7 +300,6 @@ export const UK_TRANSLATIONS = {
   'field.error.postalCode': 'Індекс у вигляді MD-2012.',
   'field.error.phone': 'Вкажіть повний молдовський або український номер, наприклад +373 60 123 456.',
   'field.error.wholeNumber': 'Ціле число без крапки й коми, від {{min}} до {{max}}.',
-  'field.error.price': 'Ціле число без крапки й коми, не менше 0.',
   'field.error.percent': 'Число від 0 до 100.',
   'field.error.brandColor': 'Колір у вигляді #aa3366 або порожньо.',
   'field.error.choice': 'Оберіть значення зі списку.',

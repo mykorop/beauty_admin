@@ -89,6 +89,13 @@ const CATALOG_TEXTS = {
   },
 } as const;
 
+/** What the price of a послуга takes. */
+const PRICE_LIMIT = {
+  uk: 'Ціле число без крапки й коми, від 0 до 10\u00a0000\u00a0000.',
+  ru: 'Целое число без точки и запятой, от 0 до 10\u00a0000\u00a0000.',
+  ro: 'Un număr întreg, fără punct sau virgulă, de la 0 la 10\u00a0000\u00a0000.',
+} as const;
+
 const base = (
   items: unknown[],
   salonOverrides: Record<string, unknown> = {},
@@ -625,6 +632,61 @@ test.describe('salon service catalog', () => {
     await expect(page.getByTestId('service-row-name')).toHaveText(longest);
     expect(mock.bodies[`PATCH ${SERVICES_PATH}/svc1`]).toEqual([
       { updatedAt: '2026-06-01T00:00:00.000Z', name: longest },
+    ]);
+  });
+
+  test('stops a price above 10 000 000, and saves that price itself', async ({
+    page,
+    mockBackend,
+  }) => {
+    const mock = await mockBackend(ADMIN, {
+      ...base([service()]),
+      [`PATCH ${SERVICES_PATH}/svc1`]: apiOk(service({ price: 10_000_000 })),
+    });
+    await signIn(page, ADMIN, '/salons/s1/services');
+    await page.getByTestId('service-edit').click();
+    const price = page.getByTestId('service-price');
+
+    await price.fill('10000001');
+    await expect(page.getByTestId('service-save')).toBeDisabled();
+    for (const { code, name } of LANGUAGES) {
+      await switchLanguage(page, name);
+      await expectMarked(price, PRICE_LIMIT[code]);
+    }
+
+    // As the text itself writes it.
+    await price.fill('10\u00a0000\u00a0000');
+    await expectUnmarked(price);
+    await page.getByTestId('service-save').click();
+    await expect(page.getByTestId('service-form')).toHaveCount(0);
+    expect(mock.bodies[`PATCH ${SERVICES_PATH}/svc1`]).toEqual([
+      { updatedAt: '2026-06-01T00:00:00.000Z', price: 10_000_000 },
+    ]);
+  });
+
+  test('says of a price stored above the limit what it takes, and saves another field beside it', async ({
+    page,
+    mockBackend,
+  }) => {
+    const stored = service({ price: 25_000_000 });
+    const mock = await mockBackend(ADMIN, {
+      ...base([stored]),
+      [`PATCH ${SERVICES_PATH}/svc1`]: apiOk({ ...stored, name: 'Cut' }),
+    });
+    await signIn(page, ADMIN, '/salons/s1/services');
+    await page.getByTestId('service-edit').click();
+
+    const price = page.getByTestId('service-price');
+    await expect(price).toHaveValue('25000000');
+    await expectMarked(price, PRICE_LIMIT.uk);
+    await expect(page.getByTestId('service-duration')).toHaveValue('30');
+    await expectUnmarked(page.getByTestId('service-duration'));
+
+    await page.getByTestId('service-name').fill('Cut');
+    await page.getByTestId('service-save').click();
+    await expect(page.getByTestId('service-row-name')).toHaveText('Cut');
+    expect(mock.bodies[`PATCH ${SERVICES_PATH}/svc1`]).toEqual([
+      { updatedAt: '2026-06-01T00:00:00.000Z', name: 'Cut' },
     ]);
   });
 

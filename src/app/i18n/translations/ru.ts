@@ -304,7 +304,6 @@ export const RU_TRANSLATIONS: Record<TranslationKey, string> = {
   'field.error.postalCode': 'Индекс в виде MD-2012.',
   'field.error.phone': 'Укажите полный молдавский или украинский номер, например +373 60 123 456.',
   'field.error.wholeNumber': 'Целое число без точки и запятой, от {{min}} до {{max}}.',
-  'field.error.price': 'Целое число без точки и запятой, не меньше 0.',
   'field.error.percent': 'Число от 0 до 100.',
   'field.error.brandColor': 'Цвет в виде #aa3366 или пусто.',
   'field.error.choice': 'Выберите значение из списка.',

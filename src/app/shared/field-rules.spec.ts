@@ -1,7 +1,9 @@
 import { FormControl, type ValidatorFn } from '@angular/forms';
+import { SERVICE_PRICE } from './field-limits';
 import {
   brandColor,
   cityCode,
+  numberWithin,
   optionalText,
   phoneNumber,
   postalCode,
@@ -29,6 +31,18 @@ describe('the rules of a typed field', () => {
   it('lets an optional text be empty', () => {
     expect(takes(optionalText(500), '')).toBeTrue();
     expect(takes(optionalText(500), '   ')).toBeTrue();
+  });
+
+  it('takes the price of a service from 0 to 10 000 000', () => {
+    const takesPrice = (value: number | null) =>
+      new FormControl(value, numberWithin(SERVICE_PRICE)).valid;
+
+    for (const price of [0, 10_000_000]) {
+      expect(takesPrice(price)).withContext(`${price}`).toBeTrue();
+    }
+    for (const price of [null, -1, 10_000_001, Number.MAX_SAFE_INTEGER]) {
+      expect(takesPrice(price)).withContext(`${price}`).toBeFalse();
+    }
   });
 
   const coded: [string, ValidatorFn, string[], string[]][] = [
