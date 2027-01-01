@@ -1,4 +1,5 @@
 import {
+  Component,
   createEnvironmentInjector,
   EnvironmentInjector,
   provideZonelessChangeDetection,
@@ -6,6 +7,7 @@ import {
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MessageService } from 'primeng/api';
+import { Observable } from 'rxjs';
 import {
   REFUSAL_ABOUT,
   type RefusalWords,
@@ -17,6 +19,17 @@ import { I18nService, LANGUAGE_STORAGE_KEY } from '../i18n/i18n.service';
 import { LOADED_CARD } from './profile-card/loaded-card';
 import { RequestScope } from './request-scope';
 import { type SentSave, sentSaves } from './sent-save';
+
+@Component({ template: `<input [readOnly]="busy()" />` })
+class SavedForm {
+  readonly busy = signal(false);
+  private readonly send = sentSaves(new RequestScope());
+
+  save(request: Observable<void>): void {
+    this.busy.set(true);
+    this.send().run(request, {});
+  }
+}
 
 describe('sentSaves', () => {
   const name = signal('');
@@ -86,6 +99,22 @@ describe('sentSaves', () => {
       );
     });
   }
+
+  it('has the form drawn as busy before anything is sent, not from the next redraw on', async () => {
+    const form = TestBed.createComponent(SavedForm);
+    await form.whenStable();
+    const field = (form.nativeElement as HTMLElement).querySelector('input')!;
+    expect(field.readOnly).toBeFalse();
+
+    let heldWhenSent = false;
+    form.componentInstance.save(
+      new Observable(() => {
+        heldWhenSent = field.readOnly;
+      }),
+    );
+
+    expect(heldWhenSent).toBeTrue();
+  });
 
   it('tells a refusal the form was left with before it could word it', () => {
     const save = press();

@@ -402,6 +402,46 @@ test.describe('поля форм', () => {
     });
   }
 
+  for (const form of FORMS) {
+    test(`${form.name}: what is pressed right after «Зберегти» is in neither the form nor what is saved`, async ({
+      page,
+      mockBackend,
+    }) => {
+      const refusal = holdResponse(apiError(500, 'INTERNAL_SERVER_ERROR'));
+      const mock = await mockBackend(ADMIN, { ...form.routes, [form.save]: refusal.respond });
+      await signIn(page, ADMIN, form.path);
+      await form.change(page);
+      const fields = page.getByTestId(form.form);
+      const reason = page.getByTestId(form.reason);
+      await reason.fill('Owner asked');
+      await expect(page.getByTestId(form.saveButton)).toBeEnabled();
+      const sent = await heldBy(fields);
+
+      // From the page itself, once the form has taken the save: a key sent by the test would come
+      // before the next redraw only by chance.
+      await fields.evaluate((form) => {
+        addEventListener(
+          'submit',
+          () => {
+            document.execCommand('insertText', false, '7');
+            form
+              .querySelectorAll<HTMLInputElement>('input[type="checkbox"], input[type="radio"]')
+              .forEach((choice) => choice.click());
+          },
+          { once: true },
+        );
+      });
+      await reason.press('Enter');
+      await refusal.requested;
+
+      expect(await heldBy(fields)).toEqual(sent);
+      expect(mock.bodies[form.save]).toEqual([expect.objectContaining({ reason: 'Owner asked' })]);
+      await refusal.release();
+      await expect(page.getByTestId(form.saveButton)).toBeEnabled();
+      expect(await heldBy(fields)).toEqual(sent);
+    });
+  }
+
   for (const { name, refused, ...form } of FORMS) {
     if (!refused) {
       continue;

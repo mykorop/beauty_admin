@@ -1,4 +1,4 @@
-import { inject } from '@angular/core';
+import { ChangeDetectorRef, inject } from '@angular/core';
 import { type RefusalWords, UNSAID_REFUSAL } from '../core/api/admin-api.interceptor';
 import { type ApiError, EDIT_CONFLICT_CODE } from '../core/api/api-error';
 import { I18nService } from '../i18n/i18n.service';
@@ -22,7 +22,12 @@ export type SentSave = Omit<SentAction, 'refuse'> & {
  * form is gone, any of them is a toast too: that the changes are not saved, the name, and why —
  * `reasonOnceLeft` of the refusal, or what its code says elsewhere. A conflict has its words here.
  *
- * Made in an injection context; the name is taken at each call, when «Зберегти» is pressed.
+ * `run` draws the form before it sends: its fields are held by what is drawn (`[readonly]`,
+ * `[appHeldChoice]`), and a key pressed before the next redraw would change the form and not what is
+ * saved. So the form says that it is busy first, and calls `run` after.
+ *
+ * Made in the injection context of the form's component; the name is taken at each call, when
+ * «Зберегти» is pressed.
  */
 export function sentSaves(
   level: RequestScope,
@@ -31,6 +36,7 @@ export function sentSaves(
   const send = sentActions(level);
   const card = inject(LOADED_CARD, { optional: true });
   const i18n = inject(I18nService);
+  const form = inject(ChangeDetectorRef, { optional: true });
 
   const notSaved = (refusal: ApiError): RefusalWords => ({
     title: i18n.t('salon.edit.notSaved'),
@@ -45,7 +51,10 @@ export function sentSaves(
     const sent = send(card?.subject() ?? null);
     const formStands = level.thisOpening();
     return {
-      run: sent.run,
+      run: (request, answer) => {
+        form?.detectChanges();
+        sent.run(request, answer);
+      },
       tell: sent.tell,
       context: () =>
         sent.context().set(UNSAID_REFUSAL, (refusal) => (formStands() ? null : notSaved(refusal))),

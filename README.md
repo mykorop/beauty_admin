@@ -301,6 +301,8 @@ scripts/             post-build step: source maps to Sentry, then out of `dist`
   `src/app/shared/refused-fields.ts`; without them the field says «Перевірте значення».
 - While a form is being sent its fields take nothing and keep the focus: `[readonly]`, and on a
   checkbox or a radio `[appHeldChoice]` (`src/app/shared/held-choice.ts`). They are not disabled.
+  Both hold by what is drawn, so `sentSaves` (`src/app/shared/sent-save.ts`) draws the form before it
+  sends: set the busy state before its `run`.
 - A week and a Ротація are sent whole, so a save also names what its form was filled with
   (`seenHours`, `seenPattern`, `null` for no Ротація), exactly as `admin-api` answered it: the form
   reads an old row in its own way, and that reading would be refused for good. Once something else is
