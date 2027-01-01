@@ -573,6 +573,8 @@ test.describe('the Відсутності of the list', () => {
     page,
     mockBackend,
   }) => {
+    // The calendar opens on the current month, and the Відсутність stands in December.
+    await page.clock.setFixedTime(new Date('2026-12-10T09:00:00Z'));
     await mockBackend(ADMIN, {
       ...SCHEDULE_CARD,
       [SCHEDULE]: (url) =>
