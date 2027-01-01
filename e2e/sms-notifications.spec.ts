@@ -1,4 +1,4 @@
-import { apiError, apiOk } from './fixtures/api-mock';
+import { apiError, apiOk, holdResponse } from './fixtures/api-mock';
 import { ADMIN, expect, signIn, test } from './fixtures/app.fixture';
 
 const ME = apiOk({ adminId: 'e2e-user-sub', email: ADMIN.email });
@@ -113,6 +113,75 @@ test.describe('SMS-сповіщення клієнтам Салону', () => {
     await expect(page.getByText('SMS-сповіщення вимкнено.')).toBeVisible();
     await expect(checkbox(page)).not.toBeChecked();
     expect(mock.bodies[PUT]).toEqual([{ enabled: false, reason: 'Owner stopped paying' }]);
+  });
+
+  test('the first press asks: by mouse, by Space and on the label', async ({
+    page,
+    mockBackend,
+  }) => {
+    await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salon()),
+    });
+    await signIn(page, ADMIN, '/salons/s1/profile');
+
+    const dialog = page.getByRole('dialog', { name: 'Увімкнення SMS-сповіщень' });
+    for (const press of [
+      () => checkbox(page).click(),
+      () => checkbox(page).press('Space'),
+      () => page.getByText('SMS-сповіщення клієнтам').click(),
+    ]) {
+      await press();
+      await expect(dialog).toBeVisible();
+      await expect(checkbox(page)).toBeChecked();
+      await page.getByTestId('reason-cancel').click();
+      await expect(dialog).toHaveCount(0);
+      await expect(checkbox(page)).not.toBeChecked();
+    }
+  });
+
+  test('a press of the checkbox while its dialog is open is ignored', async ({
+    page,
+    mockBackend,
+  }) => {
+    const held = holdResponse(apiOk(salon({ smsNotificationsEnabled: true })));
+    const mock = await mockBackend(ADMIN, {
+      'GET /admin/me': ME,
+      'GET /admin/salons/s1': apiOk(salon()),
+      [PUT]: held.respond,
+    });
+    await signIn(page, ADMIN, '/salons/s1/profile');
+    await expect(checkbox(page)).not.toBeChecked();
+
+    // Clicked by script: a test cannot time a key press before the dialog takes the focus.
+    const press = (times = 1) =>
+      checkbox(page).evaluate((input, count) => {
+        for (let i = 0; i < count; i++) {
+          input.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+        }
+      }, times);
+    const asksToTurnOn = async () => {
+      await expect(page.getByRole('dialog')).toHaveCount(1);
+      await expect(page.getByRole('dialog')).toHaveAccessibleName('Увімкнення SMS-сповіщень');
+      await expect(page.getByTestId('reason-confirm')).toHaveText('Увімкнути');
+      await expect(checkbox(page)).toBeChecked();
+    };
+
+    // Within one task: nothing is drawn between the two, as after a quick second Space.
+    await press(2);
+    await asksToTurnOn();
+    await press();
+    await asksToTurnOn();
+
+    await page.getByTestId('reason-confirm').click();
+    await held.requested;
+    await press();
+    await asksToTurnOn();
+    await held.release();
+
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(checkbox(page)).toBeChecked();
+    expect(mock.bodies[PUT]).toEqual([{ enabled: true }]);
   });
 
   test('cancelling sends nothing and puts the checkbox back', async ({ page, mockBackend }) => {

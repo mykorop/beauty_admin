@@ -13,6 +13,7 @@ import { addressLines } from '../../shared/address';
 import { ownClientVisibility } from '../../shared/client-visibility/client-visibility';
 import { ClientVisibilityFields } from '../../shared/client-visibility/client-visibility.fields';
 import { EditFocus } from '../../shared/edit-focus';
+import { ignoredWhile } from '../../shared/held-choice';
 import { isLocalityCentre } from '../../shared/map-point';
 import { cardDates, loadedCard } from '../../shared/profile-card/loaded-card';
 import { profileCardLink } from '../../shared/profile-card-link';
@@ -122,6 +123,8 @@ export class SalonProfileTab {
   protected readonly smsShown = computed(
     () => this.smsChange.asked() ?? this.profile().smsNotificationsEnabled,
   );
+
+  protected readonly ignoreWhileAsking = ignoredWhile(this.smsChange.open);
 
   /**
    * The words of the way the dialog asks — kept once it closes, so they do not flip to the other

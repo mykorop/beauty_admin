@@ -7,6 +7,7 @@ import { type PlatformSettings, PlatformSettingsClient } from '../../core/api/se
 import { TranslatePipe } from '../../i18n/translate.pipe';
 import type { TranslationKey } from '../../i18n/translations';
 import { announceLoads } from '../../shared/announcer';
+import { ignoredWhile } from '../../shared/held-choice';
 import { reasonAction } from '../../shared/reason-dialog/reason-action';
 import { ReasonDialog } from '../../shared/reason-dialog/reason-dialog';
 import { LoadFailed, retriedOn } from '../../shared/load-failed';
@@ -88,6 +89,8 @@ export class SettingsPage {
     () => this.ukrainianPhonesChange.asked() ?? this.settings()?.ukrainianPhonesEnabled,
   );
 
+  protected readonly ignoreWhileAsking = ignoredWhile(this.ukrainianPhonesChange.open);
+
   /**
    * The words of the way the dialog asks — kept once it closes, so they do not flip to the other
    * direction as it fades out on the answer.
@@ -100,20 +103,6 @@ export class SettingsPage {
       .get()
       .pipe(retriedOn(this.retries, this.failed), takeUntilDestroyed())
       .subscribe((settings) => this.settings.set(settings));
-  }
-
-  /**
-   * A press of the checkbox while its dialog is open: until the dialog has taken the focus, a quick
-   * second Space still lands here and would ask for the opposite. The click is prevented, because a
-   * change merely not taken would leave the checkbox out of step with what the dialog asks.
-   *
-   * A method, not `open() && $event.preventDefault()` in the template: that is `false` while the
-   * dialog is closed, and Angular prevents a click whose listener returns `false`.
-   */
-  protected ignoreWhileAsking(click: Event): void {
-    if (this.ukrainianPhonesChange.open()) {
-      click.preventDefault();
-    }
   }
 
   protected askUkrainianPhonesChange(enabled: boolean): void {

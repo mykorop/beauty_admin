@@ -131,6 +131,7 @@
         [binary]="true"
         [ngModel]="smsShown()"
         (ngModelChange)="askSmsChange($event)"
+        (click)="ignoreWhileAsking($event)"
         [disabled]="!scope().writable"
       />
       <span class="text-sm text-muted">{{ 'salon.sms.hint' | t }}</span>
